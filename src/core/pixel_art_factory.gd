@@ -1,10 +1,16 @@
 class_name PixelArtFactory
 extends RefCounted
 
-## Procedural 32px/m pixel-art SpriteFrames, surface, chain-link fence, skyline window,
-## and 16x16 UI icon generator with automatic horizontal PNG strip override support.
+## Real pixel-art SpriteFrames, animated pack props, tileset surface materials,
+## UI icons, and Blender .glb 3D model loader for SECTOR ZERO.
 
 const OVERRIDE_DIR: String = "res://assets/sprites/"
+const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
+const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
+const MODELS_DIR: String = "res://assets/models/"
+
+const HUMAN_PIXEL_SIZE: float = 0.038
+const DRONE_PIXEL_SIZE: float = 0.025
 
 static var _initialized: bool = false
 
@@ -13,6 +19,9 @@ static var _enforcer_frames: SpriteFrames
 static var _drone_frames: SpriteFrames
 static var _kael_frames: SpriteFrames
 static var _vex_frames: SpriteFrames
+static var _prop_frames: Dictionary = {}
+static var _tex_cache: Dictionary = {}
+static var _model_scene_cache: Dictionary = {}
 
 static var _portraits: Dictionary = {}
 static var _ui_icons: Dictionary = {}
@@ -29,9 +38,6 @@ static var _mat_concrete: StandardMaterial3D
 static var _mat_crate: StandardMaterial3D
 static var _mat_shutter: StandardMaterial3D
 static var _mat_fence: StandardMaterial3D
-static var _mat_skyline_near: StandardMaterial3D
-static var _mat_skyline_mid: StandardMaterial3D
-static var _mat_skyline_far: StandardMaterial3D
 
 
 static func ensure_initialized() -> void:
@@ -39,9 +45,71 @@ static func ensure_initialized() -> void:
 		return
 	_initialized = true
 	_build_sprite_frames()
+	_build_animated_prop_frames()
 	_build_telegraph_icons()
 	_build_ui_icons()
 	_build_surface_materials()
+
+
+static func load_pack_texture(res_path: String) -> Texture2D:
+	if _tex_cache.has(res_path):
+		return _tex_cache[res_path] as Texture2D
+
+	var tex: Texture2D = null
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			tex = ImageTexture.create_from_image(img)
+	if tex == null and ResourceLoader.exists(res_path):
+		var loaded := ResourceLoader.load(res_path)
+		if loaded is Texture2D:
+			tex = loaded as Texture2D
+
+	if tex != null:
+		_tex_cache[res_path] = tex
+	return tex
+
+
+static func load_warped_texture(rel_path: String) -> Texture2D:
+	return load_pack_texture(PACK_WARPED + rel_path)
+
+
+static func load_street_texture(rel_path: String) -> Texture2D:
+	return load_pack_texture(PACK_STREET + rel_path)
+
+
+static func load_model_instance(model_name: String) -> Node3D:
+	var res_path := MODELS_DIR + model_name + ".glb"
+	if not _model_scene_cache.has(res_path):
+		var packed: PackedScene = null
+		if ResourceLoader.exists(res_path):
+			var loaded := ResourceLoader.load(res_path)
+			if loaded is PackedScene:
+				packed = loaded as PackedScene
+		if packed != null:
+			_model_scene_cache[res_path] = packed
+
+	if _model_scene_cache.has(res_path):
+		var ps := _model_scene_cache[res_path] as PackedScene
+		if ps != null:
+			var inst := ps.instantiate()
+			if inst is Node3D:
+				return inst as Node3D
+
+	# Runtime GLTFDocument fallback if .import cache was not yet generated
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var gltf := GLTFDocument.new()
+		var state := GLTFState.new()
+		var err := gltf.append_from_file(abs_path, state)
+		if err == OK:
+			var scene := gltf.generate_scene(state)
+			if scene is Node3D:
+				return scene as Node3D
+
+	push_warning("PixelArtFactory: missing 3D model " + res_path)
+	return null
 
 
 static func try_load_override_texture(key: String) -> ImageTexture:
@@ -83,6 +151,11 @@ static func get_fixer_frames() -> SpriteFrames:
 static func get_ripperdoc_frames() -> SpriteFrames:
 	ensure_initialized()
 	return _vex_frames
+
+
+static func get_prop_frames(key: String) -> SpriteFrames:
+	ensure_initialized()
+	return _prop_frames.get(key, null) as SpriteFrames
 
 
 static func get_portrait_texture(speaker_id: String) -> ImageTexture:
@@ -155,15 +228,31 @@ static func get_fence_material() -> StandardMaterial3D:
 	return _mat_fence
 
 
-static func get_skyline_material(band: int) -> StandardMaterial3D:
+static func get_tileset_patch_texture(region: Rect2i) -> ImageTexture:
 	ensure_initialized()
-	match band:
-		0:
-			return _mat_skyline_near
-		1:
-			return _mat_skyline_mid
-		_:
-			return _mat_skyline_far
+	var tex := load_warped_texture("ENVIRONMENT/tileset.png")
+	if tex != null:
+		var img := tex.get_image()
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img.get_region(region))
+	return null
+
+
+static func get_tileset_patch_material(region: Rect2i, rough: float = 0.72, metal: float = 0.28, emit_energy: float = 0.0) -> StandardMaterial3D:
+	ensure_initialized()
+	var sub_tex := get_tileset_patch_texture(region)
+	var mat := StandardMaterial3D.new()
+	if sub_tex != null:
+		mat.albedo_texture = sub_tex
+		if emit_energy > 0.0:
+			mat.emission_enabled = true
+			mat.emission_texture = sub_tex
+			mat.emission = Color.WHITE
+			mat.emission_energy_multiplier = emit_energy
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = rough
+	mat.metallic = metal
+	return mat
 
 
 static func _hash(x: int, y: int, seed_val: int) -> float:
@@ -185,33 +274,58 @@ static func _rect(img: Image, ox: int, x0: int, y0: int, x1: int, y1: int, col: 
 			img.set_pixel(ox + x, y, col)
 
 
-static func _slice_strip_into_anim(sf: SpriteFrames, anim_name: String, strip_tex: Texture2D, default_fw: int, fps: float, loop_anim: bool) -> void:
+static func _add_frame_sequence(
+	sf: SpriteFrames,
+	anim_name: String,
+	rel_paths: Array,
+	fps: float,
+	loop_anim: bool,
+	palette_map: Dictionary = {}
+) -> void:
 	if sf.has_animation(anim_name):
 		sf.remove_animation(anim_name)
 	sf.add_animation(anim_name)
 	sf.set_animation_speed(anim_name, fps)
 	sf.set_animation_loop(anim_name, loop_anim)
 
-	var w := strip_tex.get_width()
-	var h := strip_tex.get_height()
-	var fw := default_fw
-	if h <= 48:
-		fw = h if (w % h == 0) else mini(default_fw, w)
-	else:
-		# Auto-detect 48x64 vs 64x64 strips cleanly
-		if w % default_fw == 0:
-			fw = default_fw
-		elif w % h == 0:
-			fw = h
-		else:
-			fw = mini(default_fw, w)
+	for rp in rel_paths:
+		var tex := load_warped_texture(str(rp))
+		if tex == null:
+			continue
+		if not palette_map.is_empty():
+			tex = _remap_texture_palette(tex, palette_map)
+		sf.add_frame(anim_name, tex)
 
-	var count := maxi(1, w / maxi(1, fw))
-	for i in range(count):
-		var atlas := AtlasTexture.new()
-		atlas.atlas = strip_tex
-		atlas.region = Rect2(i * fw, 0, fw, h)
-		sf.add_frame(anim_name, atlas)
+
+static func _remap_texture_palette(tex: Texture2D, palette_map: Dictionary) -> ImageTexture:
+	var src := tex.get_image()
+	if src == null or src.is_empty():
+		return tex as ImageTexture
+	var img := src.duplicate() as Image
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+
+	var data := img.get_data()
+	var total := data.size()
+	var i := 0
+	while i < total:
+		var a := data[i + 3]
+		if a > 0:
+			var key := (int(data[i]) << 16) | (int(data[i + 1]) << 8) | int(data[i + 2])
+			if palette_map.has(key):
+				var mapped: Color = palette_map[key]
+				data[i] = int(round(mapped.r * 255.0))
+				data[i + 1] = int(round(mapped.g * 255.0))
+				data[i + 2] = int(round(mapped.b * 255.0))
+		i += 4
+
+	var out := Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, data)
+	return ImageTexture.create_from_image(out)
+
+
+static func _rgb_key(hex_str: String) -> int:
+	var c := Color(hex_str)
+	return (c.r8 << 16) | (c.g8 << 8) | c.b8
 
 
 static func _build_sprite_frames() -> void:
@@ -221,17 +335,19 @@ static func _build_sprite_frames() -> void:
 	_kael_frames = _create_npc_frames("kael")
 	_vex_frames = _create_npc_frames("vex")
 
-	# Build crisp 24x24 head portraits from idle frame 0
 	for pair in [["kael", _kael_frames], ["vex", _vex_frames], ["player", _player_frames]]:
 		var key: String = pair[0]
 		var sf: SpriteFrames = pair[1]
-		var frame0 := sf.get_frame_texture("idle", 0)
-		var base_img: Image = frame0.get_image()
-		var rw := mini(24, base_img.get_width())
-		var rh := mini(24, base_img.get_height())
-		var rx := maxi(0, (base_img.get_width() - rw) / 2)
-		var port_img := base_img.get_region(Rect2i(rx, 4, rw, rh))
-		_portraits[key] = ImageTexture.create_from_image(port_img)
+		if sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
+			var frame0 := sf.get_frame_texture("idle", 0)
+			if frame0 != null:
+				var base_img := frame0.get_image()
+				if base_img != null and not base_img.is_empty():
+					# Slice crisp 24x24 head portrait from the 71x67 sprite
+					var rx := clampi(27, 0, maxi(0, base_img.get_width() - 24))
+					var ry := clampi(18, 0, maxi(0, base_img.get_height() - 24))
+					var port_img := base_img.get_region(Rect2i(rx, ry, mini(24, base_img.get_width()), mini(24, base_img.get_height())))
+					_portraits[key] = ImageTexture.create_from_image(port_img)
 
 
 static func _create_player_frames() -> SpriteFrames:
@@ -239,39 +355,58 @@ static func _create_player_frames() -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
-	var pal := {
-		"outline": Color("#090c12"),
-		"coat_hi": Color("#4e6480"),
-		"coat_mid": Color("#2f3c4f"),
-		"coat_lo": Color("#1b2330"),
-		"hair": Color("#465266"),
-		"skin": Color("#d4a488"),
-		"skin_lo": Color("#996a54"),
-		"visor": Color("#4ef2ff"),
-		"visor_hi": Color("#e0ffff"),
-		"pants": Color("#1e2533"),
-		"boot": Color("#11151d"),
-		"sole": Color("#3f4c61"),
-		"belt": Color("#c98842"),
-		"pack": Color("#3a4659"),
-		"led": Color("#ffb057")
-	}
+	_add_frame_sequence(sf, "idle", [
+		"SPRITES/player/idle/idle-1.png",
+		"SPRITES/player/idle/idle-2.png",
+		"SPRITES/player/idle/idle-3.png",
+		"SPRITES/player/idle/idle-4.png",
+	], 6.0, true)
 
-	var anim_specs := [
-		{"name": "idle",   "key": "player_idle",   "poses": ["idle_a", "idle_b"],               "fps": 3.0,  "loop": true},
-		{"name": "walk",   "key": "player_walk",   "poses": ["walk_1", "walk_2", "walk_3", "walk_4"], "fps": 9.0,  "loop": true},
-		{"name": "jump",   "key": "player_jump",   "poses": ["jump"],                           "fps": 6.0,  "loop": false},
-		{"name": "attack", "key": "player_attack", "poses": ["atk_1", "atk_2", "atk_3"],        "fps": 14.0, "loop": false},
-		{"name": "parry",  "key": "player_parry",  "poses": ["parry_1", "parry_2"],             "fps": 10.0, "loop": false},
-		{"name": "dodge",  "key": "player_dodge",  "poses": ["dodge_1", "dodge_2"],             "fps": 10.0, "loop": true},
-		{"name": "shoot",  "key": "player_shoot",  "poses": ["shoot_1", "shoot_2"],             "fps": 12.0, "loop": false},
-		{"name": "hurt",   "key": "player_hurt",   "poses": ["hurt"],                           "fps": 8.0,  "loop": false}
-	]
+	_add_frame_sequence(sf, "walk", [
+		"SPRITES/player/run/run-1.png",
+		"SPRITES/player/run/run-2.png",
+		"SPRITES/player/run/run-3.png",
+		"SPRITES/player/run/run-4.png",
+		"SPRITES/player/run/run-5.png",
+		"SPRITES/player/run/run-6.png",
+		"SPRITES/player/run/run-7.png",
+		"SPRITES/player/run/run-8.png",
+	], 13.0, true)
 
-	for spec in anim_specs:
-		var ov := try_load_override_texture(str(spec["key"]))
-		var tex: Texture2D = ov if ov != null else _make_tall_strip(spec["poses"], pal, "player")
-		_slice_strip_into_anim(sf, str(spec["name"]), tex, 48, float(spec["fps"]), bool(spec["loop"]))
+	_add_frame_sequence(sf, "jump", [
+		"SPRITES/player/jump/jump-1.png",
+		"SPRITES/player/jump/jump-2.png",
+		"SPRITES/player/jump/jump-3.png",
+		"SPRITES/player/jump/jump-4.png",
+	], 9.0, false)
+
+	_add_frame_sequence(sf, "attack", [
+		"SPRITES/player/run-shoot/run-shoot-2.png",
+		"SPRITES/player/shoot/shoot.png",
+		"SPRITES/player/run-shoot/run-shoot-6.png",
+	], 14.0, false)
+
+	_add_frame_sequence(sf, "parry", [
+		"SPRITES/player/crouch/crouch.png",
+		"SPRITES/player/shoot/shoot.png",
+	], 10.0, false)
+
+	_add_frame_sequence(sf, "dodge", [
+		"SPRITES/player/back-jump/back-jump-2.png",
+		"SPRITES/player/back-jump/back-jump-3.png",
+		"SPRITES/player/back-jump/back-jump-4.png",
+		"SPRITES/player/back-jump/back-jump-5.png",
+	], 13.0, true)
+
+	_add_frame_sequence(sf, "shoot", [
+		"SPRITES/player/shoot/shoot.png",
+		"SPRITES/player/run-shoot/run-shoot-1.png",
+	], 12.0, false)
+
+	_add_frame_sequence(sf, "hurt", [
+		"SPRITES/player/hurt/hurt.png",
+	], 8.0, false)
+
 	return sf
 
 
@@ -280,36 +415,52 @@ static func _create_enforcer_frames() -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
+	# Palette remap of real Ansimuz sprites into SpireCorp Crimson Riot Enforcer
 	var pal := {
-		"outline": Color("#120b0e"),
-		"coat_hi": Color("#823a48"),
-		"coat_mid": Color("#592530"),
-		"coat_lo": Color("#30131a"),
-		"hair": Color("#343c4a"),
-		"skin": Color("#ba8b72"),
-		"skin_lo": Color("#825947"),
-		"visor": Color("#ff4256"),
-		"visor_hi": Color("#ffc2c9"),
-		"pants": Color("#1d2029"),
-		"boot": Color("#11131a"),
-		"sole": Color("#4d333b"),
-		"belt": Color("#788699"),
-		"pack": Color("#3a4250"),
-		"led": Color("#ff4256")
+		_rgb_key("#ffd800"): Color("#c42b40"),
+		_rgb_key("#ec7809"): Color("#7d1827"),
+		_rgb_key("#c51aea"): Color("#475266"),
+		_rgb_key("#93278f"): Color("#303847"),
+		_rgb_key("#442b61"): Color("#1d232e"),
+		_rgb_key("#a096d1"): Color("#ff475a"),
+		_rgb_key("#81709a"): Color("#c92436"),
+		_rgb_key("#ff2245"): Color("#ffb3bc"),
+		_rgb_key("#323751"): Color("#1c222d"),
+		_rgb_key("#fcfcfc"): Color("#8590a3"),
 	}
 
-	var anim_specs := [
-		{"name": "idle",    "key": "enforcer_idle",    "poses": ["idle_a", "idle_b"],               "fps": 3.0, "loop": true},
-		{"name": "walk",    "key": "enforcer_walk",    "poses": ["walk_1", "walk_2", "walk_3", "walk_4"], "fps": 7.5, "loop": true},
-		{"name": "attack",  "key": "enforcer_attack",  "poses": ["atk_1", "atk_2"],                 "fps": 8.0, "loop": false},
-		{"name": "stunned", "key": "enforcer_stunned", "poses": ["hurt", "stun_b"],                 "fps": 6.0, "loop": true},
-		{"name": "hurt",    "key": "enforcer_hurt",    "poses": ["hurt"],                           "fps": 8.0, "loop": false}
-	]
+	_add_frame_sequence(sf, "idle", [
+		"SPRITES/player/idle/idle-1.png",
+		"SPRITES/player/idle/idle-2.png",
+		"SPRITES/player/idle/idle-3.png",
+		"SPRITES/player/idle/idle-4.png",
+	], 5.0, true, pal)
 
-	for spec in anim_specs:
-		var ov := try_load_override_texture(str(spec["key"]))
-		var tex: Texture2D = ov if ov != null else _make_tall_strip(spec["poses"], pal, "enforcer")
-		_slice_strip_into_anim(sf, str(spec["name"]), tex, 48, float(spec["fps"]), bool(spec["loop"]))
+	_add_frame_sequence(sf, "walk", [
+		"SPRITES/player/walk/walk-1.png",
+		"SPRITES/player/walk/walk-3.png",
+		"SPRITES/player/walk/walk-5.png",
+		"SPRITES/player/walk/walk-7.png",
+		"SPRITES/player/walk/walk-9.png",
+		"SPRITES/player/walk/walk-11.png",
+		"SPRITES/player/walk/walk-13.png",
+		"SPRITES/player/walk/walk-15.png",
+	], 9.0, true, pal)
+
+	_add_frame_sequence(sf, "attack", [
+		"SPRITES/player/crouch/crouch.png",
+		"SPRITES/player/shoot/shoot.png",
+	], 8.0, false, pal)
+
+	_add_frame_sequence(sf, "stunned", [
+		"SPRITES/player/hurt/hurt.png",
+		"SPRITES/player/crouch/crouch.png",
+	], 6.0, true, pal)
+
+	_add_frame_sequence(sf, "hurt", [
+		"SPRITES/player/hurt/hurt.png",
+	], 8.0, false, pal)
+
 	return sf
 
 
@@ -318,28 +469,41 @@ static func _create_npc_frames(npc_id: String) -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
-	var pal := {
-		"outline": Color("#0b0e12"),
-		"coat_hi": Color("#546650") if npc_id == "kael" else Color("#7a303d"),
-		"coat_mid": Color("#384536") if npc_id == "kael" else Color("#521e28"),
-		"coat_lo": Color("#1f261e") if npc_id == "kael" else Color("#2e1016"),
-		"hair": Color("#524a3f") if npc_id == "kael" else Color("#7f8c9e"),
-		"skin": Color("#c9997c"),
-		"skin_lo": Color("#8f644f"),
-		"visor": Color("#ffb057") if npc_id == "kael" else Color("#43f0b8"),
-		"visor_hi": Color("#ffe7bd") if npc_id == "kael" else Color("#c7ffed"),
-		"pants": Color("#1c2026"),
-		"boot": Color("#111419"),
-		"sole": Color("#3b424d"),
-		"belt": Color("#a87442"),
-		"pack": Color("#3c4452"),
-		"led": Color("#ffb057") if npc_id == "kael" else Color("#43f0b8")
-	}
+	var pal: Dictionary
+	if npc_id == "kael":
+		# Fixer Kael: olive-khaki field coat + warm amber visor
+		pal = {
+			_rgb_key("#ffd800"): Color("#596b4d"),
+			_rgb_key("#ec7809"): Color("#384531"),
+			_rgb_key("#c51aea"): Color("#5c4a3a"),
+			_rgb_key("#93278f"): Color("#42362b"),
+			_rgb_key("#442b61"): Color("#272b33"),
+			_rgb_key("#a096d1"): Color("#ffb057"),
+			_rgb_key("#81709a"): Color("#b3742d"),
+			_rgb_key("#ff2245"): Color("#ffe39e"),
+			_rgb_key("#fcfcfc"): Color("#8f9aa8"),
+		}
+	else:
+		# Dr. Vex: crimson-slate cyber surgeon coat + silver hair + teal visor
+		pal = {
+			_rgb_key("#ffd800"): Color("#7a2d3f"),
+			_rgb_key("#ec7809"): Color("#4a1925"),
+			_rgb_key("#c51aea"): Color("#9eb0c4"),
+			_rgb_key("#93278f"): Color("#6c7d91"),
+			_rgb_key("#442b61"): Color("#2b3442"),
+			_rgb_key("#a096d1"): Color("#43f0b8"),
+			_rgb_key("#81709a"): Color("#229472"),
+			_rgb_key("#ff2245"): Color("#c9fff0"),
+			_rgb_key("#fcfcfc"): Color("#66788c"),
+		}
 
-	var key := npc_id + "_idle"
-	var ov := try_load_override_texture(key)
-	var tex: Texture2D = ov if ov != null else _make_tall_strip(["idle_a", "idle_b"], pal, npc_id)
-	_slice_strip_into_anim(sf, "idle", tex, 48, 2.5, true)
+	_add_frame_sequence(sf, "idle", [
+		"SPRITES/player/idle/idle-1.png",
+		"SPRITES/player/idle/idle-2.png",
+		"SPRITES/player/idle/idle-3.png",
+		"SPRITES/player/idle/idle-4.png",
+	], 4.5, true, pal)
+
 	return sf
 
 
@@ -348,191 +512,58 @@ static func _create_drone_frames() -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
-	var specs := [
-		{"name": "idle",    "key": "drone_idle",    "frames": [0, 1], "fps": 5.0, "loop": true},
-		{"name": "attack",  "key": "drone_attack",  "frames": [2, 3], "fps": 8.0, "loop": true},
-		{"name": "stunned", "key": "drone_stunned", "frames": [4],    "fps": 6.0, "loop": true},
-		{"name": "hurt",    "key": "drone_hurt",    "frames": [4],    "fps": 6.0, "loop": false}
-	]
+	_add_frame_sequence(sf, "idle", [
+		"SPRITES/misc/drone/drone-1.png",
+		"SPRITES/misc/drone/drone-2.png",
+		"SPRITES/misc/drone/drone-3.png",
+		"SPRITES/misc/drone/drone-4.png",
+	], 8.0, true)
 
-	for s in specs:
-		var ov := try_load_override_texture(str(s["key"]))
-		var tex: Texture2D = ov if ov != null else _make_drone_strip(s["frames"])
-		_slice_strip_into_anim(sf, str(s["name"]), tex, 32, float(s["fps"]), bool(s["loop"]))
+	_add_frame_sequence(sf, "attack", [
+		"SPRITES/misc/drone/drone-3.png",
+		"SPRITES/misc/drone/drone-4.png",
+	], 10.0, true)
+
+	_add_frame_sequence(sf, "stunned", [
+		"SPRITES/misc/drone/drone-2.png",
+	], 6.0, true)
+
+	_add_frame_sequence(sf, "hurt", [
+		"SPRITES/misc/drone/drone-4.png",
+	], 6.0, false)
+
+	_add_frame_sequence(sf, "explode", [
+		"SPRITES/misc/enemy-explosion/enemy-explosion-1.png",
+		"SPRITES/misc/enemy-explosion/enemy-explosion-2.png",
+		"SPRITES/misc/enemy-explosion/enemy-explosion-3.png",
+		"SPRITES/misc/enemy-explosion/enemy-explosion-4.png",
+		"SPRITES/misc/enemy-explosion/enemy-explosion-5.png",
+		"SPRITES/misc/enemy-explosion/enemy-explosion-6.png",
+	], 14.0, false)
+
 	return sf
 
 
-static func _make_tall_strip(poses: Array, pal: Dictionary, role: String) -> ImageTexture:
-	# Sleek 48x64 humanoid proportions (centered around x=24, feet cleanly at y=63)
-	var fw := 48
-	var fh := 64
-	var img := Image.create(fw * poses.size(), fh, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for i in range(poses.size()):
-		_draw_sleek_humanoid(img, i * fw, str(poses[i]), pal, role)
-	return ImageTexture.create_from_image(img)
+static func _build_animated_prop_frames() -> void:
+	_prop_frames.clear()
 
+	var specs := {
+		"banner_big": ["ENVIRONMENT/props/banner-big/banner-big-1.png", "ENVIRONMENT/props/banner-big/banner-big-2.png", "ENVIRONMENT/props/banner-big/banner-big-3.png", "ENVIRONMENT/props/banner-big/banner-big-4.png"],
+		"banner_coke": ["ENVIRONMENT/props/banner-coke/banner-coke-1.png", "ENVIRONMENT/props/banner-coke/banner-coke-2.png", "ENVIRONMENT/props/banner-coke/banner-coke-3.png"],
+		"banner_neon": ["ENVIRONMENT/props/banner-neon/banner-neon-1.png", "ENVIRONMENT/props/banner-neon/banner-neon-2.png", "ENVIRONMENT/props/banner-neon/banner-neon-3.png", "ENVIRONMENT/props/banner-neon/banner-neon-4.png"],
+		"banner_scroll": ["ENVIRONMENT/props/banner-scroll/banner-scroll-1.png", "ENVIRONMENT/props/banner-scroll/banner-scroll-2.png", "ENVIRONMENT/props/banner-scroll/banner-scroll-3.png", "ENVIRONMENT/props/banner-scroll/banner-scroll-4.png"],
+		"banner_side": ["ENVIRONMENT/props/banner-side/banner-side-1.png", "ENVIRONMENT/props/banner-side/banner-side-2.png", "ENVIRONMENT/props/banner-side/banner-side-3.png", "ENVIRONMENT/props/banner-side/banner-side-4.png"],
+		"banner_sushi": ["ENVIRONMENT/props/banner-sushi/banner-sushi-1.png", "ENVIRONMENT/props/banner-sushi/banner-sushi-2.png", "ENVIRONMENT/props/banner-sushi/banner-sushi-3.png"],
+		"monitor_face": ["ENVIRONMENT/props/monitorface/monitor-face-1.png", "ENVIRONMENT/props/monitorface/monitor-face-2.png", "ENVIRONMENT/props/monitorface/monitor-face-3.png", "ENVIRONMENT/props/monitorface/monitor-face-4.png"],
+		"turret": ["SPRITES/misc/turret/turret-1.png", "SPRITES/misc/turret/turret-2.png", "SPRITES/misc/turret/turret-3.png", "SPRITES/misc/turret/turret-4.png", "SPRITES/misc/turret/turret-5.png", "SPRITES/misc/turret/turret-6.png"],
+	}
 
-static func _draw_sleek_humanoid(img: Image, ox: int, pose: String, p: Dictionary, role: String) -> void:
-	var bob := 0
-	var lean := 0
-	var l_step := 0
-	var r_step := 0
-	var arm_dx := 0
-	var arm_dy := 0
-
-	match pose:
-		"idle_b":
-			bob = 1
-		"walk_1":
-			bob = -1; l_step = -4; r_step = 4; arm_dx = 3
-		"walk_2":
-			bob = 0; l_step = -1; r_step = 1; arm_dx = 1
-		"walk_3":
-			bob = -1; l_step = 4; r_step = -4; arm_dx = -3
-		"walk_4":
-			bob = 0; l_step = 1; r_step = -1; arm_dx = -1
-		"jump":
-			bob = -3; l_step = -3; r_step = 4; arm_dy = -4
-		"atk_1":
-			bob = 1; lean = 2; l_step = -3; r_step = 4; arm_dx = 5; arm_dy = -2
-		"atk_2":
-			bob = 1; lean = 4; l_step = -4; r_step = 6; arm_dx = 8; arm_dy = 0
-		"atk_3":
-			bob = 0; lean = 3; l_step = -2; r_step = 5; arm_dx = 6; arm_dy = 2
-		"parry_1", "parry_2":
-			bob = 1; lean = -1; arm_dx = 4; arm_dy = -4
-		"dodge_1", "dodge_2":
-			# Sleek crouched forward dash silhouette
-			var dy := 0 if pose == "dodge_1" else 2
-			_rect(img, ox, 10, 40 + dy, 35, 56 + dy, p["outline"])
-			_rect(img, ox, 11, 41 + dy, 33, 54 + dy, p["coat_mid"])
-			_rect(img, ox, 12, 41 + dy, 28, 45 + dy, p["coat_hi"])
-			_rect(img, ox, 28, 42 + dy, 35, 46 + dy, p["visor"])
-			_rect(img, ox, 31, 42 + dy, 35, 44 + dy, p["visor_hi"])
-			_rect(img, ox, 11, 56, 17, 62, p["boot"])
-			_rect(img, ox, 26, 56, 33, 62, p["boot"])
-			_rect(img, ox, 11, 62, 17, 63, p["sole"])
-			_rect(img, ox, 26, 62, 33, 63, p["sole"])
-			return
-		"shoot_1", "shoot_2":
-			lean = 2; l_step = -2; r_step = 3; arm_dx = 7; arm_dy = -2
-		"hurt", "stun_b":
-			bob = 2; lean = -3 if pose == "hurt" else -1; arm_dy = 2
-
-	# Slender articulated legs & boots (feet on y=63)
-	var lx := 18 + l_step
-	var rx := 25 + r_step
-	var l_fy := 63 if pose != "jump" else 59
-	var r_fy := 63 if pose != "jump" else 57
-
-	_rect(img, ox, lx - 1, 41 + bob, lx + 4, l_fy, p["outline"])
-	_rect(img, ox, lx, 42 + bob, lx + 3, l_fy - 6, p["pants"])
-	_rect(img, ox, lx, l_fy - 5, lx + 4, l_fy - 1, p["boot"])
-	_rect(img, ox, lx, l_fy, lx + 4, l_fy, p["sole"])
-
-	_rect(img, ox, rx - 1, 41 + bob, rx + 4, r_fy, p["outline"])
-	_rect(img, ox, rx, 42 + bob, rx + 3, r_fy - 6, p["pants"])
-	_rect(img, ox, rx, r_fy - 5, rx + 4, r_fy - 1, p["boot"])
-	_rect(img, ox, rx, r_fy, rx + 4, r_fy, p["sole"])
-
-	# Tech backpack / shoulder rig
-	_rect(img, ox, 13 + lean, 22 + bob, 18 + lean, 36 + bob, p["outline"])
-	_rect(img, ox, 14 + lean, 23 + bob, 17 + lean, 35 + bob, p["pack"])
-	_px(img, ox, 15 + lean, 25 + bob, p["led"])
-	_px(img, ox, 15 + lean, 26 + bob, p["led"])
-
-	# Tapered trenchcoat torso & swaying coat tails
-	_rect(img, ox, 17 + lean, 20 + bob, 30 + lean, 45 + bob, p["outline"])
-	_rect(img, ox, 18 + lean, 21 + bob, 29 + lean, 44 + bob, p["coat_mid"])
-	_rect(img, ox, 18 + lean, 21 + bob, 22 + lean, 37 + bob, p["coat_hi"])
-	_rect(img, ox, 26 + lean, 23 + bob, 29 + lean, 43 + bob, p["coat_lo"])
-	_rect(img, ox, 16 + lean, 37 + bob, 31 + lean, 46 + bob, p["coat_lo"])
-
-	# High collar + belt buckle
-	_rect(img, ox, 19 + lean, 18 + bob, 28 + lean, 22 + bob, p["coat_hi"])
-	_rect(img, ox, 18 + lean, 33 + bob, 29 + lean, 35 + bob, p["outline"])
-	_rect(img, ox, 24 + lean, 33 + bob, 27 + lean, 35 + bob, p["belt"])
-
-	# Sculpted head, hood/hair & glowing visor
-	_rect(img, ox, 18 + lean, 6 + bob, 29 + lean, 19 + bob, p["outline"])
-	_rect(img, ox, 19 + lean, 7 + bob, 28 + lean, 12 + bob, p["hair"])
-	_rect(img, ox, 20 + lean, 12 + bob, 28 + lean, 18 + bob, p["skin"])
-	_rect(img, ox, 20 + lean, 16 + bob, 23 + lean, 18 + bob, p["skin_lo"])
-
-	if role == "player" or role == "enforcer":
-		_rect(img, ox, 18 + lean, 7 + bob, 25 + lean, 17 + bob, p["coat_mid"])
-		_rect(img, ox, 19 + lean, 7 + bob, 24 + lean, 9 + bob, p["coat_hi"])
-		_rect(img, ox, 23 + lean, 11 + bob, 29 + lean, 14 + bob, p["outline"])
-		_rect(img, ox, 24 + lean, 12 + bob, 29 + lean, 13 + bob, p["visor"])
-		_px(img, ox, 28 + lean, 12 + bob, p["visor_hi"])
-	elif role == "kael":
-		_rect(img, ox, 16 + lean, 9 + bob, 31 + lean, 10 + bob, p["coat_lo"])
-		_rect(img, ox, 18 + lean, 6 + bob, 28 + lean, 9 + bob, p["coat_hi"])
-		_rect(img, ox, 25 + lean, 12 + bob, 28 + lean, 13 + bob, p["visor"])
-		_px(img, ox, 27 + lean, 12 + bob, p["visor_hi"])
-	else:
-		_rect(img, ox, 23 + lean, 11 + bob, 29 + lean, 14 + bob, p["outline"])
-		_rect(img, ox, 25 + lean, 12 + bob, 28 + lean, 13 + bob, p["visor"])
-
-	# Forward arm & weapon silhouettes
-	var ax := 24 + lean + arm_dx
-	var ay := 23 + bob + arm_dy
-	_rect(img, ox, ax - 1, ay - 1, ax + 4, ay + 11, p["outline"])
-	_rect(img, ox, ax, ay, ax + 3, ay + 8, p["coat_hi"])
-	_rect(img, ox, ax, ay + 8, ax + 3, ay + 10, p["skin"])
-
-	if role == "player":
-		if pose == "atk_1" or pose == "atk_2" or pose == "atk_3":
-			var reach := 45 if pose == "atk_2" else 41
-			_rect(img, ox, ax + 3, ay + 4, reach, ay + 7, Color("#4ef2ff"))
-			_rect(img, ox, ax + 7, ay + 2, reach + 2, ay + 5, Color("#e0ffff"))
-		elif pose == "parry_1" or pose == "parry_2":
-			_rect(img, ox, ax + 3, 14, ax + 6, 36, Color("#ffd84d"))
-			_rect(img, ox, ax + 4, 16, ax + 7, 33, Color("#7ef6ff"))
-		elif pose == "shoot_1" or pose == "shoot_2":
-			_rect(img, ox, ax + 2, ay + 5, ax + 9, ay + 8, Color("#4b586b"))
-			if pose == "shoot_1":
-				_rect(img, ox, ax + 9, ay + 4, ax + 14, ay + 8, Color("#ffb64d"))
-				_rect(img, ox, ax + 10, ay + 5, ax + 15, ay + 7, Color("#fff3bd"))
-	elif role == "enforcer":
-		if pose == "atk_1" or pose == "atk_2":
-			_rect(img, ox, ax + 1, ay - 13, ax + 4, ay + 4, Color("#8894a6"))
-			_rect(img, ox, ax + 1, ay - 15, ax + 5, ay - 9, Color("#ff5b42"))
-		else:
-			_rect(img, ox, ax + 1, ay + 6, ax + 4, ay + 17, Color("#6b7685"))
-			if pose == "stun_b":
-				_rect(img, ox, 16, 8, 19, 10, Color("#ffd84d"))
-				_rect(img, ox, 29, 11, 32, 13, Color("#4ef2ff"))
-
-
-static func _make_drone_strip(frame_modes: Array) -> ImageTexture:
-	var img := Image.create(32 * frame_modes.size(), 32, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for i in range(frame_modes.size()):
-		var ox := i * 32
-		var mode := int(frame_modes[i])
-		var bob := 1 if (mode == 1 or mode == 3) else 0
-		var eye := Color("#46e5ff")
-		if mode == 2 or mode == 3:
-			eye = Color("#ff3548")
-		elif mode == 4:
-			eye = Color("#464e59")
-
-		_rect(img, ox, 5, 7 + bob, 26, 21 + bob, Color("#131820"), 32, 32)
-		_rect(img, ox, 6, 8 + bob, 25, 20 + bob, Color("#303947"), 32, 32)
-		_rect(img, ox, 8, 6 + bob, 23, 9 + bob, Color("#55647a"), 32, 32)
-		_rect(img, ox, 6, 12 + bob, 25, 17 + bob, Color("#131820"), 32, 32)
-		_rect(img, ox, 12, 13 + bob, 22, 16 + bob, eye, 32, 32)
-		_rect(img, ox, 4, 18 + bob, 8, 24 + bob, Color("#131820"), 32, 32)
-		_rect(img, ox, 23, 18 + bob, 27, 24 + bob, Color("#131820"), 32, 32)
-		if mode != 4:
-			_rect(img, ox, 5, 25 + bob, 7, 28 + bob, Color("#ffb057"), 32, 32)
-			_rect(img, ox, 24, 25 + bob, 26, 28 + bob, Color("#ffb057"), 32, 32)
-		else:
-			_rect(img, ox, 7, 9, 10, 11, Color("#ffd84d"), 32, 32)
-			_rect(img, ox, 20, 18, 24, 20, Color("#46e5ff"), 32, 32)
-	return ImageTexture.create_from_image(img)
+	for key in specs.keys():
+		var sf := SpriteFrames.new()
+		if sf.has_animation("default"):
+			sf.remove_animation("default")
+		_add_frame_sequence(sf, "idle", specs[key], 5.5, true)
+		_prop_frames[key] = sf
 
 
 static func _build_telegraph_icons() -> void:
@@ -642,30 +673,30 @@ static func _build_ui_icons() -> void:
 
 
 static func _build_surface_materials() -> void:
-	# Wet Reflective Asphalt (#1a212d base + wet puddle roughness 0.08..0.55 for SSR)
+	# Wet Reflective Asphalt (#141922 base + puddle roughness 0.08..0.52 for real SSR)
 	var ov_asp := try_load_override_texture("tex_asphalt")
 	var asp_tex := ov_asp if ov_asp != null else _make_asphalt_tex()
-	_mat_asphalt = _make_surface_mat(asp_tex, 1.0, 0.18)
+	_mat_asphalt = _make_surface_mat(asp_tex, 1.0, 0.24)
+	_mat_asphalt.uv1_scale = Vector3(0.14, 0.14, 0.14)
 	_mat_asphalt.roughness_texture = _make_asphalt_roughness_tex()
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")
-	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.52, 0.32)
+	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)
 
 	var ov_brick := try_load_override_texture("tex_brick")
-	_mat_brick = _make_surface_mat(ov_brick if ov_brick != null else _make_brick_tex(), 0.86, 0.04)
+	_mat_brick = _make_surface_mat(ov_brick if ov_brick != null else _make_brick_tex(), 0.86, 0.05)
 
 	var ov_metal := try_load_override_texture("tex_metal")
-	_mat_metal = _make_surface_mat(ov_metal if ov_metal != null else _make_metal_tex(), 0.62, 0.30)
+	_mat_metal = _make_surface_mat(ov_metal if ov_metal != null else _make_metal_tex(), 0.58, 0.34)
 
 	var ov_conc := try_load_override_texture("tex_concrete")
-	_mat_concrete = _make_surface_mat(ov_conc if ov_conc != null else _make_concrete_tex(), 0.82, 0.06)
+	_mat_concrete = _make_surface_mat(ov_conc if ov_conc != null else _make_concrete_tex(), 0.84, 0.06)
 
 	var ov_crate := try_load_override_texture("tex_crate")
-	_mat_crate = _make_surface_mat(ov_crate if ov_crate != null else _make_crate_tex(), 0.70, 0.22)
+	_mat_crate = _make_surface_mat(ov_crate if ov_crate != null else _make_crate_tex(), 0.68, 0.24)
 
-	_mat_shutter = _make_surface_mat(_make_shutter_tex(), 0.66, 0.28)
+	_mat_shutter = _make_surface_mat(_make_shutter_tex(), 0.64, 0.30)
 
-	# Chain-link alpha-cut fence material
 	var ov_fence := try_load_override_texture("tex_fence")
 	var fence_tex := ov_fence if ov_fence != null else _make_fence_tex()
 	_mat_fence = StandardMaterial3D.new()
@@ -674,17 +705,11 @@ static func _build_surface_materials() -> void:
 	_mat_fence.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_mat_fence.alpha_scissor_threshold = 0.5
 	_mat_fence.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat_fence.roughness = 0.7
+	_mat_fence.roughness = 0.72
 	_mat_fence.metallic = 0.35
 	_mat_fence.uv1_triplanar = true
 	_mat_fence.uv1_world_triplanar = true
 	_mat_fence.uv1_scale = Vector3(1.0, 1.0, 1.0)
-
-	var ov_sky := try_load_override_texture("tex_skyline_win")
-	var win_tex := ov_sky if ov_sky != null else _make_skyline_window_tex(0)
-	_mat_skyline_near = _make_skyline_mat(win_tex, Color("#111722"), 0.72)
-	_mat_skyline_mid = _make_skyline_mat(_make_skyline_window_tex(1), Color("#0d121c"), 0.55)
-	_mat_skyline_far = _make_skyline_mat(_make_skyline_window_tex(2), Color("#0a0f18"), 0.40)
 
 
 static func _make_surface_mat(tex: ImageTexture, rough: float, metal: float) -> StandardMaterial3D:
@@ -699,55 +724,54 @@ static func _make_surface_mat(tex: ImageTexture, rough: float, metal: float) -> 
 	return mat
 
 
-static func _make_skyline_mat(emit_tex: ImageTexture, base_col: Color, emit_energy: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = base_col
-	mat.roughness = 0.92
-	mat.emission_enabled = true
-	mat.emission_texture = emit_tex
-	mat.emission = Color.WHITE
-	mat.emission_energy_multiplier = emit_energy
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3(0.18, 0.18, 0.18)
-	return mat
+static func _puddle_mask(x: int, y: int) -> float:
+	# Broad sweeping rainwater puddles & longitudinal tire tracks (non-repetitive at 0.14 uv scale)
+	var fx := float(x) / 128.0 * TAU
+	var fy := float(y) / 128.0 * TAU
+	var w := (
+		0.52 * sin(fx + 0.45 * sin(fy * 2.0 + 0.5))
+		+ 0.32 * cos(fy * 1.0 - fx + 1.1)
+		+ 0.16 * sin(fx * 2.0 + fy * 2.0)
+	)
+	var track := 0.25 * exp(-pow((float(y) - 44.0) / 14.0, 2.0)) + 0.20 * exp(-pow((float(y) - 88.0) / 14.0, 2.0))
+	return clampf(w * 0.45 + 0.36 + track, 0.0, 1.0)
 
 
 static func _make_asphalt_tex() -> ImageTexture:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#1a212d")
-	for y in range(64):
-		for x in range(64):
-			var n := (_hash(x, y, 5) - 0.5) * 0.06
-			var puddle := _hash(x >> 3, y >> 3, 19)
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var base := Color("#161c26")
+	for y in range(128):
+		for x in range(128):
+			var n := (_hash(x, y, 5) - 0.5) * 0.055
+			var wet := _puddle_mask(x, y)
 			var col := base.lightened(maxf(0.0, n)).darkened(maxf(0.0, -n))
-			if puddle > 0.58:
-				col = col.darkened(0.18)
+			if wet > 0.58:
+				col = col.darkened(clampf((wet - 0.58) * 0.55, 0.0, 0.22))
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
 
 static func _make_asphalt_roughness_tex() -> ImageTexture:
-	# Oscillates between 0.08 in wet puddles and 0.55 on damp asphalt
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in range(64):
-		for x in range(64):
-			var puddle := _hash(x >> 3, y >> 3, 19)
-			var r := 0.08 if puddle > 0.58 else (0.52 + (_hash(x, y, 7) - 0.5) * 0.08)
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in range(128):
+		for x in range(128):
+			var wet := _puddle_mask(x, y)
+			var grain := (_hash(x, y, 7) - 0.5) * 0.06
+			var r := lerpf(0.56, 0.08, smoothstep(0.45, 0.78, wet)) + grain
+			r = clampf(r, 0.06, 0.65)
 			img.set_pixel(x, y, Color(r, r, r, 1.0))
 	return ImageTexture.create_from_image(img)
 
 
 static func _make_deck_grating_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#3a4454")
-	var slot := Color("#1a212b")
+	var base := Color("#36404f")
+	var slot := Color("#171d26")
 	for y in range(64):
 		for x in range(64):
 			var col := base
 			if y % 16 == 0 or x % 16 == 0:
-				col = Color("#617288")
+				col = Color("#5b6c82")
 			elif (x % 8 < 4) and (y % 8 < 4):
 				col = slot
 			elif y == 1 or y == 2:
@@ -758,8 +782,8 @@ static func _make_deck_grating_tex() -> ImageTexture:
 
 static func _make_brick_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#2e2832")
-	var mortar := Color("#19151c")
+	var base := Color("#2a242e")
+	var mortar := Color("#161219")
 	for y in range(64):
 		var row := y / 8
 		var offset := (row % 2) * 8
@@ -776,7 +800,7 @@ static func _make_brick_tex() -> ImageTexture:
 
 static func _make_metal_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#333d4b")
+	var base := Color("#2e3745")
 	for y in range(64):
 		for x in range(64):
 			var n := (_hash(x >> 2, y, 73) - 0.5) * 0.04
@@ -786,14 +810,14 @@ static func _make_metal_tex() -> ImageTexture:
 			elif x % 32 == 1 or y % 32 == 1:
 				col = col.lightened(0.14)
 			if (x % 32 == 4 or x % 32 == 27) and (y % 32 == 4 or y % 32 == 27):
-				col = Color("#5d6d82")
+				col = Color("#58687d")
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
 
 static func _make_concrete_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#38424f")
+	var base := Color("#323b47")
 	for y in range(64):
 		for x in range(64):
 			var n := (_hash(x, y, 89) - 0.5) * 0.07
@@ -808,14 +832,14 @@ static func _make_concrete_tex() -> ImageTexture:
 
 static func _make_crate_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#334449")
+	var base := Color("#2c3c42")
 	for y in range(64):
 		for x in range(64):
 			var col := base
 			if x <= 3 or x >= 60 or y <= 3 or y >= 60:
-				col = Color("#1b2328")
+				col = Color("#182026")
 			elif x == 4 or y == 4 or x == 59 or y == 59:
-				col = Color("#546970")
+				col = Color("#4d6269")
 			elif (x % 8 == 0) and y > 8 and y < 55:
 				col = base.darkened(0.22)
 			elif y == 28 or y == 29:
@@ -827,14 +851,14 @@ static func _make_crate_tex() -> ImageTexture:
 static func _make_shutter_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	for y in range(64):
-		var col := Color("#232b36")
+		var col := Color("#212934")
 		if y % 6 == 0:
-			col = Color("#151a22")
+			col = Color("#141920")
 		elif y % 6 == 1:
-			col = Color("#384352")
+			col = Color("#343f4d")
 		for x in range(64):
 			if x <= 2 or x >= 61:
-				img.set_pixel(x, y, Color("#181e27"))
+				img.set_pixel(x, y, Color("#151b24"))
 			else:
 				img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
@@ -853,20 +877,4 @@ static func _make_fence_tex() -> ImageTexture:
 				img.set_pixel(x, y, wire)
 			elif d1 == 1 or d2 == 1:
 				img.set_pixel(x, y, dark)
-	return ImageTexture.create_from_image(img)
-
-
-static func _make_skyline_window_tex(seed_off: int) -> ImageTexture:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 1))
-	for gy in range(8):
-		for gx in range(8):
-			var r := _hash(gx, gy, 300 + seed_off * 17)
-			if r > 0.68:
-				var win_col := Color("#d99b43")
-				if r > 0.89:
-					win_col = Color("#4ecdc4")
-				elif r > 0.83 and seed_off > 0:
-					win_col = Color("#7d406b")
-				_rect(img, 0, gx * 8 + 2, gy * 8 + 2, gx * 8 + 5, gy * 8 + 4, win_col, 64, 64)
 	return ImageTexture.create_from_image(img)

@@ -85,13 +85,13 @@ func _setup_visuals() -> void:
 	_sprite.sprite_frames = PixelArtFactory.get_player_frames()
 	_sprite.animation = "idle"
 	_sprite.play("idle")
-	_sprite.pixel_size = 0.03125
+	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
 	_sprite.shaded = true
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
-	_sprite.position = Vector3(0.0, 1.0, 0.0)
+	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
 
 	_shoulder_light = get_node_or_null("ShoulderLight") as OmniLight3D
 	if _shoulder_light == null:
@@ -377,7 +377,7 @@ func _spawn_dodge_afterimage() -> void:
 
 	var ghost := Sprite3D.new()
 	ghost.texture = tex
-	ghost.pixel_size = 0.03125
+	ghost.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
 	ghost.flip_h = _sprite.flip_h
 	ghost.shaded = false
 	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST

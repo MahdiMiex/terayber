@@ -10,7 +10,13 @@ var _controls_card: PanelContainer
 func _ready() -> void:
 	layer = 30
 	_build_ui()
+	if not GameState.game_started.is_connected(_on_game_started):
+		GameState.game_started.connect(_on_game_started)
 	open_menu()
+
+
+func _on_game_started() -> void:
+	visible = false
 
 
 func open_menu() -> void:

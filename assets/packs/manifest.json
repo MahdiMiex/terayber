@@ -1,0 +1,1389 @@
+{
+  "total_pngs": 138,
+  "packs": {
+    "cyberpunk_street": [
+      {
+        "pack": "cyberpunk_street",
+        "file": "cyberpunk-street-files/PNG/cyberpunk-street.png",
+        "res_path": "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/cyberpunk-street.png",
+        "width": 608,
+        "height": 192,
+        "frames": 1,
+        "frame_width": 608,
+        "frame_height": 192
+      },
+      {
+        "pack": "cyberpunk_street",
+        "file": "cyberpunk-street-files/PNG/layers/back-buildings.png",
+        "res_path": "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/layers/back-buildings.png",
+        "width": 256,
+        "height": 192,
+        "frames": 1,
+        "frame_width": 256,
+        "frame_height": 192
+      },
+      {
+        "pack": "cyberpunk_street",
+        "file": "cyberpunk-street-files/PNG/layers/far-buildings.png",
+        "res_path": "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/layers/far-buildings.png",
+        "width": 256,
+        "height": 192,
+        "frames": 1,
+        "frame_width": 256,
+        "frame_height": 192
+      },
+      {
+        "pack": "cyberpunk_street",
+        "file": "cyberpunk-street-files/PNG/layers/foreground.png",
+        "res_path": "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/layers/foreground.png",
+        "width": 352,
+        "height": 192,
+        "frames": 1,
+        "frame_width": 352,
+        "frame_height": 192
+      }
+    ],
+    "warped_city": [
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/background/buildings-bg.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/background/buildings-bg.png",
+        "width": 144,
+        "height": 124,
+        "frames": 1,
+        "frame_width": 144,
+        "frame_height": 124
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/background/near-buildings-bg.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/background/near-buildings-bg.png",
+        "width": 493,
+        "height": 209,
+        "frames": 1,
+        "frame_width": 493,
+        "frame_height": 209
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/background/skyline-a.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/background/skyline-a.png",
+        "width": 128,
+        "height": 240,
+        "frames": 1,
+        "frame_width": 128,
+        "frame_height": 240
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/background/skyline-b.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/background/skyline-b.png",
+        "width": 128,
+        "height": 240,
+        "frames": 1,
+        "frame_width": 128,
+        "frame_height": 240
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/antenna.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/antenna.png",
+        "width": 22,
+        "height": 96,
+        "frames": 1,
+        "frame_width": 22,
+        "frame_height": 96
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-arrow.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-arrow.png",
+        "width": 16,
+        "height": 34,
+        "frames": 1,
+        "frame_width": 16,
+        "frame_height": 34
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-big/banner-big-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-big/banner-big-1.png",
+        "width": 35,
+        "height": 92,
+        "frames": 1,
+        "frame_width": 35,
+        "frame_height": 92
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-big/banner-big-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-big/banner-big-2.png",
+        "width": 35,
+        "height": 92,
+        "frames": 1,
+        "frame_width": 35,
+        "frame_height": 92
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-big/banner-big-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-big/banner-big-3.png",
+        "width": 35,
+        "height": 92,
+        "frames": 1,
+        "frame_width": 35,
+        "frame_height": 92
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-big/banner-big-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-big/banner-big-4.png",
+        "width": 35,
+        "height": 92,
+        "frames": 1,
+        "frame_width": 35,
+        "frame_height": 92
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-coke/banner-coke-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-coke/banner-coke-1.png",
+        "width": 27,
+        "height": 78,
+        "frames": 1,
+        "frame_width": 27,
+        "frame_height": 78
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-coke/banner-coke-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-coke/banner-coke-2.png",
+        "width": 27,
+        "height": 78,
+        "frames": 1,
+        "frame_width": 27,
+        "frame_height": 78
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-coke/banner-coke-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-coke/banner-coke-3.png",
+        "width": 27,
+        "height": 78,
+        "frames": 1,
+        "frame_width": 27,
+        "frame_height": 78
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-floor.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-floor.png",
+        "width": 13,
+        "height": 10,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 10
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-neon/banner-neon-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-neon/banner-neon-1.png",
+        "width": 19,
+        "height": 48,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 48
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-neon/banner-neon-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-neon/banner-neon-2.png",
+        "width": 19,
+        "height": 48,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 48
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-neon/banner-neon-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-neon/banner-neon-3.png",
+        "width": 19,
+        "height": 48,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 48
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-neon/banner-neon-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-neon/banner-neon-4.png",
+        "width": 19,
+        "height": 48,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 48
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-open.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-open.png",
+        "width": 14,
+        "height": 44,
+        "frames": 1,
+        "frame_width": 14,
+        "frame_height": 44
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-1.png",
+        "width": 13,
+        "height": 47,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 47
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-2.png",
+        "width": 13,
+        "height": 47,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 47
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-3.png",
+        "width": 13,
+        "height": 47,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 47
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-scroll/banner-scroll-4.png",
+        "width": 13,
+        "height": 47,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 47
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-side/banner-side-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-side/banner-side-1.png",
+        "width": 19,
+        "height": 76,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 76
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-side/banner-side-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-side/banner-side-2.png",
+        "width": 19,
+        "height": 76,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 76
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-side/banner-side-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-side/banner-side-3.png",
+        "width": 19,
+        "height": 76,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 76
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-side/banner-side-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-side/banner-side-4.png",
+        "width": 19,
+        "height": 76,
+        "frames": 1,
+        "frame_width": 19,
+        "frame_height": 76
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-small.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-small.png",
+        "width": 13,
+        "height": 35,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 35
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-sushi/banner-sushi-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-sushi/banner-sushi-1.png",
+        "width": 36,
+        "height": 13,
+        "frames": 1,
+        "frame_width": 36,
+        "frame_height": 13
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-sushi/banner-sushi-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-sushi/banner-sushi-2.png",
+        "width": 36,
+        "height": 13,
+        "frames": 1,
+        "frame_width": 36,
+        "frame_height": 13
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banner-sushi/banner-sushi-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banner-sushi/banner-sushi-3.png",
+        "width": 36,
+        "height": 13,
+        "frames": 1,
+        "frame_width": 36,
+        "frame_height": 13
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/banners.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/banners.png",
+        "width": 28,
+        "height": 66,
+        "frames": 1,
+        "frame_width": 28,
+        "frame_height": 66
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/control-box-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/control-box-1.png",
+        "width": 32,
+        "height": 30,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 30
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/control-box-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/control-box-2.png",
+        "width": 17,
+        "height": 27,
+        "frames": 1,
+        "frame_width": 17,
+        "frame_height": 27
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/control-box-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/control-box-3.png",
+        "width": 62,
+        "height": 30,
+        "frames": 1,
+        "frame_width": 62,
+        "frame_height": 30
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/hotel-sign.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/hotel-sign.png",
+        "width": 68,
+        "height": 35,
+        "frames": 1,
+        "frame_width": 68,
+        "frame_height": 35
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/monitorface/monitor-face-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/monitorface/monitor-face-1.png",
+        "width": 21,
+        "height": 18,
+        "frames": 1,
+        "frame_width": 21,
+        "frame_height": 18
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/monitorface/monitor-face-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/monitorface/monitor-face-2.png",
+        "width": 21,
+        "height": 18,
+        "frames": 1,
+        "frame_width": 21,
+        "frame_height": 18
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/monitorface/monitor-face-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/monitorface/monitor-face-3.png",
+        "width": 21,
+        "height": 18,
+        "frames": 1,
+        "frame_width": 21,
+        "frame_height": 18
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/props/monitorface/monitor-face-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/props/monitorface/monitor-face-4.png",
+        "width": 21,
+        "height": 18,
+        "frames": 1,
+        "frame_width": 21,
+        "frame_height": 18
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/ENVIRONMENT/tileset.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/ENVIRONMENT/tileset.png",
+        "width": 384,
+        "height": 256,
+        "frames": 1,
+        "frame_width": 384,
+        "frame_height": 256
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/drone/drone-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/drone/drone-1.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/drone/drone-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/drone/drone-2.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/drone/drone-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/drone/drone-3.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/drone/drone-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/drone/drone-4.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-1.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-2.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-3.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-4.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-5.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/enemy-explosion/enemy-explosion-6.png",
+        "width": 55,
+        "height": 52,
+        "frames": 1,
+        "frame_width": 55,
+        "frame_height": 52
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/shot/shot-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/shot/shot-1.png",
+        "width": 15,
+        "height": 11,
+        "frames": 1,
+        "frame_width": 15,
+        "frame_height": 11
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/shot/shot-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/shot/shot-2.png",
+        "width": 15,
+        "height": 11,
+        "frames": 1,
+        "frame_width": 15,
+        "frame_height": 11
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/shot/shot-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/shot/shot-3.png",
+        "width": 15,
+        "height": 11,
+        "frames": 1,
+        "frame_width": 15,
+        "frame_height": 11
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/shot-hit/shot-hit-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/shot-hit/shot-hit-1.png",
+        "width": 15,
+        "height": 11,
+        "frames": 1,
+        "frame_width": 15,
+        "frame_height": 11
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/shot-hit/shot-hit-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/shot-hit/shot-hit-2.png",
+        "width": 15,
+        "height": 11,
+        "frames": 1,
+        "frame_width": 15,
+        "frame_height": 11
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/shot-hit/shot-hit-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/shot-hit/shot-hit-3.png",
+        "width": 15,
+        "height": 11,
+        "frames": 1,
+        "frame_width": 15,
+        "frame_height": 11
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/turret/turret-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/turret/turret-1.png",
+        "width": 25,
+        "height": 23,
+        "frames": 1,
+        "frame_width": 25,
+        "frame_height": 23
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/turret/turret-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/turret/turret-2.png",
+        "width": 25,
+        "height": 23,
+        "frames": 1,
+        "frame_width": 25,
+        "frame_height": 23
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/turret/turret-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/turret/turret-3.png",
+        "width": 25,
+        "height": 23,
+        "frames": 1,
+        "frame_width": 25,
+        "frame_height": 23
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/turret/turret-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/turret/turret-4.png",
+        "width": 25,
+        "height": 23,
+        "frames": 1,
+        "frame_width": 25,
+        "frame_height": 23
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/turret/turret-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/turret/turret-5.png",
+        "width": 25,
+        "height": 23,
+        "frames": 1,
+        "frame_width": 25,
+        "frame_height": 23
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/misc/turret/turret-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/misc/turret/turret-6.png",
+        "width": 25,
+        "height": 23,
+        "frames": 1,
+        "frame_width": 25,
+        "frame_height": 23
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-5.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-6.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/back-jump/back-jump-7.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/back-jump/back-jump-7.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/climb/climb-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/climb/climb-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/climb/climb-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/climb/climb-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/climb/climb-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/climb/climb-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/climb/climb-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/climb/climb-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/climb/climb-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/climb/climb-5.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/climb/climb-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/climb/climb-6.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/crouch/crouch.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/crouch/crouch.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/hurt/hurt.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/hurt/hurt.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/idle/idle-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/idle/idle-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/idle/idle-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/idle/idle-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/idle/idle-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/idle/idle-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/idle/idle-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/idle/idle-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/jump/jump-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/jump/jump-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/jump/jump-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/jump/jump-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/jump/jump-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/jump/jump-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/jump/jump-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/jump/jump-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-5.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-6.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-7.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-7.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run/run-8.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run/run-8.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-5.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-6.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-7.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-7.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/run-shoot/run-shoot-8.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/run-shoot/run-shoot-8.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/shoot/shoot.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/shoot/shoot.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-1.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-10.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-10.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-11.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-11.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-12.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-12.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-13.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-13.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-14.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-14.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-15.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-15.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-16.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-16.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-2.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-3.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-4.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-4.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-5.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-5.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-6.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-6.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-7.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-7.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-8.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-8.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/player/walk/walk-9.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/player/walk/walk-9.png",
+        "width": 71,
+        "height": 67,
+        "frames": 1,
+        "frame_width": 71,
+        "frame_height": 67
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/vehicles/v-police.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/vehicles/v-police.png",
+        "width": 163,
+        "height": 60,
+        "frames": 1,
+        "frame_width": 163,
+        "frame_height": 60
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/vehicles/v-red.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/vehicles/v-red.png",
+        "width": 96,
+        "height": 61,
+        "frames": 1,
+        "frame_width": 96,
+        "frame_height": 61
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/vehicles/v-truck.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/vehicles/v-truck.png",
+        "width": 257,
+        "height": 104,
+        "frames": 1,
+        "frame_width": 257,
+        "frame_height": 104
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/SPRITES/vehicles/v-yellow.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/SPRITES/vehicles/v-yellow.png",
+        "width": 93,
+        "height": 60,
+        "frames": 1,
+        "frame_width": 93,
+        "frame_height": 60
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/atlas/atlas.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/atlas/atlas.png",
+        "width": 1437,
+        "height": 239,
+        "frames": 1,
+        "frame_width": 1437,
+        "frame_height": 239
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/environment/bg-1.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/environment/bg-1.png",
+        "width": 384,
+        "height": 224,
+        "frames": 1,
+        "frame_width": 384,
+        "frame_height": 224
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/environment/bg-2.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/environment/bg-2.png",
+        "width": 384,
+        "height": 224,
+        "frames": 1,
+        "frame_width": 384,
+        "frame_height": 224
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/environment/bg-3.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/environment/bg-3.png",
+        "width": 1009,
+        "height": 224,
+        "frames": 1,
+        "frame_width": 1009,
+        "frame_height": 224
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/environment/tileset.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/environment/tileset.png",
+        "width": 384,
+        "height": 256,
+        "frames": 1,
+        "frame_width": 384,
+        "frame_height": 256
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/sprites/credits-text.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/sprites/credits-text.png",
+        "width": 215,
+        "height": 22,
+        "frames": 1,
+        "frame_width": 215,
+        "frame_height": 22
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/sprites/game-over.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/sprites/game-over.png",
+        "width": 141,
+        "height": 79,
+        "frames": 1,
+        "frame_width": 141,
+        "frame_height": 79
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/sprites/instructions.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/sprites/instructions.png",
+        "width": 141,
+        "height": 79,
+        "frames": 1,
+        "frame_width": 141,
+        "frame_height": 79
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/sprites/loading.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/sprites/loading.png",
+        "width": 320,
+        "height": 20,
+        "frames": 16,
+        "frame_width": 20,
+        "frame_height": 20
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/sprites/press-enter-text.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/sprites/press-enter-text.png",
+        "width": 96,
+        "height": 10,
+        "frames": 6,
+        "frame_width": 16,
+        "frame_height": 10
+      },
+      {
+        "pack": "warped_city",
+        "file": "warped city files/demo/assets/sprites/title-screen.png",
+        "res_path": "res://assets/packs/warped_city/warped city files/demo/assets/sprites/title-screen.png",
+        "width": 167,
+        "height": 53,
+        "frames": 1,
+        "frame_width": 167,
+        "frame_height": 53
+      }
+    ]
+  }
+}

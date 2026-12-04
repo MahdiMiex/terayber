@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://y8sl4kilkluw"
+path="res://.godot/imported/explosion.ogg-c2aa754665d8db17ab4c2e02b8642b1f.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/packs/warped_city/warped city files/demo/assets/sounds/explosion.ogg"
+dest_files=["res://.godot/imported/explosion.ogg-c2aa754665d8db17ab4c2e02b8642b1f.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

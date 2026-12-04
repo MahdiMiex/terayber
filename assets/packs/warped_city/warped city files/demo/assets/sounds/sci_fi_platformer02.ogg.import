@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cxbvrubcw14iu"
+path="res://.godot/imported/sci_fi_platformer02.ogg-6f0149d298998c310438fb48b8187199.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/packs/warped_city/warped city files/demo/assets/sounds/sci_fi_platformer02.ogg"
+dest_files=["res://.godot/imported/sci_fi_platformer02.ogg-6f0149d298998c310438fb48b8187199.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -21,8 +21,9 @@ func _ready() -> void:
 
 	if _sprite != null:
 		_sprite.sprite_frames = PixelArtFactory.get_drone_frames()
+		_sprite.pixel_size = PixelArtFactory.DRONE_PIXEL_SIZE
 		_sprite.play("idle")
-		_sprite.position = Vector3(0.0, 0.5, 0.0)
+		_sprite.position = Vector3(0.0, 0.55, 0.0)
 
 	if _telegraph_sprite != null:
 		_telegraph_sprite.position = Vector3(0.0, 1.35, 0.12)
@@ -171,6 +172,8 @@ func _update_sprite_visuals(delta: float) -> void:
 		_telegraph_sprite.position.y = 1.35
 	if _sprite == null:
 		return
+	# Warped City drone sprites face left by default
+	_sprite.flip_h = _facing_dir > 0
 	var target_anim := "idle"
 	if state == AIState.STUNNED:
 		target_anim = "stunned"
@@ -180,3 +183,15 @@ func _update_sprite_visuals(delta: float) -> void:
 		target_anim = "attack"
 	if _sprite.animation != target_anim:
 		_sprite.play(target_anim)
+
+
+func _on_died() -> void:
+	state = AIState.DEAD
+	_hide_telegraph()
+	collision_layer = 0
+	GameState.add_loot(scrap_drop, 0, 0, 0, global_position)
+	if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("explode"):
+		_sprite.play("explode")
+		_sprite.animation_finished.connect(queue_free, CONNECT_ONE_SHOT)
+	else:
+		queue_free()

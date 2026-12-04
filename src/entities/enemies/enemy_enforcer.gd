@@ -19,6 +19,15 @@ func _ready() -> void:
 		_sprite.sprite_frames = PixelArtFactory.get_enforcer_frames()
 		_sprite.play("idle")
 
+	var rim := OmniLight3D.new()
+	rim.name = "VisorRimLight"
+	rim.position = Vector3(0.0, 1.35, 0.55)
+	rim.light_color = Color("#ff6b7a")
+	rim.light_energy = 0.65
+	rim.omni_range = 3.2
+	rim.shadow_enabled = false
+	add_child(rim)
+
 
 func _update_ai(delta: float) -> void:
 	if state == AIState.STUNNED:

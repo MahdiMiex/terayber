@@ -1,12 +1,12 @@
 class_name InteractableProp
 extends Node3D
 
-## Unified interactive world prop supporting:
-## - PUSH_CRATE (slide along X, climbable top surface)
-## - LOOT_CRATE (grants scrap, chips, or power cells with floating popups)
-## - LORE_TERMINAL (unlocks lore log entries)
-## - HACKABLE_GATE (3D industrial laser-barrier gantry hacked strictly via Q)
-## - SEARCHLIGHT (3D articulated sweeping searchlight hacked strictly via Q)
+## Unified interactive world prop built from Blender .glb meshes and real pixel-art sprites:
+## - PUSH_CRATE (alley_dumpster.glb - slide along X, climbable top lid at Y=1.15)
+## - LOOT_CRATE (loot_crate.glb - grants scrap, chips, or power cells)
+## - LORE_TERMINAL (Warped City pixel control box + animated monitor screen)
+## - HACKABLE_GATE (security_gantry.glb - 3D laser-barrier gate hacked strictly via Q)
+## - SEARCHLIGHT (articulated sweeping spotlight hacked strictly via Q)
 
 enum PropKind {
 	PUSH_CRATE = 0,
@@ -30,6 +30,7 @@ var hackable: HackableComponent
 
 var _crate_body: CharacterBody3D
 var _gate_body: StaticBody3D
+var _gate_model: Node3D
 var _laser_beams: Array[MeshInstance3D] = []
 var _led_mat: StandardMaterial3D
 var _laser_mat: StandardMaterial3D
@@ -50,8 +51,6 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 	min_push_x = float(opts.get("min_x", min_push_x))
 	max_push_x = float(opts.get("max_x", max_push_x))
 
-	# Strictly register hack-only devices in "hackables" and E-interact props in "interactables"
-	# so the Security Gate never emits duplicate [Q] prompts.
 	if prop_kind == PropKind.HACKABLE_GATE or prop_kind == PropKind.SEARCHLIGHT:
 		add_to_group("hackables")
 	else:
@@ -82,27 +81,24 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			col.position = Vector3(0.0, 0.575, 0.0)
 			_crate_body.add_child(col)
 
-			var mesh_inst := _box(Vector3(1.28, 1.15, 1.15), Vector3(0.0, 0.575, 0.0), PixelArtFactory.get_crate_material(), _crate_body)
-			mesh_inst.name = "CrateMesh"
-			# Corner skid rails + grab handle
-			_box(Vector3(1.32, 0.12, 1.19), Vector3(0.0, 0.06, 0.0), PixelArtFactory.get_metal_material(), _crate_body)
-			_box(Vector3(1.32, 0.08, 1.19), Vector3(0.0, 1.11, 0.0), PixelArtFactory.get_metal_material(), _crate_body)
-
-			_led_mat.albedo_color = Color("#e8a848")
-			_led_mat.emission_enabled = true
-			_led_mat.emission = Color("#e8a848")
-			_box(Vector3(0.75, 0.06, 0.07), Vector3(0.0, 0.85, 0.59), _led_mat, _crate_body)
+			var dumpster := PixelArtFactory.load_model_instance("alley_dumpster")
+			if dumpster != null:
+				dumpster.name = "AlleyDumpsterModel"
+				_crate_body.add_child(dumpster)
 
 		PropKind.LOOT_CRATE:
-			_box(Vector3(0.95, 0.56, 0.72), Vector3(0.0, 0.28, 0.0), PixelArtFactory.get_crate_material(), self)
-			_box(Vector3(1.00, 0.14, 0.76), Vector3(0.0, 0.60, 0.0), PixelArtFactory.get_metal_material(), self)
+			var crate_model := PixelArtFactory.load_model_instance("loot_crate")
+			if crate_model != null:
+				crate_model.name = "LootCrateModel"
+				add_child(crate_model)
 
 			var led_col := Color("#4ecdc4") if cell_reward > 0 else Color("#e8a848")
 			_led_mat.albedo_color = led_col
 			_led_mat.emission_enabled = true
 			_led_mat.emission = led_col
 			_led_mat.emission_energy_multiplier = 1.25
-			_box(Vector3(0.56, 0.06, 0.05), Vector3(0.0, 0.44, 0.37), _led_mat, self)
+			var strip := _box(Vector3(0.42, 0.04, 0.04), Vector3(0.0, 0.42, 0.37), _led_mat, self)
+			strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 			if cell_reward > 0:
 				var glow := OmniLight3D.new()
@@ -113,23 +109,39 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 				add_child(glow)
 
 		PropKind.LORE_TERMINAL:
-			_box(Vector3(0.56, 0.10, 0.44), Vector3(0.0, 0.05, 0.0), PixelArtFactory.get_metal_material(), self)
-			_box(Vector3(0.32, 0.96, 0.24), Vector3(0.0, 0.52, -0.05), PixelArtFactory.get_metal_material(), self)
-			var head := _box(Vector3(0.74, 0.54, 0.32), Vector3(0.0, 1.18, 0.02), PixelArtFactory.get_concrete_material(), self)
-			head.rotation_degrees.x = -12.0
+			# Real Warped City pixel-art control kiosk + CRT bezel & animated monitor screen
+			var base_tex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-1.png")
+			if base_tex != null:
+				var base_sp := Sprite3D.new()
+				base_sp.texture = base_tex
+				base_sp.pixel_size = 0.032
+				base_sp.shaded = true
+				base_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				base_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				base_sp.position = Vector3(0.0, 0.48, 0.0)
+				add_child(base_sp)
 
-			_led_mat.albedo_color = Color("#4ecdc4")
-			_led_mat.emission_enabled = true
-			_led_mat.emission = Color("#4ecdc4")
-			_led_mat.emission_energy_multiplier = 1.15
-			var screen := _box(Vector3(0.58, 0.36, 0.04), Vector3(0.0, 1.19, 0.18), _led_mat, self)
-			screen.rotation_degrees.x = -12.0
+			var bezel := _box(Vector3(0.56, 0.46, 0.24), Vector3(0.0, 1.18, -0.02), PixelArtFactory.get_metal_material(), self)
+			bezel.rotation_degrees.x = -10.0
+
+			var mon_frames := PixelArtFactory.get_prop_frames("monitor_face")
+			if mon_frames != null:
+				var mon_sp := AnimatedSprite3D.new()
+				mon_sp.sprite_frames = mon_frames
+				mon_sp.play("idle")
+				mon_sp.pixel_size = 0.020
+				mon_sp.shaded = false
+				mon_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				mon_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				mon_sp.position = Vector3(0.0, 1.19, 0.11)
+				mon_sp.rotation_degrees.x = -10.0
+				add_child(mon_sp)
 
 			var term_glow := OmniLight3D.new()
 			term_glow.light_color = Color("#4ecdc4")
-			term_glow.light_energy = 0.75
-			term_glow.omni_range = 3.2
-			term_glow.position = Vector3(0.0, 1.2, 0.45)
+			term_glow.light_energy = 0.85
+			term_glow.omni_range = 3.4
+			term_glow.position = Vector3(0.0, 1.25, 0.45)
 			add_child(term_glow)
 
 		PropKind.HACKABLE_GATE:
@@ -140,19 +152,10 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			add_child(hackable)
 			hackable.hacked.connect(_on_gate_hacked)
 
-			# Industrial Gantry Frame (non-blocking top & side pillars; laser barrier blocks passage)
-			_box(Vector3(0.36, 3.35, 0.36), Vector3(0.0, 1.675, -1.58), PixelArtFactory.get_metal_material(), self)
-			_box(Vector3(0.36, 3.35, 0.36), Vector3(0.0, 1.675, 0.85), PixelArtFactory.get_metal_material(), self)
-			_box(Vector3(0.46, 0.36, 2.90), Vector3(0.0, 3.32, -0.36), PixelArtFactory.get_metal_material(), self)
-			_box(Vector3(0.42, 0.08, 2.70), Vector3(0.0, 0.04, -0.36), PixelArtFactory.get_crate_material(), self)
-
-			# Mounted Control Terminal Box on front pillar
-			_box(Vector3(0.34, 0.56, 0.28), Vector3(-0.22, 1.25, 0.72), PixelArtFactory.get_concrete_material(), self)
-			_led_mat.albedo_color = Color("#ff3b4e")
-			_led_mat.emission_enabled = true
-			_led_mat.emission = Color("#ff3b4e")
-			_led_mat.emission_energy_multiplier = 1.4
-			_box(Vector3(0.06, 0.20, 0.16), Vector3(-0.39, 1.32, 0.72), _led_mat, self)
+			_gate_model = PixelArtFactory.load_model_instance("security_gantry")
+			if _gate_model != null:
+				_gate_model.name = "SecurityGantryModel"
+				add_child(_gate_model)
 
 			# Collision Barrier Body (disabled cleanly when hacked)
 			_gate_body = StaticBody3D.new()
@@ -166,7 +169,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			gcol.position = Vector3(0.0, 1.5, -0.38)
 			_gate_body.add_child(gcol)
 
-			# 4 Horizontal Glowing Red Laser Beams
+			# 4 Horizontal Glowing Red Laser Beams between gantry pillars
 			_laser_mat = StandardMaterial3D.new()
 			_laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_laser_mat.albedo_color = Color("#ff3548")
@@ -206,24 +209,52 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			hackable.hacked.connect(_on_searchlight_hacked)
 			hackable.hack_reset.connect(_on_searchlight_reset)
 
-			# Wall mount bracket + articulated housing
-			_box(Vector3(0.28, 0.28, 0.45), Vector3(0.0, 0.16, -0.15), PixelArtFactory.get_metal_material(), self)
+			var box_tex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-2.png")
+			if box_tex != null:
+				var mount_sp := Sprite3D.new()
+				mount_sp.texture = box_tex
+				mount_sp.pixel_size = 0.024
+				mount_sp.shaded = true
+				mount_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				mount_sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				mount_sp.position = Vector3(0.0, 0.16, -0.15)
+				add_child(mount_sp)
+
 			_searchlight_pivot = Node3D.new()
 			add_child(_searchlight_pivot)
 
-			_box(Vector3(0.36, 0.30, 0.40), Vector3(0.0, 0.0, 0.05), PixelArtFactory.get_crate_material(), _searchlight_pivot)
+			var hood_mesh := CylinderMesh.new()
+			hood_mesh.top_radius = 0.12
+			hood_mesh.bottom_radius = 0.22
+			hood_mesh.height = 0.34
+			hood_mesh.radial_segments = 12
+			var hood := MeshInstance3D.new()
+			hood.mesh = hood_mesh
+			hood.material_override = PixelArtFactory.get_crate_material()
+			hood.position = Vector3(0.0, 0.0, 0.06)
+			_searchlight_pivot.add_child(hood)
+
 			_led_mat.albedo_color = Color("#ffcf87")
 			_led_mat.emission_enabled = true
 			_led_mat.emission = Color("#ffb25a")
 			_led_mat.emission_energy_multiplier = 1.4
-			_box(Vector3(0.24, 0.06, 0.24), Vector3(0.0, -0.16, 0.08), _led_mat, _searchlight_pivot)
+			var lens_mesh := CylinderMesh.new()
+			lens_mesh.top_radius = 0.18
+			lens_mesh.bottom_radius = 0.18
+			lens_mesh.height = 0.04
+			lens_mesh.radial_segments = 12
+			var lens := MeshInstance3D.new()
+			lens.mesh = lens_mesh
+			lens.material_override = _led_mat
+			lens.position = Vector3(0.0, -0.17, 0.06)
+			_searchlight_pivot.add_child(lens)
 
 			_spotlight = SpotLight3D.new()
 			_spotlight.light_color = Color("#ffd596")
-			_spotlight.light_energy = 3.8
+			_spotlight.light_energy = 4.2
 			_spotlight.light_volumetric_fog_energy = 2.0
-			_spotlight.spot_range = 11.5
-			_spotlight.spot_angle = 32.0
+			_spotlight.spot_range = 12.0
+			_spotlight.spot_angle = 34.0
 			_spotlight.rotation_degrees = Vector3(-76.0, 0.0, 0.0)
 			_spotlight.shadow_enabled = true
 			_searchlight_pivot.add_child(_spotlight)
@@ -263,7 +294,7 @@ func get_interaction_world_pos() -> Vector3:
 func get_prompt_text() -> String:
 	match prop_kind:
 		PropKind.PUSH_CRATE:
-			return "[E + A/D] PUSH"
+			return "[E + A/D] PUSH DUMPSTER"
 		PropKind.LOOT_CRATE:
 			if is_consumed:
 				return ""
@@ -271,7 +302,7 @@ func get_prompt_text() -> String:
 		PropKind.LORE_TERMINAL:
 			return "[E] READ LOG"
 		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT:
-			return "" # Handled exclusively by get_hack_prompt_text()
+			return ""
 	return ""
 
 
@@ -318,14 +349,28 @@ func _on_gate_hacked(_by: Node3D) -> void:
 	for beam in _laser_beams:
 		if is_instance_valid(beam):
 			beam.visible = false
-	if _led_mat != null:
-		_led_mat.albedo_color = Color("#4ecdc4")
-		_led_mat.emission = Color("#4ecdc4")
+	if _gate_model != null:
+		_set_gantry_led_color(_gate_model, Color("#4ecdc4"))
 	if _gate_light != null:
 		_gate_light.light_color = Color("#4ecdc4")
 		_gate_light.light_energy = 0.85
 	GameState.spawn_floating_text(global_position + Vector3(0, 1.8, 0), "GATE HACKED", Color("#4ecdc4"))
 	GameState.push_notification("SECURITY GATE OVERRIDDEN — PATH OPEN")
+
+
+func _set_gantry_led_color(node: Node, col: Color) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s)
+				if mat is StandardMaterial3D and mat.resource_name == "Mat_Gantry_LED":
+					var dup := mat.duplicate() as StandardMaterial3D
+					dup.albedo_color = col
+					dup.emission = col
+					mi.set_surface_override_material(s, dup)
+	for child in node.get_children():
+		_set_gantry_led_color(child, col)
 
 
 func _on_searchlight_hacked(_by: Node3D) -> void:

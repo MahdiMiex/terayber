@@ -1,14 +1,14 @@
 class_name CameraRig3D
 extends Node3D
 
-## Cinematic Replaced-style Camera3D (FOV=32, offset Y=+2.35 Z=10.2, pitch=-9.5 deg),
-## Far & Near Depth of Field, active-combat zoom-in (Z=9.0), micro-shake,
-## 15-deg wind-slanted rain streaks, and ground wet-street splash ripples.
+## Cinematic Replaced-style Camera3D (FOV=32, offset Y=+2.2 Z=9.8, pitch=-8.5 deg),
+## subtle far DOF blur on distant skyline, smooth horizontal look-ahead,
+## active-combat zoom-in, micro-shake, angled rain streaks, and wet-street splashes.
 
 const DEFAULT_FOV: float = 32.0
-const BASE_OFFSET: Vector3 = Vector3(0.0, 2.35, 10.2)
-const COMBAT_ZOOM_Z: float = 9.0
-const BASE_PITCH_DEG: float = -9.5
+const BASE_OFFSET: Vector3 = Vector3(0.0, 2.2, 9.8)
+const COMBAT_ZOOM_Z: float = 8.9
+const BASE_PITCH_DEG: float = -8.5
 
 var target: Node3D
 var camera: Camera3D
@@ -37,13 +37,10 @@ func _ready() -> void:
 
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = true
-	attrs.dof_blur_far_distance = 16.5
+	attrs.dof_blur_far_distance = 17.5
 	attrs.dof_blur_far_transition = 12.0
-	attrs.dof_blur_amount = 0.09
-	attrs.dof_blur_near_enabled = true
-	attrs.dof_blur_near_distance = 7.2
-	attrs.dof_blur_near_transition = 2.8
-	attrs.dof_blur_amount = 0.14
+	attrs.dof_blur_near_enabled = false
+	attrs.dof_blur_amount = 0.08
 	camera.attributes = attrs
 
 	_setup_rain_and_splashes()
@@ -102,11 +99,11 @@ func _setup_rain_and_splashes() -> void:
 	_splash_particles.process_material = s_proc
 
 	var splash_mesh := BoxMesh.new()
-	splash_mesh.size = Vector3(0.11, 0.02, 0.11)
+	splash_mesh.size = Vector3(0.06, 0.01, 0.06)
 	var splash_mat := StandardMaterial3D.new()
 	splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	splash_mat.albedo_color = Color(0.58, 0.74, 0.90, 0.28)
+	splash_mat.albedo_color = Color(0.54, 0.72, 0.88, 0.14)
 	splash_mesh.material = splash_mat
 	_splash_particles.draw_pass_1 = splash_mesh
 	add_child(_splash_particles)
@@ -210,11 +207,11 @@ func _is_in_active_combat() -> bool:
 
 func _get_zone_framing(world_x: float) -> Dictionary:
 	if world_x < 0.0:
-		return {"offset": Vector3(0.0, 2.45, 10.6), "pitch": -9.5, "fov": DEFAULT_FOV}
+		return {"offset": Vector3(0.0, 2.25, 10.1), "pitch": -8.5, "fov": DEFAULT_FOV}
 	elif world_x < 36.0:
-		return {"offset": Vector3(0.0, 2.35, 10.2), "pitch": -9.5, "fov": DEFAULT_FOV}
+		return {"offset": Vector3(0.0, 2.20, 9.8), "pitch": -8.5, "fov": DEFAULT_FOV}
 	else:
-		return {"offset": Vector3(0.0, 2.40, 10.5), "pitch": -9.5, "fov": DEFAULT_FOV}
+		return {"offset": Vector3(0.0, 2.25, 10.0), "pitch": -8.5, "fov": DEFAULT_FOV}
 
 
 func get_camera() -> Camera3D:
