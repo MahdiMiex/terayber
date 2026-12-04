@@ -1,14 +1,19 @@
 class_name CameraRig3D
 extends Node3D
 
-## Cinematic Replaced-style Camera3D (FOV=32, offset Y=+2.2 Z=9.8, pitch=-8.5 deg),
-## subtle far DOF blur on distant skyline, smooth horizontal look-ahead,
-## active-combat zoom-in, micro-shake, angled rain streaks, and wet-street splashes.
+## Cinematic Camera3D (FOV=36, offset Y=+2.75 Z=13.8, pitch=-8.5 deg),
+## dynamic sprint/rooftop pullback (Z=15.2) & combat/dialogue zoom (Z=12.6),
+## live V-key zoom preset cycling (Close / Cinematic Default / Wide),
+## subtle far DOF blur, look-ahead, micro-shake, slim rain streaks, and splash rings.
 
-const DEFAULT_FOV: float = 32.0
-const BASE_OFFSET: Vector3 = Vector3(0.0, 2.2, 9.8)
-const COMBAT_ZOOM_Z: float = 8.9
+const DEFAULT_FOV: float = 36.0
+const BASE_OFFSET: Vector3 = Vector3(0.0, 2.75, 13.8)
+const PULLBACK_Z: float = 15.2
+const CLOSE_ZOOM_Z: float = 12.6
 const BASE_PITCH_DEG: float = -8.5
+
+const PRESET_Z_DELTAS: Array[float] = [-1.6, 0.0, 2.2]
+const PRESET_Y_DELTAS: Array[float] = [-0.18, 0.0, 0.25]
 
 var target: Node3D
 var camera: Camera3D
@@ -18,6 +23,7 @@ var _current_pitch_deg: float = BASE_PITCH_DEG
 var _current_lookahead_x: float = 0.0
 var _shake_trauma: float = 0.0
 var _menu_time: float = 0.0
+var _sprint_hold_timer: float = 0.0
 var _rain_particles: GPUParticles3D
 var _splash_particles: GPUParticles3D
 
@@ -32,78 +38,93 @@ func _ready() -> void:
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = DEFAULT_FOV
 	camera.near = 0.1
-	camera.far = 140.0
+	camera.far = 185.0
 	camera.current = true
 
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = true
-	attrs.dof_blur_far_distance = 17.5
-	attrs.dof_blur_far_transition = 12.0
+	attrs.dof_blur_far_distance = 25.0
+	attrs.dof_blur_far_transition = 14.0
 	attrs.dof_blur_near_enabled = false
-	attrs.dof_blur_amount = 0.08
+	attrs.dof_blur_amount = 0.07
 	camera.attributes = attrs
 
 	_setup_rain_and_splashes()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if GameState.is_ui_open():
+		return
+	if event.is_action_pressed("toggle_camera_zoom"):
+		GameState.cycle_camera_zoom_preset()
+		get_viewport().set_input_as_handled()
 
 
 func _setup_rain_and_splashes() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 
-	# 1. Thin ~15 deg wind-slanted rain streaks
+	PixelArtFactory.ensure_initialized()
+
+	# 1. Thinner, subtler ~15 deg wind-slanted rain streaks (non-cluttering)
 	_rain_particles = GPUParticles3D.new()
 	_rain_particles.name = "RainStreaks"
-	_rain_particles.amount = 380
-	_rain_particles.lifetime = 0.70
+	_rain_particles.amount = 340
+	_rain_particles.lifetime = 0.72
 	_rain_particles.preprocess = 0.7
-	_rain_particles.visibility_aabb = AABB(Vector3(-22, -16, -16), Vector3(44, 32, 32))
+	_rain_particles.visibility_aabb = AABB(Vector3(-28, -18, -18), Vector3(56, 36, 36))
 
 	var proc := ParticleProcessMaterial.new()
 	proc.particle_flag_align_y = true
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(17.0, 1.2, 8.0)
-	proc.direction = Vector3(-0.26, -0.965, 0.0) # ~15.1 deg tilt
-	proc.spread = 2.5
-	proc.initial_velocity_min = 20.0
-	proc.initial_velocity_max = 24.0
+	proc.emission_box_extents = Vector3(23.0, 1.2, 9.5)
+	proc.direction = Vector3(-0.26, -0.965, 0.0)
+	proc.spread = 2.2
+	proc.initial_velocity_min = 21.0
+	proc.initial_velocity_max = 25.0
 	proc.gravity = Vector3.ZERO
 	_rain_particles.process_material = proc
 
 	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.012, 0.56, 0.012)
+	streak_mesh.size = Vector3(0.007, 0.48, 0.007)
 	var rain_mat := StandardMaterial3D.new()
 	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rain_mat.albedo_color = Color(0.60, 0.78, 0.94, 0.25)
+	rain_mat.albedo_color = Color(0.62, 0.80, 0.95, 0.17)
 	streak_mesh.material = rain_mat
 
 	_rain_particles.draw_pass_1 = streak_mesh
-	_rain_particles.position = Vector3(1.5, 7.6, -7.2)
+	_rain_particles.position = Vector3(1.5, 8.6, -10.0)
 	add_child(_rain_particles)
 
-	# 2. Ground rain-splash ripples on the wet street surface
+	# 2. Crisp ground rain-splash rings on the wet asphalt surface
 	_splash_particles = GPUParticles3D.new()
 	_splash_particles.name = "RainSplashes"
-	_splash_particles.amount = 110
+	_splash_particles.amount = 140
 	_splash_particles.lifetime = 0.28
-	_splash_particles.visibility_aabb = AABB(Vector3(-20, -4, -14), Vector3(40, 8, 28))
+	_splash_particles.visibility_aabb = AABB(Vector3(-24, -4, -14), Vector3(48, 8, 28))
 
 	var s_proc := ParticleProcessMaterial.new()
 	s_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	s_proc.emission_box_extents = Vector3(12.0, 0.02, 2.8)
+	s_proc.emission_box_extents = Vector3(16.0, 0.015, 2.8)
 	s_proc.direction = Vector3(0.0, 1.0, 0.0)
-	s_proc.spread = 35.0
-	s_proc.initial_velocity_min = 0.25
-	s_proc.initial_velocity_max = 0.65
-	s_proc.gravity = Vector3(0.0, -3.5, 0.0)
+	s_proc.spread = 8.0
+	s_proc.initial_velocity_min = 0.01
+	s_proc.initial_velocity_max = 0.03
+	s_proc.gravity = Vector3.ZERO
+	s_proc.scale_min = 0.65
+	s_proc.scale_max = 1.35
 	_splash_particles.process_material = s_proc
 
-	var splash_mesh := BoxMesh.new()
-	splash_mesh.size = Vector3(0.06, 0.01, 0.06)
+	var splash_mesh := QuadMesh.new()
+	splash_mesh.size = Vector2(0.18, 0.18)
+	splash_mesh.orientation = PlaneMesh.FACE_Y
 	var splash_mat := StandardMaterial3D.new()
 	splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	splash_mat.albedo_color = Color(0.54, 0.72, 0.88, 0.14)
+	splash_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	splash_mat.albedo_texture = PixelArtFactory.get_rain_splash_ring_texture()
+	splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.34)
 	splash_mesh.material = splash_mat
 	_splash_particles.draw_pass_1 = splash_mesh
 	add_child(_splash_particles)
@@ -116,13 +137,13 @@ func add_shake(amount: float) -> void:
 func snap_to_target() -> void:
 	if target == null:
 		return
-	var zone := _get_zone_framing(target.global_position.x)
-	_current_offset = zone["offset"]
-	_current_pitch_deg = zone["pitch"]
+	var framing := _compute_desired_framing(0.0)
+	_current_offset = framing["offset"]
+	_current_pitch_deg = framing["pitch"]
 	_current_lookahead_x = 0.0
 	global_position = target.global_position + _current_offset
 	if camera != null:
-		camera.fov = zone["fov"]
+		camera.fov = framing["fov"]
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
 
 
@@ -133,9 +154,9 @@ func _process(delta: float) -> void:
 	if GameState.is_modal_open("main_menu"):
 		_menu_time += delta
 		var vista_pos := Vector3(
-			-10.5 + sin(_menu_time * 0.35) * 1.4,
-			6.35 + cos(_menu_time * 0.25) * 0.18,
-			10.6
+			-7.5 + sin(_menu_time * 0.32) * 1.6,
+			7.25 + cos(_menu_time * 0.25) * 0.20,
+			14.6
 		)
 		global_position = global_position.lerp(vista_pos, 1.0 - exp(-2.5 * delta))
 		camera.fov = lerpf(camera.fov, DEFAULT_FOV, 1.0 - exp(-3.0 * delta))
@@ -147,14 +168,10 @@ func _process(delta: float) -> void:
 	if target == null:
 		return
 
-	var zone := _get_zone_framing(target.global_position.x)
-	var desired_offset: Vector3 = zone["offset"]
-	var desired_pitch: float = zone["pitch"]
-	var desired_fov: float = zone["fov"]
-
-	if _is_in_active_combat():
-		desired_offset.z = COMBAT_ZOOM_Z
-		desired_offset.y = 2.15
+	var framing := _compute_desired_framing(delta)
+	var desired_offset: Vector3 = framing["offset"]
+	var desired_pitch: float = framing["pitch"]
+	var desired_fov: float = framing["fov"]
 
 	var blend := 1.0 - exp(-4.5 * delta)
 	_current_offset = _current_offset.lerp(desired_offset, blend)
@@ -162,10 +179,13 @@ func _process(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, desired_fov, blend)
 	camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
 
-	var facing := 1.0
-	if target.has_method("get_facing_dir"):
-		facing = float(target.call("get_facing_dir"))
-	_current_lookahead_x = lerpf(_current_lookahead_x, facing * 1.4, 1.0 - exp(-4.2 * delta))
+	var lookahead_target := 0.0
+	if not bool(framing.get("lock_lookahead", false)):
+		var facing := 1.0
+		if target.has_method("get_facing_dir"):
+			facing = float(target.call("get_facing_dir"))
+		lookahead_target = facing * 1.6
+	_current_lookahead_x = lerpf(_current_lookahead_x, lookahead_target, 1.0 - exp(-4.2 * delta))
 
 	var desired_pos := Vector3(
 		target.global_position.x + _current_offset.x + _current_lookahead_x,
@@ -184,10 +204,58 @@ func _process(delta: float) -> void:
 	_update_splash_height()
 
 
+func _compute_desired_framing(delta: float) -> Dictionary:
+	var preset := clampi(GameState.camera_zoom_preset, 0, PRESET_Z_DELTAS.size() - 1)
+	var z_delta: float = PRESET_Z_DELTAS[preset]
+	var y_delta: float = PRESET_Y_DELTAS[preset]
+
+	# Live character customization preview framing: pull slightly closer & offset right so player is left-center
+	if GameState.is_modal_open("wardrobe") or GameState.is_modal_open("pda_customize"):
+		return {
+			"offset": Vector3(1.65, 1.80, 8.8),
+			"pitch": -6.0,
+			"fov": DEFAULT_FOV,
+			"lock_lookahead": true
+		}
+
+	if target is CharacterBody3D:
+		var vel_x := absf((target as CharacterBody3D).velocity.x)
+		if vel_x > 5.3:
+			_sprint_hold_timer = minf(1.2, _sprint_hold_timer + delta)
+		else:
+			_sprint_hold_timer = maxf(0.0, _sprint_hold_timer - delta * 2.5)
+	else:
+		_sprint_hold_timer = 0.0
+
+	var desired_z := BASE_OFFSET.z
+	var desired_y := BASE_OFFSET.y
+	var on_rooftop := target.global_position.x < 7.8 and target.global_position.y > 2.2
+	var in_dialogue := GameState.is_modal_open("dialogue")
+	var in_combat := _is_in_active_combat()
+
+	if in_combat or in_dialogue:
+		desired_z = CLOSE_ZOOM_Z
+		desired_y = 2.55
+	elif on_rooftop or _sprint_hold_timer >= 0.35:
+		desired_z = PULLBACK_Z
+		desired_y = 2.95
+
+	return {
+		"offset": Vector3(0.0, desired_y + y_delta, desired_z + z_delta),
+		"pitch": BASE_PITCH_DEG,
+		"fov": DEFAULT_FOV,
+		"lock_lookahead": in_dialogue
+	}
+
+
 func _update_splash_height() -> void:
 	if _splash_particles == null or not is_instance_valid(_splash_particles):
 		return
-	var surface_y := 4.02 if global_position.x < -1.0 else 0.03
+	var surface_y := 0.03
+	if target != null and target.global_position.x < 7.5 and target.global_position.y > 2.2:
+		surface_y = 4.02
+	elif global_position.x < 3.5:
+		surface_y = 4.02
 	_splash_particles.global_position = Vector3(global_position.x, surface_y, 0.0)
 
 
@@ -200,18 +268,9 @@ func _is_in_active_combat() -> bool:
 			continue
 		if node.has_method("is_alive") and not node.call("is_alive"):
 			continue
-		if Vector2(node.global_position.x - target.global_position.x, node.global_position.y - target.global_position.y).length() <= 6.0:
+		if Vector2(node.global_position.x - target.global_position.x, node.global_position.y - target.global_position.y).length() <= 6.5:
 			return true
 	return false
-
-
-func _get_zone_framing(world_x: float) -> Dictionary:
-	if world_x < 0.0:
-		return {"offset": Vector3(0.0, 2.25, 10.1), "pitch": -8.5, "fov": DEFAULT_FOV}
-	elif world_x < 36.0:
-		return {"offset": Vector3(0.0, 2.20, 9.8), "pitch": -8.5, "fov": DEFAULT_FOV}
-	else:
-		return {"offset": Vector3(0.0, 2.25, 10.0), "pitch": -8.5, "fov": DEFAULT_FOV}
 
 
 func get_camera() -> Camera3D:

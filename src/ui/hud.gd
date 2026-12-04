@@ -31,6 +31,16 @@ var _objective_fade_timer: float = 5.0
 var _toast_label: Label
 var _toast_timer: float = 0.0
 
+var _district_banner_panel: PanelContainer
+var _district_title_label: Label
+var _district_sub_label: Label
+var _district_banner_timer: float = 0.0
+
+var _boss_panel: PanelContainer
+var _boss_name_label: Label
+var _boss_hp_bar: ProgressBar
+var _boss_active: bool = false
+
 var _debug_panel: PanelContainer
 var _debug_label: Label
 var _debug_visible: bool = false
@@ -45,6 +55,7 @@ var _onboarding_panel: PanelContainer
 
 var _player_ref: Player3D
 var _floating_items: Array[Dictionary] = []
+var _speech_bubbles: Dictionary = {}
 
 
 func _ready() -> void:
@@ -71,6 +82,10 @@ func _connect_signals() -> void:
 		GameState.floating_text_requested.connect(_spawn_floating_text)
 	if not GameState.combat_tutorial_changed.is_connected(_on_combat_tutorial_changed):
 		GameState.combat_tutorial_changed.connect(_on_combat_tutorial_changed)
+	if not GameState.district_changed.is_connected(_on_district_changed):
+		GameState.district_changed.connect(_on_district_changed)
+	if not GameState.boss_status_changed.is_connected(_on_boss_status_changed):
+		GameState.boss_status_changed.connect(_on_boss_status_changed)
 
 
 func bind_player(player: Player3D) -> void:
@@ -125,7 +140,20 @@ func _process(delta: float) -> void:
 			_objective_fade_timer = maxf(0.0, _objective_fade_timer - delta)
 			_objective_panel.modulate.a = lerpf(_objective_panel.modulate.a, 1.0, 1.0 - exp(-10.0 * delta))
 		else:
-			_objective_panel.modulate.a = lerpf(_objective_panel.modulate.a, 0.45, 1.0 - exp(-3.0 * delta))
+			_objective_panel.modulate.a = lerpf(_objective_panel.modulate.a, 0.88, 1.0 - exp(-3.0 * delta))
+
+	if _district_banner_panel != null:
+		if _district_banner_timer > 0.0 and not GameState.is_ui_open():
+			_district_banner_timer = maxf(0.0, _district_banner_timer - delta)
+			_district_banner_panel.visible = true
+			var target_a := 1.0 if _district_banner_timer > 0.6 else clampf(_district_banner_timer / 0.6, 0.0, 1.0)
+			_district_banner_panel.modulate.a = lerpf(_district_banner_panel.modulate.a, target_a, 1.0 - exp(-10.0 * delta))
+		else:
+			_district_banner_panel.visible = false
+
+	if _boss_panel != null:
+		var in_plaza := (_player_ref != null and _player_ref.global_position.x >= 122.0)
+		_boss_panel.visible = _boss_active and in_plaza and not GameState.is_ui_open()
 
 	if _onboarding_panel != null:
 		_onboarding_panel.visible = (
@@ -138,9 +166,12 @@ func _process(delta: float) -> void:
 		var pos_str := "0.0, 0.0, 0.0"
 		if _player_ref != null:
 			pos_str = "%.1f, %.1f, %.1f" % [_player_ref.global_position.x, _player_ref.global_position.y, _player_ref.global_position.z]
-		_debug_label.text = "FPS: %d  |  POS: %s  |  TS: %.2f" % [Engine.get_frames_per_second(), pos_str, Engine.time_scale]
+		_debug_label.text = "FPS: %d  |  POS: %s  |  DIST: %s  |  TS: %.2f" % [
+			Engine.get_frames_per_second(), pos_str, GameState.current_district_id.to_upper(), Engine.time_scale
+		]
 
 	_update_floating_texts(delta)
+	_update_citizen_speech_bubbles()
 
 
 func _update_floating_texts(delta: float) -> void:
@@ -259,7 +290,7 @@ func _build_ui() -> void:
 	right_stack.add_theme_constant_override("separation", 4)
 	top_hbox.add_child(right_stack)
 
-	_objective_panel = _create_pixel_card(Color("#2d4257"), 0.72)
+	_objective_panel = _create_objective_pill_card()
 	right_stack.add_child(_objective_panel)
 
 	var obj_hbox := HBoxContainer.new()
@@ -269,8 +300,14 @@ func _build_ui() -> void:
 
 	_objective_label = Label.new()
 	_objective_label.add_theme_font_size_override("font_size", 12)
-	_objective_label.add_theme_color_override("font_color", Color("#dbe8f5"))
+	_objective_label.add_theme_color_override("font_color", Color("#eaf3fc"))
 	obj_hbox.add_child(_objective_label)
+
+	var cam_tag := Label.new()
+	cam_tag.text = "[V] CAM"
+	cam_tag.add_theme_font_size_override("font_size", 11)
+	cam_tag.add_theme_color_override("font_color", Color("#e8a848"))
+	obj_hbox.add_child(cam_tag)
 
 	var pda_tag := Label.new()
 	pda_tag.text = "[TAB] PDA"
@@ -283,7 +320,71 @@ func _build_ui() -> void:
 	_toast_label.visible = false
 	_toast_label.add_theme_font_size_override("font_size", 12)
 	_toast_label.add_theme_color_override("font_color", Color("#e8a848"))
+	_toast_label.add_theme_color_override("font_outline_color", Color("#05080d"))
+	_toast_label.add_theme_constant_override("outline_size", 3)
 	right_stack.add_child(_toast_label)
+
+	# --- UPPER CENTER: District Crossing Banner & Boss Health Bar ---
+	var upper_center := CenterContainer.new()
+	upper_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer_vbox.add_child(upper_center)
+
+	var banner_stack := VBoxContainer.new()
+	banner_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_stack.add_theme_constant_override("separation", 6)
+	upper_center.add_child(banner_stack)
+
+	_district_banner_panel = _create_pixel_card(Color("#4ecdc4"), 0.86)
+	_district_banner_panel.visible = false
+	banner_stack.add_child(_district_banner_panel)
+
+	var db_vbox := VBoxContainer.new()
+	db_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	db_vbox.add_theme_constant_override("separation", 2)
+	_district_banner_panel.add_child(db_vbox)
+
+	_district_title_label = Label.new()
+	_district_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_district_title_label.add_theme_font_size_override("font_size", 15)
+	_district_title_label.add_theme_color_override("font_color", Color("#eaf4ff"))
+	db_vbox.add_child(_district_title_label)
+
+	_district_sub_label = Label.new()
+	_district_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_district_sub_label.add_theme_font_size_override("font_size", 11)
+	_district_sub_label.add_theme_color_override("font_color", Color("#4ecdc4"))
+	db_vbox.add_child(_district_sub_label)
+
+	_boss_panel = _create_pixel_card(Color("#ff3b4e"), 0.88)
+	_boss_panel.custom_minimum_size = Vector2(360, 0)
+	_boss_panel.visible = false
+	banner_stack.add_child(_boss_panel)
+
+	var boss_vbox := VBoxContainer.new()
+	boss_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_vbox.add_theme_constant_override("separation", 4)
+	_boss_panel.add_child(boss_vbox)
+
+	_boss_name_label = Label.new()
+	_boss_name_label.text = "SPIRECORP SECTOR WARDEN"
+	_boss_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name_label.add_theme_font_size_override("font_size", 12)
+	_boss_name_label.add_theme_color_override("font_color", Color("#ff8a96"))
+	boss_vbox.add_child(_boss_name_label)
+
+	_boss_hp_bar = ProgressBar.new()
+	_boss_hp_bar.custom_minimum_size = Vector2(336, 10)
+	_boss_hp_bar.show_percentage = false
+	_boss_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var b_bg := StyleBoxFlat.new()
+	b_bg.bg_color = Color(0.08, 0.04, 0.05, 0.92)
+	b_bg.set_corner_radius_all(0)
+	var b_fg := StyleBoxFlat.new()
+	b_fg.bg_color = Color("#ff3b4e")
+	b_fg.set_corner_radius_all(0)
+	_boss_hp_bar.add_theme_stylebox_override("background", b_bg)
+	_boss_hp_bar.add_theme_stylebox_override("fill", b_fg)
+	boss_vbox.add_child(_boss_hp_bar)
 
 	# --- CENTER SPACER ---
 	var mid_spacer := Control.new()
@@ -450,17 +551,106 @@ func _add_res_counter(parent: HBoxContainer, icon_key: String, init_text: String
 	return lbl
 
 
+func _create_objective_pill_card() -> PanelContainer:
+	# Sleek #090e17 @ 80% alpha pixel-bordered pill ensuring readability over bright neon signs
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0353, 0.0549, 0.0902, 0.80)
+	style.border_color = Color("#3a5a75")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(0)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
+
+
 func _create_pixel_card(border_col: Color, alpha: float = 0.86) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.035, 0.052, 0.080, alpha)
+	style.bg_color = Color(0.0353, 0.0549, 0.0902, alpha)
 	style.border_color = border_col
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(0)
 	style.set_content_margin_all(6)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
+
+
+func _on_district_changed(district_id: String) -> void:
+	var spec: Dictionary = GameState.DISTRICTS.get(district_id, {})
+	if spec.is_empty():
+		return
+	if _district_title_label != null:
+		_district_title_label.text = str(spec.get("title", district_id.to_upper()))
+	if _district_sub_label != null:
+		_district_sub_label.text = str(spec.get("subtitle", ""))
+	_district_banner_timer = 2.8
+
+
+func _on_boss_status_changed(active: bool, hp_val: float, max_hp_val: float, boss_name: String) -> void:
+	_boss_active = active
+	if _boss_name_label != null and not boss_name.is_empty():
+		_boss_name_label.text = boss_name
+	if _boss_hp_bar != null:
+		_boss_hp_bar.max_value = maxf(1.0, max_hp_val)
+		_boss_hp_bar.value = clampf(hp_val, 0.0, max_hp_val)
+
+
+func _update_citizen_speech_bubbles() -> void:
+	if _floating_layer == null or _player_ref == null or DisplayServer.get_name() == "headless":
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or GameState.is_ui_open():
+		for b in _speech_bubbles.values():
+			if is_instance_valid(b):
+				(b as Control).visible = false
+		return
+
+	var seen_ids := {}
+	for node in get_tree().get_nodes_in_group("ambient_citizens"):
+		var npc := node as NPCContact
+		if npc == null or not is_instance_valid(npc):
+			continue
+		var txt := npc.get_ambient_bubble_text()
+		if txt.is_empty():
+			continue
+		var key := npc.get_instance_id()
+		seen_ids[key] = true
+
+		var dist := Vector2(npc.global_position.x - _player_ref.global_position.x, npc.global_position.y - _player_ref.global_position.y).length()
+		var bubble := _speech_bubbles.get(key, null) as PanelContainer
+		if dist <= 6.5:
+			if bubble == null or not is_instance_valid(bubble):
+				bubble = _create_pixel_card(Color("#4ecdc4"), 0.88)
+				var lbl := Label.new()
+				lbl.name = "BubbleLabel"
+				lbl.text = txt
+				lbl.add_theme_font_size_override("font_size", 11)
+				lbl.add_theme_color_override("font_color", Color("#e2ecf5"))
+				bubble.add_child(lbl)
+				_floating_layer.add_child(bubble)
+				_speech_bubbles[key] = bubble
+			var wpos := npc.global_position + Vector3(0.0, 2.55, 0.0)
+			if not cam.is_position_behind(wpos):
+				var spos := cam.unproject_position(wpos)
+				bubble.position = spos - Vector2(bubble.size.x * 0.5, bubble.size.y + 4.0)
+				bubble.visible = true
+			else:
+				bubble.visible = false
+		elif bubble != null and is_instance_valid(bubble):
+			bubble.visible = false
+
+	for k in _speech_bubbles.keys():
+		if not seen_ids.has(k):
+			var stale := _speech_bubbles[k] as Control
+			if is_instance_valid(stale):
+				stale.queue_free()
+			_speech_bubbles.erase(k)
 
 
 func _refresh_all() -> void:

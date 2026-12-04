@@ -44,6 +44,8 @@ func _process(delta: float) -> void:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
 		if _flash_timer <= 0.0 and flash_target != null and is_instance_valid(flash_target):
 			flash_target.modulate = _base_modulate
+			if flash_target.material_override is ShaderMaterial:
+				(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.0)
 
 
 func set_flash_sprite(sprite: SpriteBase3D) -> void:
@@ -62,6 +64,8 @@ func take_damage(amount: float, source: Node3D = null) -> bool:
 
 	if flash_target != null and is_instance_valid(flash_target):
 		flash_target.modulate = Color(2.4, 0.65, 0.65, 1.0)
+		if flash_target.material_override is ShaderMaterial:
+			(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.85)
 		_flash_timer = 0.11
 
 	damaged.emit(amount, source)

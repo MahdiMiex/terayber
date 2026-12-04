@@ -117,9 +117,10 @@ func _build_ui() -> void:
 		+ "Right Click / K     : Parry Yellow Attacks (+40% Gun)\n"
 		+ "Shift / L           : Dodge Red Attacks (+35% Gun)\n"
 		+ "F / Middle Click    : Charged Sidearm / Finisher\n"
-		+ "E                   : Talk, Loot, Read, Safehouse, Push (E+A/D)\n"
+		+ "E                   : Talk, Loot, Wardrobe, Metro, Push (E+A/D)\n"
 		+ "Q                   : Hack Gate / Searchlight / Drone (RAM)\n"
-		+ "Tab                 : Wingman PDA (Quests, Lore, Upgrades)"
+		+ "V                   : Cycle Camera Zoom (Close / Default / Wide)\n"
+		+ "Tab                 : Wingman PDA (Quests, Lore, Customize)"
 	)
 	cbody.add_theme_font_size_override("font_size", 13)
 	cbody.add_theme_color_override("font_color", Color("#dbe8f5"))

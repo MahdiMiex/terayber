@@ -1,0 +1,189 @@
+class_name CustomizePanel
+extends RefCounted
+
+## Reusable pixel-styled customization builder shared between Rooftop Wardrobe
+## and Wingman PDA's CUSTOMIZE tab (zero duplicated swatch/toggle logic).
+
+
+static func populate_into(container: VBoxContainer) -> void:
+	if container == null:
+		return
+	for c in container.get_children():
+		container.remove_child(c)
+		c.queue_free()
+
+	_add_category_section(
+		container,
+		"JACKET / COAT PALETTE",
+		"jacket",
+		GameState.JACKET_ORDER,
+		GameState.JACKET_PRESETS,
+		GameState.jacket_preset,
+		func(pid: String) -> void: GameState.set_jacket_preset(pid)
+	)
+	_add_category_section(
+		container,
+		"HAIR PALETTE",
+		"hair",
+		GameState.HAIR_ORDER,
+		GameState.HAIR_PRESETS,
+		GameState.hair_preset,
+		func(pid: String) -> void: GameState.set_hair_preset(pid)
+	)
+	_add_category_section(
+		container,
+		"BOOTS / ACCENT TRIM",
+		"trim",
+		GameState.TRIM_ORDER,
+		GameState.TRIM_PRESETS,
+		GameState.trim_preset,
+		func(pid: String) -> void: GameState.set_trim_preset(pid)
+	)
+	_add_glow_section(container)
+	_add_companion_drone_section(container)
+
+
+static func _add_category_section(
+	container: VBoxContainer,
+	title: String,
+	category: String,
+	order: Array[String],
+	presets: Dictionary,
+	active_id: String,
+	on_select: Callable
+) -> void:
+	var card := _make_card()
+	container.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	card.add_child(vbox)
+
+	var lbl := Label.new()
+	lbl.text = title
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color("#e8a848"))
+	vbox.add_child(lbl)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	vbox.add_child(grid)
+
+	for pid in order:
+		var spec: Dictionary = presets[pid]
+		var unlocked := GameState.is_palette_unlocked(category, pid)
+		var is_active := (pid == active_id)
+
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 32)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.disabled = not unlocked
+		btn.text = str(spec["name"]) if unlocked else ("%s [SORA SHOP]" % str(spec["name"]))
+		btn.add_theme_font_size_override("font_size", 11)
+		_style_swatch_button(btn, spec["primary"] as Color, is_active, unlocked)
+		if unlocked:
+			btn.pressed.connect(func() -> void: on_select.call(pid))
+		grid.add_child(btn)
+
+
+static func _add_glow_section(container: VBoxContainer) -> void:
+	var card := _make_card()
+	container.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	card.add_child(vbox)
+
+	var lbl := Label.new()
+	lbl.text = "SIDEARM TRACER & HACK GLOW"
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color("#4ecdc4"))
+	vbox.add_child(lbl)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	vbox.add_child(hbox)
+
+	for pid in GameState.GLOW_ORDER:
+		var spec: Dictionary = GameState.GLOW_PRESETS[pid]
+		var is_active := (pid == GameState.glow_preset)
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 32)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.text = str(spec["name"])
+		btn.add_theme_font_size_override("font_size", 11)
+		_style_swatch_button(btn, spec["color"] as Color, is_active, true)
+		btn.pressed.connect(func() -> void: GameState.set_glow_preset(pid))
+		hbox.add_child(btn)
+
+
+static func _add_companion_drone_section(container: VBoxContainer) -> void:
+	var card := _make_card()
+	container.add_child(card)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 10)
+	card.add_child(hbox)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox.add_child(info)
+
+	var title := Label.new()
+	title.text = "COMPANION MINI-DRONE"
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", Color("#e8a848"))
+	info.add_child(title)
+
+	var desc := Label.new()
+	desc.text = "Deploys a tiny hovering pixel scout behind your shoulder matching your glow color."
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 11)
+	desc.add_theme_color_override("font_color", Color("#9ab0c7"))
+	info.add_child(desc)
+
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(118, 36)
+	btn.focus_mode = Control.FOCUS_NONE
+	var enabled := GameState.companion_drone_enabled
+	btn.text = "ACTIVE: ON" if enabled else "ACTIVE: OFF"
+	_style_swatch_button(btn, Color("#4ecdc4") if enabled else Color("#5c6d82"), enabled, true)
+	btn.pressed.connect(func() -> void: GameState.set_companion_drone_enabled(not GameState.companion_drone_enabled))
+	hbox.add_child(btn)
+
+
+static func _make_card() -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.055, 0.082, 0.122, 0.90)
+	s.border_color = Color("#283a4f")
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(0)
+	s.set_content_margin_all(9)
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+
+static func _style_swatch_button(btn: Button, swatch: Color, active: bool, unlocked: bool) -> void:
+	var n := StyleBoxFlat.new()
+	n.bg_color = Color(0.09, 0.13, 0.19, 0.95) if active else Color(0.06, 0.09, 0.13, 0.90)
+	n.border_color = Color("#ffffff") if active else (swatch.darkened(0.15) if unlocked else Color("#2a323d"))
+	n.set_border_width_all(2 if not active else 3)
+	n.border_width_left = 12
+	n.set_corner_radius_all(0)
+	n.set_content_margin_all(5)
+	btn.add_theme_stylebox_override("normal", n)
+
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = Color(0.13, 0.18, 0.26, 0.98)
+	h.border_color = swatch
+	btn.add_theme_stylebox_override("hover", h)
+	btn.add_theme_stylebox_override("pressed", h)
+
+	var text_col := Color("#ffffff") if active else (Color("#dbe8f5") if unlocked else Color("#66768a"))
+	btn.add_theme_color_override("font_color", text_col)
+	btn.add_theme_color_override("font_disabled_color", Color("#66768a"))

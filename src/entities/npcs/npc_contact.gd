@@ -1,32 +1,69 @@
 class_name NPCContact
 extends Node3D
 
-## Shaded Sprite3D Fixer / Ripperdoc NPC with dialogue tree, quest assignment, and turn-in logic.
+## Shaded AnimatedSprite3D NPC (Named Contacts + Ambient Street Citizens)
+## with warm local storefront/rim OmniLight3D (volumetric_fog_energy = 0.0),
+## optional strolling patrol, overhead speech bubbles, and branching DialogueDatabase integration.
 
 signal dialogue_requested(npc: Node3D)
 
 var npc_id: String = "kael"
 var npc_name: String = "Kael"
 var npc_role: String = "Sector Zero Fixer"
+var is_ambient_citizen: bool = false
+var ambient_bubble_text: String = ""
+var citizen_talk_line: String = ""
 
 var _sprite: AnimatedSprite3D
+var _rim_light: OmniLight3D
+var _home_x: float = 0.0
+var _patrol_radius: float = 0.0
+var _patrol_dir: float = 1.0
+var _patrol_speed: float = 1.15
+var _pause_timer: float = 0.0
+var _variant_idx: int = 0
+var _rim_color: Color = Color("#ffd6a3")
 
 
-func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3) -> void:
+func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3, opts: Dictionary = {}) -> void:
 	npc_id = p_id
 	npc_name = p_name
 	npc_role = p_role
 	position = world_pos
+	_home_x = world_pos.x
+	is_ambient_citizen = bool(opts.get("ambient", false))
+	ambient_bubble_text = str(opts.get("bubble_text", ""))
+	citizen_talk_line = str(opts.get("talk_line", ambient_bubble_text))
+	_patrol_radius = float(opts.get("patrol_radius", 0.0))
+	_variant_idx = int(opts.get("variant", 0))
+	_rim_color = opts.get("rim_color", _default_rim_color(p_id))
+
 	add_to_group("interactables")
-	_build_visuals()
+	if is_ambient_citizen:
+		add_to_group("ambient_citizens")
+	_build_visuals(opts)
 
 
-func _build_visuals() -> void:
+func _default_rim_color(id_str: String) -> Color:
+	match id_str:
+		"kael":
+			return Color("#ffd7a3")
+		"sora":
+			return Color("#ffbbe8")
+		"mara", "vex":
+			return Color("#9effea")
+		"vance":
+			return Color("#ffbe82")
+		_:
+			return Color("#c7ddf2")
+
+
+func _build_visuals(opts: Dictionary) -> void:
 	PixelArtFactory.ensure_initialized()
 
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "AnimatedSprite3D"
-	_sprite.sprite_frames = PixelArtFactory.get_ripperdoc_frames() if npc_id == "vex" else PixelArtFactory.get_fixer_frames()
+	_sprite.sprite_frames = PixelArtFactory.get_npc_frames(npc_id, _variant_idx)
 	_sprite.play("idle")
 	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
 	_sprite.shaded = true
@@ -34,9 +71,48 @@ func _build_visuals() -> void:
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
-	_sprite.flip_h = (npc_id == "kael")
+	_sprite.flip_h = bool(opts.get("flip_h", npc_id == "kael"))
 	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
 	add_child(_sprite)
+
+	# Local storefront spill / warm rim OmniLight3D so NPCs are always crisp & readable
+	_rim_light = OmniLight3D.new()
+	_rim_light.name = "NPCRimLight"
+	_rim_light.position = Vector3(0.0, 1.45, 0.72)
+	_rim_light.light_color = _rim_color
+	_rim_light.light_energy = 1.2
+	_rim_light.omni_range = 4.0
+	_rim_light.omni_attenuation = 1.15
+	_rim_light.light_volumetric_fog_energy = 0.0
+	_rim_light.shadow_enabled = false
+	add_child(_rim_light)
+
+
+func _process(delta: float) -> void:
+	if not is_ambient_citizen or _patrol_radius <= 0.1 or GameState.is_ui_open():
+		if _sprite != null and _sprite.animation != "idle":
+			_sprite.play("idle")
+		return
+
+	if _pause_timer > 0.0:
+		_pause_timer = maxf(0.0, _pause_timer - delta)
+		if _sprite != null and _sprite.animation != "idle":
+			_sprite.play("idle")
+		return
+
+	position.x += _patrol_dir * _patrol_speed * delta
+	if _sprite != null:
+		_sprite.flip_h = _patrol_dir < 0.0
+		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
+			if _sprite.animation != "walk":
+				_sprite.play("walk")
+
+	if position.x >= _home_x + _patrol_radius:
+		_patrol_dir = -1.0
+		_pause_timer = 1.8
+	elif position.x <= _home_x - _patrol_radius:
+		_patrol_dir = 1.0
+		_pause_timer = 1.8
 
 
 func get_interaction_world_pos() -> Vector3:
@@ -44,7 +120,13 @@ func get_interaction_world_pos() -> Vector3:
 
 
 func get_prompt_text() -> String:
+	if is_ambient_citizen:
+		return "[E] TALK"
 	return "[E] TALK TO %s" % npc_name.to_upper()
+
+
+func get_ambient_bubble_text() -> String:
+	return ambient_bubble_text
 
 
 func interact(_actor: Node3D) -> void:
@@ -52,97 +134,14 @@ func interact(_actor: Node3D) -> void:
 
 
 func get_dialogue_payload() -> Dictionary:
-	if npc_id == "vex":
-		return {
-			"speaker_id": "vex",
-			"speaker_name": "DR. VEX // RIPPERDOC",
-			"text": "The neural splice took cleanly. +25 Max Vitality and an extra RAM slot are online. Keep bringing Scrap and Data Chips — there is plenty left in this district.",
-			"options": [
-				{"label": "Check my vitals (+25 HP if injured)", "action": "heal_small"},
-				{"label": "Back to work, Doc.", "action": "close"}
-			]
-		}
-
-	# Fixer Kael dynamic quest dialogue
-	match GameState.quest_stage:
-		GameState.QuestStage.TALK_TO_KAEL:
-			return {
-				"speaker_id": "kael",
-				"speaker_name": "KAEL // SECTOR ZERO FIXER",
-				"text": "Rain's hiding the SpireCorp patrols, kid, but your rooftop safehouse is still dead in the dark. A Mk.IV Power Cell is sitting in the Abandoned Transit Yard east of here — past the Security Gate (Q to hack, or climb the dumpster balcony).",
-				"options": [
-					{"label": "I'll get the Power Cell and light up the rooftop.", "action": "accept_quest"},
-					{"label": "What's waiting in the Transit Yard?", "action": "lore_hint"}
-				]
-			}
-
-		GameState.QuestStage.RECOVER_POWER_CELL:
-			return {
-				"speaker_id": "kael",
-				"speaker_name": "KAEL // SECTOR ZERO FIXER",
-				"text": "Security Gate's at the end of this alley. Burn 2 RAM with [Q] to override it, or shove that heavy cargo crate under the balcony to take the overhead catwalks. Watch for Enforcers (parry Yellow, dodge Red).",
-				"options": [
-					{"label": "Got it. Moving east.", "action": "close"}
-				]
-			}
-
-		GameState.QuestStage.ACTIVATE_GENERATOR:
-			return {
-				"speaker_id": "kael",
-				"speaker_name": "KAEL // SECTOR ZERO FIXER",
-				"text": "You got the Power Cell! Haul it back up the stairs to your Rooftop Safehouse and wire it into the Power Generator pad.",
-				"options": [
-					{"label": "Heading up to the rooftop now.", "action": "close"}
-				]
-			}
-
-		GameState.QuestStage.REPORT_TO_KAEL:
-			return {
-				"speaker_id": "kael",
-				"speaker_name": "KAEL // SECTOR ZERO FIXER",
-				"text": "Saw the rooftop lights kick on through the rain. Nice work — Sector Zero finally has a staging hub. Here's a little extra Scrap and a Data Chip from my stash.",
-				"options": [
-					{"label": "Take reward (+15 Scrap, +1 Data Chip)", "action": "complete_quest"}
-				]
-			}
-
-		_:
-			return {
-				"speaker_id": "kael",
-				"speaker_name": "KAEL // SECTOR ZERO FIXER",
-				"text": "Safehouse is humming, street's ours for tonight. Keep scavenging Scrap and Data Chips to upgrade your Workbench and recruit Dr. Vex on the roof.",
-				"options": [
-					{"label": "Keep watch, Kael.", "action": "close"}
-				]
-			}
+	return DialogueDatabase.get_node_payload(npc_id, "root", {
+		"npc_name": npc_name,
+		"talk_line": citizen_talk_line
+	})
 
 
 func execute_dialogue_action(action: String) -> Dictionary:
-	match action:
-		"accept_quest":
-			GameState.advance_quest(GameState.QuestStage.RECOVER_POWER_CELL)
-			GameState.unlock_lore("lore_kael_brief")
-			return {"close": true}
-		"lore_hint":
-			return {
-				"close": false,
-				"follow_up": {
-					"speaker_id": "kael",
-					"speaker_name": "KAEL // SECTOR ZERO FIXER",
-					"text": "Two street enforcers and a SpireCorp hover-drone. Counter their Yellow swings with [RMB/K], dodge Red blasts with [Shift/L], and press [Q] to short-circuit the drone.",
-					"options": [
-						{"label": "I'll handle them. Start Blackout Protocol.", "action": "accept_quest"}
-					]
-				}
-			}
-		"complete_quest":
-			GameState.add_loot(15, 1, 0, 1)
-			GameState.advance_quest(GameState.QuestStage.COMPLETED)
-			GameState.push_notification("BLACKOUT PROTOCOL COMPLETE (+15 SCRAP, +1 CHIP, +1 STIM)")
-			return {"close": true}
-		"heal_small":
-			if GameState.hp < GameState.max_hp:
-				GameState.set_hp(GameState.hp + 25.0)
-				GameState.push_notification("DR. VEX PATCHED VITALS (+25 HP)")
-			return {"close": true}
-	return {"close": true}
+	return DialogueDatabase.execute_action(npc_id, action, {
+		"npc_name": npc_name,
+		"talk_line": citizen_talk_line
+	})

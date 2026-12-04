@@ -113,6 +113,8 @@ func try_attack(facing_dir: int) -> bool:
 	var dmg := COMBO_DAMAGES[combo_step]
 	if GameState.weapon_mk2_unlocked:
 		dmg += 10.0
+	if GameState.sora_weapon_upgraded:
+		dmg += 5.0
 	var current_step := combo_step
 	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
 
@@ -156,7 +158,8 @@ func try_parry(facing_dir: int) -> bool:
 	if GameState.active_tutorial_kind == "parry":
 		GameState.complete_combat_tutorial("parry")
 
-	_parry_active_timer = PARRY_WINDOW
+	var parry_win := PARRY_WINDOW * (1.35 if GameState.mara_parry_installed else 1.0)
+	_parry_active_timer = parry_win
 	_parry_cooldown_timer = PARRY_COOLDOWN
 	action_triggered.emit("parry")
 
@@ -175,7 +178,7 @@ func try_parry(facing_dir: int) -> bool:
 
 func _execute_parry_counter(enemy: Node3D, _facing_dir: int) -> void:
 	_parry_active_timer = 0.0
-	var counter_dmg := PARRY_COUNTER_DAMAGE + (10.0 if GameState.weapon_mk2_unlocked else 0.0)
+	var counter_dmg := PARRY_COUNTER_DAMAGE + (10.0 if GameState.weapon_mk2_unlocked else 0.0) + (5.0 if GameState.sora_weapon_upgraded else 0.0)
 	if enemy.has_method("apply_parry_counter"):
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
@@ -195,7 +198,7 @@ func try_dodge(move_dir: int) -> bool:
 	_dodge_dir = move_dir if move_dir != 0 else 1
 	_dodge_timer = DODGE_DURATION
 	_dodge_iframes_timer = DODGE_IFRAMES
-	_dodge_cooldown_timer = DODGE_COOLDOWN
+	_dodge_cooldown_timer = DODGE_COOLDOWN * (0.75 if GameState.mara_reflex_installed else 1.0)
 	_parry_active_timer = 0.0
 	action_triggered.emit("dodge")
 	return true
@@ -242,14 +245,17 @@ func try_shoot(facing_dir: int) -> bool:
 		var dmg := SIDEARM_FINISHER_DAMAGE if is_finisher else SIDEARM_DAMAGE
 		if GameState.weapon_mk2_unlocked:
 			dmg += 15.0
+		if GameState.sora_weapon_upgraded:
+			dmg += 15.0
 		if best_enemy.has_method("receive_player_hit"):
 			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.0, 2.0, 0.0))
-		_spawn_impact_sparks(end_pos, Color("#4ecdc4"))
+		var glow_col := GameState.get_active_glow_color(false)
+		_spawn_impact_sparks(end_pos, glow_col)
 		_trigger_hit_stop(0.045)
 		_trigger_shake(0.24)
-		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), Color("#4ecdc4"))
+		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), glow_col)
 		if is_finisher:
-			combat_callout.emit("POINT-BLANK FINISHER!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#4ecdc4"))
+			combat_callout.emit("POINT-BLANK FINISHER!", best_enemy.global_position + Vector3(0, 2.3, 0), glow_col)
 		else:
 			combat_callout.emit("CHARGED SHOT!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#e8a848"))
 	else:
@@ -340,9 +346,12 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 		return
 
 	var scene_root := get_tree().current_scene
+	var glow_col := GameState.get_active_glow_color(false)
+	var glow_bright := GameState.get_active_glow_color(true)
 	var flash := OmniLight3D.new()
-	flash.light_color = Color("#ffbe6b")
+	flash.light_color = glow_bright
 	flash.light_energy = 3.0
+	flash.light_volumetric_fog_energy = 0.0
 	flash.omni_range = 6.0
 	scene_root.add_child(flash)
 	flash.global_position = start_pos
@@ -350,14 +359,14 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 	var tracer := MeshInstance3D.new()
 	var dist := maxf(0.1, start_pos.distance_to(end_pos))
 	var box := BoxMesh.new()
-	box.size = Vector3(dist, 0.055, 0.055)
+	box.size = Vector3(dist, 0.06, 0.06)
 	tracer.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("#b8f9ff")
+	mat.albedo_color = glow_bright
 	mat.emission_enabled = true
-	mat.emission = Color("#4ecdc4")
-	mat.emission_energy_multiplier = 2.0
+	mat.emission = glow_col
+	mat.emission_energy_multiplier = 2.2
 	tracer.material_override = mat
 	scene_root.add_child(tracer)
 	tracer.global_position = (start_pos + end_pos) * 0.5

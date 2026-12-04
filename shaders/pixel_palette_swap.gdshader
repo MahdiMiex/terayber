@@ -1,0 +1,95 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+// Crisp nearest-neighbor 2.5D pixel-art palette swap shader.
+// Detects the sprite's distinct color bands in sRGB + HSV tolerance space
+// while preserving hand-drawn shading, skin, outlines, and alpha cutout shadows.
+
+uniform sampler2D sprite_texture : source_color, filter_nearest;
+
+uniform vec4 jacket_primary : source_color = vec4(1.0, 0.847, 0.0, 1.0);
+uniform vec4 jacket_secondary : source_color = vec4(0.925, 0.471, 0.035, 1.0);
+
+uniform vec4 hair_primary : source_color = vec4(0.773, 0.102, 0.918, 1.0);
+uniform vec4 hair_secondary : source_color = vec4(0.576, 0.153, 0.561, 1.0);
+
+uniform vec4 trim_primary : source_color = vec4(0.988, 0.988, 0.988, 1.0);
+uniform vec4 trim_secondary : source_color = vec4(0.627, 0.588, 0.820, 1.0);
+
+uniform vec4 glow_color : source_color = vec4(0.306, 0.804, 0.769, 1.0);
+uniform float band_tolerance : hint_range(0.01, 0.25) = 0.085;
+
+uniform vec4 hit_flash_tint : source_color = vec4(1.0, 0.35, 0.35, 1.0);
+uniform float hit_flash_amount : hint_range(0.0, 1.0) = 0.0;
+
+vec3 linear_to_srgb(vec3 c) {
+	vec3 lo = c * 12.92;
+	vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+	return mix(lo, hi, step(vec3(0.0031308), c));
+}
+
+vec3 rgb_to_hsv(vec3 c) {
+	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	float e = 1.0e-6;
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+bool match_band(vec3 srgb, vec3 hsv, vec3 target_srgb, float tol) {
+	float rgb_dist = distance(srgb, target_srgb);
+	if (rgb_dist <= tol) {
+		return true;
+	}
+	vec3 target_hsv = rgb_to_hsv(target_srgb);
+	float dh = min(abs(hsv.x - target_hsv.x), 1.0 - abs(hsv.x - target_hsv.x));
+	if (target_hsv.y > 0.20 && hsv.y > 0.20) {
+		return (dh < 0.045 && abs(hsv.y - target_hsv.y) < 0.14 && abs(hsv.z - target_hsv.z) < 0.14 && rgb_dist < tol * 1.45);
+	}
+	return false;
+}
+
+void fragment() {
+	vec4 tex = texture(sprite_texture, UV);
+	ALPHA = tex.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+
+	vec3 srgb = linear_to_srgb(tex.rgb);
+	vec3 hsv = rgb_to_hsv(srgb);
+
+	vec3 final_albedo = tex.rgb;
+	vec3 final_emission = vec3(0.0);
+
+	// Exact Warped City player palette bands (measured from sprite pixels):
+	// Jacket: #ffd800 (1.000, 0.847, 0.000) & #ec7809 (0.925, 0.471, 0.035)
+	// Hair:   #c51aea (0.773, 0.102, 0.918) & #93278f (0.576, 0.153, 0.561)
+	// Trim:   #fcfcfc (0.988, 0.988, 0.988) & #a096d1 (0.627, 0.588, 0.820)
+	// Optic:  #ff2245 (1.000, 0.133, 0.271)
+	if (match_band(srgb, hsv, vec3(1.000, 0.847, 0.000), band_tolerance)) {
+		final_albedo = jacket_primary.rgb;
+	} else if (match_band(srgb, hsv, vec3(0.925, 0.471, 0.035), band_tolerance)) {
+		final_albedo = jacket_secondary.rgb;
+	} else if (match_band(srgb, hsv, vec3(0.773, 0.102, 0.918), band_tolerance)) {
+		final_albedo = hair_primary.rgb;
+	} else if (match_band(srgb, hsv, vec3(0.576, 0.153, 0.561), band_tolerance)) {
+		final_albedo = hair_secondary.rgb;
+	} else if (match_band(srgb, hsv, vec3(0.988, 0.988, 0.988), band_tolerance * 0.85)) {
+		final_albedo = trim_primary.rgb;
+	} else if (match_band(srgb, hsv, vec3(0.627, 0.588, 0.820), band_tolerance)) {
+		final_albedo = trim_secondary.rgb;
+	} else if (match_band(srgb, hsv, vec3(1.000, 0.133, 0.271), band_tolerance)) {
+		final_albedo = glow_color.rgb;
+		final_emission = glow_color.rgb * 0.45;
+	}
+
+	if (hit_flash_amount > 0.001) {
+		final_albedo = mix(final_albedo, hit_flash_tint.rgb, hit_flash_amount);
+		final_emission += hit_flash_tint.rgb * (hit_flash_amount * 1.2);
+	}
+
+	ALBEDO = final_albedo;
+	EMISSION = final_emission;
+	ROUGHNESS = 0.78;
+	METALLIC = 0.05;
+}

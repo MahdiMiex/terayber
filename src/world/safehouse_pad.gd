@@ -138,6 +138,7 @@ func _spawn_station_model() -> void:
 			var light := OmniLight3D.new()
 			light.light_color = Color("#74e8ff")
 			light.light_energy = 1.15
+			light.light_volumetric_fog_energy = 0.0
 			light.omni_range = 5.5
 			light.position = Vector3(0.0, 1.65, 0.35)
 			_built_root.add_child(light)
@@ -162,6 +163,7 @@ func _spawn_station_model() -> void:
 			var light := OmniLight3D.new()
 			light.light_color = Color("#58f0c8")
 			light.light_energy = 1.2
+			light.light_volumetric_fog_energy = 0.0
 			light.omni_range = 6.2
 			light.position = Vector3(0.0, 1.9, 0.4)
 			_built_root.add_child(light)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_builder.gd" id="1_district"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://src/ui/safehouse_ui.gd" id="6_safehouse"]
 [ext_resource type="Script" path="res://src/ui/pda_ui.gd" id="7_pda"]
 [ext_resource type="Script" path="res://src/ui/main_menu_ui.gd" id="8_menu"]
+[ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="9_wardrobe"]
+[ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="10_metro"]
 
 [sub_resource type="GDScript" id="GDScript_main"]
 script/source = "extends Node3D
@@ -22,6 +24,8 @@ script/source = "extends Node3D
 @onready var safehouse_ui: SafehouseUI = $SafehouseUI
 @onready var pda_ui: WingmanPDAUI = $WingmanPDAUI
 @onready var main_menu_ui: MainMenuUI = $MainMenuUI
+@onready var wardrobe_ui: WardrobeUI = $WardrobeUI
+@onready var metro_ui: MetroUI = $MetroUI
 
 
 func _ready() -> void:
@@ -74,6 +78,9 @@ func _ready() -> void:
 
 	district_builder.safehouse_pad_requested.connect(_on_safehouse_pad_requested)
 	district_builder.npc_dialogue_requested.connect(_on_npc_dialogue_requested)
+	district_builder.wardrobe_requested.connect(_on_wardrobe_requested)
+	district_builder.metro_requested.connect(_on_metro_requested)
+	GameState.fast_travel_requested.connect(_on_fast_travel_requested)
 
 
 func _on_safehouse_pad_requested(station_id: String) -> void:
@@ -84,6 +91,25 @@ func _on_safehouse_pad_requested(station_id: String) -> void:
 func _on_npc_dialogue_requested(npc: Node3D) -> void:
 	if not GameState.is_ui_open() and npc is NPCContact:
 		dialogue_ui.open_dialogue(npc as NPCContact)
+
+
+func _on_wardrobe_requested() -> void:
+	if not GameState.is_ui_open() and wardrobe_ui != null:
+		wardrobe_ui.open_wardrobe()
+
+
+func _on_metro_requested(station_id: String) -> void:
+	if not GameState.is_ui_open() and metro_ui != null:
+		metro_ui.open_metro(station_id)
+
+
+func _on_fast_travel_requested(district_id: String) -> void:
+	var spec: Dictionary = GameState.DISTRICTS.get(district_id, {})
+	if spec.is_empty():
+		return
+	var target_pos: Vector3 = spec.get(\"spawn\", Vector3.ZERO)
+	player.teleport_to(target_pos)
+	GameState.push_notification(\"METRO ARRIVAL: %s\" % str(spec.get(\"short\", district_id)).to_upper())
 "
 
 [sub_resource type="Environment" id="Environment_world"]
@@ -149,3 +175,9 @@ script = ExtResource("7_pda")
 
 [node name="MainMenuUI" type="CanvasLayer" parent="."]
 script = ExtResource("8_menu")
+
+[node name="WardrobeUI" type="CanvasLayer" parent="."]
+script = ExtResource("9_wardrobe")
+
+[node name="MetroUI" type="CanvasLayer" parent="."]
+script = ExtResource("10_metro")

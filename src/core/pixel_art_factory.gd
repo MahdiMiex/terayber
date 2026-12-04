@@ -16,9 +16,13 @@ static var _initialized: bool = false
 
 static var _player_frames: SpriteFrames
 static var _enforcer_frames: SpriteFrames
+static var _boss_frames: SpriteFrames
 static var _drone_frames: SpriteFrames
 static var _kael_frames: SpriteFrames
-static var _vex_frames: SpriteFrames
+static var _mara_frames: SpriteFrames
+static var _sora_frames: SpriteFrames
+static var _vance_frames: SpriteFrames
+static var _citizen_frames: Array[SpriteFrames] = []
 static var _prop_frames: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 static var _model_scene_cache: Dictionary = {}
@@ -29,6 +33,8 @@ static var _icon_yellow_bolt: ImageTexture
 static var _icon_red_bolt: ImageTexture
 static var _icon_stun_stars: ImageTexture
 static var _scanline_tex: ImageTexture
+static var _rain_splash_ring_tex: ImageTexture
+static var _companion_drone_tex: ImageTexture
 
 static var _mat_asphalt: StandardMaterial3D
 static var _mat_deck_grating: StandardMaterial3D
@@ -138,19 +144,49 @@ static func get_enforcer_frames() -> SpriteFrames:
 	return _enforcer_frames
 
 
+static func get_boss_frames() -> SpriteFrames:
+	ensure_initialized()
+	return _boss_frames
+
+
 static func get_drone_frames() -> SpriteFrames:
 	ensure_initialized()
 	return _drone_frames
 
 
-static func get_fixer_frames() -> SpriteFrames:
+static func get_npc_frames(npc_id: String, variant_idx: int = 0) -> SpriteFrames:
 	ensure_initialized()
-	return _kael_frames
+	match npc_id:
+		"kael":
+			return _kael_frames
+		"mara", "vex":
+			return _mara_frames
+		"sora":
+			return _sora_frames
+		"vance":
+			return _vance_frames
+		_:
+			if not _citizen_frames.is_empty():
+				return _citizen_frames[posmod(variant_idx, _citizen_frames.size())]
+			return _kael_frames
+
+
+static func get_fixer_frames() -> SpriteFrames:
+	return get_npc_frames("kael")
 
 
 static func get_ripperdoc_frames() -> SpriteFrames:
+	return get_npc_frames("mara")
+
+
+static func get_rain_splash_ring_texture() -> ImageTexture:
 	ensure_initialized()
-	return _vex_frames
+	return _rain_splash_ring_tex
+
+
+static func get_companion_drone_texture() -> ImageTexture:
+	ensure_initialized()
+	return _companion_drone_tex
 
 
 static func get_prop_frames(key: String) -> SpriteFrames:
@@ -330,12 +366,50 @@ static func _rgb_key(hex_str: String) -> int:
 
 static func _build_sprite_frames() -> void:
 	_player_frames = _create_player_frames()
-	_enforcer_frames = _create_enforcer_frames()
+	_enforcer_frames = _create_humanoid_enemy_frames({
+		_rgb_key("#ffd800"): Color("#c42b40"),
+		_rgb_key("#ec7809"): Color("#7d1827"),
+		_rgb_key("#c51aea"): Color("#475266"),
+		_rgb_key("#93278f"): Color("#303847"),
+		_rgb_key("#442b61"): Color("#1d232e"),
+		_rgb_key("#a096d1"): Color("#ff475a"),
+		_rgb_key("#81709a"): Color("#c92436"),
+		_rgb_key("#ff2245"): Color("#ffb3bc"),
+		_rgb_key("#323751"): Color("#1c222d"),
+		_rgb_key("#fcfcfc"): Color("#8590a3"),
+	})
+	_boss_frames = _create_humanoid_enemy_frames({
+		_rgb_key("#ffd800"): Color("#272d3b"),
+		_rgb_key("#ec7809"): Color("#141821"),
+		_rgb_key("#c51aea"): Color("#e8a848"),
+		_rgb_key("#93278f"): Color("#a3671c"),
+		_rgb_key("#442b61"): Color("#161922"),
+		_rgb_key("#a096d1"): Color("#ff3b4e"),
+		_rgb_key("#81709a"): Color("#a81c2b"),
+		_rgb_key("#ff2245"): Color("#ffe066"),
+		_rgb_key("#323751"): Color("#141820"),
+		_rgb_key("#fcfcfc"): Color("#ff6b7a"),
+	})
 	_drone_frames = _create_drone_frames()
 	_kael_frames = _create_npc_frames("kael")
-	_vex_frames = _create_npc_frames("vex")
+	_mara_frames = _create_npc_frames("mara")
+	_sora_frames = _create_npc_frames("sora")
+	_vance_frames = _create_npc_frames("vance")
+	_citizen_frames = [
+		_create_npc_frames("citizen_0"),
+		_create_npc_frames("citizen_1"),
+		_create_npc_frames("citizen_2"),
+	]
 
-	for pair in [["kael", _kael_frames], ["vex", _vex_frames], ["player", _player_frames]]:
+	for pair in [
+		["kael", _kael_frames],
+		["mara", _mara_frames],
+		["vex", _mara_frames],
+		["sora", _sora_frames],
+		["vance", _vance_frames],
+		["citizen", _citizen_frames[0]],
+		["player", _player_frames]
+	]:
 		var key: String = pair[0]
 		var sf: SpriteFrames = pair[1]
 		if sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
@@ -343,7 +417,6 @@ static func _build_sprite_frames() -> void:
 			if frame0 != null:
 				var base_img := frame0.get_image()
 				if base_img != null and not base_img.is_empty():
-					# Slice crisp 24x24 head portrait from the 71x67 sprite
 					var rx := clampi(27, 0, maxi(0, base_img.get_width() - 24))
 					var ry := clampi(18, 0, maxi(0, base_img.get_height() - 24))
 					var port_img := base_img.get_region(Rect2i(rx, ry, mini(24, base_img.get_width()), mini(24, base_img.get_height())))
@@ -410,24 +483,10 @@ static func _create_player_frames() -> SpriteFrames:
 	return sf
 
 
-static func _create_enforcer_frames() -> SpriteFrames:
+static func _create_humanoid_enemy_frames(pal: Dictionary) -> SpriteFrames:
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
-
-	# Palette remap of real Ansimuz sprites into SpireCorp Crimson Riot Enforcer
-	var pal := {
-		_rgb_key("#ffd800"): Color("#c42b40"),
-		_rgb_key("#ec7809"): Color("#7d1827"),
-		_rgb_key("#c51aea"): Color("#475266"),
-		_rgb_key("#93278f"): Color("#303847"),
-		_rgb_key("#442b61"): Color("#1d232e"),
-		_rgb_key("#a096d1"): Color("#ff475a"),
-		_rgb_key("#81709a"): Color("#c92436"),
-		_rgb_key("#ff2245"): Color("#ffb3bc"),
-		_rgb_key("#323751"): Color("#1c222d"),
-		_rgb_key("#fcfcfc"): Color("#8590a3"),
-	}
 
 	_add_frame_sequence(sf, "idle", [
 		"SPRITES/player/idle/idle-1.png",
@@ -469,10 +528,8 @@ static func _create_npc_frames(npc_id: String) -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
-	var pal: Dictionary
-	if npc_id == "kael":
-		# Fixer Kael: olive-khaki field coat + warm amber visor
-		pal = {
+	var pal_table := {
+		"kael": {
 			_rgb_key("#ffd800"): Color("#596b4d"),
 			_rgb_key("#ec7809"): Color("#384531"),
 			_rgb_key("#c51aea"): Color("#5c4a3a"),
@@ -482,10 +539,8 @@ static func _create_npc_frames(npc_id: String) -> SpriteFrames:
 			_rgb_key("#81709a"): Color("#b3742d"),
 			_rgb_key("#ff2245"): Color("#ffe39e"),
 			_rgb_key("#fcfcfc"): Color("#8f9aa8"),
-		}
-	else:
-		# Dr. Vex: crimson-slate cyber surgeon coat + silver hair + teal visor
-		pal = {
+		},
+		"mara": {
 			_rgb_key("#ffd800"): Color("#7a2d3f"),
 			_rgb_key("#ec7809"): Color("#4a1925"),
 			_rgb_key("#c51aea"): Color("#9eb0c4"),
@@ -495,7 +550,64 @@ static func _create_npc_frames(npc_id: String) -> SpriteFrames:
 			_rgb_key("#81709a"): Color("#229472"),
 			_rgb_key("#ff2245"): Color("#c9fff0"),
 			_rgb_key("#fcfcfc"): Color("#66788c"),
+		},
+		"sora": {
+			_rgb_key("#ffd800"): Color("#2c808f"),
+			_rgb_key("#ec7809"): Color("#194b57"),
+			_rgb_key("#c51aea"): Color("#ff6bd6"),
+			_rgb_key("#93278f"): Color("#a82c86"),
+			_rgb_key("#442b61"): Color("#212638"),
+			_rgb_key("#a096d1"): Color("#ffbe5c"),
+			_rgb_key("#81709a"): Color("#c4752b"),
+			_rgb_key("#ff2245"): Color("#73fff0"),
+			_rgb_key("#fcfcfc"): Color("#ffdcf5"),
+		},
+		"vance": {
+			_rgb_key("#ffd800"): Color("#704e38"),
+			_rgb_key("#ec7809"): Color("#452c1e"),
+			_rgb_key("#c51aea"): Color("#9da6b0"),
+			_rgb_key("#93278f"): Color("#636b75"),
+			_rgb_key("#442b61"): Color("#27292e"),
+			_rgb_key("#a096d1"): Color("#e8a848"),
+			_rgb_key("#81709a"): Color("#9e6820"),
+			_rgb_key("#ff2245"): Color("#9eff8f"),
+			_rgb_key("#fcfcfc"): Color("#877c6d"),
+		},
+		"citizen_0": {
+			_rgb_key("#ffd800"): Color("#3b4a66"),
+			_rgb_key("#ec7809"): Color("#252f42"),
+			_rgb_key("#c51aea"): Color("#3a7bd5"),
+			_rgb_key("#93278f"): Color("#224d8a"),
+			_rgb_key("#442b61"): Color("#1c202b"),
+			_rgb_key("#a096d1"): Color("#7ca0c4"),
+			_rgb_key("#81709a"): Color("#4a6480"),
+			_rgb_key("#ff2245"): Color("#85f0ff"),
+			_rgb_key("#fcfcfc"): Color("#8f9aa8"),
+		},
+		"citizen_1": {
+			_rgb_key("#ffd800"): Color("#633349"),
+			_rgb_key("#ec7809"): Color("#3d1c2c"),
+			_rgb_key("#c51aea"): Color("#2c3240"),
+			_rgb_key("#93278f"): Color("#191c26"),
+			_rgb_key("#442b61"): Color("#24242e"),
+			_rgb_key("#a096d1"): Color("#e89264"),
+			_rgb_key("#81709a"): Color("#995232"),
+			_rgb_key("#ff2245"): Color("#ffd591"),
+			_rgb_key("#fcfcfc"): Color("#9e8b95"),
+		},
+		"citizen_2": {
+			_rgb_key("#ffd800"): Color("#44524a"),
+			_rgb_key("#ec7809"): Color("#28332d"),
+			_rgb_key("#c51aea"): Color("#d98b3f"),
+			_rgb_key("#93278f"): Color("#8c511d"),
+			_rgb_key("#442b61"): Color("#1f2426"),
+			_rgb_key("#a096d1"): Color("#84b89f"),
+			_rgb_key("#81709a"): Color("#4a7560"),
+			_rgb_key("#ff2245"): Color("#b5ffda"),
+			_rgb_key("#fcfcfc"): Color("#8e9c94"),
 		}
+	}
+	var pal: Dictionary = pal_table.get(npc_id, pal_table["kael"])
 
 	_add_frame_sequence(sf, "idle", [
 		"SPRITES/player/idle/idle-1.png",
@@ -503,6 +615,18 @@ static func _create_npc_frames(npc_id: String) -> SpriteFrames:
 		"SPRITES/player/idle/idle-3.png",
 		"SPRITES/player/idle/idle-4.png",
 	], 4.5, true, pal)
+
+	if npc_id.begins_with("citizen"):
+		_add_frame_sequence(sf, "walk", [
+			"SPRITES/player/walk/walk-1.png",
+			"SPRITES/player/walk/walk-3.png",
+			"SPRITES/player/walk/walk-5.png",
+			"SPRITES/player/walk/walk-7.png",
+			"SPRITES/player/walk/walk-9.png",
+			"SPRITES/player/walk/walk-11.png",
+			"SPRITES/player/walk/walk-13.png",
+			"SPRITES/player/walk/walk-15.png",
+		], 6.5, true, pal)
 
 	return sf
 
@@ -670,6 +794,31 @@ static func _build_ui_icons() -> void:
 		for x in range(4):
 			scan.set_pixel(x, y, col)
 	_scanline_tex = ImageTexture.create_from_image(scan)
+
+	# Crisp hollow pixel rain-splash ring texture (16x16)
+	var ring := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	ring.fill(Color(0, 0, 0, 0))
+	for y in range(16):
+		for x in range(16):
+			var dist := Vector2(float(x) - 7.5, float(y) - 7.5).length()
+			if dist >= 5.1 and dist <= 6.8:
+				ring.set_pixel(x, y, Color(0.70, 0.88, 1.0, 0.72))
+			elif dist >= 4.0 and dist < 5.1:
+				ring.set_pixel(x, y, Color(0.55, 0.78, 0.96, 0.25))
+	_rain_splash_ring_tex = ImageTexture.create_from_image(ring)
+
+	# Friendly hovering companion mini-drone pixel sprite (16x16)
+	var dr := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	dr.fill(Color(0, 0, 0, 0))
+	_rect(dr, 0, 4, 4, 11, 9, Color("#242c3a"), 16, 16)
+	_rect(dr, 0, 5, 3, 10, 4, Color("#495970"), 16, 16)
+	_rect(dr, 0, 3, 5, 3, 8, Color("#5a6c85"), 16, 16)
+	_rect(dr, 0, 12, 5, 12, 8, Color("#5a6c85"), 16, 16)
+	_rect(dr, 0, 7, 1, 8, 2, Color("#7387a3"), 16, 16)
+	_rect(dr, 0, 6, 6, 9, 7, Color("#ffffff"), 16, 16) # Optical eye core (tinted by glow color)
+	_px(dr, 0, 4, 10, Color("#75e3ff"), 16, 16)
+	_px(dr, 0, 11, 10, Color("#75e3ff"), 16, 16)
+	_companion_drone_tex = ImageTexture.create_from_image(dr)
 
 
 static func _build_surface_materials() -> void:

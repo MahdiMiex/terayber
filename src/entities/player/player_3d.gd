@@ -27,6 +27,8 @@ const Z_MAX: float = 1.05
 const INTERACT_RANGE: float = 2.4
 const HACK_RANGE: float = 6.0
 
+const PALETTE_SWAP_SHADER := preload("res://shaders/pixel_palette_swap.gdshader")
+
 var health: HealthComponent
 var combat: CombatComponent
 var camera_rig: Node3D
@@ -38,10 +40,15 @@ var _hurt_timer: float = 0.0
 var _was_on_floor: bool = true
 var _was_moving: bool = false
 var _afterimage_timer: float = 0.0
+var _drone_time: float = 0.0
 var _spawn_pos: Vector3 = Vector3(-12.0, 4.05, -0.3)
 
 var _sprite: AnimatedSprite3D
+var _palette_mat: ShaderMaterial
 var _shoulder_light: OmniLight3D
+var _companion_drone: Node3D
+var _companion_drone_sprite: Sprite3D
+var _companion_drone_light: OmniLight3D
 var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
 var _dust_mesh: BoxMesh
@@ -59,6 +66,9 @@ func _ready() -> void:
 	_setup_visuals()
 	_setup_components()
 	_setup_fx_assets()
+	_apply_customization()
+	if not GameState.customization_changed.is_connected(_apply_customization):
+		GameState.customization_changed.connect(_apply_customization)
 	_spawn_pos = global_position
 
 
@@ -93,6 +103,15 @@ func _setup_visuals() -> void:
 	_sprite.centered = true
 	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
 
+	_palette_mat = ShaderMaterial.new()
+	_palette_mat.shader = PALETTE_SWAP_SHADER
+	_sprite.material_override = _palette_mat
+	if not _sprite.frame_changed.is_connected(_sync_sprite_shader_texture):
+		_sprite.frame_changed.connect(_sync_sprite_shader_texture)
+	if not _sprite.animation_changed.is_connected(_sync_sprite_shader_texture):
+		_sprite.animation_changed.connect(_sync_sprite_shader_texture)
+	_sync_sprite_shader_texture()
+
 	_shoulder_light = get_node_or_null("ShoulderLight") as OmniLight3D
 	if _shoulder_light == null:
 		_shoulder_light = OmniLight3D.new()
@@ -101,9 +120,82 @@ func _setup_visuals() -> void:
 	_shoulder_light.position = Vector3(0.0, 1.40, 0.55)
 	_shoulder_light.light_color = Color("#8fb8de")
 	_shoulder_light.light_energy = 0.85
+	_shoulder_light.light_volumetric_fog_energy = 0.0
 	_shoulder_light.omni_range = 5.2
 	_shoulder_light.omni_attenuation = 1.35
 	_shoulder_light.shadow_enabled = false
+
+	_setup_companion_drone()
+
+
+func _setup_companion_drone() -> void:
+	_companion_drone = Node3D.new()
+	_companion_drone.name = "CompanionMiniDrone"
+	_companion_drone.position = Vector3(-0.65, 1.85, -0.24)
+	_companion_drone.visible = GameState.companion_drone_enabled
+	add_child(_companion_drone)
+
+	_companion_drone_sprite = Sprite3D.new()
+	_companion_drone_sprite.texture = PixelArtFactory.get_companion_drone_texture()
+	_companion_drone_sprite.pixel_size = 0.026
+	_companion_drone_sprite.shaded = false
+	_companion_drone_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_companion_drone_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_companion_drone.add_child(_companion_drone_sprite)
+
+	_companion_drone_light = OmniLight3D.new()
+	_companion_drone_light.light_energy = 0.58
+	_companion_drone_light.omni_range = 3.0
+	_companion_drone_light.light_volumetric_fog_energy = 0.0
+	_companion_drone_light.shadow_enabled = false
+	_companion_drone_light.position = Vector3(0.0, 0.0, 0.20)
+	_companion_drone.add_child(_companion_drone_light)
+
+
+func _sync_sprite_shader_texture() -> void:
+	if _sprite == null or _palette_mat == null or _sprite.sprite_frames == null:
+		return
+	var anim := _sprite.animation
+	if not _sprite.sprite_frames.has_animation(anim):
+		return
+	var count := _sprite.sprite_frames.get_frame_count(anim)
+	if count <= 0:
+		return
+	var frame_idx := clampi(_sprite.frame, 0, count - 1)
+	var tex := _sprite.sprite_frames.get_frame_texture(anim, frame_idx)
+	if tex != null:
+		_palette_mat.set_shader_parameter("sprite_texture", tex)
+
+
+func _apply_customization() -> void:
+	var jp: Dictionary = GameState.JACKET_PRESETS.get(GameState.jacket_preset, GameState.JACKET_PRESETS["cyber_yellow"])
+	var hp: Dictionary = GameState.HAIR_PRESETS.get(GameState.hair_preset, GameState.HAIR_PRESETS["neon_violet"])
+	var tp: Dictionary = GameState.TRIM_PRESETS.get(GameState.trim_preset, GameState.TRIM_PRESETS["synth_lavender"])
+	var glow_col: Color = GameState.get_active_glow_color(false)
+
+	if _palette_mat != null:
+		_palette_mat.set_shader_parameter("jacket_primary", jp["primary"])
+		_palette_mat.set_shader_parameter("jacket_secondary", jp["secondary"])
+		_palette_mat.set_shader_parameter("hair_primary", hp["primary"])
+		_palette_mat.set_shader_parameter("hair_secondary", hp["secondary"])
+		_palette_mat.set_shader_parameter("trim_primary", tp["primary"])
+		_palette_mat.set_shader_parameter("trim_secondary", tp["secondary"])
+		_palette_mat.set_shader_parameter("glow_color", glow_col)
+
+	if _companion_drone != null:
+		_companion_drone.visible = GameState.companion_drone_enabled
+	if _companion_drone_sprite != null:
+		_companion_drone_sprite.modulate = glow_col.lerp(Color.WHITE, 0.45)
+	if _companion_drone_light != null:
+		_companion_drone_light.light_color = glow_col
+
+
+func teleport_to(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	GameState.update_player_district(global_position)
+	if camera_rig != null and camera_rig.has_method("snap_to_target"):
+		camera_rig.call("snap_to_target")
 
 
 func _setup_components() -> void:
@@ -250,11 +342,23 @@ func _physics_process(delta: float) -> void:
 			_sprite.scale = Vector3(1.12, 0.88, 1.0)
 	_was_on_floor = is_on_floor()
 
-	if not GameState.onboarding_street_reached and (global_position.x > 1.5 or global_position.y < 1.5):
+	if not GameState.onboarding_street_reached and (global_position.x > 8.5 or global_position.y < 1.5):
 		GameState.onboarding_street_reached = true
 
+	GameState.update_player_district(global_position)
+	_update_companion_drone(delta)
 	_scan_nearby_prompts()
 	_update_animation(delta)
+
+
+func _update_companion_drone(delta: float) -> void:
+	if _companion_drone == null or not _companion_drone.visible:
+		return
+	_drone_time += delta
+	var target_local := Vector3(-float(_facing_dir) * 0.68, 1.85 + sin(_drone_time * 3.1) * 0.11, -0.26)
+	_companion_drone.position = _companion_drone.position.lerp(target_local, 1.0 - exp(-7.0 * delta))
+	if _companion_drone_sprite != null:
+		_companion_drone_sprite.flip_h = _facing_dir < 0
 
 
 func _is_near_push_crate() -> bool:
@@ -340,6 +444,7 @@ func _update_animation(delta: float) -> void:
 
 	if _sprite.animation != target_anim:
 		_sprite.play(target_anim)
+	_sync_sprite_shader_texture()
 
 
 func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
@@ -381,7 +486,8 @@ func _spawn_dodge_afterimage() -> void:
 	ghost.flip_h = _sprite.flip_h
 	ghost.shaded = false
 	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	ghost.modulate = Color(0.32, 0.88, 0.95, 0.45)
+	var glow_col := GameState.get_active_glow_color(false)
+	ghost.modulate = Color(glow_col.r, glow_col.g, glow_col.b, 0.45)
 	get_tree().current_scene.add_child(ghost)
 	ghost.global_position = _sprite.global_position - Vector3(0.0, 0.0, 0.04)
 

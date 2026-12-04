@@ -8,12 +8,18 @@ extends Node3D
 ## - HACKABLE_GATE (security_gantry.glb - 3D laser-barrier gate hacked strictly via Q)
 ## - SEARCHLIGHT (articulated sweeping spotlight hacked strictly via Q)
 
+signal wardrobe_requested
+signal metro_requested(station_id: String)
+
 enum PropKind {
 	PUSH_CRATE = 0,
 	LOOT_CRATE = 1,
 	LORE_TERMINAL = 2,
 	HACKABLE_GATE = 3,
-	SEARCHLIGHT = 4
+	SEARCHLIGHT = 4,
+	WARDROBE_LOCKER = 5,
+	METRO_TERMINAL = 6,
+	VANCE_POWER_CORE = 7
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
@@ -21,7 +27,9 @@ enum PropKind {
 @export var scrap_reward: int = 12
 @export var chip_reward: int = 0
 @export var cell_reward: int = 0
+@export var stim_reward: int = 0
 @export var lore_id: String = ""
+@export var metro_station_id: String = ""
 @export var min_push_x: float = 12.0
 @export var max_push_x: float = 21.6
 
@@ -47,7 +55,9 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 	scrap_reward = int(opts.get("scrap", scrap_reward))
 	chip_reward = int(opts.get("chips", chip_reward))
 	cell_reward = int(opts.get("cells", cell_reward))
+	stim_reward = int(opts.get("stims", stim_reward))
 	lore_id = str(opts.get("lore_id", lore_id))
+	metro_station_id = str(opts.get("station_id", metro_station_id))
 	min_push_x = float(opts.get("min_x", min_push_x))
 	max_push_x = float(opts.get("max_x", max_push_x))
 
@@ -259,6 +269,88 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_spotlight.shadow_enabled = true
 			_searchlight_pivot.add_child(_spotlight)
 
+		PropKind.WARDROBE_LOCKER:
+			var locker := _box(Vector3(1.15, 2.10, 0.56), Vector3(0.0, 1.05, 0.0), PixelArtFactory.get_metal_material(), self)
+			locker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_led_mat.albedo_color = Color("#94f7ef")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#4ecdc4")
+			_led_mat.emission_energy_multiplier = 1.2
+			var mirror := _box(Vector3(0.56, 1.38, 0.04), Vector3(0.0, 1.15, 0.29), _led_mat, self)
+			mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var trim := _box(Vector3(1.18, 0.08, 0.60), Vector3(0.0, 2.08, 0.0), PixelArtFactory.get_crate_material(), self)
+			trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var vlight := OmniLight3D.new()
+			vlight.light_color = Color("#b8f9ff")
+			vlight.light_energy = 1.25
+			vlight.omni_range = 4.5
+			vlight.light_volumetric_fog_energy = 0.0
+			vlight.position = Vector3(0.0, 1.55, 0.95)
+			add_child(vlight)
+
+		PropKind.METRO_TERMINAL:
+			var kiosk_tex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-3.png")
+			if kiosk_tex != null:
+				var ksp := Sprite3D.new()
+				ksp.texture = kiosk_tex
+				ksp.pixel_size = 0.036
+				ksp.shaded = true
+				ksp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				ksp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				ksp.position = Vector3(0.0, 0.54, 0.0)
+				add_child(ksp)
+			var arch := _box(Vector3(1.45, 2.35, 0.28), Vector3(0.0, 1.18, -0.22), PixelArtFactory.get_metal_material(), self)
+			arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_led_mat.albedo_color = Color("#4ecdc4")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#4ecdc4")
+			_led_mat.emission_energy_multiplier = 1.45
+			_box(Vector3(1.25, 0.16, 0.32), Vector3(0.0, 2.26, -0.18), _led_mat, self)
+			var mon_frames := PixelArtFactory.get_prop_frames("monitor_face")
+			if mon_frames != null:
+				var mon := AnimatedSprite3D.new()
+				mon.sprite_frames = mon_frames
+				mon.play("idle")
+				mon.pixel_size = 0.026
+				mon.shaded = false
+				mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				mon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				mon.position = Vector3(0.0, 1.46, 0.04)
+				add_child(mon)
+			var mlight := OmniLight3D.new()
+			mlight.light_color = Color("#6beee3")
+			mlight.light_energy = 1.2
+			mlight.omni_range = 4.4
+			mlight.light_volumetric_fog_energy = 0.0
+			mlight.position = Vector3(0.0, 1.5, 0.75)
+			add_child(mlight)
+
+		PropKind.VANCE_POWER_CORE:
+			var base := PixelArtFactory.load_model_instance("loot_crate")
+			if base != null:
+				base.scale = Vector3(0.7, 0.7, 0.7)
+				add_child(base)
+			_led_mat.albedo_color = Color("#74fff3")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#3cf2ff")
+			_led_mat.emission_energy_multiplier = 2.0
+			var core_cyl := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.16
+			cm.bottom_radius = 0.18
+			cm.height = 0.62
+			core_cyl.mesh = cm
+			core_cyl.material_override = _led_mat
+			core_cyl.position = Vector3(0.0, 0.68, 0.0)
+			add_child(core_cyl)
+			var clight := OmniLight3D.new()
+			clight.light_color = Color("#4ecdc4")
+			clight.light_energy = 1.3
+			clight.omni_range = 4.5
+			clight.light_volumetric_fog_energy = 0.0
+			clight.position = Vector3(0.0, 0.9, 0.4)
+			add_child(clight)
+
 
 func _physics_process(delta: float) -> void:
 	if prop_kind == PropKind.PUSH_CRATE and _crate_body != null:
@@ -301,6 +393,14 @@ func get_prompt_text() -> String:
 			return "[E] OPEN %s" % prop_title.to_upper()
 		PropKind.LORE_TERMINAL:
 			return "[E] READ LOG"
+		PropKind.WARDROBE_LOCKER:
+			return "[E] WARDROBE / MIRROR"
+		PropKind.METRO_TERMINAL:
+			return "[E] METRO TRANSIT"
+		PropKind.VANCE_POWER_CORE:
+			if is_consumed:
+				return ""
+			return "[E] RECOVER LOST POWER CORE"
 		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT:
 			return ""
 	return ""
@@ -324,9 +424,25 @@ func interact(actor: Node3D) -> void:
 			if is_consumed:
 				return
 			is_consumed = true
-			GameState.add_loot(scrap_reward, chip_reward, cell_reward, 0, global_position)
+			GameState.add_loot(scrap_reward, chip_reward, cell_reward, stim_reward, global_position)
 			if _led_mat != null:
 				_led_mat.albedo_color = Color("#343c47")
+				_led_mat.emission_enabled = false
+
+		PropKind.WARDROBE_LOCKER:
+			wardrobe_requested.emit()
+
+		PropKind.METRO_TERMINAL:
+			metro_requested.emit(metro_station_id)
+
+		PropKind.VANCE_POWER_CORE:
+			if is_consumed:
+				return
+			is_consumed = true
+			GameState.recover_vance_power_core()
+			GameState.spawn_floating_text(global_position + Vector3(0, 1.35, 0), "LOST POWER CORE", Color("#74fff3"))
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#2c3440")
 				_led_mat.emission_enabled = false
 
 		PropKind.LORE_TERMINAL:
@@ -359,6 +475,8 @@ func _on_gate_hacked(_by: Node3D) -> void:
 
 
 func _set_gantry_led_color(node: Node, col: Color) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:

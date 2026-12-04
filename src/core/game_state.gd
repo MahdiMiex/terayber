@@ -1,12 +1,14 @@
 extends Node
 
 ## Autoload singleton storing persistent inventory, player stats, quest progression,
+## multi-district unlocks, character customization presets, cyberware upgrades,
 ## collected lore entries, safehouse station states, floating text events,
 ## modal UI state, and one-time slow-mo combat onboarding tutorials.
 
 signal inventory_changed
 signal stats_changed
 signal quest_updated(stage: int, objective_text: String)
+signal vance_quest_updated(stage: int)
 signal lore_unlocked(lore_id: String)
 signal station_built(station_id: String)
 signal upgrade_unlocked(upgrade_id: String)
@@ -15,6 +17,13 @@ signal ui_modal_state_changed(is_open: bool)
 signal floating_text_requested(world_pos: Vector3, text: String, color: Color)
 signal combat_tutorial_changed(kind: String, active: bool)
 signal game_started
+signal customization_changed
+signal camera_preset_changed(preset: int)
+signal district_changed(district_id: String)
+signal district_unlocked(district_id: String)
+signal boss_status_changed(active: bool, hp: float, max_hp: float, boss_name: String)
+signal fast_travel_requested(district_id: String)
+signal bounty_wave_requested
 
 enum QuestStage {
 	TALK_TO_KAEL = 0,
@@ -23,6 +32,100 @@ enum QuestStage {
 	REPORT_TO_KAEL = 3,
 	COMPLETED = 4
 }
+
+enum VanceQuestStage {
+	NOT_STARTED = 0,
+	SEARCH_CORE = 1,
+	RETURN_CORE = 2,
+	COMPLETED = 3
+}
+
+const ZOOM_PRESET_NAMES: Array[String] = ["CLOSE", "CINEMATIC DEFAULT", "WIDE"]
+
+const DISTRICTS: Dictionary = {
+	"safehouse": {
+		"title": "DISTRICT 01 // ROOFTOP SAFEHOUSE",
+		"short": "Rooftop Safehouse",
+		"subtitle": "Elevated Staging Hub & Wardrobe",
+		"spawn": Vector3(0.4, 4.05, -0.3)
+	},
+	"alley": {
+		"title": "DISTRICT 02 // NEON RAIN ALLEY",
+		"short": "Neon Rain Alley",
+		"subtitle": "Fixer Kael's Rain-Slick Turf",
+		"spawn": Vector3(11.0, 0.05, -0.3)
+	},
+	"market": {
+		"title": "DISTRICT 03 // NIGHT MARKET STRIP",
+		"short": "Night Market Strip",
+		"subtitle": "Glowing Ramen Stalls, Sora's Gear & Clinic",
+		"spawn": Vector3(78.2, 0.05, 0.1)
+	},
+	"cargo": {
+		"title": "DISTRICT 04 // INDUSTRIAL CARGO YARD",
+		"short": "Industrial Cargo Yard",
+		"subtitle": "Highway Underpass & Old Vance's Salvage",
+		"spawn": Vector3(93.8, 0.05, 0.1)
+	},
+	"plaza": {
+		"title": "DISTRICT 05 // TRANSIT OVERPASS & BOSS PLAZA",
+		"short": "Transit Boss Plaza",
+		"subtitle": "Metro Line 04 Bulkhead Perimeter",
+		"spawn": Vector3(148.5, 0.05, 0.1)
+	}
+}
+
+const METRO_STOPS: Array[String] = ["safehouse", "market", "cargo", "plaza"]
+
+const JACKET_PRESETS: Dictionary = {
+	"cyber_yellow": {"name": "Cyber Yellow", "primary": Color("#ffd800"), "secondary": Color("#ec7809"), "default": true},
+	"noir_black": {"name": "Noir Black", "primary": Color("#343d4f"), "secondary": Color("#191e29"), "default": true},
+	"crimson_runner": {"name": "Crimson Runner", "primary": Color("#e83852"), "secondary": Color("#8f182a"), "default": true},
+	"teal_synth": {"name": "Teal Synth", "primary": Color("#42e3d4"), "secondary": Color("#1a7b82"), "default": true},
+	"tactical_olive": {"name": "Tactical Olive", "primary": Color("#799456"), "secondary": Color("#44572e"), "default": true},
+	"ghost_white": {"name": "Ghost White", "primary": Color("#e6eef7"), "secondary": Color("#8fa3bd"), "default": true},
+	"hologram_gold": {"name": "Hologram Gold", "primary": Color("#ffe978"), "secondary": Color("#c47c18"), "default": false},
+	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false}
+}
+
+const JACKET_ORDER: Array[String] = [
+	"cyber_yellow", "noir_black", "crimson_runner", "teal_synth",
+	"tactical_olive", "ghost_white", "hologram_gold", "cobalt_synth"
+]
+
+const HAIR_PRESETS: Dictionary = {
+	"neon_violet": {"name": "Neon Violet", "primary": Color("#c51aea"), "secondary": Color("#93278f"), "default": true},
+	"electric_cyan": {"name": "Electric Cyan", "primary": Color("#3cf2ff"), "secondary": Color("#198fb5"), "default": true},
+	"silver_chrome": {"name": "Silver Chrome", "primary": Color("#dce6f2"), "secondary": Color("#8797ad"), "default": true},
+	"jet_black": {"name": "Jet Black", "primary": Color("#2e3545"), "secondary": Color("#161a24"), "default": true},
+	"amber_gold": {"name": "Amber Gold", "primary": Color("#ffbe4f"), "secondary": Color("#b56418"), "default": true},
+	"crimson": {"name": "Crimson", "primary": Color("#ff3b5c"), "secondary": Color("#9c1632"), "default": true},
+	"plasma_pink": {"name": "Plasma Pink", "primary": Color("#ff6be0"), "secondary": Color("#a82489"), "default": false},
+	"acid_emerald": {"name": "Acid Emerald", "primary": Color("#4fffa3"), "secondary": Color("#199459"), "default": false}
+}
+
+const HAIR_ORDER: Array[String] = [
+	"neon_violet", "electric_cyan", "silver_chrome", "jet_black",
+	"amber_gold", "crimson", "plasma_pink", "acid_emerald"
+]
+
+const TRIM_PRESETS: Dictionary = {
+	"synth_lavender": {"name": "Synth Lavender", "primary": Color("#fcfcfc"), "secondary": Color("#a096d1")},
+	"hazard_amber": {"name": "Hazard Amber", "primary": Color("#ffe28a"), "secondary": Color("#d4832a")},
+	"carbon_slate": {"name": "Carbon Slate", "primary": Color("#93a4ba"), "secondary": Color("#434e61")},
+	"neon_crimson": {"name": "Neon Crimson", "primary": Color("#ffd4db"), "secondary": Color("#d93b56")}
+}
+
+const TRIM_ORDER: Array[String] = ["synth_lavender", "hazard_amber", "carbon_slate", "neon_crimson"]
+
+const GLOW_PRESETS: Dictionary = {
+	"cyan": {"name": "Cyan", "color": Color("#4ecdc4"), "bright": Color("#b8f9ff")},
+	"amber": {"name": "Amber", "color": Color("#ffae52"), "bright": Color("#ffe8a3")},
+	"magenta": {"name": "Magenta", "color": Color("#ff4fd8"), "bright": Color("#ffc2f2")},
+	"emerald": {"name": "Emerald", "color": Color("#43f08c"), "bright": Color("#c2ffdc")}
+}
+
+const GLOW_ORDER: Array[String] = ["cyan", "amber", "magenta", "emerald"]
 
 const STATION_SPECS: Dictionary = {
 	"power_generator": {
@@ -41,7 +144,7 @@ const STATION_SPECS: Dictionary = {
 	},
 	"ripperdoc_rig": {
 		"name": "Ripperdoc Rig",
-		"desc": "Recruits Dr. Vex to the rooftop and installs +25 Max HP & +1 RAM segment.",
+		"desc": "Relocates Dr. Mara to the rooftop and installs +25 Max HP & +1 RAM segment.",
 		"scrap": 20,
 		"data_chips": 2,
 		"power_cells": 0
@@ -58,15 +161,19 @@ const STATION_SPECS: Dictionary = {
 const LORE_DATABASE: Dictionary = {
 	"lore_kael_brief": {
 		"title": "FIXER BRIEF // BLACKOUT PROTOCOL",
-		"body": "Sector Zero's rooftop substation died after SpireCorp rerouted transit power. Fixer Kael spotted a pristine military Power Cell locked in the Abandoned Transit Yard beyond the East Security Gate."
+		"body": "Sector Zero's rooftop substation died after SpireCorp rerouted transit power. Fixer Kael tracked a pristine Mk.IV Power Cell locked beyond the Alley Security Gate — with heavier SpireCorp stockpiles further east in the Industrial Cargo Yard."
 	},
 	"lore_lockdown": {
 		"title": "TRANSIT LOCKDOWN BULLETIN // 04:12",
-		"body": "AUTHORITY NOTICE: Rain-sector curfew is active. Unauthorized cyberware signatures detected near Alley Block 4. Gate relays require a Level-2 Wingman override (Q) — maintenance catwalks remain unsealed above the dumpster bay."
+		"body": "AUTHORITY NOTICE: Rain-sector curfew is active across Neon Rain Alley and Night Market Strip. Gate relays require a Level-2 Wingman override (Q) — maintenance catwalks remain unsealed above the dumpster bay."
+	},
+	"lore_market": {
+		"title": "NIGHT MARKET DISPATCH // LINE 04",
+		"body": "LOCAL WIRE: Market vendor Sora still trades contraband weapon rifling and synth palettes behind the noodle stalls. Dr. Mara operates a back-alley cyberware clinic until a proper Rooftop Rig is built."
 	},
 	"lore_yard": {
-		"title": "DEPOT MANIFEST #884 // CELL DIVERSION",
-		"body": "INTERNAL LOG: One Mk.IV Fusion Power Cell diverted from Rooftop Relay 09 to Depot Bay C. Patrol drones are configured with red-band thermal sweeps; dodge through sweeps and parry melee enforcers."
+		"title": "DEPOT MANIFEST #884 // CARGO YARD",
+		"body": "INTERNAL LOG: SpireCorp diverted fusion cores into Cargo Yard containers under the overpass. Overhead steel catwalks bypass laser security gantries; watch for patrols and the Vanguard Warden guarding Metro Boss Plaza."
 	}
 }
 
@@ -84,7 +191,17 @@ var sidearm_energy: float = 0.0
 
 var weapon_mk2_unlocked: bool = false
 var ripperdoc_upgrade_unlocked: bool = false
+var sora_ram_level: int = 0
+var sora_weapon_upgraded: bool = false
+var mara_plating_installed: bool = false
+var mara_reflex_installed: bool = false
+var mara_parry_installed: bool = false
+
 var quest_stage: int = QuestStage.TALK_TO_KAEL
+var vance_quest_stage: int = VanceQuestStage.NOT_STARTED
+var vance_core_recovered: bool = false
+var boss_defeated: bool = false
+var bounty_wave_count: int = 0
 
 var tutorial_parry_done: bool = false
 var tutorial_dodge_done: bool = false
@@ -92,6 +209,8 @@ var onboarding_street_reached: bool = false
 var active_tutorial_kind: String = ""
 var _tutorial_token: int = 0
 
+var current_district_id: String = "safehouse"
+var unlocked_districts: Array[String] = ["safehouse", "alley"]
 var unlocked_lore: Array[String] = []
 var stations: Dictionary = {
 	"power_generator": false,
@@ -99,6 +218,15 @@ var stations: Dictionary = {
 	"ripperdoc_rig": false,
 	"defense_turret": false
 }
+
+# Persistent customization & user settings (synced with SaveManager)
+var jacket_preset: String = "cyber_yellow"
+var hair_preset: String = "neon_violet"
+var trim_preset: String = "synth_lavender"
+var glow_preset: String = "cyan"
+var companion_drone_enabled: bool = false
+var unlocked_palettes: Array[String] = []
+var camera_zoom_preset: int = 1
 
 var _open_modals: Array[String] = []
 
@@ -125,15 +253,27 @@ func reset_state() -> void:
 	hp = 100.0
 	max_ram = 3
 	ram = 3.0
+	ram_regen_rate = 0.45
 	sidearm_energy = 0.0
 	weapon_mk2_unlocked = false
 	ripperdoc_upgrade_unlocked = false
+	sora_ram_level = 0
+	sora_weapon_upgraded = false
+	mara_plating_installed = false
+	mara_reflex_installed = false
+	mara_parry_installed = false
 	quest_stage = QuestStage.TALK_TO_KAEL
+	vance_quest_stage = VanceQuestStage.NOT_STARTED
+	vance_core_recovered = false
+	boss_defeated = false
+	bounty_wave_count = 0
 	tutorial_parry_done = false
 	tutorial_dodge_done = false
 	onboarding_street_reached = false
 	active_tutorial_kind = ""
 	_tutorial_token += 1
+	current_district_id = "safehouse"
+	unlocked_districts = ["safehouse", "alley"]
 	unlocked_lore.clear()
 	stations = {
 		"power_generator": false,
@@ -145,7 +285,159 @@ func reset_state() -> void:
 	inventory_changed.emit()
 	stats_changed.emit()
 	quest_updated.emit(quest_stage, get_objective_text())
+	vance_quest_updated.emit(vance_quest_stage)
 	combat_tutorial_changed.emit("", false)
+
+
+func apply_saved_profile(data: Dictionary) -> void:
+	var raw_unlocked: Variant = data.get("unlocked_palettes", [])
+	unlocked_palettes.clear()
+	if raw_unlocked is Array:
+		for item in raw_unlocked:
+			unlocked_palettes.append(str(item))
+
+	var jp := str(data.get("jacket_preset", "cyber_yellow"))
+	jacket_preset = jp if JACKET_PRESETS.has(jp) else "cyber_yellow"
+
+	var hp_key := str(data.get("hair_preset", "neon_violet"))
+	hair_preset = hp_key if HAIR_PRESETS.has(hp_key) else "neon_violet"
+
+	var tp := str(data.get("trim_preset", "synth_lavender"))
+	trim_preset = tp if TRIM_PRESETS.has(tp) else "synth_lavender"
+
+	var gp := str(data.get("glow_preset", "cyan"))
+	glow_preset = gp if GLOW_PRESETS.has(gp) else "cyan"
+
+	companion_drone_enabled = bool(data.get("companion_drone_enabled", false))
+	camera_zoom_preset = clampi(int(data.get("camera_zoom_preset", 1)), 0, ZOOM_PRESET_NAMES.size() - 1)
+
+	customization_changed.emit()
+	camera_preset_changed.emit(camera_zoom_preset)
+
+
+func is_palette_unlocked(category: String, preset_id: String) -> bool:
+	var table: Dictionary = {}
+	if category == "jacket":
+		table = JACKET_PRESETS
+	elif category == "hair":
+		table = HAIR_PRESETS
+	elif category == "trim":
+		return TRIM_PRESETS.has(preset_id)
+	elif category == "glow":
+		return GLOW_PRESETS.has(preset_id)
+
+	if not table.has(preset_id):
+		return false
+	var spec: Dictionary = table[preset_id]
+	if bool(spec.get("default", true)):
+		return true
+	return unlocked_palettes.has("%s:%s" % [category, preset_id])
+
+
+func unlock_palette(category: String, preset_id: String) -> bool:
+	var key := "%s:%s" % [category, preset_id]
+	if unlocked_palettes.has(key):
+		return false
+	unlocked_palettes.append(key)
+	_persist_customization()
+	customization_changed.emit()
+	return true
+
+
+func set_jacket_preset(preset_id: String) -> void:
+	if not JACKET_PRESETS.has(preset_id) or not is_palette_unlocked("jacket", preset_id):
+		return
+	jacket_preset = preset_id
+	_persist_customization()
+	customization_changed.emit()
+
+
+func set_hair_preset(preset_id: String) -> void:
+	if not HAIR_PRESETS.has(preset_id) or not is_palette_unlocked("hair", preset_id):
+		return
+	hair_preset = preset_id
+	_persist_customization()
+	customization_changed.emit()
+
+
+func set_trim_preset(preset_id: String) -> void:
+	if not TRIM_PRESETS.has(preset_id):
+		return
+	trim_preset = preset_id
+	_persist_customization()
+	customization_changed.emit()
+
+
+func set_glow_preset(preset_id: String) -> void:
+	if not GLOW_PRESETS.has(preset_id):
+		return
+	glow_preset = preset_id
+	_persist_customization()
+	customization_changed.emit()
+
+
+func set_companion_drone_enabled(enabled: bool) -> void:
+	companion_drone_enabled = enabled
+	_persist_customization()
+	customization_changed.emit()
+
+
+func get_active_glow_color(bright: bool = false) -> Color:
+	var spec: Dictionary = GLOW_PRESETS.get(glow_preset, GLOW_PRESETS["cyan"])
+	return spec["bright"] if bright else spec["color"]
+
+
+func set_camera_zoom_preset(preset_idx: int) -> void:
+	camera_zoom_preset = posmod(preset_idx, ZOOM_PRESET_NAMES.size())
+	if get_node_or_null("/root/SaveManager") != null:
+		get_node("/root/SaveManager").call("save_settings")
+	camera_preset_changed.emit(camera_zoom_preset)
+
+
+func cycle_camera_zoom_preset() -> int:
+	set_camera_zoom_preset(camera_zoom_preset + 1)
+	push_notification("CAMERA PRESET: %s" % ZOOM_PRESET_NAMES[camera_zoom_preset])
+	return camera_zoom_preset
+
+
+func _persist_customization() -> void:
+	if get_node_or_null("/root/SaveManager") != null:
+		get_node("/root/SaveManager").call("save_customization")
+
+
+func get_district_for_pos(world_pos: Vector3) -> String:
+	if world_pos.x < 8.0 and world_pos.y > 2.0:
+		return "safehouse"
+	if world_pos.x < 48.0:
+		return "alley"
+	if world_pos.x < 88.0:
+		return "market"
+	if world_pos.x < 125.0:
+		return "cargo"
+	return "plaza"
+
+
+func update_player_district(world_pos: Vector3) -> void:
+	var did := get_district_for_pos(world_pos)
+	if not unlocked_districts.has(did):
+		unlocked_districts.append(did)
+		district_unlocked.emit(did)
+		if METRO_STOPS.has(did):
+			var dspec: Dictionary = DISTRICTS.get(did, {})
+			push_notification("METRO TRANSIT UNLOCKED: %s" % str(dspec.get("short", did)).to_upper())
+	if did != current_district_id:
+		current_district_id = did
+		district_changed.emit(did)
+
+
+func request_fast_travel(district_id: String) -> void:
+	if unlocked_districts.has(district_id):
+		fast_travel_requested.emit(district_id)
+
+
+func request_bounty_wave() -> void:
+	bounty_wave_count += 1
+	bounty_wave_requested.emit()
 
 
 func set_modal_open(modal_id: String, is_open: bool) -> void:
@@ -358,6 +650,27 @@ func advance_quest(new_stage: int) -> void:
 	quest_updated.emit(quest_stage, get_objective_text())
 
 
+func advance_vance_quest(new_stage: int) -> void:
+	if new_stage <= vance_quest_stage:
+		return
+	vance_quest_stage = new_stage
+	vance_quest_updated.emit(vance_quest_stage)
+	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func recover_vance_power_core() -> void:
+	vance_core_recovered = true
+	if vance_quest_stage < VanceQuestStage.RETURN_CORE:
+		advance_vance_quest(VanceQuestStage.RETURN_CORE)
+	push_notification("LOST POWER CORE RECOVERED — Return to Old Vance!")
+
+
+func mark_boss_defeated() -> void:
+	if not boss_defeated:
+		boss_defeated = true
+		quest_updated.emit(quest_stage, get_objective_text())
+
+
 func unlock_lore(lore_id: String) -> bool:
 	if not LORE_DATABASE.has(lore_id):
 		return false
@@ -377,13 +690,19 @@ func push_notification(text: String) -> void:
 func get_objective_text() -> String:
 	match quest_stage:
 		QuestStage.TALK_TO_KAEL:
-			return "OBJECTIVE: Speak with Fixer Kael in the Rainy Alley (X=6)"
+			return "OBJECTIVE: Speak with Fixer Kael in Neon Rain Alley (X=12.5)"
 		QuestStage.RECOVER_POWER_CELL:
-			return "OBJECTIVE: Cross the Security Gate & recover the Power Cell in Transit Yard"
+			return "OBJECTIVE: Breach Security Gate & recover Power Cell (X=46)"
 		QuestStage.ACTIVATE_GENERATOR:
-			return "OBJECTIVE: Return to Rooftop Safehouse (X=-18) & build Power Generator"
+			return "OBJECTIVE: Return to Rooftop Safehouse (X=-20.5) & build Generator"
 		QuestStage.REPORT_TO_KAEL:
-			return "OBJECTIVE: Safehouse Online! Report back to Kael (or expand hub stations)"
+			return "OBJECTIVE: Safehouse Online! Report back to Fixer Kael"
 		QuestStage.COMPLETED:
-			return "BLACKOUT PROTOCOL COMPLETE — Upgrade Safehouse & explore Sector Zero"
+			if vance_quest_stage == VanceQuestStage.SEARCH_CORE:
+				return "SIDE QUEST: Recover Vance's Lost Power Core in Cargo Yard (X=118)"
+			if vance_quest_stage == VanceQuestStage.RETURN_CORE:
+				return "SIDE QUEST: Return Lost Power Core to Old Vance (X=91.5)"
+			if not boss_defeated:
+				return "OBJECTIVE: Push east to Transit Overpass & defeat Sector Warden"
+			return "SECTOR ZERO SECURED — Replay Bounty Waves via Metro Transit"
 	return "EXPLORE SECTOR ZERO"
