@@ -9,8 +9,7 @@ var npc_id: String = "kael"
 var npc_name: String = "Kael"
 var npc_role: String = "Sector Zero Fixer"
 
-var _sprite: Sprite3D
-var _anim_timer: float = 0.0
+var _sprite: AnimatedSprite3D
 
 
 func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3) -> void:
@@ -25,11 +24,10 @@ func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3)
 func _build_visuals() -> void:
 	PixelArtFactory.ensure_initialized()
 
-	_sprite = Sprite3D.new()
-	_sprite.name = "Sprite3D"
-	_sprite.texture = PixelArtFactory.get_ripperdoc_sheet() if npc_id == "vex" else PixelArtFactory.get_fixer_sheet()
-	_sprite.hframes = 2
-	_sprite.frame = 0
+	_sprite = AnimatedSprite3D.new()
+	_sprite.name = "AnimatedSprite3D"
+	_sprite.sprite_frames = PixelArtFactory.get_ripperdoc_frames() if npc_id == "vex" else PixelArtFactory.get_fixer_frames()
+	_sprite.play("idle")
 	_sprite.pixel_size = 0.03125
 	_sprite.shaded = true
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
@@ -38,12 +36,6 @@ func _build_visuals() -> void:
 	_sprite.centered = true
 	_sprite.position = Vector3(0.0, 1.0, 0.0)
 	add_child(_sprite)
-
-
-func _process(delta: float) -> void:
-	if _sprite != null:
-		_anim_timer += delta * 1.8
-		_sprite.frame = int(_anim_timer) % 2
 
 
 func get_interaction_world_pos() -> Vector3:

@@ -1,7 +1,8 @@
 class_name EnemyEnforcer
 extends EnemyBase
 
-## Melee faction brawler with Yellow parryable strikes and periodic Red unblockable heavy swings.
+## Melee faction brawler using AnimatedSprite3D with Yellow parryable strikes
+## and periodic Red unblockable heavy swings.
 
 var _attack_counter: int = 0
 
@@ -15,9 +16,8 @@ func _ready() -> void:
 	super._ready()
 
 	if _sprite != null:
-		_sprite.texture = PixelArtFactory.get_enforcer_sheet()
-		_sprite.hframes = 5
-		_sprite.frame = 0
+		_sprite.sprite_frames = PixelArtFactory.get_enforcer_frames()
+		_sprite.play("idle")
 
 
 func _update_ai(delta: float) -> void:
@@ -62,7 +62,7 @@ func _update_ai(delta: float) -> void:
 		if dist_x <= attack_range and absf(dz) <= 1.25:
 			_start_attack_telegraph()
 		else:
-			var spd := move_speed * (0.45 if health.is_stunned() else 1.0)
+			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
 			velocity.x = move_toward(velocity.x, float(dir_x) * spd, 18.0 * delta)
 			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
 	else:
@@ -78,7 +78,6 @@ func _update_ai(delta: float) -> void:
 
 func _start_attack_telegraph() -> void:
 	_attack_counter += 1
-	# Every 3rd strike is an unblockable Red heavy attack
 	var is_red := (_attack_counter % 3 == 0)
 	_pending_unblockable = is_red
 	_pending_damage = 26.0 if is_red else 16.0
@@ -116,12 +115,15 @@ func _update_sprite_visuals(delta: float) -> void:
 	if _sprite == null:
 		return
 
+	var target_anim := "idle"
 	if state == AIState.STUNNED:
-		_sprite.frame = 4
+		target_anim = "stunned"
+	elif _hurt_timer > 0.0:
+		target_anim = "hurt"
 	elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
-		_sprite.frame = 3
+		target_anim = "attack"
 	elif absf(velocity.x) > 0.3:
-		_anim_timer += delta * 7.0
-		_sprite.frame = 1 if (int(_anim_timer) % 2 == 0) else 2
-	else:
-		_sprite.frame = 0
+		target_anim = "walk"
+
+	if _sprite.animation != target_anim:
+		_sprite.play(target_anim)

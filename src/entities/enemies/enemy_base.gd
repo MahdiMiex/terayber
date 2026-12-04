@@ -1,8 +1,8 @@
 class_name EnemyBase
 extends CharacterBody3D
 
-## Base 2.5D enemy AI with shaded Sprite3D, Yellow/Red attack telegraphs above head,
-## Arkham parry counter-stun visual feedback, and loot drops.
+## Base 2.5D enemy AI using AnimatedSprite3D + SpriteFrames, Yellow/Red telegraph icons,
+## circling parry stun stars, and post-parry movement slow penalty.
 
 enum AIState {
 	PATROL,
@@ -26,12 +26,13 @@ var _facing_dir: int = -1
 var _spawn_x: float = 0.0
 var _patrol_dir: int = 1
 var _state_timer: float = 0.0
-var _anim_timer: float = 0.0
+var _hurt_timer: float = 0.0
+var _slow_timer: float = 0.0
 var _pending_damage: float = 16.0
 var _pending_unblockable: bool = false
 var _stun_spin: float = 0.0
 
-var _sprite: Sprite3D
+var _sprite: AnimatedSprite3D
 var _telegraph_sprite: Sprite3D
 var _player_ref: Node3D
 
@@ -59,8 +60,8 @@ func _setup_collision() -> void:
 
 
 func _setup_visuals() -> void:
-	_sprite = Sprite3D.new()
-	_sprite.name = "Sprite3D"
+	_sprite = AnimatedSprite3D.new()
+	_sprite.name = "AnimatedSprite3D"
 	_sprite.pixel_size = 0.03125
 	_sprite.shaded = true
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
@@ -104,6 +105,7 @@ func receive_player_hit(damage: float, _from_pos: Vector3, knockback: Vector3) -
 		return
 	var mult := 1.45 if state == AIState.STUNNED else 1.0
 	health.take_damage(damage * mult)
+	_hurt_timer = 0.18
 	velocity.x = knockback.x
 	velocity.y = maxf(velocity.y, knockback.y)
 
@@ -116,16 +118,19 @@ func apply_parry_counter(damage: float, stun_duration: float, _from_pos: Vector3
 		return
 	state = AIState.STUNNED
 	_state_timer = stun_duration
+	_slow_timer = 1.8 # 50% speed penalty after recovering from parry stagger
 	health.apply_stun(stun_duration)
 	_show_telegraph(PixelArtFactory.get_icon_stun_stars())
 
 
 func _physics_process(delta: float) -> void:
-	if state == AIState.DEAD:
+	if state == AIState.DEAD or GameState.is_ui_open():
 		return
 
-	if GameState.is_ui_open():
-		return
+	if _hurt_timer > 0.0:
+		_hurt_timer = maxf(0.0, _hurt_timer - delta)
+	if _slow_timer > 0.0:
+		_slow_timer = maxf(0.0, _slow_timer - delta)
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		var players := get_tree().get_nodes_in_group("player")
@@ -138,7 +143,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_ai(_delta: float) -> void:
-	# Implemented by subclasses
 	pass
 
 
@@ -146,7 +150,7 @@ func _apply_gravity_and_move(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y = maxf(velocity.y - 26.0 * delta, -16.0)
 	move_and_slide()
-	global_position.z = clampf(global_position.z, -1.55, 0.70)
+	global_position.z = clampf(global_position.z, -1.65, 0.90)
 
 
 func _update_sprite_visuals(delta: float) -> void:
@@ -154,8 +158,9 @@ func _update_sprite_visuals(delta: float) -> void:
 		_sprite.flip_h = _facing_dir < 0
 
 	if state == AIState.STUNNED and _telegraph_sprite != null and _telegraph_sprite.visible:
-		_stun_spin += delta * 6.0
-		_telegraph_sprite.position.x = sin(_stun_spin) * 0.14
+		_stun_spin += delta * 7.5
+		_telegraph_sprite.position.x = sin(_stun_spin) * 0.20
+		_telegraph_sprite.position.y = 2.25 + cos(_stun_spin * 2.0) * 0.05
 
 
 func _show_telegraph(tex: ImageTexture) -> void:

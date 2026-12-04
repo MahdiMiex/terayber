@@ -36,7 +36,6 @@ var _laser_mat: StandardMaterial3D
 var _gate_light: OmniLight3D
 var _spotlight: SpotLight3D
 var _searchlight_pivot: Node3D
-var _light_cone: MeshInstance3D
 var _sweep_time: float = 0.0
 
 
@@ -221,34 +220,13 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 
 			_spotlight = SpotLight3D.new()
 			_spotlight.light_color = Color("#ffd596")
-			_spotlight.light_energy = 2.8
-			_spotlight.spot_range = 10.5
-			_spotlight.spot_angle = 30.0
+			_spotlight.light_energy = 3.8
+			_spotlight.light_volumetric_fog_energy = 2.0
+			_spotlight.spot_range = 11.5
+			_spotlight.spot_angle = 32.0
 			_spotlight.rotation_degrees = Vector3(-76.0, 0.0, 0.0)
 			_spotlight.shadow_enabled = true
 			_searchlight_pivot.add_child(_spotlight)
-
-			# Subtle volumetric cone
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.12
-			cone.bottom_radius = 1.65
-			cone.height = 4.2
-			cone.radial_segments = 14
-			var cone_mat := StandardMaterial3D.new()
-			cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			cone_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			cone_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-			cone_mat.albedo_color = Color(1.0, 0.80, 0.48, 0.055)
-
-			_light_cone = MeshInstance3D.new()
-			_light_cone.mesh = cone
-			_light_cone.material_override = cone_mat
-			_light_cone.position = Vector3(0.0, -2.15, 0.35)
-			_light_cone.rotation_degrees = Vector3(12.0, 0.0, 0.0)
-			_light_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_searchlight_pivot.add_child(_light_cone)
 
 
 func _physics_process(delta: float) -> void:
@@ -353,8 +331,6 @@ func _on_gate_hacked(_by: Node3D) -> void:
 func _on_searchlight_hacked(_by: Node3D) -> void:
 	if _spotlight != null:
 		_spotlight.visible = false
-	if _light_cone != null:
-		_light_cone.visible = false
 	if _led_mat != null:
 		_led_mat.emission_enabled = false
 	GameState.spawn_floating_text(global_position + Vector3(0, -0.5, 0), "LIGHT DISABLED", Color("#4ecdc4"))
@@ -364,8 +340,6 @@ func _on_searchlight_hacked(_by: Node3D) -> void:
 func _on_searchlight_reset() -> void:
 	if _spotlight != null:
 		_spotlight.visible = true
-	if _light_cone != null:
-		_light_cone.visible = true
 	if _led_mat != null:
 		_led_mat.emission_enabled = true
 

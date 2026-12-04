@@ -1,14 +1,13 @@
 class_name EnemyDrone
 extends EnemyBase
 
-## Hovering security drone: hackable via Q (HackableComponent) to stun/disable shield,
-## and fires telegraphed Red unblockable laser bursts that the player must dodge (Shift).
+## Hovering security drone using AnimatedSprite3D + HackableComponent (Q)
+## and telegraphed Red unblockable laser bursts.
 
 var hackable: HackableComponent
 
 var _hover_base_y: float = 2.5
 var _hover_time: float = 0.0
-var _laser_beam: MeshInstance3D
 
 
 func _ready() -> void:
@@ -21,9 +20,8 @@ func _ready() -> void:
 	_hover_base_y = global_position.y
 
 	if _sprite != null:
-		_sprite.texture = PixelArtFactory.get_drone_sheet()
-		_sprite.hframes = 3
-		_sprite.frame = 0
+		_sprite.sprite_frames = PixelArtFactory.get_drone_frames()
+		_sprite.play("idle")
 		_sprite.position = Vector3(0.0, 0.5, 0.0)
 
 	if _telegraph_sprite != null:
@@ -50,9 +48,8 @@ func _setup_collision() -> void:
 
 
 func _apply_gravity_and_move(_delta: float) -> void:
-	# Drones hover cleanly without gravity
 	move_and_slide()
-	global_position.z = clampf(global_position.z, -1.55, 0.70)
+	global_position.z = clampf(global_position.z, -1.65, 0.90)
 
 
 func get_hack_prompt_text() -> String:
@@ -174,9 +171,12 @@ func _update_sprite_visuals(delta: float) -> void:
 		_telegraph_sprite.position.y = 1.35
 	if _sprite == null:
 		return
+	var target_anim := "idle"
 	if state == AIState.STUNNED:
-		_sprite.frame = 2
+		target_anim = "stunned"
+	elif _hurt_timer > 0.0:
+		target_anim = "hurt"
 	elif state == AIState.TELEGRAPH_RED:
-		_sprite.frame = 1
-	else:
-		_sprite.frame = 0
+		target_anim = "attack"
+	if _sprite.animation != target_anim:
+		_sprite.play(target_anim)

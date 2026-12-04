@@ -142,8 +142,8 @@ func try_attack(facing_dir: int) -> bool:
 			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.0, 0.1), Color("#ffae52"))
 
 	if hit_any:
-		_trigger_hit_stop(0.04)
-		_trigger_shake(0.10 if current_step < 2 else 0.18)
+		_trigger_hit_stop(0.045 if current_step == 2 else 0.025)
+		_trigger_shake(0.11 if current_step < 2 else 0.20)
 
 	action_triggered.emit("attack")
 	return true
@@ -179,8 +179,8 @@ func _execute_parry_counter(enemy: Node3D, _facing_dir: int) -> void:
 	if enemy.has_method("apply_parry_counter"):
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
-	_trigger_hit_stop(0.04)
-	_trigger_shake(0.20)
+	_trigger_hit_stop(0.045)
+	_trigger_shake(0.22)
 	_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.1, 0.15), Color("#ffe24a"))
 	GameState.spawn_floating_text(enemy.global_position + Vector3(0, 2.0, 0), "COUNTER -%d" % int(round(counter_dmg)), Color("#e8a848"))
 	combat_callout.emit("PARRY COUNTER!", enemy.global_position + Vector3(0, 2.3, 0), Color("#ffe24a"))
@@ -245,7 +245,7 @@ func try_shoot(facing_dir: int) -> bool:
 		if best_enemy.has_method("receive_player_hit"):
 			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.0, 2.0, 0.0))
 		_spawn_impact_sparks(end_pos, Color("#4ecdc4"))
-		_trigger_hit_stop(0.04)
+		_trigger_hit_stop(0.045)
 		_trigger_shake(0.24)
 		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), Color("#4ecdc4"))
 		if is_finisher:
@@ -255,7 +255,7 @@ func try_shoot(facing_dir: int) -> bool:
 	else:
 		_trigger_shake(0.12)
 
-	_spawn_muzzle_fx(muzzle, end_pos)
+	_spawn_muzzle_fx(muzzle, end_pos, facing_dir)
 	return true
 
 
@@ -335,26 +335,26 @@ func _spawn_impact_sparks(world_pos: Vector3, tint: Color) -> void:
 	get_tree().create_timer(0.5, true, false, true).timeout.connect(particles.queue_free)
 
 
-func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3) -> void:
+func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1) -> void:
 	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
 		return
 
 	var scene_root := get_tree().current_scene
 	var flash := OmniLight3D.new()
 	flash.light_color = Color("#ffbe6b")
-	flash.light_energy = 2.8
-	flash.omni_range = 5.5
+	flash.light_energy = 3.0
+	flash.omni_range = 6.0
 	scene_root.add_child(flash)
 	flash.global_position = start_pos
 
 	var tracer := MeshInstance3D.new()
 	var dist := maxf(0.1, start_pos.distance_to(end_pos))
 	var box := BoxMesh.new()
-	box.size = Vector3(dist, 0.06, 0.06)
+	box.size = Vector3(dist, 0.055, 0.055)
 	tracer.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("#9cf5ff")
+	mat.albedo_color = Color("#b8f9ff")
 	mat.emission_enabled = true
 	mat.emission = Color("#4ecdc4")
 	mat.emission_energy_multiplier = 2.0
@@ -364,9 +364,34 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3) -> void:
 	tracer.look_at(end_pos, Vector3.UP)
 	tracer.rotate_object_local(Vector3.UP, PI * 0.5)
 
+	# Brass shell casing spark ejecting opposite facing direction
+	var casing := GPUParticles3D.new()
+	casing.one_shot = true
+	casing.amount = 3
+	casing.lifetime = 0.45
+	casing.explosiveness = 1.0
+	casing.emitting = true
+	var cproc := ParticleProcessMaterial.new()
+	cproc.direction = Vector3(-float(facing_dir) * 0.8, 1.0, 0.25)
+	cproc.spread = 22.0
+	cproc.initial_velocity_min = 2.2
+	cproc.initial_velocity_max = 3.6
+	cproc.gravity = Vector3(0.0, -12.0, 0.0)
+	casing.process_material = cproc
+	var cmesh := BoxMesh.new()
+	cmesh.size = Vector3(0.05, 0.025, 0.025)
+	cmesh.material = _spark_mat
+	casing.draw_pass_1 = cmesh
+	scene_root.add_child(casing)
+	casing.global_position = start_pos
+
 	get_tree().create_timer(0.08, true, false, true).timeout.connect(func() -> void:
 		if is_instance_valid(flash):
 			flash.queue_free()
 		if is_instance_valid(tracer):
 			tracer.queue_free()
+	)
+	get_tree().create_timer(0.65, true, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(casing):
+			casing.queue_free()
 	)

@@ -1,15 +1,15 @@
 class_name Player3D
 extends CharacterBody3D
 
-## Grounded 2.5D Cyberpunk Protagonist with X/Y platforming, constrained Z-depth lane stepping,
-## crate pushing/climbing, Arkham-style combat, RAM hacking, and shaded 32px/m Sprite3D.
+## Grounded 2.5D Cyberpunk Protagonist using AnimatedSprite3D + SpriteFrames (32px/m),
+## footstep dust puffs, dodge afterimages, squash/stretch landing, crate pushing, and tactical combat.
 
 signal nearby_prompts_changed(interact_prompt: String, hack_prompt: String)
 signal player_respawned
 
 const MOVE_SPEED: float = 6.2
 const DEPTH_SPEED: float = 3.8
-const DODGE_SPEED: float = 11.0
+const DODGE_SPEED: float = 11.2
 const GROUND_ACCEL: float = 48.0
 const GROUND_DECEL: float = 52.0
 const AIR_ACCEL: float = 30.0
@@ -22,8 +22,8 @@ const MAX_FALL_SPEED: float = 18.0
 const COYOTE_TIME: float = 0.10
 const JUMP_BUFFER: float = 0.10
 
-const Z_MIN: float = -1.65
-const Z_MAX: float = 0.80
+const Z_MIN: float = -1.75
+const Z_MAX: float = 1.05
 const INTERACT_RANGE: float = 2.4
 const HACK_RANGE: float = 6.0
 
@@ -34,13 +34,18 @@ var camera_rig: Node3D
 var _facing_dir: int = 1
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
-var _anim_timer: float = 0.0
+var _hurt_timer: float = 0.0
+var _was_on_floor: bool = true
+var _was_moving: bool = false
+var _afterimage_timer: float = 0.0
 var _spawn_pos: Vector3 = Vector3(-12.0, 4.05, -0.3)
 
-var _sprite: Sprite3D
+var _sprite: AnimatedSprite3D
 var _shoulder_light: OmniLight3D
 var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
+var _dust_mesh: BoxMesh
+var _dust_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -53,6 +58,7 @@ func _ready() -> void:
 	_setup_collision()
 	_setup_visuals()
 	_setup_components()
+	_setup_fx_assets()
 	_spawn_pos = global_position
 
 
@@ -70,16 +76,15 @@ func _setup_collision() -> void:
 
 
 func _setup_visuals() -> void:
-	_sprite = get_node_or_null("Sprite3D") as Sprite3D
+	_sprite = get_node_or_null("AnimatedSprite3D") as AnimatedSprite3D
 	if _sprite == null:
-		_sprite = Sprite3D.new()
-		_sprite.name = "Sprite3D"
+		_sprite = AnimatedSprite3D.new()
+		_sprite.name = "AnimatedSprite3D"
 		add_child(_sprite)
 
-	_sprite.texture = PixelArtFactory.get_player_sheet()
-	_sprite.hframes = 8
-	_sprite.vframes = 1
-	_sprite.frame = 0
+	_sprite.sprite_frames = PixelArtFactory.get_player_frames()
+	_sprite.animation = "idle"
+	_sprite.play("idle")
 	_sprite.pixel_size = 0.03125
 	_sprite.shaded = true
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
@@ -93,10 +98,10 @@ func _setup_visuals() -> void:
 		_shoulder_light = OmniLight3D.new()
 		_shoulder_light.name = "ShoulderLight"
 		add_child(_shoulder_light)
-	_shoulder_light.position = Vector3(0.0, 1.35, 0.45)
-	_shoulder_light.light_color = Color("#b8d4ea")
-	_shoulder_light.light_energy = 0.65
-	_shoulder_light.omni_range = 4.8
+	_shoulder_light.position = Vector3(0.0, 1.40, 0.55)
+	_shoulder_light.light_color = Color("#8fb8de")
+	_shoulder_light.light_energy = 0.85
+	_shoulder_light.omni_range = 5.2
 	_shoulder_light.omni_attenuation = 1.35
 	_shoulder_light.shadow_enabled = false
 
@@ -107,6 +112,7 @@ func _setup_components() -> void:
 	health.sync_with_game_state = true
 	add_child(health)
 	health.set_flash_sprite(_sprite)
+	health.damaged.connect(func(_amt: float, _src: Node3D) -> void: _hurt_timer = 0.22)
 	health.died.connect(_on_player_died)
 
 	combat = CombatComponent.new()
@@ -115,6 +121,15 @@ func _setup_components() -> void:
 	combat.health_component = health
 	combat.camera_rig = camera_rig
 	add_child(combat)
+
+
+func _setup_fx_assets() -> void:
+	_dust_mesh = BoxMesh.new()
+	_dust_mesh.size = Vector3(0.08, 0.08, 0.08)
+	_dust_mat = StandardMaterial3D.new()
+	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_dust_mat.albedo_color = Color(0.55, 0.65, 0.78, 0.42)
+	_dust_mat.roughness = 0.9
 
 
 func set_camera_rig(rig: Node3D) -> void:
@@ -138,7 +153,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		combat.try_parry(_facing_dir)
 	elif event.is_action_pressed("dodge"):
 		var mx := int(signf(Input.get_axis("move_left", "move_right")))
-		combat.try_dodge(mx if mx != 0 else _facing_dir)
+		if combat.try_dodge(mx if mx != 0 else _facing_dir):
+			_afterimage_timer = 0.0
+			_spawn_dust_puff(global_position, 6)
 	elif event.is_action_pressed("shoot"):
 		combat.try_shoot(_facing_dir)
 	elif event.is_action_pressed("interact"):
@@ -152,6 +169,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _hurt_timer > 0.0:
+		_hurt_timer = maxf(0.0, _hurt_timer - delta)
+
 	if GameState.is_ui_open():
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		velocity.z = move_toward(velocity.z, 0.0, GROUND_DECEL * delta)
@@ -178,12 +198,19 @@ func _physics_process(delta: float) -> void:
 		velocity.x = float(combat.get_dodge_dir()) * DODGE_SPEED
 		velocity.z = 0.0
 		_facing_dir = combat.get_dodge_dir()
+		_afterimage_timer -= delta
+		if _afterimage_timer <= 0.0:
+			_afterimage_timer = 0.085
+			_spawn_dodge_afterimage()
 	else:
-		if absf(move_x) > 0.05:
-			_facing_dir = 1 if move_x > 0.0 else -1
+		var moving_now := absf(move_x) > 0.05
+		if moving_now:
+			var new_dir := 1 if move_x > 0.0 else -1
+			if is_on_floor() and (not _was_moving or new_dir != _facing_dir):
+				_spawn_dust_puff(global_position, 4)
+			_facing_dir = new_dir
 			var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
 			var speed := MOVE_SPEED
-			# Slow slightly when actively pushing a heavy crate
 			if Input.is_action_pressed("interact") and _is_near_push_crate():
 				speed = 3.6
 				_nearest_interactable.call("push_step", signf(move_x), delta)
@@ -191,6 +218,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			var decel := GROUND_DECEL if is_on_floor() else AIR_DECEL
 			velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+		_was_moving = moving_now
 
 		if absf(move_z) > 0.05:
 			velocity.z = move_toward(velocity.z, move_z * DEPTH_SPEED, GROUND_ACCEL * delta)
@@ -201,6 +229,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y = sqrt(2.0 * GRAVITY_UP * JUMP_HEIGHT)
 		_jump_buffer_timer = 0.0
 		_coyote_timer = 0.0
+		_spawn_dust_puff(global_position, 5)
+		if _sprite != null:
+			_sprite.scale = Vector3(0.88, 1.12, 1.0)
 
 	if Input.is_action_just_released("jump") and velocity.y > 0.0:
 		velocity.y *= 0.45
@@ -211,6 +242,13 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+
+	# Landing dust & squash feedback
+	if is_on_floor() and not _was_on_floor:
+		_spawn_dust_puff(global_position, 6)
+		if _sprite != null:
+			_sprite.scale = Vector3(1.12, 0.88, 1.0)
+	_was_on_floor = is_on_floor()
 
 	if not GameState.onboarding_street_reached and (global_position.x > 1.5 or global_position.y < 1.5):
 		GameState.onboarding_street_reached = true
@@ -277,32 +315,79 @@ func _update_animation(delta: float) -> void:
 		return
 
 	_sprite.flip_h = _facing_dir < 0
+	_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 
-	if combat != null:
+	var target_anim := "idle"
+	if _hurt_timer > 0.0:
+		target_anim = "hurt"
+	elif combat != null:
 		if combat.is_dodging():
-			_sprite.frame = 6
-			return
-		if combat.is_shooting():
-			_sprite.frame = 7
-			return
-		if combat.is_parrying():
-			_sprite.frame = 5
-			return
-		if combat.is_attacking():
-			_sprite.frame = 4
-			return
+			target_anim = "dodge"
+		elif combat.is_shooting():
+			target_anim = "shoot"
+		elif combat.is_parrying():
+			target_anim = "parry"
+		elif combat.is_attacking():
+			target_anim = "attack"
+		elif not is_on_floor():
+			target_anim = "jump"
+		elif Vector2(velocity.x, velocity.z).length() > 0.35:
+			target_anim = "walk"
+	elif not is_on_floor():
+		target_anim = "jump"
+	elif Vector2(velocity.x, velocity.z).length() > 0.35:
+		target_anim = "walk"
 
-	if not is_on_floor():
-		_sprite.frame = 3
+	if _sprite.animation != target_anim:
+		_sprite.play(target_anim)
+
+
+func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
+	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+		return
+	var dust := GPUParticles3D.new()
+	dust.one_shot = true
+	dust.amount = count
+	dust.lifetime = 0.28
+	dust.explosiveness = 0.92
+	dust.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 0.5, 0.1)
+	proc.spread = 80.0
+	proc.initial_velocity_min = 0.8
+	proc.initial_velocity_max = 1.8
+	proc.gravity = Vector3(0.0, -2.0, 0.0)
+	dust.process_material = proc
+	dust.draw_pass_1 = _dust_mesh
+	dust.material_override = _dust_mat
+	get_tree().current_scene.add_child(dust)
+	dust.global_position = world_pos + Vector3(0.0, 0.06, 0.05)
+	get_tree().create_timer(0.45, true, false, true).timeout.connect(dust.queue_free)
+
+
+func _spawn_dodge_afterimage() -> void:
+	if DisplayServer.get_name() == "headless" or _sprite == null or get_tree() == null or get_tree().current_scene == null:
+		return
+	var sf := _sprite.sprite_frames
+	if sf == null:
+		return
+	var tex := sf.get_frame_texture(_sprite.animation, _sprite.frame)
+	if tex == null:
 		return
 
-	var horiz := Vector2(velocity.x, velocity.z).length()
-	if horiz > 0.35:
-		_anim_timer += delta * 8.5
-		_sprite.frame = 1 if (int(_anim_timer) % 2 == 0) else 2
-	else:
-		_anim_timer = 0.0
-		_sprite.frame = 0
+	var ghost := Sprite3D.new()
+	ghost.texture = tex
+	ghost.pixel_size = 0.03125
+	ghost.flip_h = _sprite.flip_h
+	ghost.shaded = false
+	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	ghost.modulate = Color(0.32, 0.88, 0.95, 0.45)
+	get_tree().current_scene.add_child(ghost)
+	ghost.global_position = _sprite.global_position - Vector3(0.0, 0.0, 0.04)
+
+	var tw := ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.26)
+	tw.finished.connect(ghost.queue_free)
 
 
 func get_facing_dir() -> int:

@@ -1,26 +1,39 @@
 class_name GameHUD
 extends CanvasLayer
 
-## Pixel-Art Terraria-clarity cyberpunk HUD with 16x16 pixel icons, HP/RAM/Sidearm bars,
-## floating world-space damage & loot numbers, onboarding hint, and combat slow-mo prompt.
+## Ultra-minimal cinematic HUD:
+## - Responsive 4% top/bottom letterbox framing bars (hidden in menus/modals)
+## - Compact bottom-left diegetic HP/RAM/Sidearm & resource cluster
+## - Sleek top-right one-line objective toast fading to 0.45 alpha after 5s
+## - F3 debug telemetry (hidden by default)
+## - Floating pixel damage/loot numbers & combat slow-mo tutorial prompt
 
 var _hud_root: Control
 var _floating_layer: Control
+var _letterbox_top: ColorRect
+var _letterbox_bot: ColorRect
+
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _ram_box: HBoxContainer
 var _ram_segments: Array[ColorRect] = []
 var _sidearm_pips: Array[ColorRect] = []
 var _sidearm_label: Label
-var _objective_label: Label
-var _toast_label: Label
-var _toast_timer: float = 0.0
-var _onboarding_panel: PanelContainer
 
 var _scrap_lbl: Label
 var _chips_lbl: Label
 var _cells_lbl: Label
 var _stims_lbl: Label
+
+var _objective_panel: PanelContainer
+var _objective_label: Label
+var _objective_fade_timer: float = 5.0
+var _toast_label: Label
+var _toast_timer: float = 0.0
+
+var _debug_panel: PanelContainer
+var _debug_label: Label
+var _debug_visible: bool = false
 
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -28,7 +41,9 @@ var _callout_label: Label
 var _callout_timer: float = 0.0
 var _tutorial_panel: PanelContainer
 var _tutorial_label: Label
+var _onboarding_panel: PanelContainer
 
+var _player_ref: Player3D
 var _floating_items: Array[Dictionary] = []
 
 
@@ -59,12 +74,25 @@ func _connect_signals() -> void:
 
 
 func bind_player(player: Player3D) -> void:
+	_player_ref = player
 	if player == null:
 		return
 	if not player.nearby_prompts_changed.is_connected(_on_prompts_changed):
 		player.nearby_prompts_changed.connect(_on_prompts_changed)
 	if player.combat != null and not player.combat.combat_callout.is_connected(_on_combat_callout):
 		player.combat.combat_callout.connect(_on_combat_callout)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_debug"):
+		toggle_debug_overlay()
+		get_viewport().set_input_as_handled()
+
+
+func toggle_debug_overlay() -> void:
+	_debug_visible = not _debug_visible
+	if _debug_panel != null:
+		_debug_panel.visible = _debug_visible
 
 
 func _on_modal_changed(_is_open: bool) -> void:
@@ -74,6 +102,11 @@ func _on_modal_changed(_is_open: bool) -> void:
 func _sync_visibility() -> void:
 	if _hud_root != null:
 		_hud_root.visible = not GameState.is_modal_open("main_menu")
+	var show_bars := not GameState.is_ui_open()
+	if _letterbox_top != null:
+		_letterbox_top.visible = show_bars
+	if _letterbox_bot != null:
+		_letterbox_bot.visible = show_bars
 
 
 func _process(delta: float) -> void:
@@ -87,12 +120,25 @@ func _process(delta: float) -> void:
 		if _callout_timer <= 0.0 and _callout_label != null:
 			_callout_label.visible = false
 
+	if _objective_panel != null:
+		if _objective_fade_timer > 0.0:
+			_objective_fade_timer = maxf(0.0, _objective_fade_timer - delta)
+			_objective_panel.modulate.a = lerpf(_objective_panel.modulate.a, 1.0, 1.0 - exp(-10.0 * delta))
+		else:
+			_objective_panel.modulate.a = lerpf(_objective_panel.modulate.a, 0.45, 1.0 - exp(-3.0 * delta))
+
 	if _onboarding_panel != null:
 		_onboarding_panel.visible = (
 			not GameState.onboarding_street_reached
 			and not GameState.is_ui_open()
 			and GameState.active_tutorial_kind.is_empty()
 		)
+
+	if _debug_visible and _debug_label != null:
+		var pos_str := "0.0, 0.0, 0.0"
+		if _player_ref != null:
+			pos_str = "%.1f, %.1f, %.1f" % [_player_ref.global_position.x, _player_ref.global_position.y, _player_ref.global_position.z]
+		_debug_label.text = "FPS: %d  |  POS: %s  |  TS: %.2f" % [Engine.get_frames_per_second(), pos_str, Engine.time_scale]
 
 	_update_floating_texts(delta)
 
@@ -153,13 +199,36 @@ func _build_ui() -> void:
 	_floating_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_floating_layer)
 
+	# Sleek 4% top & bottom letterbox framing bars
+	_letterbox_top = ColorRect.new()
+	_letterbox_top.anchor_left = 0.0
+	_letterbox_top.anchor_top = 0.0
+	_letterbox_top.anchor_right = 1.0
+	_letterbox_top.anchor_bottom = 0.04
+	_letterbox_top.color = Color(0.015, 0.02, 0.03, 0.95)
+	_letterbox_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_letterbox_top)
+
+	_letterbox_bot = ColorRect.new()
+	_letterbox_bot.anchor_left = 0.0
+	_letterbox_bot.anchor_top = 0.96
+	_letterbox_bot.anchor_right = 1.0
+	_letterbox_bot.anchor_bottom = 1.0
+	_letterbox_bot.color = Color(0.015, 0.02, 0.03, 0.95)
+	_letterbox_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_letterbox_bot)
+
+	# Safe area inside letterbox bars
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.anchor_left = 0.0
+	margin.anchor_top = 0.04
+	margin.anchor_right = 1.0
+	margin.anchor_bottom = 0.96
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_theme_constant_override("margin_left", 14)
 	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	_hud_root.add_child(margin)
 
 	var outer_vbox := VBoxContainer.new()
@@ -167,19 +236,74 @@ func _build_ui() -> void:
 	outer_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(outer_vbox)
 
-	# --- TOP BAR ---
+	# --- TOP ROW: Optional F3 Debug (Left) | Sleek 1-Line Objective Toast (Right) ---
 	var top_hbox := HBoxContainer.new()
 	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_hbox.add_theme_constant_override("separation", 12)
 	outer_vbox.add_child(top_hbox)
 
-	# Top-Left: HP, RAM, Sidearm Pips with 16x16 pixel icons
-	var vitals_panel := _create_pixel_card(Color("#32455c"))
-	top_hbox.add_child(vitals_panel)
+	_debug_panel = _create_pixel_card(Color("#32455c"))
+	_debug_panel.visible = false
+	top_hbox.add_child(_debug_panel)
+	_debug_label = Label.new()
+	_debug_label.add_theme_font_size_override("font_size", 11)
+	_debug_label.add_theme_color_override("font_color", Color("#7d94ad"))
+	_debug_panel.add_child(_debug_label)
+
+	var top_spacer := Control.new()
+	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hbox.add_child(top_spacer)
+
+	var right_stack := VBoxContainer.new()
+	right_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_stack.add_theme_constant_override("separation", 4)
+	top_hbox.add_child(right_stack)
+
+	_objective_panel = _create_pixel_card(Color("#2d4257"), 0.72)
+	right_stack.add_child(_objective_panel)
+
+	var obj_hbox := HBoxContainer.new()
+	obj_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_hbox.add_theme_constant_override("separation", 10)
+	_objective_panel.add_child(obj_hbox)
+
+	_objective_label = Label.new()
+	_objective_label.add_theme_font_size_override("font_size", 12)
+	_objective_label.add_theme_color_override("font_color", Color("#dbe8f5"))
+	obj_hbox.add_child(_objective_label)
+
+	var pda_tag := Label.new()
+	pda_tag.text = "[TAB] PDA"
+	pda_tag.add_theme_font_size_override("font_size", 11)
+	pda_tag.add_theme_color_override("font_color", Color("#4ecdc4"))
+	obj_hbox.add_child(pda_tag)
+
+	_toast_label = Label.new()
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_toast_label.visible = false
+	_toast_label.add_theme_font_size_override("font_size", 12)
+	_toast_label.add_theme_color_override("font_color", Color("#e8a848"))
+	right_stack.add_child(_toast_label)
+
+	# --- CENTER SPACER ---
+	var mid_spacer := Control.new()
+	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer_vbox.add_child(mid_spacer)
+
+	# --- BOTTOM ROW: Compact Diegetic Cluster (Left) + World Prompts / Slow-Mo Tutorial (Center) ---
+	var bot_hbox := HBoxContainer.new()
+	bot_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bot_hbox.alignment = BoxContainer.ALIGNMENT_END
+	outer_vbox.add_child(bot_hbox)
+
+	# Compact Bottom-Left Diegetic Vitals + Resources Cluster
+	var vitals_panel := _create_pixel_card(Color("#2b3e52"), 0.84)
+	bot_hbox.add_child(vitals_panel)
 
 	var vitals_vbox := VBoxContainer.new()
 	vitals_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vitals_vbox.add_theme_constant_override("separation", 5)
+	vitals_vbox.add_theme_constant_override("separation", 4)
 	vitals_panel.add_child(vitals_vbox)
 
 	var hp_row := HBoxContainer.new()
@@ -189,11 +313,11 @@ func _build_ui() -> void:
 	hp_row.add_child(_make_icon("hp"))
 
 	_hp_bar = ProgressBar.new()
-	_hp_bar.custom_minimum_size = Vector2(146, 12)
+	_hp_bar.custom_minimum_size = Vector2(124, 10)
 	_hp_bar.show_percentage = false
 	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg_hp := StyleBoxFlat.new()
-	bg_hp.bg_color = Color(0.10, 0.06, 0.08, 0.92)
+	bg_hp.bg_color = Color(0.08, 0.05, 0.07, 0.92)
 	bg_hp.set_corner_radius_all(0)
 	var fg_hp := StyleBoxFlat.new()
 	fg_hp.bg_color = Color("#e04a5d")
@@ -204,144 +328,99 @@ func _build_ui() -> void:
 
 	_hp_label = Label.new()
 	_hp_label.text = "100/100"
-	_hp_label.add_theme_font_size_override("font_size", 12)
-	_hp_label.add_theme_color_override("font_color", Color("#e5eef7"))
+	_hp_label.add_theme_font_size_override("font_size", 11)
+	_hp_label.add_theme_color_override("font_color", Color("#dbe6f2"))
 	hp_row.add_child(_hp_label)
+
+	var ram_side_row := HBoxContainer.new()
+	ram_side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ram_side_row.add_theme_constant_override("separation", 10)
+	vitals_vbox.add_child(ram_side_row)
 
 	var ram_row := HBoxContainer.new()
 	ram_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ram_row.add_theme_constant_override("separation", 6)
-	vitals_vbox.add_child(ram_row)
+	ram_row.add_theme_constant_override("separation", 4)
+	ram_side_row.add_child(ram_row)
 	ram_row.add_child(_make_icon("ram"))
-
 	_ram_box = HBoxContainer.new()
 	_ram_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ram_box.add_theme_constant_override("separation", 4)
+	_ram_box.add_theme_constant_override("separation", 3)
 	ram_row.add_child(_ram_box)
 
 	var side_row := HBoxContainer.new()
 	side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side_row.add_theme_constant_override("separation", 6)
-	vitals_vbox.add_child(side_row)
+	side_row.add_theme_constant_override("separation", 4)
+	ram_side_row.add_child(side_row)
 	side_row.add_child(_make_icon("gun"))
-
 	var pip_box := HBoxContainer.new()
 	pip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pip_box.add_theme_constant_override("separation", 3)
+	pip_box.add_theme_constant_override("separation", 2)
 	side_row.add_child(pip_box)
 	for i in range(5):
 		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(20, 8)
+		pip.custom_minimum_size = Vector2(12, 7)
 		pip.color = Color("#242c38")
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip_box.add_child(pip)
 		_sidearm_pips.append(pip)
-
 	_sidearm_label = Label.new()
 	_sidearm_label.text = "0%"
-	_sidearm_label.add_theme_font_size_override("font_size", 11)
+	_sidearm_label.add_theme_font_size_override("font_size", 10)
 	_sidearm_label.add_theme_color_override("font_color", Color("#9ab0c7"))
 	side_row.add_child(_sidearm_label)
 
-	# Top-Center: Objective Banner & Toast
-	var center_vbox := VBoxContainer.new()
-	center_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center_vbox.add_theme_constant_override("separation", 6)
-	top_hbox.add_child(center_vbox)
-
-	var obj_panel := _create_pixel_card(Color("#4ecdc4"))
-	center_vbox.add_child(obj_panel)
-
-	_objective_label = Label.new()
-	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_objective_label.add_theme_font_size_override("font_size", 13)
-	_objective_label.add_theme_color_override("font_color", Color("#eaf4ff"))
-	obj_panel.add_child(_objective_label)
-
-	_toast_label = Label.new()
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.visible = false
-	_toast_label.add_theme_font_size_override("font_size", 13)
-	_toast_label.add_theme_color_override("font_color", Color("#e8a848"))
-	center_vbox.add_child(_toast_label)
-
-	# Top-Right: Resource Icons & Counts + PDA hint
-	var inv_panel := _create_pixel_card(Color("#32455c"))
-	top_hbox.add_child(inv_panel)
-
-	var inv_vbox := VBoxContainer.new()
-	inv_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inv_vbox.add_theme_constant_override("separation", 4)
-	inv_panel.add_child(inv_vbox)
-
 	var res_row := HBoxContainer.new()
 	res_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	res_row.add_theme_constant_override("separation", 10)
-	inv_vbox.add_child(res_row)
-
+	res_row.add_theme_constant_override("separation", 8)
+	vitals_vbox.add_child(res_row)
 	_scrap_lbl = _add_res_counter(res_row, "scrap", "10", Color("#e8a848"))
 	_chips_lbl = _add_res_counter(res_row, "data_chips", "0", Color("#4ecdc4"))
 	_cells_lbl = _add_res_counter(res_row, "power_cells", "0", Color("#d4fffb"))
 	_stims_lbl = _add_res_counter(res_row, "med_stims", "1", Color("#e04a5d"))
 
-	var pda_hint := Label.new()
-	pda_hint.text = "[TAB] WINGMAN PDA"
-	pda_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pda_hint.add_theme_font_size_override("font_size", 11)
-	pda_hint.add_theme_color_override("font_color", Color("#4ecdc4"))
-	inv_vbox.add_child(pda_hint)
-
-	# --- CENTER SPACER ---
-	var mid_spacer := Control.new()
-	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer_vbox.add_child(mid_spacer)
-
-	# --- BOTTOM CALLOUTS, SLOW-MO TUTORIAL, & CONTEXTUAL PROMPTS ---
-	var prompt_center := CenterContainer.new()
-	prompt_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer_vbox.add_child(prompt_center)
+	# Center Prompts & Slow-Mo Tutorials
+	var bot_center := CenterContainer.new()
+	bot_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bot_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bot_hbox.add_child(bot_center)
 
 	var prompt_vbox := VBoxContainer.new()
 	prompt_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prompt_vbox.add_theme_constant_override("separation", 6)
-	prompt_center.add_child(prompt_vbox)
+	prompt_vbox.add_theme_constant_override("separation", 5)
+	bot_center.add_child(prompt_vbox)
 
 	_callout_label = Label.new()
 	_callout_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_callout_label.visible = false
-	_callout_label.add_theme_font_size_override("font_size", 15)
+	_callout_label.add_theme_font_size_override("font_size", 14)
 	prompt_vbox.add_child(_callout_label)
 
-	_tutorial_panel = _create_pixel_card(Color("#ffe24a"))
+	_tutorial_panel = _create_pixel_card(Color("#ffe24a"), 0.92)
 	_tutorial_panel.visible = false
 	prompt_vbox.add_child(_tutorial_panel)
 
 	_tutorial_label = Label.new()
 	_tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tutorial_label.add_theme_font_size_override("font_size", 15)
-	_tutorial_label.add_theme_color_override("font_color", Color("#ffe24a"))
+	_tutorial_label.add_theme_font_size_override("font_size", 14)
 	_tutorial_panel.add_child(_tutorial_label)
 
-	_prompt_panel = _create_pixel_card(Color("#4ecdc4"))
+	_prompt_panel = _create_pixel_card(Color("#4ecdc4"), 0.88)
 	_prompt_panel.visible = false
 	prompt_vbox.add_child(_prompt_panel)
 
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.add_theme_font_size_override("font_size", 13)
+	_prompt_label.add_theme_font_size_override("font_size", 12)
 	_prompt_label.add_theme_color_override("font_color", Color("#7af5e8"))
 	_prompt_panel.add_child(_prompt_label)
 
-	_onboarding_panel = _create_pixel_card(Color("#e8a848"))
+	_onboarding_panel = _create_pixel_card(Color("#e8a848"), 0.85)
 	prompt_vbox.add_child(_onboarding_panel)
 
 	var onb_lbl := Label.new()
-	onb_lbl.text = "[A/D] MOVE   •   [W/S] DEPTH / STAIRS   •   [SPACE] JUMP"
+	onb_lbl.text = "[A/D] MOVE  •  [W/S] DEPTH / STAIRS  •  [SPACE] JUMP"
 	onb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	onb_lbl.add_theme_font_size_override("font_size", 12)
+	onb_lbl.add_theme_font_size_override("font_size", 11)
 	onb_lbl.add_theme_color_override("font_color", Color("#e8a848"))
 	_onboarding_panel.add_child(onb_lbl)
 
@@ -349,7 +428,7 @@ func _build_ui() -> void:
 func _make_icon(icon_key: String) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = PixelArtFactory.get_ui_icon(icon_key)
-	tr.custom_minimum_size = Vector2(18, 18)
+	tr.custom_minimum_size = Vector2(16, 16)
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -359,27 +438,27 @@ func _make_icon(icon_key: String) -> TextureRect:
 func _add_res_counter(parent: HBoxContainer, icon_key: String, init_text: String, col: Color) -> Label:
 	var box := HBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 3)
 	parent.add_child(box)
 	box.add_child(_make_icon(icon_key))
 
 	var lbl := Label.new()
 	lbl.text = init_text
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", 11)
 	lbl.add_theme_color_override("font_color", col)
 	box.add_child(lbl)
 	return lbl
 
 
-func _create_pixel_card(border_col: Color) -> PanelContainer:
+func _create_pixel_card(border_col: Color, alpha: float = 0.86) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.043, 0.063, 0.094, 0.88)
+	style.bg_color = Color(0.035, 0.052, 0.080, alpha)
 	style.border_color = border_col
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(0)
-	style.set_content_margin_all(8)
+	style.set_content_margin_all(6)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
@@ -389,6 +468,7 @@ func _refresh_all() -> void:
 	_refresh_inventory()
 	if _objective_label != null:
 		_objective_label.text = GameState.get_objective_text()
+		_objective_fade_timer = 5.0
 
 
 func _refresh_stats() -> void:
@@ -406,7 +486,7 @@ func _refresh_stats() -> void:
 			_ram_segments.clear()
 			for _i in range(GameState.max_ram):
 				var seg := ColorRect.new()
-				seg.custom_minimum_size = Vector2(26, 9)
+				seg.custom_minimum_size = Vector2(18, 7)
 				seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				_ram_box.add_child(seg)
 				_ram_segments.append(seg)
@@ -431,7 +511,7 @@ func _refresh_stats() -> void:
 
 	if _sidearm_label != null:
 		if GameState.sidearm_energy >= 100.0:
-			_sidearm_label.text = "READY [F]"
+			_sidearm_label.text = "RDY[F]"
 			_sidearm_label.add_theme_color_override("font_color", Color("#ffe066"))
 		else:
 			_sidearm_label.text = "%d%%" % int(GameState.sidearm_energy)
@@ -452,13 +532,15 @@ func _refresh_inventory() -> void:
 func _on_quest_updated(_stage: int, objective_text: String) -> void:
 	if _objective_label != null:
 		_objective_label.text = objective_text
+		_objective_fade_timer = 5.0
 
 
 func _on_notification_pushed(text: String) -> void:
 	if _toast_label != null:
 		_toast_label.text = text
 		_toast_label.visible = true
-		_toast_timer = 3.0
+		_toast_timer = 3.2
+	_objective_fade_timer = maxf(_objective_fade_timer, 3.2)
 
 
 func _on_prompts_changed(inter_prompt: String, hack_prompt: String) -> void:

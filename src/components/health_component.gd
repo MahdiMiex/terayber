@@ -15,7 +15,7 @@ var current_hp: float = 100.0
 var is_dead: bool = false
 var invulnerable_timer: float = 0.0
 var stun_timer: float = 0.0
-var flash_target: Sprite3D
+var flash_target: SpriteBase3D
 
 var _flash_timer: float = 0.0
 var _base_modulate: Color = Color.WHITE
@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 			flash_target.modulate = _base_modulate
 
 
-func set_flash_sprite(sprite: Sprite3D) -> void:
+func set_flash_sprite(sprite: SpriteBase3D) -> void:
 	flash_target = sprite
 	if flash_target != null:
 		_base_modulate = flash_target.modulate
