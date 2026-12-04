@@ -51,7 +51,7 @@ func _default_rim_color(id_str: String) -> Color:
 		"kael":
 			return Color("#ffd7a3")
 		"sora":
-			return Color("#ffbbe8")
+			return Color("#ffc685")
 		"mara", "vex":
 			return Color("#9effea")
 		"vance":

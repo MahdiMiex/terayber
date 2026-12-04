@@ -278,22 +278,51 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_searchlight_pivot.add_child(_spotlight)
 
 		PropKind.WARDROBE_LOCKER:
-			var locker := _box(Vector3(1.15, 2.10, 0.56), Vector3(0.0, 1.05, 0.0), PixelArtFactory.get_metal_material(), self)
+			var metal_mat := PixelArtFactory.get_metal_material()
+			var crate_mat := PixelArtFactory.get_crate_material()
+			var dark_trim := StandardMaterial3D.new()
+			dark_trim.albedo_color = Color("#18202a")
+			dark_trim.roughness = 0.55
+			dark_trim.metallic = 0.48
+			var mirror_glass := StandardMaterial3D.new()
+			mirror_glass.albedo_color = Color("#182734")
+			mirror_glass.roughness = 0.06
+			mirror_glass.metallic = 0.88
+
+			# Grounded double-bay industrial steel locker + recessed vanity mirror
+			var base_plinth := _box(Vector3(1.38, 0.10, 0.60), Vector3(0.0, 0.05, 0.0), dark_trim, self)
+			base_plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var locker := _box(Vector3(1.32, 2.02, 0.54), Vector3(0.0, 1.11, -0.02), metal_mat, self)
 			locker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_led_mat.albedo_color = Color("#94f7ef")
-			_led_mat.emission_enabled = true
-			_led_mat.emission = Color("#4ecdc4")
-			_led_mat.emission_energy_multiplier = 1.2
-			var mirror := _box(Vector3(0.56, 1.38, 0.04), Vector3(0.0, 1.15, 0.29), _led_mat, self)
+			var top_cap := _box(Vector3(1.40, 0.09, 0.64), Vector3(0.0, 2.15, 0.02), crate_mat, self)
+			top_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+			# Right door panel + vents + handle
+			_box(Vector3(0.56, 1.78, 0.04), Vector3(0.32, 1.12, 0.25), dark_trim, self)
+			_box(Vector3(0.36, 0.04, 0.05), Vector3(0.32, 1.84, 0.26), crate_mat, self)
+			_box(Vector3(0.36, 0.04, 0.05), Vector3(0.32, 1.74, 0.26), crate_mat, self)
+			_box(Vector3(0.04, 0.22, 0.06), Vector3(0.11, 1.08, 0.28), crate_mat, self)
+
+			# Left door beveled frame + dark reflective mirror glass (zero blinding white emission)
+			_box(Vector3(0.58, 1.44, 0.05), Vector3(-0.31, 1.24, 0.25), dark_trim, self)
+			var mirror := _box(Vector3(0.46, 1.28, 0.03), Vector3(-0.31, 1.24, 0.27), mirror_glass, self)
 			mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var trim := _box(Vector3(1.18, 0.08, 0.60), Vector3(0.0, 2.08, 0.0), PixelArtFactory.get_crate_material(), self)
-			trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			# Dim warm tungsten vanity sconce above mirror
+			_box(Vector3(0.46, 0.08, 0.22), Vector3(-0.31, 2.04, 0.34), dark_trim, self)
+			_led_mat.albedo_color = Color("#ffcf87")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ffb057")
+			_led_mat.emission_energy_multiplier = 0.85
+			var sconce_bulb := _box(Vector3(0.36, 0.04, 0.08), Vector3(-0.31, 1.99, 0.36), _led_mat, self)
+			sconce_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 			var vlight := OmniLight3D.new()
-			vlight.light_color = Color("#b8f9ff")
-			vlight.light_energy = 1.25
-			vlight.omni_range = 4.5
+			vlight.light_color = Color("#ffb86c")
+			vlight.light_energy = 0.88
+			vlight.omni_range = 3.8
 			vlight.light_volumetric_fog_energy = 0.0
-			vlight.position = Vector3(0.0, 1.55, 0.95)
+			vlight.position = Vector3(-0.15, 1.85, 0.72)
 			add_child(vlight)
 
 		PropKind.METRO_TERMINAL:
@@ -312,7 +341,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_led_mat.albedo_color = Color("#4ecdc4")
 			_led_mat.emission_enabled = true
 			_led_mat.emission = Color("#4ecdc4")
-			_led_mat.emission_energy_multiplier = 1.45
+			_led_mat.emission_energy_multiplier = 0.95
 			_box(Vector3(1.25, 0.16, 0.32), Vector3(0.0, 2.26, -0.18), _led_mat, self)
 			var mon_frames := PixelArtFactory.get_prop_frames("monitor_face")
 			if mon_frames != null:
@@ -372,7 +401,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_led_mat.albedo_color = door_col
 			_led_mat.emission_enabled = true
 			_led_mat.emission = door_col
-			_led_mat.emission_energy_multiplier = 1.45
+			_led_mat.emission_energy_multiplier = 1.05
 			var header_bar := _box(Vector3(1.34, 0.10, 0.08), Vector3(0.0, 2.18, 0.12), _led_mat, self)
 			header_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

@@ -45,8 +45,10 @@ func _ready() -> void:
 	attrs.dof_blur_far_enabled = true
 	attrs.dof_blur_far_distance = 25.0
 	attrs.dof_blur_far_transition = 14.0
-	attrs.dof_blur_near_enabled = false
-	attrs.dof_blur_amount = 0.07
+	attrs.dof_blur_near_enabled = true
+	attrs.dof_blur_near_distance = 11.4
+	attrs.dof_blur_near_transition = 2.0
+	attrs.dof_blur_amount = 0.065
 	camera.attributes = attrs
 
 	_setup_rain_and_splashes()
@@ -147,6 +149,7 @@ func snap_to_target() -> void:
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
 	_update_rain_visibility()
 	_update_splash_height()
+	_update_foreground_dof()
 
 
 func _process(delta: float) -> void:
@@ -214,6 +217,7 @@ func _process(delta: float) -> void:
 
 	_update_rain_visibility()
 	_update_splash_height()
+	_update_foreground_dof()
 
 
 func _compute_desired_framing(delta: float) -> Dictionary:
@@ -315,6 +319,18 @@ func _is_in_active_combat() -> bool:
 		if Vector2(node.global_position.x - target.global_position.x, node.global_position.y - target.global_position.y).length() <= 6.5:
 			return true
 	return false
+
+
+func _update_foreground_dof() -> void:
+	if camera == null or not (camera.attributes is CameraAttributesPractical):
+		return
+	var attrs := camera.attributes as CameraAttributesPractical
+	var customizing := GameState.is_modal_open("wardrobe") or GameState.is_modal_open("pda_customize")
+	if customizing or GameState.in_interior:
+		attrs.dof_blur_near_enabled = false
+		return
+	attrs.dof_blur_near_enabled = true
+	attrs.dof_blur_near_distance = maxf(2.0, camera.global_position.z - 2.35)
 
 
 func get_camera() -> Camera3D:

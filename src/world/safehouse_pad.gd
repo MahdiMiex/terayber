@@ -10,6 +10,7 @@ signal pad_interacted(station_id: String)
 @export var station_id: String = "power_generator"
 
 var _pad_mat: StandardMaterial3D
+var _unbuilt_root: Node3D
 var _built_root: Node3D
 var _spawned_npc_callback: Callable
 
@@ -31,22 +32,73 @@ func setup_pad(p_station_id: String, world_pos: Vector3, npc_spawn_cb: Callable 
 func _build_pad_base() -> void:
 	PixelArtFactory.ensure_initialized()
 
-	var base := _box(Vector3(2.35, 0.06, 1.75), Vector3(0.0, 0.03, 0.0), PixelArtFactory.get_deck_grating_material())
-	add_child(base)
+	var metal_mat := PixelArtFactory.get_metal_material()
+	var crate_mat := PixelArtFactory.get_crate_material()
+	var grate_mat := PixelArtFactory.get_deck_grating_material()
 
+	# Grounded steel & grating foundation plate with corner tie-down brackets
+	add_child(_box(Vector3(2.44, 0.05, 1.84), Vector3(0.0, 0.025, 0.0), metal_mat))
+	add_child(_box(Vector3(2.20, 0.04, 1.56), Vector3(0.0, 0.045, 0.0), grate_mat))
+	for cx in [-1.14, 1.14]:
+		for cz in [-0.84, 0.84]:
+			add_child(_box(Vector3(0.14, 0.08, 0.14), Vector3(cx, 0.04, cz), crate_mat))
+
+	# Heavy floor conduit running back to shelter wall
+	add_child(_box(Vector3(0.18, 0.04, 0.65), Vector3(0.0, 0.02, -1.05), metal_mat))
+
+	# Small corner terminal post with restrained status LED (no giant glowing floor bars)
+	add_child(_box(Vector3(0.12, 0.62, 0.12), Vector3(-1.08, 0.31, 0.76), metal_mat))
 	_pad_mat = StandardMaterial3D.new()
-	_pad_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_pad_mat.albedo_color = Color("#4ecdc4")
 	_pad_mat.emission_enabled = true
 	_pad_mat.emission = Color("#4ecdc4")
-	_pad_mat.emission_energy_multiplier = 0.75
+	_pad_mat.emission_energy_multiplier = 0.85
+	_pad_mat.roughness = 0.4
+	add_child(_box(Vector3(0.10, 0.07, 0.05), Vector3(-1.08, 0.56, 0.83), _pad_mat))
 
-	add_child(_box(Vector3(2.38, 0.03, 0.05), Vector3(0.0, 0.07, 0.88), _pad_mat))
-	add_child(_box(Vector3(2.38, 0.03, 0.05), Vector3(0.0, 0.07, -0.88), _pad_mat))
+	_unbuilt_root = Node3D.new()
+	_unbuilt_root.name = "OfflineStationRig"
+	add_child(_unbuilt_root)
+	_build_offline_station_props()
 
 	_built_root = Node3D.new()
 	_built_root.name = "BuiltStation"
 	add_child(_built_root)
+
+
+func _build_offline_station_props() -> void:
+	var metal_mat := PixelArtFactory.get_metal_material()
+	var crate_mat := PixelArtFactory.get_crate_material()
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color("#182029")
+	dark_mat.roughness = 0.72
+	dark_mat.metallic = 0.35
+
+	match station_id:
+		"power_generator":
+			# Offline generator skid, engine block, exhaust stack & coiled power cables
+			_unbuilt_root.add_child(_box(Vector3(1.50, 0.12, 0.86), Vector3(0.0, 0.11, -0.22), metal_mat))
+			_unbuilt_root.add_child(_box(Vector3(1.22, 0.64, 0.68), Vector3(-0.10, 0.49, -0.22), crate_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.16, 0.55, 0.16), Vector3(0.36, 0.96, -0.35), dark_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.32, 0.44, 0.32), Vector3(0.75, 0.28, -0.20), dark_mat))
+		"workbench":
+			# Heavy steel workbench with pegboard, vise & dark unpowered terminal
+			_unbuilt_root.add_child(_box(Vector3(1.75, 0.08, 0.76), Vector3(0.0, 0.82, -0.24), crate_mat))
+			for lx in [-0.78, 0.78]:
+				_unbuilt_root.add_child(_box(Vector3(0.10, 0.78, 0.68), Vector3(lx, 0.41, -0.24), metal_mat))
+			_unbuilt_root.add_child(_box(Vector3(1.68, 0.72, 0.06), Vector3(0.0, 1.18, -0.58), metal_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.42, 0.36, 0.30), Vector3(-0.35, 1.04, -0.26), dark_mat))
+		"ripperdoc_rig":
+			# Folded steel cyber-medical table, storage cabinet & dark monitor arm
+			_unbuilt_root.add_child(_box(Vector3(1.45, 0.56, 0.72), Vector3(-0.10, 0.33, -0.24), metal_mat))
+			_unbuilt_root.add_child(_box(Vector3(1.52, 0.12, 0.76), Vector3(-0.10, 0.66, -0.24), dark_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.12, 1.15, 0.12), Vector3(0.55, 0.62, -0.45), metal_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.45, 0.10, 0.24), Vector3(0.35, 1.22, -0.35), crate_mat))
+		"defense_turret":
+			# Heavy turret tripod base & armored sandbagged parapet crate
+			_unbuilt_root.add_child(_box(Vector3(0.95, 0.44, 0.64), Vector3(0.0, 0.27, -0.18), crate_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.48, 0.36, 0.48), Vector3(0.05, 0.67, -0.18), metal_mat))
+			_unbuilt_root.add_child(_box(Vector3(0.18, 0.28, 0.18), Vector3(0.05, 0.96, -0.18), dark_mat))
 
 
 func get_interaction_world_pos() -> Vector3:
@@ -73,6 +125,9 @@ func _on_station_built(built_id: String) -> void:
 func _spawn_station_model() -> void:
 	if _built_root == null or _built_root.get_child_count() > 0:
 		return
+
+	if _unbuilt_root != null:
+		_unbuilt_root.visible = false
 
 	_pad_mat.albedo_color = Color("#e8a848")
 	_pad_mat.emission = Color("#e8a848")

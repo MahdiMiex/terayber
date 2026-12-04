@@ -9,6 +9,9 @@ const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
 const MODELS_DIR: String = "res://assets/models/"
 
+const WET_ASPHALT_SHADER := preload("res://shaders/wet_asphalt.gdshader")
+const WEATHERED_WALL_SHADER := preload("res://shaders/weathered_wall.gdshader")
+
 const HUMAN_PIXEL_SIZE: float = 0.038
 const DRONE_PIXEL_SIZE: float = 0.025
 
@@ -36,17 +39,21 @@ static var _scanline_tex: ImageTexture
 static var _rain_splash_ring_tex: ImageTexture
 static var _companion_drone_tex: ImageTexture
 
-static var _mat_asphalt: StandardMaterial3D
+static var _mat_asphalt: Material
 static var _mat_deck_grating: StandardMaterial3D
-static var _mat_brick: StandardMaterial3D
-static var _mat_metal: StandardMaterial3D
-static var _mat_concrete: StandardMaterial3D
+static var _mat_brick: Material
+static var _mat_metal: Material
+static var _mat_concrete: Material
+static var _mat_corrugated: Material
 static var _mat_crate: StandardMaterial3D
 static var _mat_shutter: StandardMaterial3D
 static var _mat_fence: StandardMaterial3D
-static var _mat_sewer_concrete: StandardMaterial3D
+static var _mat_sewer_concrete: Material
 static var _mat_sewer_water: StandardMaterial3D
 static var _mat_clinic_tile: StandardMaterial3D
+static var _mat_skyline_near: StandardMaterial3D
+static var _mat_skyline_far: StandardMaterial3D
+static var _sign_mat_cache: Dictionary = {}
 
 
 static func ensure_initialized() -> void:
@@ -227,7 +234,7 @@ static func get_icon_stun_stars() -> ImageTexture:
 	return _icon_stun_stars
 
 
-static func get_asphalt_material() -> StandardMaterial3D:
+static func get_asphalt_material() -> Material:
 	ensure_initialized()
 	return _mat_asphalt
 
@@ -237,19 +244,24 @@ static func get_deck_grating_material() -> StandardMaterial3D:
 	return _mat_deck_grating
 
 
-static func get_brick_material() -> StandardMaterial3D:
+static func get_brick_material() -> Material:
 	ensure_initialized()
 	return _mat_brick
 
 
-static func get_metal_material() -> StandardMaterial3D:
+static func get_metal_material() -> Material:
 	ensure_initialized()
 	return _mat_metal
 
 
-static func get_concrete_material() -> StandardMaterial3D:
+static func get_concrete_material() -> Material:
 	ensure_initialized()
 	return _mat_concrete
+
+
+static func get_corrugated_material() -> Material:
+	ensure_initialized()
+	return _mat_corrugated
 
 
 static func get_crate_material() -> StandardMaterial3D:
@@ -267,7 +279,7 @@ static func get_fence_material() -> StandardMaterial3D:
 	return _mat_fence
 
 
-static func get_sewer_concrete_material() -> StandardMaterial3D:
+static func get_sewer_concrete_material() -> Material:
 	ensure_initialized()
 	return _mat_sewer_concrete
 
@@ -280,6 +292,11 @@ static func get_sewer_water_material() -> StandardMaterial3D:
 static func get_clinic_tile_material() -> StandardMaterial3D:
 	ensure_initialized()
 	return _mat_clinic_tile
+
+
+static func get_skyline_tower_material(is_far: bool = false) -> StandardMaterial3D:
+	ensure_initialized()
+	return _mat_skyline_far if is_far else _mat_skyline_near
 
 
 static func get_tileset_patch_texture(region: Rect2i) -> ImageTexture:
@@ -300,6 +317,7 @@ static func get_tileset_patch_material(region: Rect2i, rough: float = 0.72, meta
 		mat.albedo_texture = sub_tex
 		if emit_energy > 0.0:
 			mat.emission_enabled = true
+			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 			mat.emission_texture = sub_tex
 			mat.emission = Color.WHITE
 			mat.emission_energy_multiplier = emit_energy
@@ -849,32 +867,101 @@ static func _build_ui_icons() -> void:
 
 
 static func _build_surface_materials() -> void:
-	# Wet Reflective Asphalt (#141922 base + puddle roughness 0.08..0.52 for real SSR)
-	var ov_asp := try_load_override_texture("tex_asphalt")
-	var asp_tex := ov_asp if ov_asp != null else _make_asphalt_tex()
-	_mat_asphalt = _make_surface_mat(asp_tex, 1.0, 0.24)
-	_mat_asphalt.uv1_scale = Vector3(0.14, 0.14, 0.14)
-	_mat_asphalt.roughness_texture = _make_asphalt_roughness_tex()
+	# Custom PBR wet cracked asphalt shader with localized SSR puddles & sidewalk curb (Z < -1.2)
+	var asp_mat := ShaderMaterial.new()
+	asp_mat.shader = WET_ASPHALT_SHADER
+	asp_mat.set_shader_parameter("asphalt_dark", Color("#1d222b"))
+	asp_mat.set_shader_parameter("asphalt_light", Color("#282f3a"))
+	asp_mat.set_shader_parameter("sidewalk_a", Color("#465161"))
+	asp_mat.set_shader_parameter("sidewalk_b", Color("#343d4b"))
+	asp_mat.set_shader_parameter("curb_color", Color("#5f6b7d"))
+	asp_mat.set_shader_parameter("marking_color", Color("#9e8445"))
+	asp_mat.set_shader_parameter("sidewalk_z", -1.20)
+	asp_mat.set_shader_parameter("puddle_threshold", 0.52)
+	asp_mat.set_shader_parameter("puddle_roughness", 0.05)
+	_mat_asphalt = asp_mat
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")
 	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)
 
-	var ov_brick := try_load_override_texture("tex_brick")
-	_mat_brick = _make_surface_mat(ov_brick if ov_brick != null else _make_brick_tex(), 0.86, 0.05)
+	# Custom PBR weathered wall shader variants (brick, concrete, ribbed steel, sewer concrete)
+	var brick_mat := ShaderMaterial.new()
+	brick_mat.shader = WEATHERED_WALL_SHADER
+	brick_mat.set_shader_parameter("surface_style", 1)
+	brick_mat.set_shader_parameter("base_color_a", Color("#46383e"))
+	brick_mat.set_shader_parameter("base_color_b", Color("#2f262c"))
+	brick_mat.set_shader_parameter("seam_color", Color("#161419"))
+	brick_mat.set_shader_parameter("grime_color", Color("#12151c"))
+	brick_mat.set_shader_parameter("roughness_min", 0.62)
+	brick_mat.set_shader_parameter("roughness_max", 0.85)
+	brick_mat.set_shader_parameter("metallic_amount", 0.04)
+	brick_mat.set_shader_parameter("wetness_floor_y", 0.0)
+	brick_mat.set_shader_parameter("wetness_height", 1.20)
+	_mat_brick = brick_mat
 
-	var ov_metal := try_load_override_texture("tex_metal")
-	_mat_metal = _make_surface_mat(ov_metal if ov_metal != null else _make_metal_tex(), 0.58, 0.34)
+	var metal_mat := ShaderMaterial.new()
+	metal_mat.shader = WEATHERED_WALL_SHADER
+	metal_mat.set_shader_parameter("surface_style", 2)
+	metal_mat.set_shader_parameter("base_color_a", Color("#435061"))
+	metal_mat.set_shader_parameter("base_color_b", Color("#2c3645"))
+	metal_mat.set_shader_parameter("seam_color", Color("#141a23"))
+	metal_mat.set_shader_parameter("grime_color", Color("#12161d"))
+	metal_mat.set_shader_parameter("roughness_min", 0.48)
+	metal_mat.set_shader_parameter("roughness_max", 0.76)
+	metal_mat.set_shader_parameter("metallic_amount", 0.40)
+	metal_mat.set_shader_parameter("wetness_floor_y", 0.0)
+	metal_mat.set_shader_parameter("wetness_height", 1.15)
+	_mat_metal = metal_mat
 
-	var ov_conc := try_load_override_texture("tex_concrete")
-	_mat_concrete = _make_surface_mat(ov_conc if ov_conc != null else _make_concrete_tex(), 0.84, 0.06)
+	var corr_mat := ShaderMaterial.new()
+	corr_mat.shader = WEATHERED_WALL_SHADER
+	corr_mat.set_shader_parameter("surface_style", 2)
+	corr_mat.set_shader_parameter("base_color_a", Color("#3d4d5e"))
+	corr_mat.set_shader_parameter("base_color_b", Color("#283442"))
+	corr_mat.set_shader_parameter("seam_color", Color("#121922"))
+	corr_mat.set_shader_parameter("grime_color", Color("#131820"))
+	corr_mat.set_shader_parameter("roughness_min", 0.55)
+	corr_mat.set_shader_parameter("roughness_max", 0.82)
+	corr_mat.set_shader_parameter("metallic_amount", 0.34)
+	corr_mat.set_shader_parameter("wetness_floor_y", 4.0)
+	corr_mat.set_shader_parameter("wetness_height", 0.85)
+	corr_mat.set_shader_parameter("enable_ground_wetness", 0.65)
+	_mat_corrugated = corr_mat
+
+	var conc_mat := ShaderMaterial.new()
+	conc_mat.shader = WEATHERED_WALL_SHADER
+	conc_mat.set_shader_parameter("surface_style", 0)
+	conc_mat.set_shader_parameter("base_color_a", Color("#475363"))
+	conc_mat.set_shader_parameter("base_color_b", Color("#313b47"))
+	conc_mat.set_shader_parameter("seam_color", Color("#181f28"))
+	conc_mat.set_shader_parameter("grime_color", Color("#12171f"))
+	conc_mat.set_shader_parameter("panel_scale", Vector2(1.85, 1.45))
+	conc_mat.set_shader_parameter("roughness_min", 0.58)
+	conc_mat.set_shader_parameter("roughness_max", 0.85)
+	conc_mat.set_shader_parameter("metallic_amount", 0.06)
+	conc_mat.set_shader_parameter("wetness_floor_y", 0.0)
+	conc_mat.set_shader_parameter("wetness_height", 1.20)
+	_mat_concrete = conc_mat
 
 	var ov_crate := try_load_override_texture("tex_crate")
 	_mat_crate = _make_surface_mat(ov_crate if ov_crate != null else _make_crate_tex(), 0.68, 0.24)
 
 	_mat_shutter = _make_surface_mat(_make_shutter_tex(), 0.64, 0.30)
 
-	_mat_sewer_concrete = _make_surface_mat(_make_concrete_tex(), 0.78, 0.08)
-	_mat_sewer_concrete.albedo_color = Color("#5d6a75")
+	var sewer_mat := ShaderMaterial.new()
+	sewer_mat.shader = WEATHERED_WALL_SHADER
+	sewer_mat.set_shader_parameter("surface_style", 3)
+	sewer_mat.set_shader_parameter("base_color_a", Color("#3b4954"))
+	sewer_mat.set_shader_parameter("base_color_b", Color("#28333b"))
+	sewer_mat.set_shader_parameter("seam_color", Color("#12191f"))
+	sewer_mat.set_shader_parameter("grime_color", Color("#0e1518"))
+	sewer_mat.set_shader_parameter("panel_scale", Vector2(2.0, 1.5))
+	sewer_mat.set_shader_parameter("roughness_min", 0.55)
+	sewer_mat.set_shader_parameter("roughness_max", 0.84)
+	sewer_mat.set_shader_parameter("metallic_amount", 0.08)
+	sewer_mat.set_shader_parameter("wetness_floor_y", -5.5)
+	sewer_mat.set_shader_parameter("wetness_height", 1.25)
+	_mat_sewer_concrete = sewer_mat
 
 	_mat_sewer_water = StandardMaterial3D.new()
 	_mat_sewer_water.albedo_color = Color("#0b1a1c")
@@ -882,6 +969,37 @@ static func _build_surface_materials() -> void:
 	_mat_sewer_water.metallic = 0.38
 
 	_mat_clinic_tile = _make_surface_mat(_make_clinic_tile_tex(), 0.42, 0.14)
+
+	# 3D Noir Skyline Tower Materials (deep rainy teal-slate with restrained amber & cyan windows)
+	var sky_pair_near := _make_skyline_facade_textures(false)
+	_mat_skyline_near = StandardMaterial3D.new()
+	_mat_skyline_near.albedo_texture = sky_pair_near[0]
+	_mat_skyline_near.emission_enabled = true
+	_mat_skyline_near.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_mat_skyline_near.emission_texture = sky_pair_near[1]
+	_mat_skyline_near.emission = Color.WHITE
+	_mat_skyline_near.emission_energy_multiplier = 0.72
+	_mat_skyline_near.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_skyline_near.roughness = 0.80
+	_mat_skyline_near.metallic = 0.12
+	_mat_skyline_near.uv1_triplanar = true
+	_mat_skyline_near.uv1_world_triplanar = true
+	_mat_skyline_near.uv1_scale = Vector3(0.085, 0.085, 0.085)
+
+	var sky_pair_far := _make_skyline_facade_textures(true)
+	_mat_skyline_far = StandardMaterial3D.new()
+	_mat_skyline_far.albedo_texture = sky_pair_far[0]
+	_mat_skyline_far.emission_enabled = true
+	_mat_skyline_far.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_mat_skyline_far.emission_texture = sky_pair_far[1]
+	_mat_skyline_far.emission = Color.WHITE
+	_mat_skyline_far.emission_energy_multiplier = 0.48
+	_mat_skyline_far.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_skyline_far.roughness = 0.88
+	_mat_skyline_far.metallic = 0.06
+	_mat_skyline_far.uv1_triplanar = true
+	_mat_skyline_far.uv1_world_triplanar = true
+	_mat_skyline_far.uv1_scale = Vector3(0.060, 0.060, 0.060)
 
 	var ov_fence := try_load_override_texture("tex_fence")
 	var fence_tex := ov_fence if ov_fence != null else _make_fence_tex()
@@ -1081,3 +1199,181 @@ static func _make_clinic_tile_tex() -> ImageTexture:
 				var n := (_hash(x, y, 107) - 0.5) * 0.03
 				img.set_pixel(x, y, base.lightened(maxf(0.0, n)).darkened(maxf(0.0, -n)))
 	return ImageTexture.create_from_image(img)
+
+
+static func _make_skyline_facade_textures(is_far: bool) -> Array[ImageTexture]:
+	var sz := 128
+	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var em := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var hull_a := Color("#0b141f") if is_far else Color("#111e2b")
+	var hull_b := Color("#0f1b28") if is_far else Color("#152433")
+	var frame_col := Color("#070d14")
+	var amber_win := Color("#e09242") if is_far else Color("#ffaa4c")
+	var teal_win := Color("#2c7d82") if is_far else Color("#40a6ad")
+	var dark_pane := Color("#080f18")
+
+	for y in range(sz):
+		var floor_idx := y / 8
+		var is_slab := (y % 8 <= 1)
+		for x in range(sz):
+			var bay_idx := x / 8
+			var is_mullion := (x % 8 == 0)
+			if is_slab or is_mullion:
+				var rib := hull_b if (y % 16 == 0) else frame_col
+				alb.set_pixel(x, y, rib)
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+			else:
+				var pane_hash := _hash(bay_idx, floor_idx, 191 if is_far else 97)
+				var cluster_hash := _hash(bay_idx / 2, floor_idx, 313)
+				var is_lit := (pane_hash > (0.86 if is_far else 0.78)) and (cluster_hash > 0.30)
+				if is_lit:
+					var wcol := amber_win if _hash(bay_idx, floor_idx, 409) > 0.36 else teal_win
+					var dim := 0.55 + 0.35 * _hash(x, y, 503)
+					var c := Color(wcol.r * dim, wcol.g * dim, wcol.b * dim, 1.0)
+					alb.set_pixel(x, y, c)
+					em.set_pixel(x, y, c)
+				else:
+					var shade := hull_a if ((x + y) % 3 == 0) else dark_pane
+					alb.set_pixel(x, y, shade)
+					em.set_pixel(x, y, Color(0, 0, 0, 1))
+
+	return [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(em)]
+
+
+const _FONT_5X7 := {
+	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+	"B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+	"C": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+	"D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+	"E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+	"F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+	"G": ["01111", "10000", "10000", "10111", "10001", "10001", "01110"],
+	"H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+	"I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
+	"J": ["00111", "00010", "00010", "00010", "10010", "10010", "01100"],
+	"K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+	"L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+	"M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+	"N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+	"O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+	"P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+	"Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
+	"R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+	"S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+	"T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+	"U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+	"V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+	"W": ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
+	"X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+	"Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+	"Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+	"0": ["01110", "10011", "10101", "10101", "11001", "10001", "01110"],
+	"1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+	"2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+	"3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+	"4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+	"5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+	"6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+	"7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+	"8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+	"9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+	"&": ["01100", "10010", "10100", "01000", "10101", "10010", "01101"],
+	"+": ["00000", "00100", "00100", "11111", "00100", "00100", "00000"],
+	"-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+	"/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
+	":": ["00000", "00100", "00100", "00000", "00100", "00100", "00000"],
+	" ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+}
+
+
+static func _draw_pixel_text(alb: Image, em: Image, text: String, start_x: int, start_y: int, scale: int, col: Color, emit_col: Color) -> void:
+	var cursor_x := start_x
+	var upper := text.to_upper()
+	var glow := col.darkened(0.55)
+	for i in range(upper.length()):
+		var ch := upper.substr(i, 1)
+		var glyph: Array = _FONT_5X7.get(ch, _FONT_5X7[" "])
+		for row in range(7):
+			var line: String = glyph[row]
+			for c in range(5):
+				if line.substr(c, 1) == "1":
+					var px := cursor_x + c * scale
+					var py := start_y + row * scale
+					for dy in range(scale):
+						for dx in range(scale):
+							var tx := px + dx
+							var ty := py + dy
+							if tx >= 1 and tx < alb.get_width() - 1 and ty >= 1 and ty < alb.get_height() - 1:
+								alb.set_pixel(tx, ty, col)
+								em.set_pixel(tx, ty, emit_col)
+							# Soft 1px drop halo on adjacent pixel
+							if tx + 1 < alb.get_width() - 1 and ty + 1 < alb.get_height() - 1:
+								if em.get_pixel(tx + 1, ty + 1).r < 0.05:
+									alb.set_pixel(tx + 1, ty + 1, glow)
+		cursor_x += 6 * scale
+
+
+static func create_weathered_sign_material(label: String, accent: Color, bg: Color = Color("#0c141d"), width_px: int = 112, height_px: int = 28, emit_energy: float = 0.72) -> StandardMaterial3D:
+	ensure_initialized()
+	var key := "%s_%s_%s_%dx%d" % [label, accent.to_html(false), bg.to_html(false), width_px, height_px]
+	if _sign_mat_cache.has(key):
+		return _sign_mat_cache[key] as StandardMaterial3D
+
+	var alb := Image.create(width_px, height_px, false, Image.FORMAT_RGBA8)
+	var em := Image.create(width_px, height_px, false, Image.FORMAT_RGBA8)
+	var frame := Color("#1c2530")
+	var frame_dark := Color("#0a0f15")
+	var grime := Color("#080c11")
+
+	for y in range(height_px):
+		for x in range(width_px):
+			var is_outer := (x == 0 or y == 0 or x == width_px - 1 or y == height_px - 1)
+			var is_rim := (x == 2 or y == 2 or x == width_px - 3 or y == height_px - 3)
+			var is_border := (x <= 1 or y <= 1 or x >= width_px - 2 or y >= height_px - 2)
+			var noise := (_hash(x, y, 71) - 0.5) * 0.08
+			if is_outer:
+				alb.set_pixel(x, y, frame_dark)
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+			elif is_border:
+				alb.set_pixel(x, y, frame.lightened(maxf(0.0, noise)))
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+			elif is_rim and (x % 2 == 0 or y % 2 == 0):
+				var rim_c := accent.darkened(0.35)
+				alb.set_pixel(x, y, rim_c)
+				em.set_pixel(x, y, rim_c * 0.45)
+			else:
+				var streak := _hash(x >> 1, y >> 2, 137)
+				var base := bg.darkened(0.25 if streak > 0.78 else 0.0)
+				if streak > 0.90:
+					base = grime
+				alb.set_pixel(x, y, base)
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+
+	# Rivets in corners
+	for rx in [3, width_px - 4]:
+		for ry in [3, height_px - 4]:
+			alb.set_pixel(rx, ry, Color("#4f5e70"))
+
+	# Auto-fit 5x7 font scale (2x or 1x)
+	var text_len := maxi(1, label.length())
+	var scale := 2 if (text_len * 12 <= width_px - 10 and height_px >= 22) else 1
+	var text_w := (text_len * 6 - 1) * scale
+	var text_h := 7 * scale
+	var sx := maxi(4, (width_px - text_w) / 2)
+	var sy := maxi(4, (height_px - text_h) / 2)
+	_draw_pixel_text(alb, em, label, sx, sy, scale, accent.lightened(0.15), accent)
+
+	var alb_tex := ImageTexture.create_from_image(alb)
+	var em_tex := ImageTexture.create_from_image(em)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = alb_tex
+	mat.emission_enabled = true
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat.emission_texture = em_tex
+	mat.emission = Color.WHITE
+	mat.emission_energy_multiplier = emit_energy
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = 0.65
+	mat.metallic = 0.28
+	_sign_mat_cache[key] = mat
+	return mat
