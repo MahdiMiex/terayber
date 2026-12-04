@@ -3,7 +3,7 @@ extends Node
 
 ## Arkham-inspired tactical combat component:
 ## 3-hit melee combo, Yellow-attack parry counter, Red-attack dodge i-frames,
-## charged Sidearm / point-blank finisher, 0.04s hit-stop, and spark impacts.
+## charged Sidearm / point-blank finisher, 0.04s hit-stop, and floating damage numbers.
 
 signal action_triggered(action_name: String)
 signal combat_callout(text: String, world_pos: Vector3, color: Color)
@@ -17,7 +17,7 @@ const MELEE_RANGE_Z: float = 1.45
 
 const PARRY_WINDOW: float = 0.34
 const PARRY_COOLDOWN: float = 0.42
-const PARRY_COUNTER_RANGE: float = 2.75
+const PARRY_COUNTER_RANGE: float = 2.85
 const PARRY_COUNTER_DAMAGE: float = 28.0
 const PARRY_STUN_DURATION: float = 2.30
 
@@ -116,7 +116,6 @@ func try_attack(facing_dir: int) -> bool:
 	var current_step := combo_step
 	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
 
-	# Slight forward combat step
 	player.velocity.x = float(facing_dir) * (4.2 if current_step < 2 else 5.8)
 
 	var hit_any := false
@@ -137,6 +136,9 @@ func try_attack(facing_dir: int) -> bool:
 			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.5 if current_step == 2 else 2.6), 1.5, 0.0))
 			hit_any = true
 			GameState.add_sidearm_energy(20.0)
+			var is_crit: bool = current_step == 2 or (int(enemy.get("state")) == EnemyBase.AIState.STUNNED)
+			var col := Color("#e8a848") if is_crit else Color.WHITE
+			GameState.spawn_floating_text(enemy.global_position + Vector3(0, 1.85, 0), "-%d" % int(round(dmg)), col)
 			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.0, 0.1), Color("#ffae52"))
 
 	if hit_any:
@@ -151,11 +153,13 @@ func try_parry(facing_dir: int) -> bool:
 	if _parry_cooldown_timer > 0.0 or _dodge_timer > 0.0 or player == null:
 		return false
 
+	if GameState.active_tutorial_kind == "parry":
+		GameState.complete_combat_tutorial("parry")
+
 	_parry_active_timer = PARRY_WINDOW
 	_parry_cooldown_timer = PARRY_COOLDOWN
 	action_triggered.emit("parry")
 
-	# Reactive Arkham counter if an enemy is currently in a Yellow parryable telegraph
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := enemy_node as Node3D
 		if enemy == null or not is_instance_valid(enemy):
@@ -178,12 +182,16 @@ func _execute_parry_counter(enemy: Node3D, _facing_dir: int) -> void:
 	_trigger_hit_stop(0.04)
 	_trigger_shake(0.20)
 	_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.1, 0.15), Color("#ffe24a"))
+	GameState.spawn_floating_text(enemy.global_position + Vector3(0, 2.0, 0), "COUNTER -%d" % int(round(counter_dmg)), Color("#e8a848"))
 	combat_callout.emit("PARRY COUNTER!", enemy.global_position + Vector3(0, 2.3, 0), Color("#ffe24a"))
 
 
 func try_dodge(move_dir: int) -> bool:
 	if _dodge_cooldown_timer > 0.0 or player == null:
 		return false
+	if GameState.active_tutorial_kind == "dodge":
+		GameState.complete_combat_tutorial("dodge")
+
 	_dodge_dir = move_dir if move_dir != 0 else 1
 	_dodge_timer = DODGE_DURATION
 	_dodge_iframes_timer = DODGE_IFRAMES
@@ -236,13 +244,14 @@ func try_shoot(facing_dir: int) -> bool:
 			dmg += 15.0
 		if best_enemy.has_method("receive_player_hit"):
 			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.0, 2.0, 0.0))
-		_spawn_impact_sparks(end_pos, Color("#46e5ff"))
+		_spawn_impact_sparks(end_pos, Color("#4ecdc4"))
 		_trigger_hit_stop(0.04)
 		_trigger_shake(0.24)
+		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), Color("#4ecdc4"))
 		if is_finisher:
-			combat_callout.emit("POINT-BLANK FINISHER!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#46e5ff"))
+			combat_callout.emit("POINT-BLANK FINISHER!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#4ecdc4"))
 		else:
-			combat_callout.emit("CHARGED SHOT!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#ffae52"))
+			combat_callout.emit("CHARGED SHOT!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#e8a848"))
 	else:
 		_trigger_shake(0.12)
 
@@ -254,7 +263,8 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 	if _dodge_iframes_timer > 0.0:
 		if is_unblockable:
 			GameState.add_sidearm_energy(35.0)
-			combat_callout.emit("DODGE +35% CHARGE", player.global_position + Vector3(0, 2.2, 0), Color("#46e5ff"))
+			GameState.spawn_floating_text(player.global_position + Vector3(0, 2.0, 0), "DODGE +35%", Color("#4ecdc4"))
+			combat_callout.emit("DODGE +35% CHARGE", player.global_position + Vector3(0, 2.2, 0), Color("#4ecdc4"))
 		else:
 			combat_callout.emit("EVADED", player.global_position + Vector3(0, 2.2, 0), Color("#9fd8e8"))
 		return "EVADED"
@@ -268,6 +278,7 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 		if health_component.take_damage(damage, attacker):
 			_trigger_shake(0.20)
 			_spawn_impact_sparks(player.global_position + Vector3(0, 1.0, 0.1), Color("#ff4256"))
+			GameState.spawn_floating_text(player.global_position + Vector3(0, 1.9, 0), "-%d" % int(round(damage)), Color("#ff4d5e"))
 			return "HIT"
 	return "IGNORED"
 
@@ -281,7 +292,11 @@ func _trigger_hit_stop(duration: float) -> void:
 
 
 func _end_hit_stop() -> void:
-	Engine.time_scale = 1.0
+	# Only restore 1.0 if a slow-mo combat tutorial isn't currently active
+	if GameState.active_tutorial_kind.is_empty():
+		Engine.time_scale = 1.0
+	else:
+		Engine.time_scale = 0.2
 	_hit_stop_active = false
 
 
@@ -341,7 +356,7 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color("#9cf5ff")
 	mat.emission_enabled = true
-	mat.emission = Color("#46e5ff")
+	mat.emission = Color("#4ecdc4")
 	mat.emission_energy_multiplier = 2.0
 	tracer.material_override = mat
 	scene_root.add_child(tracer)

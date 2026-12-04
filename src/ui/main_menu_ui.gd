@@ -1,0 +1,169 @@
+class_name MainMenuUI
+extends CanvasLayer
+
+## Live-backdrop startup Main Menu floating over the rainy 2.5D Rooftop & Megacity skyline.
+
+var _menu_card: PanelContainer
+var _controls_card: PanelContainer
+
+
+func _ready() -> void:
+	layer = 30
+	_build_ui()
+	open_menu()
+
+
+func open_menu() -> void:
+	visible = true
+	if _menu_card != null:
+		_menu_card.visible = true
+	if _controls_card != null:
+		_controls_card.visible = false
+	GameState.set_modal_open("main_menu", true)
+
+
+func start_game() -> void:
+	visible = false
+	GameState.start_game_from_menu()
+
+
+func _build_ui() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(root)
+
+	# Subtle top/left vignette keeping the rainy skyline & rooftop clearly visible
+	var tint := ColorRect.new()
+	tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tint.color = Color(0.03, 0.05, 0.09, 0.34)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tint)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+
+	# --- MAIN MENU CARD ---
+	_menu_card = _make_pixel_panel(Color("#4ecdc4"))
+	_menu_card.custom_minimum_size = Vector2(420, 310)
+	center.add_child(_menu_card)
+
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 12)
+	_menu_card.add_child(vbox)
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = "// CYBERPUNK 2.5D ACTION-RPG"
+	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag_lbl.add_theme_font_size_override("font_size", 11)
+	tag_lbl.add_theme_color_override("font_color", Color("#e8a848"))
+	vbox.add_child(tag_lbl)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "SECTOR ZERO"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 36)
+	title_lbl.add_theme_color_override("font_color", Color("#eaf4ff"))
+	vbox.add_child(title_lbl)
+
+	var div := ColorRect.new()
+	div.custom_minimum_size = Vector2(280, 2)
+	div.color = Color("#2e455c")
+	vbox.add_child(div)
+
+	var play_btn := _make_menu_button("PLAY", Color("#4ecdc4"))
+	play_btn.pressed.connect(start_game)
+	vbox.add_child(play_btn)
+
+	var ctrl_btn := _make_menu_button("CONTROLS", Color("#e8a848"))
+	ctrl_btn.pressed.connect(_show_controls)
+	vbox.add_child(ctrl_btn)
+
+	var quit_btn := _make_menu_button("QUIT", Color("#9ab0c7"))
+	quit_btn.pressed.connect(func() -> void: get_tree().quit())
+	vbox.add_child(quit_btn)
+
+	# --- CONTROLS OVERLAY CARD ---
+	_controls_card = _make_pixel_panel(Color("#e8a848"))
+	_controls_card.custom_minimum_size = Vector2(540, 360)
+	_controls_card.visible = false
+	center.add_child(_controls_card)
+
+	var cvbox := VBoxContainer.new()
+	cvbox.add_theme_constant_override("separation", 10)
+	_controls_card.add_child(cvbox)
+
+	var ctitle := Label.new()
+	ctitle.text = "CONTROLS // FIELD MANUAL"
+	ctitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ctitle.add_theme_font_size_override("font_size", 18)
+	ctitle.add_theme_color_override("font_color", Color("#e8a848"))
+	cvbox.add_child(ctitle)
+
+	var cbody := Label.new()
+	cbody.text = (
+		"A / D (Left / Right) : Move horizontally\n"
+		+ "W / S (Up / Down)   : Step depth in/out & use stairs\n"
+		+ "Space               : Jump (climb crates & catwalks)\n"
+		+ "Left Click / J      : 3-Hit Melee Combo (+20% Gun)\n"
+		+ "Right Click / K     : Parry Yellow Attacks (+40% Gun)\n"
+		+ "Shift / L           : Dodge Red Attacks (+35% Gun)\n"
+		+ "F / Middle Click    : Charged Sidearm / Finisher\n"
+		+ "E                   : Talk, Loot, Read, Safehouse, Push (E+A/D)\n"
+		+ "Q                   : Hack Gate / Searchlight / Drone (RAM)\n"
+		+ "Tab                 : Wingman PDA (Quests, Lore, Upgrades)"
+	)
+	cbody.add_theme_font_size_override("font_size", 13)
+	cbody.add_theme_color_override("font_color", Color("#dbe8f5"))
+	cvbox.add_child(cbody)
+
+	var back_btn := _make_menu_button("BACK", Color("#4ecdc4"))
+	back_btn.pressed.connect(_hide_controls)
+	cvbox.add_child(back_btn)
+
+
+func _show_controls() -> void:
+	_menu_card.visible = false
+	_controls_card.visible = true
+
+
+func _hide_controls() -> void:
+	_controls_card.visible = false
+	_menu_card.visible = true
+
+
+func _make_pixel_panel(border_col: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.043, 0.063, 0.094, 0.88)
+	s.border_color = border_col
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(0)
+	s.set_content_margin_all(22)
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+
+func _make_menu_button(label_text: String, accent: Color) -> Button:
+	var btn := Button.new()
+	btn.text = "[ %s ]" % label_text
+	btn.custom_minimum_size = Vector2(240, 40)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 15)
+	btn.add_theme_color_override("font_color", accent)
+
+	var n_style := StyleBoxFlat.new()
+	n_style.bg_color = Color(0.07, 0.10, 0.15, 0.92)
+	n_style.border_color = Color("#314359")
+	n_style.set_border_width_all(2)
+	n_style.set_corner_radius_all(0)
+	btn.add_theme_stylebox_override("normal", n_style)
+
+	var h_style := n_style.duplicate() as StyleBoxFlat
+	h_style.bg_color = Color(0.11, 0.16, 0.23, 0.96)
+	h_style.border_color = accent
+	btn.add_theme_stylebox_override("hover", h_style)
+	btn.add_theme_stylebox_override("pressed", h_style)
+	return btn

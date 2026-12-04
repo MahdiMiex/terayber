@@ -86,10 +86,12 @@ func _start_attack_telegraph() -> void:
 		state = AIState.TELEGRAPH_RED
 		_state_timer = 0.55
 		_show_telegraph(PixelArtFactory.get_icon_red_bolt())
+		GameState.start_combat_tutorial("dodge")
 	else:
 		state = AIState.TELEGRAPH_YELLOW
 		_state_timer = 0.45
 		_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
+		GameState.start_combat_tutorial("parry")
 
 
 func _execute_strike() -> void:

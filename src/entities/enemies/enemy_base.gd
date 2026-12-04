@@ -181,8 +181,7 @@ func _on_died() -> void:
 	state = AIState.DEAD
 	_hide_telegraph()
 	collision_layer = 0
-	GameState.add_loot(scrap_drop, 0, 0, 0)
-	GameState.push_notification("+%d SCRAP RECOVERED" % scrap_drop)
+	GameState.add_loot(scrap_drop, 0, 0, 0, global_position)
 	if _sprite != null:
 		var tw := create_tween()
 		tw.tween_property(_sprite, "modulate:a", 0.0, 0.35)

@@ -72,6 +72,7 @@ func _on_drone_hacked(_by: Node3D) -> void:
 	_state_timer = 4.0
 	health.apply_stun(4.0)
 	_show_telegraph(PixelArtFactory.get_icon_stun_stars())
+	GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "EMP STUN", Color("#4ecdc4"))
 	GameState.push_notification("DRONE SHORT-CIRCUITED — VULNERABLE!")
 
 
@@ -113,6 +114,7 @@ func _update_ai(delta: float) -> void:
 				state = AIState.TELEGRAPH_RED
 				_state_timer = 0.60
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
+				GameState.start_combat_tutorial("dodge")
 			else:
 				state = AIState.CHASE
 				velocity.x = move_toward(velocity.x, float(_facing_dir) * move_speed, 8.0 * delta)

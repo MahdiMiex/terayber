@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_builder.gd" id="1_district"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/ui/dialogue_ui.gd" id="5_dialogue"]
 [ext_resource type="Script" path="res://src/ui/safehouse_ui.gd" id="6_safehouse"]
 [ext_resource type="Script" path="res://src/ui/pda_ui.gd" id="7_pda"]
+[ext_resource type="Script" path="res://src/ui/main_menu_ui.gd" id="8_menu"]
 
 [sub_resource type="GDScript" id="GDScript_main"]
 script/source = "extends Node3D
@@ -20,6 +21,7 @@ script/source = "extends Node3D
 @onready var dialogue_ui: DialogueUI = $DialogueUI
 @onready var safehouse_ui: SafehouseUI = $SafehouseUI
 @onready var pda_ui: WingmanPDAUI = $WingmanPDAUI
+@onready var main_menu_ui: MainMenuUI = $MainMenuUI
 
 
 func _ready() -> void:
@@ -27,23 +29,38 @@ func _ready() -> void:
 
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
-		env.background_mode = Environment.BG_COLOR
-		env.background_color = Color(\"#0a0f17\")
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(\"#516682\")
-		env.ambient_light_energy = 0.22
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(\"#090e1a\")
+		sky_mat.sky_horizon_color = Color(\"#1b2438\")
+		sky_mat.sky_curve = 0.22
+		sky_mat.ground_bottom_color = Color(\"#090d16\")
+		sky_mat.ground_horizon_color = Color(\"#172033\")
+		sky_mat.ground_curve = 0.12
+		sky_mat.sun_angle_max = 18.0
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = 0.55
+		env.ambient_light_sky_contribution = 0.85
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.glow_enabled = true
-		env.glow_hdr_threshold = 1.15
-		env.glow_intensity = 0.22
-		env.glow_bloom = 0.05
+		env.glow_hdr_threshold = 1.1
+		env.glow_intensity = 0.25
+		env.glow_bloom = 0.06
 		env.fog_enabled = true
-		env.fog_light_color = Color(\"#0e1622\")
-		env.fog_light_energy = 0.72
-		env.fog_density = 0.014
+		env.fog_light_color = Color(\"#121a2b\")
+		env.fog_light_energy = 0.78
+		env.fog_density = 0.011
+		env.fog_sky_affect = 0.35
 
 	if dir_light != null:
-		dir_light.rotation_degrees = Vector3(-38.0, -24.0, 0.0)
+		dir_light.light_color = Color(\"#88a8d8\")
+		dir_light.light_energy = 0.45
+		dir_light.shadow_enabled = true
+		dir_light.rotation_degrees = Vector3(-35.0, -32.0, 0.0)
 
 	var spawn_pos := district_builder.build_district()
 	player.add_to_group(\"player\")
@@ -69,21 +86,33 @@ func _on_npc_dialogue_requested(npc: Node3D) -> void:
 		dialogue_ui.open_dialogue(npc as NPCContact)
 "
 
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_city"]
+sky_top_color = Color(0.0352941, 0.054902, 0.101961, 1)
+sky_horizon_color = Color(0.105882, 0.141176, 0.219608, 1)
+sky_curve = 0.22
+ground_bottom_color = Color(0.0352941, 0.0509804, 0.0862745, 1)
+ground_horizon_color = Color(0.0901961, 0.12549, 0.2, 1)
+ground_curve = 0.12
+
+[sub_resource type="Sky" id="Sky_city"]
+sky_material = SubResource("ProceduralSkyMaterial_city")
+
 [sub_resource type="Environment" id="Environment_world"]
-background_mode = 1
-background_color = Color(0.0392157, 0.0588235, 0.0901961, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.317647, 0.4, 0.509804, 1)
-ambient_light_energy = 0.22
+background_mode = 2
+sky = SubResource("Sky_city")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+ambient_light_sky_contribution = 0.85
 tonemap_mode = 3
 glow_enabled = true
-glow_intensity = 0.22
-glow_bloom = 0.05
-glow_hdr_threshold = 1.15
+glow_intensity = 0.25
+glow_bloom = 0.06
+glow_hdr_threshold = 1.1
 fog_enabled = true
-fog_light_color = Color(0.054902, 0.0862745, 0.133333, 1)
-fog_light_energy = 0.72
-fog_density = 0.014
+fog_light_color = Color(0.0705882, 0.101961, 0.168627, 1)
+fog_light_energy = 0.78
+fog_density = 0.011
+fog_sky_affect = 0.35
 
 [node name="Main" type="Node3D"]
 script = SubResource("GDScript_main")
@@ -92,9 +121,9 @@ script = SubResource("GDScript_main")
 environment = SubResource("Environment_world")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.913545, 0.239209, -0.32896, 0, 0.788011, 0.615661, 0.406737, -0.562434, 0.719896, 20, 28, 22)
-light_color = Color(0.490196, 0.611765, 0.741176, 1)
-light_energy = 0.3
+transform = Transform3D(0.848048, 0.303707, -0.434232, 0, 0.819152, 0.573576, 0.529919, -0.48642, 0.694681, 20, 28, 22)
+light_color = Color(0.533333, 0.658824, 0.847059, 1)
+light_energy = 0.45
 shadow_enabled = true
 shadow_bias = 0.05
 directional_shadow_max_distance = 85.0
@@ -119,3 +148,6 @@ script = ExtResource("6_safehouse")
 
 [node name="WingmanPDAUI" type="CanvasLayer" parent="."]
 script = ExtResource("7_pda")
+
+[node name="MainMenuUI" type="CanvasLayer" parent="."]
+script = ExtResource("8_menu")

@@ -212,6 +212,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
 
+	if not GameState.onboarding_street_reached and (global_position.x > 1.5 or global_position.y < 1.5):
+		GameState.onboarding_street_reached = true
+
 	_scan_nearby_prompts()
 	_update_animation(delta)
 
@@ -251,7 +254,7 @@ func _scan_nearby_prompts() -> void:
 
 	for node in get_tree().get_nodes_in_group("hackables"):
 		var hnode := node as Node3D
-		if hnode == null or not is_instance_valid(hnode):
+		if hnode == null or not is_instance_valid(hnode) or hnode == best_inter:
 			continue
 		var h_pos := hnode.global_position
 		var d := Vector2(h_pos.x - global_position.x, h_pos.y - global_position.y).length()

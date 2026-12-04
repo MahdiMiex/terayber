@@ -30,28 +30,18 @@ func setup_pad(p_station_id: String, world_pos: Vector3, npc_spawn_cb: Callable 
 func _build_pad_base() -> void:
 	PixelArtFactory.ensure_initialized()
 
-	var base := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.4, 0.10, 1.8)
-	base.mesh = bm
-	base.material_override = PixelArtFactory.get_metal_material()
-	base.position = Vector3(0.0, 0.05, 0.0)
+	var base := _box(Vector3(2.35, 0.08, 1.75), Vector3(0.0, 0.04, 0.0), PixelArtFactory.get_metal_material())
 	add_child(base)
 
 	_pad_mat = StandardMaterial3D.new()
 	_pad_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_pad_mat.albedo_color = Color("#35e4d4")
+	_pad_mat.albedo_color = Color("#4ecdc4")
 	_pad_mat.emission_enabled = true
-	_pad_mat.emission = Color("#35e4d4")
-	_pad_mat.emission_energy_multiplier = 0.85
+	_pad_mat.emission = Color("#4ecdc4")
+	_pad_mat.emission_energy_multiplier = 0.75
 
-	var trim := MeshInstance3D.new()
-	var tm := BoxMesh.new()
-	tm.size = Vector3(2.44, 0.05, 0.08)
-	trim.mesh = tm
-	trim.material_override = _pad_mat
-	trim.position = Vector3(0.0, 0.11, 0.90)
-	add_child(trim)
+	add_child(_box(Vector3(2.38, 0.04, 0.06), Vector3(0.0, 0.09, 0.88), _pad_mat))
+	add_child(_box(Vector3(2.38, 0.04, 0.06), Vector3(0.0, 0.09, -0.88), _pad_mat))
 
 	_built_root = Node3D.new()
 	_built_root.name = "BuiltStation"
@@ -66,7 +56,7 @@ func get_prompt_text() -> String:
 	var spec: Dictionary = GameState.STATION_SPECS.get(station_id, {})
 	var sname := str(spec.get("name", station_id)).to_upper()
 	if GameState.stations.get(station_id, false):
-		return "[E] %s (OPEN HUB)" % sname
+		return "[E] %s" % sname
 	return "[E] BUILD %s" % sname
 
 
@@ -83,66 +73,64 @@ func _spawn_station_model() -> void:
 	if _built_root == null or _built_root.get_child_count() > 0:
 		return
 
-	_pad_mat.albedo_color = Color("#ffae52")
-	_pad_mat.emission = Color("#ffae52")
+	_pad_mat.albedo_color = Color("#e8a848")
+	_pad_mat.emission = Color("#e8a848")
 
 	match station_id:
 		"power_generator":
-			var body := _box(Vector3(1.5, 1.35, 1.1), Vector3(0.0, 0.75, -0.15), PixelArtFactory.get_metal_material())
-			_built_root.add_child(body)
+			_built_root.add_child(_box(Vector3(1.55, 1.25, 1.05), Vector3(0.0, 0.68, -0.15), PixelArtFactory.get_metal_material()))
+			_built_root.add_child(_box(Vector3(0.32, 0.65, 0.32), Vector3(-0.48, 1.55, -0.25), PixelArtFactory.get_concrete_material()))
+			_built_root.add_child(_box(Vector3(0.32, 0.55, 0.32), Vector3(0.45, 1.50, -0.25), PixelArtFactory.get_concrete_material()))
 
 			var core_mat := StandardMaterial3D.new()
 			core_mat.albedo_color = Color("#ffbe6b")
 			core_mat.emission_enabled = true
-			core_mat.emission = Color("#ffae52")
-			core_mat.emission_energy_multiplier = 1.6
-			var core := _box(Vector3(0.7, 0.45, 0.1), Vector3(0.0, 0.85, 0.42), core_mat)
-			_built_root.add_child(core)
+			core_mat.emission = Color("#e8a848")
+			core_mat.emission_energy_multiplier = 1.4
+			_built_root.add_child(_box(Vector3(0.75, 0.42, 0.08), Vector3(0.0, 0.78, 0.40), core_mat))
 
-			# Warm rooftop string/work lights activated by generator
-			for lx in [-2.0, 4.5, 10.5]:
+			# Warm golden rooftop work lights activated when Generator comes online
+			for lx in [-1.0, 5.5, 12.0]:
 				var lamp := OmniLight3D.new()
-				lamp.light_color = Color("#ffae52")
+				lamp.light_color = Color("#ffb25a")
 				lamp.light_energy = 1.65
-				lamp.omni_range = 9.0
+				lamp.omni_range = 9.5
 				lamp.shadow_enabled = true
 				lamp.shadow_bias = 0.08
-				lamp.position = Vector3(lx, 2.8, 0.35)
+				lamp.position = Vector3(lx, 2.85, 0.25)
 				_built_root.add_child(lamp)
 
 		"workbench":
-			var table := _box(Vector3(1.9, 0.92, 1.0), Vector3(0.0, 0.52, -0.2), PixelArtFactory.get_crate_material())
-			_built_root.add_child(table)
+			_built_root.add_child(_box(Vector3(1.95, 0.14, 1.0), Vector3(0.0, 0.88, -0.2), PixelArtFactory.get_crate_material()))
+			_built_root.add_child(_box(Vector3(0.22, 0.84, 0.88), Vector3(-0.78, 0.42, -0.2), PixelArtFactory.get_metal_material()))
+			_built_root.add_child(_box(Vector3(0.22, 0.84, 0.88), Vector3(0.78, 0.42, -0.2), PixelArtFactory.get_metal_material()))
 			var screen_mat := StandardMaterial3D.new()
-			screen_mat.albedo_color = Color("#46e5ff")
+			screen_mat.albedo_color = Color("#4ecdc4")
 			screen_mat.emission_enabled = true
-			screen_mat.emission = Color("#46e5ff")
-			screen_mat.emission_energy_multiplier = 1.2
-			var monitor := _box(Vector3(0.75, 0.48, 0.08), Vector3(-0.35, 1.28, -0.35), screen_mat)
-			_built_root.add_child(monitor)
+			screen_mat.emission = Color("#4ecdc4")
+			screen_mat.emission_energy_multiplier = 1.15
+			_built_root.add_child(_box(Vector3(0.78, 0.46, 0.08), Vector3(-0.35, 1.26, -0.38), screen_mat))
 			var light := OmniLight3D.new()
 			light.light_color = Color("#74e8ff")
-			light.light_energy = 0.95
+			light.light_energy = 1.05
 			light.omni_range = 5.5
-			light.position = Vector3(0.0, 1.65, 0.3)
+			light.position = Vector3(0.0, 1.65, 0.35)
 			_built_root.add_child(light)
 
 		"ripperdoc_rig":
-			var chair := _box(Vector3(1.6, 0.72, 1.0), Vector3(-0.15, 0.42, -0.25), PixelArtFactory.get_brick_material())
-			_built_root.add_child(chair)
-			var rig_arm := _box(Vector3(0.25, 1.85, 0.25), Vector3(0.65, 1.0, -0.45), PixelArtFactory.get_metal_material())
-			_built_root.add_child(rig_arm)
+			_built_root.add_child(_box(Vector3(1.55, 0.68, 0.95), Vector3(-0.15, 0.38, -0.22), PixelArtFactory.get_brick_material()))
+			_built_root.add_child(_box(Vector3(0.24, 1.85, 0.24), Vector3(0.68, 0.98, -0.45), PixelArtFactory.get_metal_material()))
 			var med_mat := StandardMaterial3D.new()
 			med_mat.albedo_color = Color("#43f0b8")
 			med_mat.emission_enabled = true
 			med_mat.emission = Color("#43f0b8")
-			med_mat.emission_energy_multiplier = 1.3
-			_built_root.add_child(_box(Vector3(0.55, 0.22, 0.08), Vector3(0.45, 1.85, -0.30), med_mat))
+			med_mat.emission_energy_multiplier = 1.2
+			_built_root.add_child(_box(Vector3(0.58, 0.26, 0.08), Vector3(0.45, 1.82, -0.28), med_mat))
 
 			var light := OmniLight3D.new()
 			light.light_color = Color("#58f0c8")
-			light.light_energy = 1.1
-			light.omni_range = 6.0
+			light.light_energy = 1.15
+			light.omni_range = 6.2
 			light.position = Vector3(0.0, 1.9, 0.4)
 			_built_root.add_child(light)
 
@@ -150,18 +138,16 @@ func _spawn_station_model() -> void:
 				_spawned_npc_callback.call(global_position + Vector3(0.85, 0.0, 0.0))
 
 		"defense_turret":
-			var pedestal := _box(Vector3(0.75, 1.25, 0.75), Vector3(0.0, 0.68, -0.15), PixelArtFactory.get_metal_material())
-			_built_root.add_child(pedestal)
-			var head := _box(Vector3(0.95, 0.38, 0.42), Vector3(0.25, 1.45, -0.15), PixelArtFactory.get_crate_material())
-			_built_root.add_child(head)
+			_built_root.add_child(_box(Vector3(0.72, 1.20, 0.72), Vector3(0.0, 0.64, -0.15), PixelArtFactory.get_metal_material()))
+			_built_root.add_child(_box(Vector3(0.92, 0.38, 0.44), Vector3(0.25, 1.42, -0.15), PixelArtFactory.get_crate_material()))
 			var spot := SpotLight3D.new()
 			spot.light_color = Color("#c8e7ff")
-			spot.light_energy = 3.0
-			spot.spot_range = 16.0
-			spot.spot_angle = 35.0
+			spot.light_energy = 3.4
+			spot.spot_range = 17.0
+			spot.spot_angle = 36.0
 			spot.shadow_enabled = true
-			spot.position = Vector3(0.65, 1.45, 0.0)
-			spot.rotation_degrees = Vector3(-18.0, -90.0, 0.0)
+			spot.position = Vector3(0.68, 1.42, 0.0)
+			spot.rotation_degrees = Vector3(-16.0, -90.0, 0.0)
 			_built_root.add_child(spot)
 
 
