@@ -1,0 +1,9 @@
+# Godot 4 cache & local files
+.godot/
+.import/
+*.translation
+*.tmp
+
+# Ignored legacy workspace files (kept untouched locally)
+1.godot
+build_project_files.py
