@@ -1,72 +1,62 @@
 class_name GameHUD
 extends CanvasLayer
 
-## Responsive Phase 1 HUD displaying hotbar slots 1-6, active Z-layer badge,
-## camera mode badge, mining progress, player coordinates, and FPS.
+## Minimal diegetic-style cyberpunk HUD showing HP bar, RAM segments, Sidearm charge pips,
+## active objective banner, resources, combat callouts, and contextual [E]/[Q] prompts.
 
-var player: Player3D
-var camera_rig: CameraRig3D
-var build_component: BuildComponent
-
-var _layer_badge: Label
-var _camera_badge: Label
-var _target_label: Label
-var _mining_bar: ProgressBar
-var _coords_label: Label
-var _fps_label: Label
-var _slot_panels: Array[PanelContainer] = []
-var _slot_buttons: Array[Button] = []
-
-var _selected_slot: int = 0
-var _active_layer: int = ChunkData.LAYER_FRONT
-var _camera_mode: int = CameraRig3D.CameraMode.EXPLORE_25D
+var _hp_bar: ProgressBar
+var _hp_label: Label
+var _ram_box: HBoxContainer
+var _ram_segments: Array[ColorRect] = []
+var _sidearm_pips: Array[ColorRect] = []
+var _sidearm_label: Label
+var _objective_label: Label
+var _toast_label: Label
+var _toast_timer: float = 0.0
+var _inventory_label: Label
+var _prompt_panel: PanelContainer
+var _prompt_label: Label
+var _callout_label: Label
+var _callout_timer: float = 0.0
 
 
 func _ready() -> void:
 	layer = 10
-	BlockDatabase.ensure_initialized()
 	_build_ui()
+	_connect_signals()
+	_refresh_all()
 
 
-func bind_systems(p_player: Player3D, p_camera_rig: CameraRig3D, p_build: BuildComponent) -> void:
-	player = p_player
-	camera_rig = p_camera_rig
-	build_component = p_build
-
-	if camera_rig != null:
-		_camera_mode = camera_rig.current_mode
-		if not camera_rig.camera_mode_changed.is_connected(_on_camera_mode_changed):
-			camera_rig.camera_mode_changed.connect(_on_camera_mode_changed)
-
-	if build_component != null:
-		_active_layer = build_component.get_active_layer()
-		_selected_slot = build_component.selected_slot
-		if not build_component.active_layer_changed.is_connected(_on_active_layer_changed):
-			build_component.active_layer_changed.connect(_on_active_layer_changed)
-		if not build_component.hotbar_slot_changed.is_connected(_on_hotbar_slot_changed):
-			build_component.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
-		if not build_component.cursor_updated.is_connected(_on_cursor_updated):
-			build_component.cursor_updated.connect(_on_cursor_updated)
-		if not build_component.mining_progress_changed.is_connected(_on_mining_progress_changed):
-			build_component.mining_progress_changed.connect(_on_mining_progress_changed)
-
-	_refresh_badges()
-	_refresh_hotbar_selection()
+func _connect_signals() -> void:
+	if not GameState.stats_changed.is_connected(_refresh_stats):
+		GameState.stats_changed.connect(_refresh_stats)
+	if not GameState.inventory_changed.is_connected(_refresh_inventory):
+		GameState.inventory_changed.connect(_refresh_inventory)
+	if not GameState.quest_updated.is_connected(_on_quest_updated):
+		GameState.quest_updated.connect(_on_quest_updated)
+	if not GameState.notification_pushed.is_connected(_on_notification_pushed):
+		GameState.notification_pushed.connect(_on_notification_pushed)
 
 
-func _process(_delta: float) -> void:
-	if _fps_label != null:
-		_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+func bind_player(player: Player3D) -> void:
+	if player == null:
+		return
+	if not player.nearby_prompts_changed.is_connected(_on_prompts_changed):
+		player.nearby_prompts_changed.connect(_on_prompts_changed)
+	if player.combat != null and not player.combat.combat_callout.is_connected(_on_combat_callout):
+		player.combat.combat_callout.connect(_on_combat_callout)
 
-	if _coords_label != null and player != null:
-		var gx := floori(player.global_position.x + 0.5)
-		var gy := floori(player.global_position.y + 0.5)
-		_coords_label.text = "POS: %.1f, %.1f  |  CELL: (%d, %d)" % [
-			player.global_position.x,
-			player.global_position.y,
-			gx,
-			gy
-		]
+
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer = maxf(0.0, _toast_timer - delta)
+		if _toast_timer <= 0.0 and _toast_label != null:
+			_toast_label.visible = false
+
+	if _callout_timer > 0.0:
+		_callout_timer = maxf(0.0, _callout_timer - delta)
+		if _callout_timer <= 0.0 and _callout_label != null:
+			_callout_label.visible = false
 
 
 func _build_ui() -> void:
@@ -90,86 +80,142 @@ func _build_ui() -> void:
 	outer_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(outer_vbox)
 
-	# --- TOP BAR (Left: Layer & Camera Badges | Right: Coords & FPS) ---
-	var top_bar := HBoxContainer.new()
-	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer_vbox.add_child(top_bar)
+	# --- TOP BAR ---
+	var top_hbox := HBoxContainer.new()
+	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hbox.add_theme_constant_override("separation", 14)
+	outer_vbox.add_child(top_hbox)
 
-	var left_panel := _create_card_panel()
-	top_bar.add_child(left_panel)
+	# Top-Left: HP, RAM, Sidearm Pips
+	var vitals_panel := _create_card()
+	top_hbox.add_child(vitals_panel)
 
-	var left_vbox := VBoxContainer.new()
-	left_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_vbox.add_theme_constant_override("separation", 4)
-	left_panel.add_child(left_vbox)
+	var vitals_vbox := VBoxContainer.new()
+	vitals_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals_vbox.add_theme_constant_override("separation", 6)
+	vitals_panel.add_child(vitals_vbox)
 
-	var title_lbl := Label.new()
-	title_lbl.text = "SECTOR ZERO  //  PHASE 1"
-	title_lbl.add_theme_font_size_override("font_size", 12)
-	title_lbl.add_theme_color_override("font_color", Color("#7b8fa6"))
-	left_vbox.add_child(title_lbl)
+	var hp_row := HBoxContainer.new()
+	hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_row.add_theme_constant_override("separation", 8)
+	vitals_vbox.add_child(hp_row)
 
-	var badges_hbox := HBoxContainer.new()
-	badges_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badges_hbox.add_theme_constant_override("separation", 12)
-	left_vbox.add_child(badges_hbox)
+	var hp_tag := Label.new()
+	hp_tag.text = "HP"
+	hp_tag.add_theme_font_size_override("font_size", 12)
+	hp_tag.add_theme_color_override("font_color", Color("#e86675"))
+	hp_row.add_child(hp_tag)
 
-	_layer_badge = Label.new()
-	_layer_badge.add_theme_font_size_override("font_size", 14)
-	badges_hbox.add_child(_layer_badge)
+	_hp_bar = ProgressBar.new()
+	_hp_bar.custom_minimum_size = Vector2(150, 12)
+	_hp_bar.show_percentage = false
+	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg_hp := StyleBoxFlat.new()
+	bg_hp.bg_color = Color(0.12, 0.08, 0.10, 0.9)
+	bg_hp.set_corner_radius_all(2)
+	var fg_hp := StyleBoxFlat.new()
+	fg_hp.bg_color = Color("#e04a5d")
+	fg_hp.set_corner_radius_all(2)
+	_hp_bar.add_theme_stylebox_override("background", bg_hp)
+	_hp_bar.add_theme_stylebox_override("fill", fg_hp)
+	hp_row.add_child(_hp_bar)
 
-	_camera_badge = Label.new()
-	_camera_badge.add_theme_font_size_override("font_size", 14)
-	badges_hbox.add_child(_camera_badge)
+	_hp_label = Label.new()
+	_hp_label.text = "100/100"
+	_hp_label.add_theme_font_size_override("font_size", 12)
+	_hp_label.add_theme_color_override("font_color", Color("#dde6f0"))
+	hp_row.add_child(_hp_label)
 
-	_target_label = Label.new()
-	_target_label.text = "TARGET: --"
-	_target_label.add_theme_font_size_override("font_size", 12)
-	_target_label.add_theme_color_override("font_color", Color("#9ab0c7"))
-	left_vbox.add_child(_target_label)
+	var ram_row := HBoxContainer.new()
+	ram_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ram_row.add_theme_constant_override("separation", 8)
+	vitals_vbox.add_child(ram_row)
 
-	_mining_bar = ProgressBar.new()
-	_mining_bar.custom_minimum_size = Vector2(240, 6)
-	_mining_bar.max_value = 1.0
-	_mining_bar.value = 0.0
-	_mining_bar.show_percentage = false
-	_mining_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color(0.08, 0.11, 0.16, 0.9)
-	bar_bg.set_corner_radius_all(2)
-	var bar_fg := StyleBoxFlat.new()
-	bar_fg.bg_color = Color("#ffae52")
-	bar_fg.set_corner_radius_all(2)
-	_mining_bar.add_theme_stylebox_override("background", bar_bg)
-	_mining_bar.add_theme_stylebox_override("fill", bar_fg)
-	left_vbox.add_child(_mining_bar)
+	var ram_tag := Label.new()
+	ram_tag.text = "RAM"
+	ram_tag.add_theme_font_size_override("font_size", 12)
+	ram_tag.add_theme_color_override("font_color", Color("#35e4d4"))
+	ram_row.add_child(ram_tag)
 
-	var spacer_top := Control.new()
-	spacer_top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_bar.add_child(spacer_top)
+	_ram_box = HBoxContainer.new()
+	_ram_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ram_box.add_theme_constant_override("separation", 4)
+	ram_row.add_child(_ram_box)
 
-	var right_panel := _create_card_panel()
-	top_bar.add_child(right_panel)
+	var side_row := HBoxContainer.new()
+	side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_row.add_theme_constant_override("separation", 6)
+	vitals_vbox.add_child(side_row)
 
-	var right_vbox := VBoxContainer.new()
-	right_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right_vbox.add_theme_constant_override("separation", 3)
-	right_panel.add_child(right_vbox)
+	var side_tag := Label.new()
+	side_tag.text = "GUN"
+	side_tag.add_theme_font_size_override("font_size", 12)
+	side_tag.add_theme_color_override("font_color", Color("#ffae52"))
+	side_row.add_child(side_tag)
 
-	_coords_label = Label.new()
-	_coords_label.text = "POS: 0.0, 0.0  |  CELL: (0, 0)"
-	_coords_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_coords_label.add_theme_font_size_override("font_size", 13)
-	_coords_label.add_theme_color_override("font_color", Color("#c6d6e6"))
-	right_vbox.add_child(_coords_label)
+	var pip_box := HBoxContainer.new()
+	pip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pip_box.add_theme_constant_override("separation", 4)
+	side_row.add_child(pip_box)
+	for i in range(5):
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(20, 8)
+		pip.color = Color("#242c38")
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pip_box.add_child(pip)
+		_sidearm_pips.append(pip)
 
-	_fps_label = Label.new()
-	_fps_label.text = "FPS: 60"
-	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_fps_label.add_theme_font_size_override("font_size", 12)
-	_fps_label.add_theme_color_override("font_color", Color("#56d6c6"))
-	right_vbox.add_child(_fps_label)
+	_sidearm_label = Label.new()
+	_sidearm_label.text = "0%"
+	_sidearm_label.add_theme_font_size_override("font_size", 11)
+	_sidearm_label.add_theme_color_override("font_color", Color("#9ab0c7"))
+	side_row.add_child(_sidearm_label)
+
+	# Top-Center: Objective Banner & Notification Toast
+	var center_vbox := VBoxContainer.new()
+	center_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center_vbox.add_theme_constant_override("separation", 6)
+	top_hbox.add_child(center_vbox)
+
+	var obj_panel := _create_card()
+	center_vbox.add_child(obj_panel)
+
+	_objective_label = Label.new()
+	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_objective_label.add_theme_font_size_override("font_size", 13)
+	_objective_label.add_theme_color_override("font_color", Color("#e5eef7"))
+	obj_panel.add_child(_objective_label)
+
+	_toast_label = Label.new()
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.visible = false
+	_toast_label.add_theme_font_size_override("font_size", 13)
+	_toast_label.add_theme_color_override("font_color", Color("#ffcf6b"))
+	center_vbox.add_child(_toast_label)
+
+	# Top-Right: Resource Inventory & PDA Hint
+	var inv_panel := _create_card()
+	top_hbox.add_child(inv_panel)
+
+	var inv_vbox := VBoxContainer.new()
+	inv_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inv_vbox.add_theme_constant_override("separation", 3)
+	inv_panel.add_child(inv_vbox)
+
+	_inventory_label = Label.new()
+	_inventory_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_inventory_label.add_theme_font_size_override("font_size", 12)
+	_inventory_label.add_theme_color_override("font_color", Color("#c8d7e6"))
+	inv_vbox.add_child(_inventory_label)
+
+	var pda_hint := Label.new()
+	pda_hint.text = "[TAB] WINGMAN PDA"
+	pda_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pda_hint.add_theme_font_size_override("font_size", 11)
+	pda_hint.add_theme_color_override("font_color", Color("#35e4d4"))
+	inv_vbox.add_child(pda_hint)
 
 	# --- CENTER SPACER ---
 	var mid_spacer := Control.new()
@@ -177,194 +223,150 @@ func _build_ui() -> void:
 	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer_vbox.add_child(mid_spacer)
 
-	# --- BOTTOM HOTBAR + CONTROLS HINT ---
-	var bottom_center := CenterContainer.new()
-	bottom_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer_vbox.add_child(bottom_center)
+	# --- CALLOUT + CONTEXTUAL WORLD PROMPT ---
+	var prompt_center := CenterContainer.new()
+	prompt_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer_vbox.add_child(prompt_center)
 
-	var bottom_vbox := VBoxContainer.new()
-	bottom_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom_vbox.add_theme_constant_override("separation", 6)
-	bottom_center.add_child(bottom_vbox)
+	var prompt_vbox := VBoxContainer.new()
+	prompt_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_vbox.add_theme_constant_override("separation", 6)
+	prompt_center.add_child(prompt_vbox)
 
-	var hotbar_hbox := HBoxContainer.new()
-	hotbar_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hotbar_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	hotbar_hbox.add_theme_constant_override("separation", 8)
-	bottom_vbox.add_child(hotbar_hbox)
+	_callout_label = Label.new()
+	_callout_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_callout_label.visible = false
+	_callout_label.add_theme_font_size_override("font_size", 15)
+	prompt_vbox.add_child(_callout_label)
 
-	_slot_panels.clear()
-	_slot_buttons.clear()
+	_prompt_panel = _create_card()
+	_prompt_panel.visible = false
+	prompt_vbox.add_child(_prompt_panel)
 
-	var slot_defs := [
-		{"key": "1", "label": "Cutter",   "id": -1},
-		{"key": "2", "label": "Concrete", "id": BlockDatabase.CONCRETE},
-		{"key": "3", "label": "Steel",    "id": BlockDatabase.STEEL_PANEL},
-		{"key": "4", "label": "BackWall", "id": BlockDatabase.BACK_WALL_PANEL},
-		{"key": "5", "label": "Catwalk",  "id": BlockDatabase.CATWALK_PLATFORM},
-		{"key": "6", "label": "Lamp",     "id": BlockDatabase.WORK_LAMP}
-	]
+	_prompt_label = Label.new()
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_label.add_theme_font_size_override("font_size", 13)
+	_prompt_label.add_theme_color_override("font_color", Color("#7af5e8"))
+	_prompt_panel.add_child(_prompt_label)
 
-	var cutter_icon := _create_cutter_icon()
-
-	for i in range(slot_defs.size()):
-		var sdef: Dictionary = slot_defs[i]
-		var panel := PanelContainer.new()
-		panel.custom_minimum_size = Vector2(76, 76)
-		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hotbar_hbox.add_child(panel)
-		_slot_panels.append(panel)
-
-		var slot_vbox := VBoxContainer.new()
-		slot_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		slot_vbox.add_theme_constant_override("separation", 2)
-		panel.add_child(slot_vbox)
-
-		var key_lbl := Label.new()
-		key_lbl.text = "[%s]" % sdef["key"]
-		key_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		key_lbl.add_theme_font_size_override("font_size", 10)
-		key_lbl.add_theme_color_override("font_color", Color("#7c91a8"))
-		slot_vbox.add_child(key_lbl)
-
-		var icon_rect := TextureRect.new()
-		icon_rect.custom_minimum_size = Vector2(32, 32)
-		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bid: int = int(sdef["id"])
-		icon_rect.texture = cutter_icon if bid == -1 else BlockDatabase.get_tile_texture(bid)
-		slot_vbox.add_child(icon_rect)
-
-		var name_lbl := Label.new()
-		name_lbl.text = str(sdef["label"])
-		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_lbl.add_theme_font_size_override("font_size", 11)
-		name_lbl.add_theme_color_override("font_color", Color("#d3dfec"))
-		slot_vbox.add_child(name_lbl)
-
-		var btn := Button.new()
-		btn.flat = true
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		btn.pressed.connect(_on_slot_button_pressed.bind(i))
-		panel.add_child(btn)
-		_slot_buttons.append(btn)
-
-	var hint_lbl := Label.new()
-	hint_lbl.text = "A/D: Move  |  W/Space: Jump  |  S: Drop Catwalk  |  LMB: Mine  |  RMB: Place  |  Tab: Z-Layer  |  B: Camera"
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_lbl.add_theme_font_size_override("font_size", 11)
-	hint_lbl.add_theme_color_override("font_color", Color("#76889d"))
-	bottom_vbox.add_child(hint_lbl)
-
-	_refresh_badges()
-	_refresh_hotbar_selection()
+	# --- BOTTOM CONTROLS BAR ---
+	var controls_lbl := Label.new()
+	controls_lbl.text = "A/D: Move  |  W/S: Depth  |  Space: Jump  |  LMB/J: Attack  |  RMB/K: Parry (Yellow)  |  Shift/L: Dodge (Red)  |  F: Sidearm  |  E: Interact  |  Q: Hack"
+	controls_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls_lbl.add_theme_font_size_override("font_size", 11)
+	controls_lbl.add_theme_color_override("font_color", Color("#7c8ea3"))
+	outer_vbox.add_child(controls_lbl)
 
 
-func _create_card_panel() -> PanelContainer:
+func _create_card() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.078, 0.114, 0.84)
-	style.border_color = Color(0.18, 0.25, 0.34, 0.9)
+	style.bg_color = Color(0.045, 0.065, 0.095, 0.85)
+	style.border_color = Color(0.16, 0.23, 0.32, 0.92)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(5)
-	style.set_content_margin_all(10)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(9)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
 
-func _refresh_badges() -> void:
-	if _layer_badge != null:
-		if _active_layer == ChunkData.LAYER_FRONT:
-			_layer_badge.text = "[TAB] LAYER: Z=0 FRONT"
-			_layer_badge.add_theme_color_override("font_color", Color("#35e4d4"))
+func _refresh_all() -> void:
+	_refresh_stats()
+	_refresh_inventory()
+	if _objective_label != null:
+		_objective_label.text = GameState.get_objective_text()
+
+
+func _refresh_stats() -> void:
+	if _hp_bar != null:
+		_hp_bar.max_value = GameState.max_hp
+		_hp_bar.value = GameState.hp
+	if _hp_label != null:
+		_hp_label.text = "%d/%d" % [int(round(GameState.hp)), int(round(GameState.max_hp))]
+
+	if _ram_box != null:
+		if _ram_segments.size() != GameState.max_ram:
+			for c in _ram_box.get_children():
+				_ram_box.remove_child(c)
+				c.queue_free()
+			_ram_segments.clear()
+			for _i in range(GameState.max_ram):
+				var seg := ColorRect.new()
+				seg.custom_minimum_size = Vector2(28, 9)
+				seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_ram_box.add_child(seg)
+				_ram_segments.append(seg)
+
+		var full_ram := int(floor(GameState.ram))
+		for i in range(_ram_segments.size()):
+			if i < full_ram:
+				_ram_segments[i].color = Color("#35e4d4")
+			elif i == full_ram:
+				_ram_segments[i].color = Color("#194b52")
+			else:
+				_ram_segments[i].color = Color("#1d242e")
+
+	var filled_pips := int(floor(GameState.sidearm_energy / 20.0))
+	for i in range(_sidearm_pips.size()):
+		if GameState.sidearm_energy >= 100.0:
+			_sidearm_pips[i].color = Color("#ffe066")
+		elif i < filled_pips:
+			_sidearm_pips[i].color = Color("#ffae52")
 		else:
-			_layer_badge.text = "[TAB] LAYER: Z=-1 BACK WALL"
-			_layer_badge.add_theme_color_override("font_color", Color("#ffae52"))
+			_sidearm_pips[i].color = Color("#1e2630")
 
-	if _camera_badge != null:
-		if _camera_mode == CameraRig3D.CameraMode.EXPLORE_25D:
-			_camera_badge.text = "[B] CAM: EXPLORE 2.5D"
-			_camera_badge.add_theme_color_override("font_color", Color("#84b9e8"))
+	if _sidearm_label != null:
+		if GameState.sidearm_energy >= 100.0:
+			_sidearm_label.text = "READY [F]"
+			_sidearm_label.add_theme_color_override("font_color", Color("#ffe066"))
 		else:
-			_camera_badge.text = "[B] CAM: BUILD GRID"
-			_camera_badge.add_theme_color_override("font_color", Color("#c8e38c"))
+			_sidearm_label.text = "%d%%" % int(GameState.sidearm_energy)
+			_sidearm_label.add_theme_color_override("font_color", Color("#9ab0c7"))
 
 
-func _refresh_hotbar_selection() -> void:
-	for i in range(_slot_panels.size()):
-		var panel := _slot_panels[i]
-		var style := StyleBoxFlat.new()
-		var is_selected := (i == _selected_slot)
-		style.bg_color = Color(0.08, 0.13, 0.18, 0.92) if is_selected else Color(0.05, 0.07, 0.10, 0.80)
-		style.border_color = Color("#35e4d4") if is_selected else Color("#233040")
-		style.set_border_width_all(2 if is_selected else 1)
-		style.set_corner_radius_all(5)
-		style.set_content_margin_all(6)
-		panel.add_theme_stylebox_override("panel", style)
+func _refresh_inventory() -> void:
+	if _inventory_label != null:
+		_inventory_label.text = "SCRAP: %d   |   CHIPS: %d   |   CELLS: %d   |   STIMS: %d" % [
+			GameState.scrap,
+			GameState.data_chips,
+			GameState.power_cells,
+			GameState.med_stims
+		]
 
 
-func _on_slot_button_pressed(slot_index: int) -> void:
-	if build_component != null:
-		build_component.select_slot(slot_index)
+func _on_quest_updated(_stage: int, objective_text: String) -> void:
+	if _objective_label != null:
+		_objective_label.text = objective_text
 
 
-func _on_active_layer_changed(layer_val: int) -> void:
-	_active_layer = layer_val
-	_refresh_badges()
+func _on_notification_pushed(text: String) -> void:
+	if _toast_label != null:
+		_toast_label.text = text
+		_toast_label.visible = true
+		_toast_timer = 3.2
 
 
-func _on_camera_mode_changed(mode: int) -> void:
-	_camera_mode = mode
-	_refresh_badges()
-
-
-func _on_hotbar_slot_changed(slot_index: int) -> void:
-	_selected_slot = slot_index
-	_refresh_hotbar_selection()
-
-
-func _on_cursor_updated(grid_pos: Vector2i, layer_val: int, is_valid: bool, block_id: int) -> void:
-	if _target_label == null:
+func _on_prompts_changed(inter_prompt: String, hack_prompt: String) -> void:
+	if _prompt_panel == null or _prompt_label == null:
 		return
-	var block_name := BlockDatabase.get_block(block_id).display_name
-	var status := "OK" if is_valid else "BLOCKED"
-	_target_label.text = "TARGET (%d, %d) Z=%d: %s [%s]" % [grid_pos.x, grid_pos.y, layer_val, block_name, status]
+	var parts: Array[String] = []
+	if not inter_prompt.is_empty():
+		parts.append(inter_prompt)
+	if not hack_prompt.is_empty():
+		parts.append(hack_prompt)
+	if parts.is_empty():
+		_prompt_panel.visible = false
+	else:
+		_prompt_label.text = "   //   ".join(parts)
+		_prompt_panel.visible = true
 
 
-func _on_mining_progress_changed(progress: float) -> void:
-	if _mining_bar != null:
-		_mining_bar.value = progress
-
-
-func _create_cutter_icon() -> ImageTexture:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.0, 0.0, 0.0, 0.0))
-
-	var body := Color("#364252")
-	var dark := Color("#1c232d")
-	var beam := Color("#35e4d4")
-	var core := Color("#c6fff9")
-	var grip := Color("#8a5429")
-
-	for y in range(32):
-		for x in range(32):
-			# Diagonal plasma cutter chassis
-			var d := x + y
-			var diff := x - y
-			if x >= 6 and x <= 14 and y >= 18 and y <= 26:
-				img.set_pixel(x, y, grip if (x + y) % 2 == 0 else dark)
-			elif d >= 24 and d <= 36 and abs(diff) <= 5 and x >= 10 and x <= 21:
-				img.set_pixel(x, y, body if abs(diff) <= 3 else dark)
-			elif x >= 20 and x <= 27 and y >= 5 and y <= 12:
-				if x >= 22 and y <= 10:
-					img.set_pixel(x, y, core)
-				else:
-					img.set_pixel(x, y, beam)
-
-	return ImageTexture.create_from_image(img)
+func _on_combat_callout(text: String, _world_pos: Vector3, col: Color) -> void:
+	if _callout_label == null:
+		return
+	_callout_label.text = text
+	_callout_label.add_theme_color_override("font_color", col)
+	_callout_label.visible = true
+	_callout_timer = 1.4

@@ -1,0 +1,180 @@
+class_name EnemyDrone
+extends EnemyBase
+
+## Hovering security drone: hackable via Q (HackableComponent) to stun/disable shield,
+## and fires telegraphed Red unblockable laser bursts that the player must dodge (Shift).
+
+var hackable: HackableComponent
+
+var _hover_base_y: float = 2.5
+var _hover_time: float = 0.0
+var _laser_beam: MeshInstance3D
+
+
+func _ready() -> void:
+	max_hp = 52.0
+	move_speed = 2.6
+	detect_range = 12.5
+	attack_range = 7.5
+	scrap_drop = 12
+	super._ready()
+	_hover_base_y = global_position.y
+
+	if _sprite != null:
+		_sprite.texture = PixelArtFactory.get_drone_sheet()
+		_sprite.hframes = 3
+		_sprite.frame = 0
+		_sprite.position = Vector3(0.0, 0.5, 0.0)
+
+	if _telegraph_sprite != null:
+		_telegraph_sprite.position = Vector3(0.0, 1.35, 0.12)
+
+	add_to_group("hackables")
+	hackable = HackableComponent.new()
+	hackable.name = "HackableComponent"
+	hackable.ram_cost = 1
+	hackable.action_label = "DISABLE DRONE"
+	hackable.one_shot = false
+	hackable.reset_cooldown = 7.0
+	add_child(hackable)
+	hackable.hacked.connect(_on_drone_hacked)
+
+
+func _setup_collision() -> void:
+	var col := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.42
+	col.shape = sph
+	col.position = Vector3(0.0, 0.5, 0.0)
+	add_child(col)
+
+
+func _apply_gravity_and_move(_delta: float) -> void:
+	# Drones hover cleanly without gravity
+	move_and_slide()
+	global_position.z = clampf(global_position.z, -1.55, 0.70)
+
+
+func get_hack_prompt_text() -> String:
+	if not is_alive() or hackable == null:
+		return ""
+	return hackable.get_prompt()
+
+
+func try_hack(actor: Node3D) -> bool:
+	if not is_alive() or hackable == null:
+		return false
+	return hackable.try_hack(actor)
+
+
+func _on_drone_hacked(_by: Node3D) -> void:
+	state = AIState.STUNNED
+	_state_timer = 4.0
+	health.apply_stun(4.0)
+	_show_telegraph(PixelArtFactory.get_icon_stun_stars())
+	GameState.push_notification("DRONE SHORT-CIRCUITED — VULNERABLE!")
+
+
+func _update_ai(delta: float) -> void:
+	_hover_time += delta
+	var target_hover_y := _hover_base_y + sin(_hover_time * 2.4) * 0.25
+
+	if state == AIState.STUNNED:
+		velocity = Vector3(move_toward(velocity.x, 0.0, 8.0 * delta), (_hover_base_y - 0.8 - global_position.y) * 3.0, 0.0)
+		_state_timer -= delta
+		if _state_timer <= 0.0:
+			_hide_telegraph()
+			state = AIState.CHASE
+		return
+
+	velocity.y = (target_hover_y - global_position.y) * 4.0
+
+	if state == AIState.RECOVER:
+		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+		_state_timer -= delta
+		if _state_timer <= 0.0:
+			state = AIState.CHASE
+		return
+
+	if state == AIState.TELEGRAPH_RED:
+		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+		_state_timer -= delta
+		if _state_timer <= 0.0:
+			_fire_laser_burst()
+		return
+
+	var has_player := _player_ref != null and is_instance_valid(_player_ref)
+	if has_player:
+		var dx := _player_ref.global_position.x - global_position.x
+		var adx := absf(dx)
+		if adx <= detect_range:
+			_facing_dir = 1 if dx >= 0.0 else -1
+			if adx <= attack_range:
+				state = AIState.TELEGRAPH_RED
+				_state_timer = 0.60
+				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
+			else:
+				state = AIState.CHASE
+				velocity.x = move_toward(velocity.x, float(_facing_dir) * move_speed, 8.0 * delta)
+			return
+
+	state = AIState.PATROL
+	if global_position.x > _spawn_x + 3.5:
+		_patrol_dir = -1
+	elif global_position.x < _spawn_x - 3.5:
+		_patrol_dir = 1
+	_facing_dir = _patrol_dir
+	velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.65), 8.0 * delta)
+
+
+func _fire_laser_burst() -> void:
+	_hide_telegraph()
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var start_p := global_position + Vector3(float(_facing_dir) * 0.35, 0.48, 0.0)
+		var end_p := _player_ref.global_position + Vector3(0.0, 1.0, 0.0)
+		_spawn_laser_beam(start_p, end_p)
+
+		var dist_xy := Vector2(end_p.x - start_p.x, end_p.y - start_p.y).length()
+		if dist_xy <= attack_range + 2.0:
+			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+			if combat_comp != null:
+				combat_comp.receive_enemy_attack(self, 22.0, true)
+
+	state = AIState.RECOVER
+	_state_timer = 1.45
+
+
+func _spawn_laser_beam(start_p: Vector3, end_p: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+		return
+	var beam := MeshInstance3D.new()
+	var dist := maxf(0.1, start_p.distance_to(end_p))
+	var box := BoxMesh.new()
+	box.size = Vector3(dist, 0.07, 0.07)
+	beam.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("#ff3b4e")
+	mat.emission_enabled = true
+	mat.emission = Color("#ff2038")
+	mat.emission_energy_multiplier = 2.0
+	beam.material_override = mat
+	get_tree().current_scene.add_child(beam)
+	beam.global_position = (start_p + end_p) * 0.5
+	beam.look_at(end_p, Vector3.UP)
+	beam.rotate_object_local(Vector3.UP, PI * 0.5)
+	get_tree().create_timer(0.12, true, false, true).timeout.connect(beam.queue_free)
+
+
+func _update_sprite_visuals(delta: float) -> void:
+	super._update_sprite_visuals(delta)
+	if _telegraph_sprite != null:
+		_telegraph_sprite.position.y = 1.35
+	if _sprite == null:
+		return
+	if state == AIState.STUNNED:
+		_sprite.frame = 2
+	elif state == AIState.TELEGRAPH_RED:
+		_sprite.frame = 1
+	else:
+		_sprite.frame = 0

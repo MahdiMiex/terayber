@@ -1,36 +1,19 @@
 class_name CameraRig3D
 extends Node3D
 
-## Dual-mode 2.5D Perspective CameraRig (FOV=36):
-## Mode 0: Explore 2.5D (Replaced-inspired offset, -5 deg pitch, smooth look-ahead)
-## Mode 1: Build Grid (Terraria precision, 0 deg pitch, tighter tracking)
+## Cinematic 2.5D Camera3D (FOV=34) with CameraAttributesPractical Depth of Field,
+## zone-based framing shifts, smooth look-ahead, combat micro-shake, and moving rain particles.
 
-signal camera_mode_changed(mode: int)
-
-enum CameraMode {
-	EXPLORE_25D = 0,
-	BUILD_GRID = 1
-}
-
-const EXPLORE_OFFSET: Vector3 = Vector3(0.0, 1.4, 13.5)
-const EXPLORE_PITCH_DEG: float = -5.0
-const EXPLORE_FOV: float = 36.0
-const EXPLORE_FOLLOW_SPEED: float = 7.5
-const EXPLORE_LOOKAHEAD: float = 1.5
-
-const BUILD_OFFSET: Vector3 = Vector3(0.0, 0.8, 16.0)
-const BUILD_PITCH_DEG: float = 0.0
-const BUILD_FOV: float = 35.0
-const BUILD_FOLLOW_SPEED: float = 14.0
-const BUILD_LOOKAHEAD: float = 0.20
+const DEFAULT_FOV: float = 34.0
 
 var target: Node3D
-var current_mode: int = CameraMode.EXPLORE_25D
 var camera: Camera3D
 
-var _current_offset: Vector3 = EXPLORE_OFFSET
-var _current_pitch_deg: float = EXPLORE_PITCH_DEG
+var _current_offset: Vector3 = Vector3(0.0, 2.2, 14.8)
+var _current_pitch_deg: float = -6.0
 var _current_lookahead_x: float = 0.0
+var _shake_trauma: float = 0.0
+var _rain_particles: GPUParticles3D
 
 
 func _ready() -> void:
@@ -41,80 +24,117 @@ func _ready() -> void:
 		add_child(camera)
 
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-	camera.fov = EXPLORE_FOV
+	camera.fov = DEFAULT_FOV
 	camera.near = 0.1
 	camera.far = 140.0
 	camera.current = true
-	camera.rotation_degrees = Vector3(EXPLORE_PITCH_DEG, 0.0, 0.0)
+
+	var attrs := CameraAttributesPractical.new()
+	attrs.dof_blur_far_enabled = true
+	attrs.dof_blur_far_distance = 19.5
+	attrs.dof_blur_far_transition = 8.0
+	attrs.dof_blur_amount = 0.08
+	camera.attributes = attrs
+
+	_setup_rain_particles()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_camera_mode"):
-		toggle_mode()
-
-
-func toggle_mode() -> void:
-	current_mode = CameraMode.BUILD_GRID if current_mode == CameraMode.EXPLORE_25D else CameraMode.EXPLORE_25D
-	camera_mode_changed.emit(current_mode)
-
-
-func set_mode(mode: int) -> void:
-	if current_mode == mode:
+func _setup_rain_particles() -> void:
+	if DisplayServer.get_name() == "headless":
 		return
-	current_mode = mode
-	camera_mode_changed.emit(current_mode)
+
+	_rain_particles = GPUParticles3D.new()
+	_rain_particles.name = "RainStreaks"
+	_rain_particles.amount = 220
+	_rain_particles.lifetime = 0.95
+	_rain_particles.preprocess = 0.8
+	_rain_particles.visibility_aabb = AABB(Vector3(-18, -12, -12), Vector3(36, 24, 24))
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(16.0, 1.0, 8.0)
+	proc.direction = Vector3(-0.22, -1.0, 0.0)
+	proc.spread = 4.0
+	proc.initial_velocity_min = 15.0
+	proc.initial_velocity_max = 19.0
+	proc.gravity = Vector3.ZERO
+	_rain_particles.process_material = proc
+
+	var streak_mesh := BoxMesh.new()
+	streak_mesh.size = Vector3(0.018, 0.48, 0.018)
+	var rain_mat := StandardMaterial3D.new()
+	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_mat.albedo_color = Color(0.55, 0.72, 0.88, 0.28)
+	streak_mesh.material = rain_mat
+
+	_rain_particles.draw_pass_1 = streak_mesh
+	_rain_particles.position = Vector3(0.0, 7.5, -10.5)
+	add_child(_rain_particles)
+
+
+func add_shake(amount: float) -> void:
+	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.45)
 
 
 func snap_to_target() -> void:
 	if target == null:
 		return
-	var desired_offset := EXPLORE_OFFSET if current_mode == CameraMode.EXPLORE_25D else BUILD_OFFSET
-	var desired_pitch := EXPLORE_PITCH_DEG if current_mode == CameraMode.EXPLORE_25D else BUILD_PITCH_DEG
-	_current_offset = desired_offset
-	_current_pitch_deg = desired_pitch
+	var zone := _get_zone_framing(target.global_position.x)
+	_current_offset = zone["offset"]
+	_current_pitch_deg = zone["pitch"]
 	_current_lookahead_x = 0.0
 	global_position = target.global_position + _current_offset
 	if camera != null:
+		camera.fov = zone["fov"]
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
-		camera.fov = EXPLORE_FOV if current_mode == CameraMode.EXPLORE_25D else BUILD_FOV
 
 
 func _process(delta: float) -> void:
 	if target == null or camera == null:
 		return
 
-	var is_explore := current_mode == CameraMode.EXPLORE_25D
-	var desired_offset := EXPLORE_OFFSET if is_explore else BUILD_OFFSET
-	var desired_pitch := EXPLORE_PITCH_DEG if is_explore else BUILD_PITCH_DEG
-	var desired_fov := EXPLORE_FOV if is_explore else BUILD_FOV
-	var follow_speed := EXPLORE_FOLLOW_SPEED if is_explore else BUILD_FOLLOW_SPEED
-	var max_lookahead := EXPLORE_LOOKAHEAD if is_explore else BUILD_LOOKAHEAD
+	var zone := _get_zone_framing(target.global_position.x)
+	var desired_offset: Vector3 = zone["offset"]
+	var desired_pitch: float = zone["pitch"]
+	var desired_fov: float = zone["fov"]
 
-	# Smoothly blend mode parameters
-	var mode_t := 1.0 - exp(-8.5 * delta)
-	_current_offset = _current_offset.lerp(desired_offset, mode_t)
-	_current_pitch_deg = lerpf(_current_pitch_deg, desired_pitch, mode_t)
-	camera.fov = lerpf(camera.fov, desired_fov, mode_t)
+	var blend := 1.0 - exp(-4.5 * delta)
+	_current_offset = _current_offset.lerp(desired_offset, blend)
+	_current_pitch_deg = lerpf(_current_pitch_deg, desired_pitch, blend)
+	camera.fov = lerpf(camera.fov, desired_fov, blend)
 	camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
 
-	# Compute gentle horizontal look-ahead from mouse position + facing direction
-	var look_dir := 0.0
-	var vp := get_viewport()
-	if vp != null:
-		var vp_size := vp.get_visible_rect().size
-		if vp_size.x > 1.0:
-			var mouse_norm_x := clampf((vp.get_mouse_position().x / vp_size.x) * 2.0 - 1.0, -1.0, 1.0)
-			look_dir = mouse_norm_x
+	var facing := 1.0
 	if target.has_method("get_facing_dir"):
-		var facing := float(target.call("get_facing_dir"))
-		look_dir = lerpf(facing, look_dir, 0.55)
+		facing = float(target.call("get_facing_dir"))
+	_current_lookahead_x = lerpf(_current_lookahead_x, facing * 1.4, 1.0 - exp(-4.0 * delta))
 
-	var desired_lookahead := look_dir * max_lookahead
-	_current_lookahead_x = lerpf(_current_lookahead_x, desired_lookahead, 1.0 - exp(-5.0 * delta))
+	var desired_pos := Vector3(
+		target.global_position.x + _current_offset.x + _current_lookahead_x,
+		target.global_position.y + _current_offset.y,
+		_current_offset.z
+	)
+	global_position = global_position.lerp(desired_pos, 1.0 - exp(-7.5 * delta))
 
-	var desired_pos := target.global_position + _current_offset + Vector3(_current_lookahead_x, 0.0, 0.0)
-	var follow_t := 1.0 - exp(-follow_speed * delta)
-	global_position = global_position.lerp(desired_pos, follow_t)
+	if _shake_trauma > 0.0:
+		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.4)
+		var mag := _shake_trauma * 0.35
+		camera.position = Vector3(randf_range(-mag, mag), randf_range(-mag, mag), 0.0)
+	else:
+		camera.position = Vector3.ZERO
+
+
+func _get_zone_framing(world_x: float) -> Dictionary:
+	if world_x < 0.0:
+		# Zone 1: Rooftop Safehouse wider scenic framing
+		return {"offset": Vector3(0.0, 2.2, 14.8), "pitch": -6.0, "fov": 34.0}
+	elif world_x < 36.0:
+		# Zone 2: Rainy Street & Alley intimate framing
+		return {"offset": Vector3(0.0, 1.85, 13.2), "pitch": -5.0, "fov": 33.5}
+	else:
+		# Zone 3: Abandoned Transit Yard tactical framing
+		return {"offset": Vector3(0.0, 2.1, 14.2), "pitch": -6.0, "fov": 35.0}
 
 
 func get_camera() -> Camera3D:
