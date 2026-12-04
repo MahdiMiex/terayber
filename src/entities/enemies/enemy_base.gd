@@ -20,6 +20,9 @@ enum AIState {
 @export var attack_range: float = 1.95
 @export var scrap_drop: int = 8
 
+const NPC_SAFE_CHASE_RADIUS: float = 5.5
+const NPC_SAFE_SPAWN_RADIUS: float = 6.0
+
 var health: HealthComponent
 var state: int = AIState.PATROL
 var _facing_dir: int = -1
@@ -47,6 +50,8 @@ func _ready() -> void:
 	_setup_collision()
 	_setup_visuals()
 	_setup_health()
+	if not GameState.ui_modal_state_changed.is_connected(_on_ui_modal_state_changed):
+		GameState.ui_modal_state_changed.connect(_on_ui_modal_state_changed)
 
 
 func _setup_collision() -> void:
@@ -180,6 +185,66 @@ func _on_stun_changed(is_stunned: bool) -> void:
 	if not is_stunned and state == AIState.STUNNED and is_alive():
 		_hide_telegraph()
 		state = AIState.CHASE
+
+
+func _on_ui_modal_state_changed(is_open: bool) -> void:
+	if is_open and (state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED):
+		_hide_telegraph()
+		state = AIState.PATROL
+		velocity = Vector3.ZERO
+
+
+func _is_same_world_layer(a: Vector3, b: Vector3) -> bool:
+	var a_ug := a.y < -1.5 and a.y > -15.0
+	var b_ug := b.y < -1.5 and b.y > -15.0
+	if a_ug != b_ug:
+		return false
+	var a_int := a.y <= -15.0
+	var b_int := b.y <= -15.0
+	return a_int == b_int
+
+
+func _get_blocking_named_npc(check_pos: Vector3, radius: float = NPC_SAFE_CHASE_RADIUS) -> Node3D:
+	if get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("named_npcs"):
+		var npc := node as Node3D
+		if npc == null or not is_instance_valid(npc):
+			continue
+		if absf(check_pos.y - npc.global_position.y) > 4.2:
+			continue
+		var d_3d := check_pos.distance_to(npc.global_position)
+		var d_xz := Vector2(check_pos.x - npc.global_position.x, check_pos.z - npc.global_position.z).length()
+		if d_3d <= radius or d_xz <= radius:
+			return npc
+	return null
+
+
+func _should_yield_for_npc_safe_zone() -> Node3D:
+	var near_self := _get_blocking_named_npc(global_position, NPC_SAFE_CHASE_RADIUS)
+	if near_self != null:
+		return near_self
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var near_player := _get_blocking_named_npc(_player_ref.global_position, NPC_SAFE_CHASE_RADIUS)
+		if near_player != null:
+			return near_player
+	return null
+
+
+func _retreat_to_patrol_leash(delta: float, avoid_npc: Node3D = null) -> void:
+	_hide_telegraph()
+	state = AIState.PATROL
+	var target_x := _spawn_x
+	if avoid_npc != null and is_instance_valid(avoid_npc) and absf(_spawn_x - avoid_npc.global_position.x) <= NPC_SAFE_CHASE_RADIUS + 0.8:
+		var away_dir := 1.0 if global_position.x >= avoid_npc.global_position.x else -1.0
+		target_x = avoid_npc.global_position.x + away_dir * (NPC_SAFE_SPAWN_RADIUS + 1.0)
+	var dx := target_x - global_position.x
+	if absf(dx) > 0.35:
+		_facing_dir = 1 if dx > 0.0 else -1
+		velocity.x = move_toward(velocity.x, float(_facing_dir) * (move_speed * 0.85), 14.0 * delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 
 
 func _on_died() -> void:

@@ -266,6 +266,8 @@ func try_shoot(facing_dir: int) -> bool:
 
 
 func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool) -> String:
+	if GameState.is_player_invulnerable():
+		return "IGNORED"
 	if _dodge_iframes_timer > 0.0:
 		if is_unblockable:
 			GameState.add_sidearm_energy(35.0)

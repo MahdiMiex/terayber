@@ -57,6 +57,8 @@ func set_flash_sprite(sprite: SpriteBase3D) -> void:
 func take_damage(amount: float, source: Node3D = null) -> bool:
 	if is_dead or invulnerable_timer > 0.0 or amount <= 0.0:
 		return false
+	if sync_with_game_state and GameState.is_player_invulnerable():
+		return false
 
 	current_hp = maxf(0.0, current_hp - amount)
 	if sync_with_game_state:

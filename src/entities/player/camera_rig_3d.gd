@@ -145,6 +145,8 @@ func snap_to_target() -> void:
 	if camera != null:
 		camera.fov = framing["fov"]
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
+	_update_rain_visibility()
+	_update_splash_height()
 
 
 func _process(delta: float) -> void:
@@ -162,6 +164,7 @@ func _process(delta: float) -> void:
 		camera.fov = lerpf(camera.fov, DEFAULT_FOV, 1.0 - exp(-3.0 * delta))
 		camera.rotation_degrees = Vector3(BASE_PITCH_DEG, 0.0, 0.0)
 		camera.position = Vector3.ZERO
+		_update_rain_visibility()
 		_update_splash_height()
 		return
 
@@ -192,7 +195,15 @@ func _process(delta: float) -> void:
 		target.global_position.y + _current_offset.y,
 		_current_offset.z
 	)
-	global_position = global_position.lerp(desired_pos, 1.0 - exp(-7.5 * delta))
+	var blend_xz := 1.0 - exp(-7.8 * delta)
+	var is_climbing_target := target.has_method("is_climbing") and bool(target.call("is_climbing"))
+	var y_damp_rate := 7.2 if is_climbing_target else 5.0
+	var blend_y := 1.0 - exp(-y_damp_rate * delta)
+	global_position = Vector3(
+		lerpf(global_position.x, desired_pos.x, blend_xz),
+		lerpf(global_position.y, desired_pos.y, blend_y),
+		lerpf(global_position.z, desired_pos.z, blend_xz)
+	)
 
 	if _shake_trauma > 0.0:
 		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.6)
@@ -201,6 +212,7 @@ func _process(delta: float) -> void:
 	else:
 		camera.position = Vector3.ZERO
 
+	_update_rain_visibility()
 	_update_splash_height()
 
 
@@ -229,23 +241,55 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 
 	var desired_z := BASE_OFFSET.z
 	var desired_y := BASE_OFFSET.y
-	var on_rooftop := target.global_position.x < 7.8 and target.global_position.y > 2.2
+	var desired_pitch := BASE_PITCH_DEG
+	var in_interior := GameState.in_interior or target.global_position.y < -15.0
+	var in_underground := (not in_interior) and target.global_position.y < -1.5
+	var on_elevated := target.global_position.y > 2.4
 	var in_dialogue := GameState.is_modal_open("dialogue")
 	var in_combat := _is_in_active_combat()
 
-	if in_combat or in_dialogue:
+	if in_interior:
+		desired_z = 10.6
+		desired_y = 2.05
+		desired_pitch = -6.0
+	elif in_underground:
+		desired_z = 11.6
+		desired_y = 2.05
+		desired_pitch = -5.5
+	elif in_combat or in_dialogue:
 		desired_z = CLOSE_ZOOM_Z
 		desired_y = 2.55
-	elif on_rooftop or _sprint_hold_timer >= 0.35:
+	elif on_elevated or _sprint_hold_timer >= 0.35:
 		desired_z = PULLBACK_Z
 		desired_y = 2.95
 
+	if (in_interior or in_underground) and (in_combat or in_dialogue):
+		desired_z = minf(desired_z, 10.8)
+		desired_y = 1.95
+
 	return {
 		"offset": Vector3(0.0, desired_y + y_delta, desired_z + z_delta),
-		"pitch": BASE_PITCH_DEG,
+		"pitch": desired_pitch,
 		"fov": DEFAULT_FOV,
 		"lock_lookahead": in_dialogue
 	}
+
+
+func _update_rain_visibility() -> void:
+	var outdoor_rain := true
+	if GameState.in_interior:
+		outdoor_rain = false
+	elif target != null and target.global_position.y < -1.5:
+		outdoor_rain = false
+	if GameState.is_modal_open("main_menu"):
+		outdoor_rain = true
+
+	if _rain_particles != null and is_instance_valid(_rain_particles):
+		_rain_particles.emitting = outdoor_rain
+		_rain_particles.visible = outdoor_rain
+	if _splash_particles != null and is_instance_valid(_splash_particles):
+		_splash_particles.emitting = outdoor_rain
+		_splash_particles.visible = outdoor_rain
 
 
 func _update_splash_height() -> void:

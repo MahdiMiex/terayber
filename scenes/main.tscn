@@ -27,6 +27,8 @@ script/source = "extends Node3D
 @onready var wardrobe_ui: WardrobeUI = $WardrobeUI
 @onready var metro_ui: MetroUI = $MetroUI
 
+var _portal_fade_rect: ColorRect
+
 
 func _ready() -> void:
 	PixelArtFactory.ensure_initialized()
@@ -80,7 +82,18 @@ func _ready() -> void:
 	district_builder.npc_dialogue_requested.connect(_on_npc_dialogue_requested)
 	district_builder.wardrobe_requested.connect(_on_wardrobe_requested)
 	district_builder.metro_requested.connect(_on_metro_requested)
+	district_builder.portal_requested.connect(_on_portal_requested)
 	GameState.fast_travel_requested.connect(_on_fast_travel_requested)
+
+	var fade_layer := CanvasLayer.new()
+	fade_layer.name = \"PortalFadeLayer\"
+	fade_layer.layer = 40
+	add_child(fade_layer)
+	_portal_fade_rect = ColorRect.new()
+	_portal_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_portal_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portal_fade_rect.color = Color(0.015, 0.02, 0.035, 0.0)
+	fade_layer.add_child(_portal_fade_rect)
 
 
 func _on_safehouse_pad_requested(station_id: String) -> void:
@@ -107,9 +120,33 @@ func _on_fast_travel_requested(district_id: String) -> void:
 	var spec: Dictionary = GameState.DISTRICTS.get(district_id, {})
 	if spec.is_empty():
 		return
+	GameState.set_interior_active(false)
 	var target_pos: Vector3 = spec.get(\"spawn\", Vector3.ZERO)
 	player.teleport_to(target_pos)
 	GameState.push_notification(\"METRO ARRIVAL: %s\" % str(spec.get(\"short\", district_id)).to_upper())
+
+
+func _on_portal_requested(target_pos: Vector3, enter_interior: bool) -> void:
+	if GameState.portal_transitioning or GameState.is_ui_open():
+		return
+	GameState.portal_transitioning = true
+	if _portal_fade_rect == null:
+		GameState.set_interior_active(enter_interior)
+		player.teleport_to(target_pos)
+		GameState.portal_transitioning = false
+		return
+
+	var tw := create_tween()
+	tw.tween_property(_portal_fade_rect, \"color:a\", 1.0, 0.09)
+	tw.tween_callback(func() -> void:
+		GameState.set_interior_active(enter_interior)
+		player.teleport_to(target_pos)
+		GameState.push_notification(\"DR. MARA'S CLINIC\" if enter_interior else \"NIGHT MARKET STRIP\")
+	)
+	tw.tween_property(_portal_fade_rect, \"color:a\", 0.0, 0.09)
+	tw.finished.connect(func() -> void:
+		GameState.portal_transitioning = false
+	)
 "
 
 [sub_resource type="Environment" id="Environment_world"]

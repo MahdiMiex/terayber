@@ -47,6 +47,11 @@ func _update_ai(delta: float) -> void:
 			state = AIState.CHASE
 		return
 
+	var safe_npc := _should_yield_for_npc_safe_zone()
+	if safe_npc != null:
+		_retreat_to_patrol_leash(delta, safe_npc)
+		return
+
 	if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
 		velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
 		velocity.z = 0.0
@@ -55,7 +60,7 @@ func _update_ai(delta: float) -> void:
 			_execute_strike()
 		return
 
-	var has_player := _player_ref != null and is_instance_valid(_player_ref)
+	var has_player := _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position)
 	var dist_x := 999.0
 	var dist_y := 999.0
 	if has_player:
@@ -76,7 +81,10 @@ func _update_ai(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
 	else:
 		state = AIState.PATROL
-		if global_position.x > _spawn_x + 3.0:
+		var near_patrol_npc := _get_blocking_named_npc(global_position + Vector3(float(_patrol_dir) * 0.6, 0.0, 0.0), NPC_SAFE_CHASE_RADIUS + 0.3)
+		if near_patrol_npc != null:
+			_patrol_dir = 1 if global_position.x >= near_patrol_npc.global_position.x else -1
+		elif global_position.x > _spawn_x + 3.0:
 			_patrol_dir = -1
 		elif global_position.x < _spawn_x - 3.0:
 			_patrol_dir = 1
@@ -104,6 +112,9 @@ func _start_attack_telegraph() -> void:
 
 func _execute_strike() -> void:
 	_hide_telegraph()
+	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
+		state = AIState.PATROL
+		return
 	if _player_ref != null and is_instance_valid(_player_ref):
 		var dx := absf(_player_ref.global_position.x - global_position.x)
 		var dy := absf(_player_ref.global_position.y - global_position.y)

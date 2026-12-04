@@ -95,6 +95,11 @@ func _update_ai(delta: float) -> void:
 			state = AIState.CHASE
 		return
 
+	var safe_npc := _should_yield_for_npc_safe_zone()
+	if safe_npc != null:
+		_retreat_to_patrol_leash(delta, safe_npc)
+		return
+
 	if state == AIState.TELEGRAPH_RED:
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 		_state_timer -= delta
@@ -102,11 +107,12 @@ func _update_ai(delta: float) -> void:
 			_fire_laser_burst()
 		return
 
-	var has_player := _player_ref != null and is_instance_valid(_player_ref)
+	var has_player := _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position)
 	if has_player:
 		var dx := _player_ref.global_position.x - global_position.x
 		var adx := absf(dx)
-		if adx <= detect_range:
+		var ady := absf(_player_ref.global_position.y - global_position.y)
+		if adx <= detect_range and ady <= 3.0:
 			_facing_dir = 1 if dx >= 0.0 else -1
 			if adx <= attack_range:
 				state = AIState.TELEGRAPH_RED
@@ -119,6 +125,14 @@ func _update_ai(delta: float) -> void:
 			return
 
 	state = AIState.PATROL
+	var near_patrol_npc := _get_blocking_named_npc(global_position + Vector3(float(_patrol_dir) * 0.6, 0.0, 0.0), NPC_SAFE_CHASE_RADIUS + 0.3)
+	if near_patrol_npc != null:
+		_patrol_dir = 1 if global_position.x >= near_patrol_npc.global_position.x else -1
+	elif global_position.y < -1.5:
+		for sx in [22.0, 68.0, 112.0]:
+			if absf((global_position.x + float(_patrol_dir) * 0.6) - sx) < 15.5:
+				_patrol_dir = 1 if global_position.x >= sx else -1
+				break
 	if global_position.x > _spawn_x + 3.5:
 		_patrol_dir = -1
 	elif global_position.x < _spawn_x - 3.5:
@@ -129,6 +143,9 @@ func _update_ai(delta: float) -> void:
 
 func _fire_laser_burst() -> void:
 	_hide_telegraph()
+	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
+		state = AIState.PATROL
+		return
 	if _player_ref != null and is_instance_valid(_player_ref):
 		var start_p := global_position + Vector3(float(_facing_dir) * 0.35, 0.48, 0.0)
 		var end_p := _player_ref.global_position + Vector3(0.0, 1.0, 0.0)

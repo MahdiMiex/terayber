@@ -41,6 +41,8 @@ func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3,
 	add_to_group("interactables")
 	if is_ambient_citizen:
 		add_to_group("ambient_citizens")
+	else:
+		add_to_group("named_npcs")
 	_build_visuals(opts)
 
 

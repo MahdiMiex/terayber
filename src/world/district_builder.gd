@@ -12,14 +12,19 @@ signal safehouse_pad_requested(station_id: String)
 signal npc_dialogue_requested(npc: Node3D)
 signal wardrobe_requested
 signal metro_requested(station_id: String)
+signal portal_requested(target_pos: Vector3, enter_interior: bool)
 
 const ENEMY_ENFORCER_SCRIPT := preload("res://src/entities/enemies/enemy_enforcer.gd")
 const ENEMY_BOSS_SCRIPT := preload("res://src/entities/enemies/enemy_boss.gd")
 const ENEMY_DRONE_SCRIPT := preload("res://src/entities/enemies/enemy_drone.gd")
 const NPC_CONTACT_SCRIPT := preload("res://src/entities/npcs/npc_contact.gd")
+const LADDER_SCRIPT := preload("res://src/world/ladder_3d.gd")
 
 const SKY_SPAN_MIN: float = -58.0
 const SKY_SPAN_MAX: float = 190.0
+const UNDERGROUND_Y: float = -5.5
+const CLINIC_INTERIOR_Y: float = -22.0
+const CLINIC_STREET_X: float = 60.0
 
 var _world_root: Node3D
 var _props_root: Node3D
@@ -36,6 +41,9 @@ var _fx_time: float = 0.0
 
 var _market_mara_node: NPCContact
 var _rooftop_mara_node: NPCContact
+var _shaft_hatch_bodies: Dictionary = {}
+var _cargo_gate: InteractableProp
+var _cargo_searchlight: InteractableProp
 
 
 func build_district() -> Vector3:
@@ -53,6 +61,9 @@ func build_district() -> Vector3:
 	_hover_traffic.clear()
 	_market_mara_node = null
 	_rooftop_mara_node = null
+	_shaft_hatch_bodies.clear()
+	_cargo_gate = null
+	_cargo_searchlight = null
 
 	_world_root = Node3D.new()
 	_world_root.name = "Architecture"
@@ -76,6 +87,8 @@ func build_district() -> Vector3:
 	_build_district_3_night_market()
 	_build_district_4_cargo_yard()
 	_build_district_5_boss_plaza()
+	_build_underground_sewers()
+	_build_clinic_interior()
 	_build_parallax_megacity()
 	_build_foreground_curb_silhouettes()
 
@@ -138,15 +151,41 @@ func _build_depth_corridor_and_road() -> void:
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
 
-	# Corridor spans X: -28 .. +154.5
-	_add_collider_box(bounds, Vector3(188.0, 18.0, 0.4), Vector3(63.0, 7.0, -2.02))
-	_add_collider_box(bounds, Vector3(188.0, 18.0, 0.4), Vector3(63.0, 7.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.2, 18.0, 6.0), Vector3(-28.4, 7.0, -0.4))
-	_add_collider_box(bounds, Vector3(1.2, 18.0, 6.0), Vector3(154.6, 7.0, -0.4))
+	# Corridor spans X: -28 .. +154.5 and Y: -8 .. +18 (street + underground)
+	_add_collider_box(bounds, Vector3(188.0, 26.0, 0.4), Vector3(63.0, 5.0, -2.02))
+	_add_collider_box(bounds, Vector3(188.0, 26.0, 0.4), Vector3(63.0, 5.0, 1.25))
+	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(-28.4, 5.0, -0.4))
+	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(154.6, 5.0, -0.4))
 
-	# Continuous wet reflective asphalt road, sidewalk & curb across all 5 districts (-32 .. +162)
-	_create_solid_block("StreetAsphalt", Vector3(196.0, 1.0, 6.8), Vector3(65.0, -0.5, 0.2), PixelArtFactory.get_asphalt_material())
-	_create_visual_box("BackSidewalk", Vector3(196.0, 0.10, 1.3), Vector3(65.0, 0.05, -2.75), PixelArtFactory.get_concrete_material())
+	# Front asphalt lane (Z = -0.25 .. +3.60) stays continuous; back lane leaves clean shaft openings at X=22, 68, 112
+	_create_solid_block("StreetAsphaltFront", Vector3(196.0, 1.0, 3.85), Vector3(65.0, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
+	var back_spans := [
+		[-33.0, 20.8],
+		[23.2, 66.8],
+		[69.2, 110.8],
+		[113.2, 163.0],
+	]
+	for idx in range(back_spans.size()):
+		var x0 := float(back_spans[idx][0])
+		var x1 := float(back_spans[idx][1])
+		_create_solid_block("StreetAsphaltBack_%d" % idx, Vector3(x1 - x0, 1.0, 2.95), Vector3((x0 + x1) * 0.5, -0.5, -1.725), PixelArtFactory.get_asphalt_material())
+
+	for sx in [22.0, 68.0, 112.0]:
+		var hatch_body := StaticBody3D.new()
+		hatch_body.name = "ShaftHatchCover_%d" % int(sx)
+		hatch_body.collision_layer = 1
+		hatch_body.collision_mask = 0
+		hatch_body.position = Vector3(sx, -0.10, -1.225)
+		_world_root.add_child(hatch_body)
+		_add_collider_box(hatch_body, Vector3(2.4, 0.20, 1.95), Vector3.ZERO)
+		_shaft_hatch_bodies[int(sx)] = hatch_body
+
+		# Concrete shaft sleeve walls flanking the underground entry opening
+		_create_visual_box("ShaftSleeveL_%d" % int(sx), Vector3(0.24, 1.5, 1.95), Vector3(sx - 1.18, -0.90, -1.15), PixelArtFactory.get_sewer_concrete_material())
+		_create_visual_box("ShaftSleeveR_%d" % int(sx), Vector3(0.24, 1.5, 1.95), Vector3(sx + 1.18, -0.90, -1.15), PixelArtFactory.get_sewer_concrete_material())
+		_create_visual_box("ShaftSleeveB_%d" % int(sx), Vector3(2.4, 1.5, 0.24), Vector3(sx, -0.90, -2.05), PixelArtFactory.get_sewer_concrete_material())
+
+	_create_visual_box("BackSidewalk", Vector3(196.0, 0.10, 1.1), Vector3(65.0, 0.05, -2.65), PixelArtFactory.get_concrete_material())
 	_create_visual_box("FrontCurb", Vector3(196.0, 0.08, 0.45), Vector3(65.0, 0.04, 3.35), PixelArtFactory.get_concrete_material())
 
 	var stripe_mat := StandardMaterial3D.new()
@@ -275,18 +314,47 @@ func _build_district_2_neon_alley() -> void:
 	_spawn_tileset_panel("ShopBayA_DoorPanel", Rect2i(224, 176, 48, 64), Vector3(11.8, 1.44, -2.42), 0.045)
 	_spawn_tileset_panel("ShopBayA_WindowPanel", Rect2i(48, 16, 48, 64), Vector3(14.8, 1.44, -2.42), 0.045)
 	_spawn_tileset_panel("ShopBayA_Vent", Rect2i(176, 144, 32, 32), Vector3(10.2, 2.35, -2.42), 0.036)
-	_create_visual_box("FixerAwning", Vector3(5.8, 0.16, 1.75), Vector3(13.2, 3.0, -1.60), PixelArtFactory.get_metal_material())
-	_spawn_animated_sign("banner_coke", Vector3(10.8, 3.35, -2.25), 0.030)
-	_spawn_animated_sign("banner_sushi", Vector3(13.8, 3.05, -1.72), 0.044)
-	_spawn_pack_sprite("ShopOpenSign", "ENVIRONMENT/props/banner-open.png", Vector3(16.0, 2.25, -2.24), 0.032, false)
+	_create_visual_box("FixerAwning", Vector3(5.8, 0.16, 1.45), Vector3(13.2, 2.85, -1.78), PixelArtFactory.get_metal_material())
+	_spawn_animated_sign("banner_coke", Vector3(10.2, 4.45, -2.25), 0.030)
+	_spawn_animated_sign("banner_sushi", Vector3(13.8, 2.70, -1.72), 0.042)
+	_spawn_pack_sprite("ShopOpenSign", "ENVIRONMENT/props/banner-open.png", Vector3(16.0, 2.15, -2.24), 0.032, false)
 
 	_spawn_vending_machine(Vector3(17.9, 0.0, -2.20), Color("#4ecdc4"))
 	_spawn_street_bench(Vector3(15.2, 0.0, -2.15))
 	_spawn_trash_clutter(Vector3(16.8, 0.0, -2.15))
 
-	# Alley Gap 1 (X = 17.5..23.5) with chain-link fence & parked car
+	# Mid-Height Shop Balcony (Y = +3.8) overlooking Kael's alley + Fire Escape Ladder (X = +17.5)
+	_create_solid_block("KaelShopBalcony", Vector3(6.2, 0.24, 2.0), Vector3(13.7, 3.68, -0.95), PixelArtFactory.get_deck_grating_material())
+	_create_visual_box("KaelBalconyPostL", Vector3(0.18, 3.6, 0.18), Vector3(10.7, 1.8, -1.85), PixelArtFactory.get_metal_material())
+	_create_visual_box("KaelBalconyPostR", Vector3(0.18, 3.6, 0.18), Vector3(16.7, 1.8, -1.85), PixelArtFactory.get_metal_material())
+	_spawn_chain_link_fence(Vector3(13.7, 3.80, -1.92), 6.0, 0.92)
+	var balc_light := OmniLight3D.new()
+	balc_light.light_color = Color("#ffb057")
+	balc_light.light_energy = 0.90
+	balc_light.omni_range = 4.2
+	balc_light.light_volumetric_fog_energy = 0.0
+	balc_light.position = Vector3(12.2, 4.9, -1.2)
+	_world_root.add_child(balc_light)
+
+	var kael_balc_landing := _create_pass_through_slab("KaelBalconyLanding", Vector3(1.4, 0.24, 2.0), Vector3(17.5, 3.68, -0.95), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(17.5, 0.0, 3.80, -0.95, {
+		"style": Ladder3D.LadderStyle.FIRE_ESCAPE,
+		"title": "FIRE ESCAPE",
+		"pass_through_body": kael_balc_landing
+	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(11.8, 3.80, -0.95), {
+		"title": "Kael Balcony Stash", "scrap": 22, "chips": 2
+	})
+
+	# Alley Gap 1 (X = 17.5..23.5) with chain-link fence, parked car & Alley Sewer Hatch (X = +22.0)
 	_spawn_chain_link_fence(Vector3(20.5, 0.10, -2.30), 5.2, 2.2)
 	_spawn_cyber_car(Vector3(21.6, 0.10, -2.65), Color("#1e2836"))
+	_spawn_ladder(22.0, UNDERGROUND_Y, 0.0, -0.95, {
+		"style": Ladder3D.LadderStyle.SEWER_HATCH,
+		"title": "SEWER HATCH",
+		"is_shaft": true,
+		"pass_through_body": _shaft_hatch_bodies.get(22, null)
+	})
 
 	# Bay B: Warehouse & Balcony Bay (X = 24..35)
 	_create_visual_box("BayB_Wall", Vector3(11.0, 5.4, 1.4), Vector3(29.5, 2.7, -3.15), PixelArtFactory.get_concrete_material())
@@ -323,11 +391,11 @@ func _build_district_2_neon_alley() -> void:
 	})
 	_spawn_npc("citizen_a2", "Night Shift", "Resident", Vector3(28.0, 0.0, -1.25), {
 		"ambient": true, "variant": 1, "patrol_radius": 1.4,
-		"bubble_text": "Heard enforcers locked down the overpass.",
-		"talk_line": "Heard SpireCorp enforcers locked down the Transit Overpass. You can climb the dumpster up onto that balcony."
+		"bubble_text": "Sewer hatch at X=22 links straight under the market.",
+		"talk_line": "That sewer hatch by the parked car drops straight into the maintenance tunnels under Night Market."
 	})
 
-	# Props, Dumpster, Catwalk, Security Gate & Relay Power Cell Vault
+	# Props, Dumpster, Catwalk, Fire Escape, Security Gate & Relay Power Cell Vault
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(16.8, 0.0, -1.1), {
 		"title": "Alley Supply Box", "scrap": 14, "chips": 1
 	})
@@ -338,8 +406,14 @@ func _build_district_2_neon_alley() -> void:
 		"title": "Alley Dumpster", "min_x": 20.5, "max_x": 29.5
 	})
 
-	_create_solid_block("AlleyBalcony", Vector3(5.2, 0.26, 2.2), Vector3(31.2, 2.47, -0.55), PixelArtFactory.get_deck_grating_material())
-	_create_visual_box("BalconyPostL", Vector3(0.20, 2.4, 0.20), Vector3(28.8, 1.2, -1.55), PixelArtFactory.get_metal_material())
+	_create_solid_block("AlleyBalcony", Vector3(4.7, 0.26, 2.2), Vector3(31.45, 2.47, -0.55), PixelArtFactory.get_deck_grating_material())
+	var alley_balc_landing := _create_pass_through_slab("AlleyBalconyLanding", Vector3(1.4, 0.26, 2.2), Vector3(28.4, 2.47, -0.55), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(28.4, 0.0, 2.60, -0.75, {
+		"style": Ladder3D.LadderStyle.FIRE_ESCAPE,
+		"title": "BALCONY LADDER",
+		"pass_through_body": alley_balc_landing
+	})
+	_create_visual_box("BalconyPostL", Vector3(0.20, 2.4, 0.20), Vector3(29.0, 1.2, -1.55), PixelArtFactory.get_metal_material())
 	_create_visual_box("BalconyPostR", Vector3(0.20, 2.4, 0.20), Vector3(33.6, 1.2, -1.55), PixelArtFactory.get_metal_material())
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(32.0, 2.60, -0.55), {
 		"title": "Hidden Balcony Cache", "scrap": 18, "chips": 1
@@ -356,34 +430,44 @@ func _build_district_2_neon_alley() -> void:
 
 
 func _build_district_3_night_market() -> void:
-	# Vibrant sheltered Night Market Strip (X: 48..88): ramen/tech stalls, glowing awnings, vending, Sora & Mara
-	_create_visual_box("MarketWallW", Vector3(13.0, 5.8, 1.4), Vector3(56.5, 2.9, -3.15), PixelArtFactory.get_brick_material())
+	# Vibrant sheltered Night Market Strip (X: 48..88): Clinic Entrance (X=60), Sora, Catwalks & Roof Awnings (Y=+4.0)
+	_create_visual_box("MarketWallW", Vector3(14.0, 6.2, 1.4), Vector3(57.0, 3.1, -3.15), PixelArtFactory.get_brick_material())
 	_spawn_tileset_panel("MarketShutterW", Rect2i(224, 16, 48, 64), Vector3(53.0, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("MarketDoorW", Rect2i(224, 176, 48, 64), Vector3(58.5, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("MarketWindowW", Rect2i(48, 16, 48, 64), Vector3(61.5, 1.44, -2.42), 0.045)
+	_spawn_tileset_panel("MarketClinicDoorPanel", Rect2i(224, 176, 48, 64), Vector3(CLINIC_STREET_X, 1.44, -2.42), 0.045)
+	_spawn_tileset_panel("MarketWindowW", Rect2i(48, 16, 48, 64), Vector3(63.4, 1.44, -2.42), 0.045)
 
-	# Sora's Ramen & Synth Stall (X = 57.5 .. 63.5) with warm magenta/teal neon awning
-	_spawn_market_stall("SoraRamenStall", Vector3(60.5, 0.0, -2.05), Color("#ff52c2"), Color("#4ecdc4"))
-	_spawn_animated_sign("banner_sushi", Vector3(60.5, 3.15, -1.65), 0.046)
-	_spawn_animated_sign("banner_coke", Vector3(56.8, 3.50, -2.22), 0.032)
-	_spawn_animated_sign("banner_scroll", Vector3(64.4, 3.60, -2.22), 0.040)
+	# Dr. Mara's Enterable Clinic Entrance (X = +60.0)
+	_spawn_market_stall("ClinicEntranceStall", Vector3(CLINIC_STREET_X, 0.0, -2.15), Color("#43f0b8"), Color("#43f0b8"), false)
+	var clinic_portal := _spawn_prop(InteractableProp.PropKind.DOOR_PORTAL, Vector3(CLINIC_STREET_X, 0.0, -1.72), {
+		"title": "ENTER CLINIC",
+		"target_pos": Vector3(56.5, CLINIC_INTERIOR_Y, -0.45),
+		"enter_interior": true,
+		"accent_color": Color("#43f0b8")
+	})
+	clinic_portal.name = "ClinicEntrancePortal"
+	clinic_portal.portal_requested.connect(func(tp: Vector3, enter_int: bool) -> void: portal_requested.emit(tp, enter_int))
 
-	_create_visual_box("MarketWallE", Vector3(14.5, 6.0, 1.4), Vector3(74.5, 3.0, -3.15), PixelArtFactory.get_concrete_material())
-	_spawn_tileset_panel("MarketClinicDoor", Rect2i(224, 176, 48, 64), Vector3(73.8, 1.44, -2.42), 0.045)
+	# Sora's Ramen & Synth Stall (shifted cleanly east to X = +64.2)
+	_spawn_market_stall("SoraRamenStall", Vector3(64.2, 0.0, -2.15), Color("#ff52c2"), Color("#4ecdc4"), true)
+	_spawn_animated_sign("banner_sushi", Vector3(64.2, 2.75, -1.82), 0.040)
+	_spawn_animated_sign("banner_coke", Vector3(56.2, 4.75, -2.22), 0.032)
+	_spawn_animated_sign("banner_scroll", Vector3(67.2, 4.75, -2.22), 0.040)
+
+	_create_visual_box("MarketWallE", Vector3(15.5, 6.2, 1.4), Vector3(74.5, 3.1, -3.15), PixelArtFactory.get_concrete_material())
+	_spawn_tileset_panel("MarketDoorE", Rect2i(224, 176, 48, 64), Vector3(73.8, 1.44, -2.42), 0.045)
 	_spawn_tileset_panel("MarketWindowE", Rect2i(48, 16, 48, 64), Vector3(77.5, 1.44, -2.42), 0.045)
-	_spawn_market_stall("ClinicAwningStall", Vector3(74.0, 0.0, -2.05), Color("#43f0b8"), Color("#298a72"))
-	_spawn_pack_sprite("MarketHotelSign", "ENVIRONMENT/props/hotel-sign.png", Vector3(70.5, 3.85, -2.25), 0.036, false)
-	_spawn_animated_sign("banner_neon", Vector3(81.5, 4.10, -2.20), 0.040)
+	_spawn_pack_sprite("MarketHotelSign", "ENVIRONMENT/props/hotel-sign.png", Vector3(72.0, 4.95, -2.25), 0.036, false)
+	_spawn_animated_sign("banner_neon", Vector3(81.5, 4.40, -2.20), 0.040)
 
 	_spawn_chain_link_fence(Vector3(49.2, 0.10, -2.30), 3.6, 2.2)
 	_spawn_chain_link_fence(Vector3(84.2, 0.10, -2.30), 5.6, 2.2)
 
 	# Glowing Vending Machines, Benches, Trash, Steam Vents, Streetlamps & Overhead Cables
-	_spawn_vending_machine(Vector3(51.4, 0.0, -2.22), Color("#ff6be0"))
-	_spawn_vending_machine(Vector3(70.8, 0.0, -2.22), Color("#ffae52"))
-	_spawn_street_bench(Vector3(65.2, 0.0, -2.15))
-	_spawn_street_bench(Vector3(76.4, 0.0, -2.15))
-	_spawn_trash_clutter(Vector3(54.2, 0.0, -2.18))
+	_spawn_vending_machine(Vector3(50.6, 0.0, -2.22), Color("#ff6be0"))
+	_spawn_vending_machine(Vector3(71.6, 0.0, -2.22), Color("#ffae52"))
+	_spawn_street_bench(Vector3(55.2, 0.0, -2.15))
+	_spawn_street_bench(Vector3(75.4, 0.0, -2.15))
+	_spawn_trash_clutter(Vector3(53.8, 0.0, -2.18))
 	_spawn_trash_clutter(Vector3(68.2, 0.0, 1.75))
 	_spawn_steam_vent(Vector3(58.0, 0.10, -2.45))
 	_spawn_steam_vent(Vector3(72.0, 0.10, -2.45))
@@ -395,7 +479,16 @@ func _build_district_3_night_market() -> void:
 	_spawn_catenary_cable(Vector3(55.5, 5.1, -2.1), Vector3(67.5, 5.1, -2.1), 0.65)
 	_spawn_catenary_cable(Vector3(67.5, 5.1, -2.1), Vector3(80.5, 5.1, -2.1), 0.68)
 
-	# Elevated Market Catwalks & Balconies
+	# Market Sub-Stairs (X = +68.0) descending into Underground Sub-Metro (Y = -5.5)
+	_spawn_ladder(68.0, UNDERGROUND_Y, 0.0, -0.95, {
+		"style": Ladder3D.LadderStyle.STAIRS,
+		"title": "SUB-METRO STAIRS",
+		"is_shaft": true,
+		"accent_color": Color("#4ecdc4"),
+		"pass_through_body": _shaft_hatch_bodies.get(68, null)
+	})
+
+	# Mid-level Market Catwalk (Y top = 2.57) + Upper Roof Awning Catwalk (Y top = 4.0)
 	var step_body := StaticBody3D.new()
 	step_body.name = "MarketStepCrate"
 	step_body.collision_layer = 1
@@ -408,23 +501,74 @@ func _build_district_3_night_market() -> void:
 		step_mesh.scale = Vector3(1.8, 2.04, 2.35)
 		step_body.add_child(step_mesh)
 
-	_create_solid_block("MarketCatwalk", Vector3(14.5, 0.24, 2.1), Vector3(63.2, 2.45, -0.55), PixelArtFactory.get_deck_grating_material())
-	_create_visual_box("MarketCatwalkPostL", Vector3(0.22, 2.4, 0.22), Vector3(56.4, 1.2, -1.55), PixelArtFactory.get_metal_material())
-	_create_visual_box("MarketCatwalkPostR", Vector3(0.22, 2.4, 0.22), Vector3(70.0, 1.2, -1.55), PixelArtFactory.get_metal_material())
+	_create_solid_block("MarketCatwalk", Vector3(14.2, 0.24, 1.8), Vector3(63.3, 2.45, -0.45), PixelArtFactory.get_deck_grating_material())
+	var m_mid_landing := _create_pass_through_slab("MarketMidLanding", Vector3(1.4, 0.24, 1.8), Vector3(55.5, 2.45, -0.45), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(55.5, 0.0, 2.57, -0.65, {
+		"style": Ladder3D.LadderStyle.WALL_LADDER,
+		"title": "MARKET CATWALK",
+		"pass_through_body": m_mid_landing
+	})
+	_create_visual_box("MarketCatwalkPostL", Vector3(0.22, 2.4, 0.22), Vector3(56.4, 1.2, -1.35), PixelArtFactory.get_metal_material())
+	_create_visual_box("MarketCatwalkPostR", Vector3(0.22, 2.4, 0.22), Vector3(70.0, 1.2, -1.35), PixelArtFactory.get_metal_material())
 
-	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(62.5, 2.57, -0.55), {
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(62.2, 2.57, -0.45), {
 		"title": "Market Balcony Locker", "scrap": 16, "chips": 1, "stims": 1
 	})
-	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(68.2, 2.57, -0.95), {
+	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(68.2, 2.57, -0.85), {
 		"title": "Market Wire Terminal", "lore_id": "lore_market"
 	})
 
-	# Named NPCs: Sora (Vendor) & Dr. Mara (Ripperdoc - relocates once Ripperdoc Rig built!)
-	_spawn_npc("sora", "Sora", "Night Market Vendor", Vector3(60.5, 0.0, -1.05), {"flip_h": false})
+	# Elevated Night Market Roof Awnings & Sky-Catwalk (Y = +4.0, X = 52.8 .. 77.6) with String Lights
+	_create_solid_block("MarketRoofAwningW", Vector3(11.0, 0.24, 2.0), Vector3(58.3, 3.88, -0.95), PixelArtFactory.get_deck_grating_material())
+	var m_top_conn_landing := _create_pass_through_slab("MarketTopConnLanding", Vector3(1.4, 0.24, 2.0), Vector3(64.5, 3.88, -0.95), PixelArtFactory.get_deck_grating_material())
+	_create_solid_block("MarketRoofAwningE", Vector3(12.4, 0.24, 2.0), Vector3(71.4, 3.88, -0.95), PixelArtFactory.get_deck_grating_material())
+	var m_west_landing := _create_pass_through_slab("MarketTopWestLanding", Vector3(1.4, 0.24, 2.0), Vector3(52.1, 3.88, -0.95), PixelArtFactory.get_deck_grating_material())
+	var m_east_landing := _create_pass_through_slab("MarketTopEastLanding", Vector3(1.4, 0.24, 2.0), Vector3(78.3, 3.88, -0.95), PixelArtFactory.get_deck_grating_material())
+
+	_spawn_chain_link_fence(Vector3(65.2, 4.00, -1.92), 25.0, 0.90)
+	_spawn_ladder(52.1, 0.0, 4.00, -0.95, {
+		"style": Ladder3D.LadderStyle.FIRE_ESCAPE,
+		"title": "MARKET ROOF ESCAPE",
+		"pass_through_body": m_west_landing
+	})
+	_spawn_ladder(64.5, 2.57, 4.00, -0.80, {
+		"style": Ladder3D.LadderStyle.WALL_LADDER,
+		"title": "AWNING LADDER",
+		"pass_through_body": m_top_conn_landing
+	})
+	_spawn_ladder(78.3, 0.0, 4.00, -0.95, {
+		"style": Ladder3D.LadderStyle.STAIRS,
+		"title": "MARKET ROOF STAIRS",
+		"accent_color": Color("#ff98d6"),
+		"pass_through_body": m_east_landing
+	})
+
+	# Warm string lights over the Market Y=+4.0 Roof Awning Catwalk
+	_spawn_catenary_cable(Vector3(52.0, 6.25, -1.35), Vector3(65.0, 6.25, -1.35), 0.34)
+	_spawn_catenary_cable(Vector3(65.0, 6.25, -1.35), Vector3(78.5, 6.25, -1.35), 0.34)
+	for lx in [54.5, 59.0, 63.5, 68.0, 72.5, 76.5]:
+		var m_col := Color("#ffae52") if int(lx) % 2 == 0 else Color("#ff75cb")
+		var bmat := _make_emissive_mat(m_col.lightened(0.25), m_col, 1.15)
+		_create_visual_box("MarketStringBulb_%d" % int(lx), Vector3(0.14, 0.14, 0.14), Vector3(lx, 5.96, -1.35), bmat)
+		var ml := OmniLight3D.new()
+		ml.light_color = m_col
+		ml.light_energy = 0.72
+		ml.omni_range = 5.5
+		ml.light_volumetric_fog_energy = 0.0
+		ml.position = Vector3(lx, 5.65, -0.85)
+		_world_root.add_child(ml)
+
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(57.5, 4.00, -0.95), {
+		"title": "Market Rooftop Supply", "scrap": 18, "chips": 1
+	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(73.8, 4.00, -0.95), {
+		"title": "Clinic Roof Cache", "scrap": 20, "chips": 1, "stims": 1
+	})
+
+	# Named NPCs: Sora (Vendor at X=64.2) & Dr. Mara (inside Clinic until Ripperdoc Rig built!)
+	_spawn_npc("sora", "Sora", "Night Market Vendor", Vector3(64.2, 0.0, -1.05), {"flip_h": false})
 	if GameState.stations.get("ripperdoc_rig", false):
 		_relocate_mara_to_rooftop(Vector3(-7.6, 4.0, -0.45))
-	else:
-		_market_mara_node = _spawn_npc("mara", "Dr. Mara", "Ripperdoc", Vector3(74.0, 0.0, -1.05), {"flip_h": true})
 
 	# 3 Ambient Street Citizens strolling/leaning in Night Market
 	_spawn_npc("citizen_m1", "Noodle Patron", "Market Local", Vector3(52.5, 0.0, -1.15), {
@@ -432,41 +576,38 @@ func _build_district_3_night_market() -> void:
 		"bubble_text": "Sora's ramen stall is the only warm spot left.",
 		"talk_line": "Sora's ramen stall is the only warm spot in Sector Zero. Check her back stock for synth dyes and weapon rifling."
 	})
-	_spawn_npc("citizen_m2", "Net Scroller", "Market Local", Vector3(65.5, 0.0, -1.20), {
-		"ambient": true, "variant": 0, "patrol_radius": 2.0,
-		"bubble_text": "Dr. Mara's got reflex chrome if you have chips.",
-		"talk_line": "Dr. Mara does clean cyberware splices down the strip — build a Ripperdoc Rig on your roof and she'll move right in."
+	_spawn_npc("citizen_m2", "Net Scroller", "Market Local", Vector3(73.4, 0.0, -1.20), {
+		"ambient": true, "variant": 0, "patrol_radius": 1.8,
+		"bubble_text": "Dr. Mara's clinic door is lit right next to Sora.",
+		"talk_line": "Dr. Mara runs her cyberware clinic inside the lit backroom at X=60 — build a Rooftop Rig and she'll move upstairs."
 	})
 	_spawn_npc("citizen_m3", "Courier", "Market Local", Vector3(76.8, 0.0, -1.10), {
 		"ambient": true, "variant": 1, "patrol_radius": 0.0, "flip_h": true,
-		"bubble_text": "Metro transit links straight back to your roof.",
-		"talk_line": "Swipe into that Metro Transit kiosk whenever you want a quick ride back to the Safehouse."
+		"bubble_text": "Sub-Metro stairs drop straight down at X=68.",
+		"talk_line": "Take the Sub-Metro stairs at X=68 to bypass street patrols, or swipe the Metro kiosk back to your roof."
 	})
 
-	# Market Metro Terminal + Border Skirmish
-	_spawn_metro_terminal("market", Vector3(79.2, 0.0, -1.35))
-	_spawn_enforcer(Vector3(84.2, 0.0, -0.3))
-	_spawn_drone(Vector3(86.2, 2.5, -0.3))
+	# Market Metro Terminal + Border Skirmish (kept well outside Old Vance's 6.0m safe zone!)
+	_spawn_metro_terminal("market", Vector3(79.6, 0.0, -1.35))
+	_spawn_enforcer(Vector3(81.8, 0.0, -0.3))
+	_spawn_drone(Vector3(82.5, 2.5, -0.3))
 
 
 func _build_district_4_cargo_yard() -> void:
-	# Heavier industrial underpass (X: 88..125): massive concrete overhead highway deck, piers, containers, Vance
-	_create_visual_box("UnderpassDeckSlab", Vector3(38.0, 0.95, 6.2), Vector3(106.5, 7.6, -0.4), PixelArtFactory.get_concrete_material())
-	_create_visual_box("UnderpassGirder", Vector3(38.0, 0.55, 0.45), Vector3(106.5, 6.95, 2.4), PixelArtFactory.get_metal_material())
+	# Heavier industrial underpass (X: 88..125): raised concrete overhead highway deck for Y=+5.8 container headroom
+	_create_visual_box("UnderpassDeckSlab", Vector3(38.0, 0.95, 6.2), Vector3(106.5, 9.0, -0.4), PixelArtFactory.get_concrete_material())
+	_create_visual_box("UnderpassGirder", Vector3(38.0, 0.55, 0.45), Vector3(106.5, 8.35, 2.4), PixelArtFactory.get_metal_material())
 	for px in [90.0, 99.0, 108.0, 117.0, 124.0]:
-		_create_visual_box("BridgePierB_%d" % int(px), Vector3(1.15, 7.4, 0.95), Vector3(px, 3.7, -2.55), PixelArtFactory.get_concrete_material())
+		_create_visual_box("BridgePierB_%d" % int(px), Vector3(1.15, 8.8, 0.95), Vector3(px, 4.4, -2.55), PixelArtFactory.get_concrete_material())
 		var front_foot := _create_visual_box("BridgePierF_%d" % int(px), Vector3(0.85, 0.50, 0.55), Vector3(px, 0.25, 3.30), PixelArtFactory.get_concrete_material())
 		front_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Industrial back walls & stacked shipping containers
+	# Industrial back walls & background props
 	_create_visual_box("CargoBackBay", Vector3(12.0, 5.2, 1.4), Vector3(103.5, 2.6, -3.15), PixelArtFactory.get_concrete_material())
 	_spawn_tileset_panel("CargoShutter", Rect2i(224, 96, 48, 64), Vector3(103.5, 1.44, -2.42), 0.045)
-	_spawn_shipping_container(Vector3(96.8, 0.0, -2.45), Color("#254a4f"))
-	_spawn_shipping_container(Vector3(113.5, 0.0, -2.45), Color("#4f3325"))
-	_spawn_shipping_container(Vector3(113.5, 2.35, -2.45), Color("#343e4f"))
 	_spawn_cyber_car(Vector3(121.0, 0.10, -2.65), Color("#2b232a"))
 	_spawn_pack_sprite("CargoArrow", "ENVIRONMENT/props/banner-arrow.png", Vector3(120.5, 3.6, -2.25), 0.042, false)
-	_spawn_animated_sign("banner_big", Vector3(107.2, 3.3, -2.24), 0.030)
+	_spawn_animated_sign("banner_big", Vector3(107.2, 4.6, -2.24), 0.030)
 
 	# Lamps, Emergency Strobes, Oil Drums, Steam Vents
 	_spawn_industrial_streetlamp(Vector3(92.5, 0.08, -2.28), Color("#ff8a4c"))
@@ -482,57 +623,344 @@ func _build_district_4_cargo_yard() -> void:
 
 	for ex in [95.0, 115.0]:
 		var em := OmniLight3D.new()
-		em.position = Vector3(ex, 6.1, -0.2)
+		em.position = Vector3(ex, 7.5, -0.2)
 		em.light_color = Color("#ff7048")
 		em.light_energy = 1.25
 		em.light_volumetric_fog_energy = 0.85
-		em.omni_range = 8.0
+		em.omni_range = 8.5
 		_world_root.add_child(em)
 		_emergency_lights.append(em)
 
 	# Old Vance + Cargo Yard Metro Terminal
 	_spawn_npc("vance", "Old Vance", "Underpass Scavenger", Vector3(91.5, 0.0, -1.05), {"flip_h": false})
-	_spawn_metro_terminal("cargo", Vector3(94.0, 0.0, -1.35))
+	_spawn_metro_terminal("cargo", Vector3(93.8, 0.0, -1.35))
 
-	# Alternate Upper-Catwalk Route spanning over laser gantry (X = 98.0 .. 118.0)
-	var step_cargo := StaticBody3D.new()
-	step_cargo.name = "CargoStepCrate"
-	step_cargo.collision_layer = 1
-	step_cargo.collision_mask = 0
-	step_cargo.position = Vector3(95.8, 0.0, -0.55)
-	_world_root.add_child(step_cargo)
-	_add_collider_box(step_cargo, Vector3(1.8, 1.35, 1.9), Vector3(0.0, 0.675, 0.0))
-	var step_c_mesh := PixelArtFactory.load_model_instance("loot_crate")
-	if step_c_mesh != null:
-		step_c_mesh.scale = Vector3(1.8, 2.04, 2.35)
-		step_cargo.add_child(step_c_mesh)
-
-	_create_solid_block("CargoUpperCatwalk", Vector3(20.0, 0.24, 2.1), Vector3(108.0, 2.65, -0.55), PixelArtFactory.get_deck_grating_material())
-	_create_visual_box("CargoCatwalkPostL", Vector3(0.24, 2.6, 0.24), Vector3(98.5, 1.3, -1.55), PixelArtFactory.get_metal_material())
-	_create_visual_box("CargoCatwalkPostM", Vector3(0.24, 2.6, 0.24), Vector3(108.0, 1.3, -1.55), PixelArtFactory.get_metal_material())
-	_create_visual_box("CargoCatwalkPostR", Vector3(0.24, 2.6, 0.24), Vector3(117.5, 1.3, -1.55), PixelArtFactory.get_metal_material())
-
-	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(105.5, 2.77, -0.55), {
-		"title": "Upper Catwalk Locker", "scrap": 20, "chips": 2
+	# Climbable Stacked Shipping Containers (Y = +3.2 & Y = +5.8) forming high-ground route over Laser Gantry!
+	# West Container (X = 96.4 .. 101.6, top Y = 3.2)
+	_spawn_playable_container("CargoContainerWest", 99.0, 5.2, 0.0, 3.2, Color("#254a4f"))
+	var c_west_landing := _create_pass_through_slab("CargoWestLanding", Vector3(1.4, 0.20, 1.9), Vector3(95.7, 3.10, -1.05), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(95.7, 0.0, 3.20, -1.05, {
+		"style": Ladder3D.LadderStyle.WALL_LADDER,
+		"title": "CARGO CONTAINER",
+		"pass_through_body": c_west_landing
 	})
-	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(109.2, 2.77, -0.95), {
+
+	# Overhead Catwalk Span flying directly above the Y=3.0 Laser Gantry (X = 101.6 .. 105.0, Y = 3.2)
+	_create_solid_block("CargoGantryBridge", Vector3(3.4, 0.18, 1.9), Vector3(103.3, 3.11, -1.05), PixelArtFactory.get_deck_grating_material())
+
+	# Center Container (Y = 0..3.2) + Upper Stacked Container (Y = 3.2..5.8)
+	_spawn_playable_container("CargoContainerMidLow", 107.7, 5.4, 0.0, 3.2, Color("#3f3328"))
+	_spawn_playable_container("CargoContainerHigh", 107.45, 5.9, 3.2, 5.8, Color("#343e4f"))
+	var c_high_w_landing := _create_pass_through_slab("CargoHighWestLanding", Vector3(1.4, 0.20, 1.9), Vector3(103.8, 5.70, -1.05), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(103.8, 3.20, 5.80, -1.05, {
+		"style": Ladder3D.LadderStyle.WALL_LADDER,
+		"title": "UPPER STACK",
+		"pass_through_body": c_high_w_landing
+	})
+
+	# High Steel Crane Catwalk (Y = 5.8, X = 110.4 .. 116.0) bridging over Storm Drain Bay
+	_create_solid_block("CargoHighCraneWalk", Vector3(5.6, 0.20, 1.9), Vector3(113.2, 5.70, -1.05), PixelArtFactory.get_deck_grating_material())
+	var c_high_e_landing := _create_pass_through_slab("CargoHighEastLanding", Vector3(1.4, 0.20, 1.9), Vector3(116.7, 5.70, -1.05), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(116.7, 3.20, 5.80, -1.05, {
+		"style": Ladder3D.LadderStyle.WALL_LADDER,
+		"title": "UPPER STACK",
+		"pass_through_body": c_high_e_landing
+	})
+
+	# East Container (X = 113.8 .. 118.7, Y = 3.2) + Street Descent Ladder (X = 119.4)
+	_spawn_playable_container("CargoContainerEast", 116.25, 4.9, 0.0, 3.2, Color("#4f3325"))
+	var c_east_landing := _create_pass_through_slab("CargoEastLanding", Vector3(1.4, 0.20, 1.9), Vector3(119.4, 3.10, -1.05), PixelArtFactory.get_deck_grating_material())
+	_spawn_ladder(119.4, 0.0, 3.20, -1.05, {
+		"style": Ladder3D.LadderStyle.WALL_LADDER,
+		"title": "CARGO CONTAINER",
+		"pass_through_body": c_east_landing
+	})
+
+	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(99.0, 3.20, -1.15), {
 		"title": "Depot Manifest Terminal", "lore_id": "lore_yard"
 	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(107.6, 5.80, -1.05), {
+		"title": "High-Stack Crane Cache", "scrap": 24, "chips": 2, "stims": 1
+	})
 
-	# Hackable Laser Security Gantry & Searchlight
-	_spawn_prop(InteractableProp.PropKind.HACKABLE_GATE, Vector3(102.5, 0.0, 0.0), {"ram_cost": 2})
-	_spawn_prop(InteractableProp.PropKind.SEARCHLIGHT, Vector3(112.0, 5.1, -0.8), {"ram_cost": 1})
+	# Cargo Yard Storm Drain (X = +112.0, past Laser Gantry at X = 102.5!)
+	_spawn_ladder(112.0, UNDERGROUND_Y, 0.0, -0.95, {
+		"style": Ladder3D.LadderStyle.SEWER_HATCH,
+		"title": "STORM DRAIN",
+		"is_shaft": true,
+		"accent_color": Color("#4ecdc4"),
+		"pass_through_body": _shaft_hatch_bodies.get(112, null)
+	})
 
-	# Patrolling Enforcers & Drones + Vance's Lost Power Core + Vault
+	# Hackable Laser Security Gantry & Searchlight (also controllable via Underground Junction Box!)
+	_cargo_gate = _spawn_prop(InteractableProp.PropKind.HACKABLE_GATE, Vector3(102.5, 0.0, 0.0), {"ram_cost": 2})
+	_cargo_searchlight = _spawn_prop(InteractableProp.PropKind.SEARCHLIGHT, Vector3(112.0, 5.1, -0.8), {"ram_cost": 1})
+
+	# Patrolling Enforcers & Drones (well outside Vance's 6.0m safe zone) + Lost Power Core + Vault
 	_spawn_enforcer(Vector3(105.0, 0.0, -0.3))
 	_spawn_drone(Vector3(109.0, 2.5, -0.3))
 	_spawn_enforcer(Vector3(115.5, 0.0, -0.3))
-	_spawn_drone(Vector3(119.0, 2.6, -0.3))
+	_spawn_drone(Vector3(119.5, 2.6, -0.3))
 
 	_spawn_prop(InteractableProp.PropKind.VANCE_POWER_CORE, Vector3(118.2, 0.0, -0.55), {"title": "Lost Power Core"})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(121.4, 0.0, -0.70), {
 		"title": "Cargo Fusion Vault", "scrap": 18, "chips": 1, "stims": 1
 	})
+
+
+func _build_underground_sewers() -> void:
+	# Connected Underground Maintenance Sewers & Sub-Metro (X: +18 .. +118, floor Y = -5.5)
+	_create_solid_block("SewerFloor", Vector3(102.0, 0.8, 6.2), Vector3(68.0, UNDERGROUND_Y - 0.4, -0.3), PixelArtFactory.get_sewer_concrete_material())
+	_create_solid_block("SewerEndWallW", Vector3(1.2, 5.8, 6.2), Vector3(17.4, -2.6, -0.3), PixelArtFactory.get_sewer_concrete_material())
+	_create_solid_block("SewerEndWallE", Vector3(1.2, 5.8, 6.2), Vector3(118.6, -2.6, -0.3), PixelArtFactory.get_sewer_concrete_material())
+	_create_visual_box("SewerBackWall", Vector3(102.0, 5.2, 1.0), Vector3(68.0, -3.0, -2.55), PixelArtFactory.get_sewer_concrete_material())
+
+	# Concrete tunnel ceiling slabs segmented around the 3 shaft openings (X=22, 68, 112)
+	var ceil_spans := [
+		[18.0, 20.8],
+		[23.2, 66.8],
+		[69.2, 110.8],
+		[113.2, 118.0],
+	]
+	for idx in range(ceil_spans.size()):
+		var cx0 := float(ceil_spans[idx][0])
+		var cx1 := float(ceil_spans[idx][1])
+		_create_solid_block("SewerCeiling_%d" % idx, Vector3(cx1 - cx0, 0.36, 4.2), Vector3((cx0 + cx1) * 0.5, -1.24, -0.35), PixelArtFactory.get_sewer_concrete_material())
+
+	# Shallow reflective drainage water channel along the sewer floor (leverages existing SSR)
+	var water_strip := _create_visual_box("SewerDrainageWater", Vector3(98.5, 0.02, 1.45), Vector3(68.0, UNDERGROUND_Y + 0.01, -0.45), PixelArtFactory.get_sewer_water_material())
+	water_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Concrete tunnel arch ribs every 6m + thick overhead industrial pipes
+	var pipe_mat := StandardMaterial3D.new()
+	pipe_mat.albedo_color = Color("#2e3a42")
+	pipe_mat.roughness = 0.52
+	pipe_mat.metallic = 0.55
+
+	for ax in range(20, 118, 6):
+		_create_visual_box("SewerArchCol_%d" % ax, Vector3(0.55, 4.3, 0.45), Vector3(float(ax), -3.35, -2.02), PixelArtFactory.get_sewer_concrete_material())
+		_create_visual_box("SewerArchBeam_%d" % ax, Vector3(0.55, 0.42, 3.6), Vector3(float(ax), -1.48, -0.45), PixelArtFactory.get_sewer_concrete_material())
+
+	_create_cylinder("SewerPipeMainA", 0.18, 99.0, Vector3(68.0, -1.86, -1.78), Vector3(0.0, 0.0, 90.0), pipe_mat)
+	_create_cylinder("SewerPipeMainB", 0.13, 99.0, Vector3(68.0, -2.26, -1.86), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_crate_material())
+	for fx in range(24, 116, 8):
+		_create_visual_box("PipeFlange_%d" % fx, Vector3(0.16, 0.52, 0.50), Vector3(float(fx), -1.96, -1.80), PixelArtFactory.get_metal_material())
+
+	# Moderated warm-amber / sickly-teal bulkhead maintenance lights (zero blinding neon, zero white fog)
+	var bulb_xs := [22.0, 32.0, 42.0, 52.0, 62.0, 68.0, 76.0, 86.0, 98.0, 108.0, 112.0]
+	for i in range(bulb_xs.size()):
+		var bx := float(bulb_xs[i])
+		var is_amber := (i % 2 == 0)
+		var l_col := Color("#c48a46") if is_amber else Color("#3c8f82")
+		var b_mat := _make_emissive_mat(l_col, l_col, 0.95)
+		var cage := _create_visual_box("SewerBulkhead_%d" % i, Vector3(0.36, 0.14, 0.18), Vector3(bx, -2.65, -1.95), b_mat)
+		cage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		var l := OmniLight3D.new()
+		l.light_color = l_col
+		l.light_energy = 1.05
+		l.omni_range = 7.6
+		l.omni_attenuation = 1.25
+		l.light_volumetric_fog_energy = 0.0
+		l.shadow_enabled = false
+		l.position = Vector3(bx, -2.75, -0.95)
+		_world_root.add_child(l)
+
+	# Subtle dripping water particles from overhead industrial pipes
+	if DisplayServer.get_name() != "headless":
+		for dx in [29.0, 44.0, 60.0, 77.0, 94.0, 107.0]:
+			_spawn_sewer_drip(Vector3(dx, -1.95, -1.15))
+
+	# 3 Subterranean Loot Caches (Power Cells & Data Chips)
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(36.5, UNDERGROUND_Y, -1.05), {
+		"title": "Sewer Maintenance Cache", "scrap": 18, "chips": 1, "cells": 1
+	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(78.5, UNDERGROUND_Y, -1.05), {
+		"title": "Sub-Metro Supply Locker", "scrap": 20, "chips": 2, "stims": 1
+	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(103.5, UNDERGROUND_Y, -1.05), {
+		"title": "Culvert Reserve Vault", "scrap": 16, "chips": 1, "cells": 1
+	})
+
+	# Hackable Underground Relay Junction Box ([Q] HACK) disabling Cargo Yard Laser Gantry & Turret above
+	var junction := _spawn_prop(InteractableProp.PropKind.JUNCTION_BOX, Vector3(98.5, UNDERGROUND_Y, -1.25), {
+		"ram_cost": 1, "action_label": "HACK STREET RELAY"
+	})
+	junction.name = "UndergroundJunctionBox"
+	junction.junction_hacked.connect(_on_underground_junction_hacked)
+
+	# 2 Patrolling Subterranean Security Drones (kept >16m away from X=22, 68, 112 ladder landings)
+	_spawn_drone(Vector3(45.0, UNDERGROUND_Y + 1.7, -0.3))
+	_spawn_drone(Vector3(90.0, UNDERGROUND_Y + 1.7, -0.3))
+
+
+func _on_underground_junction_hacked() -> void:
+	if _cargo_gate != null and is_instance_valid(_cargo_gate):
+		_cargo_gate.remote_disable()
+	if _cargo_searchlight != null and is_instance_valid(_cargo_searchlight):
+		_cargo_searchlight.remote_disable()
+	GameState.push_notification("UNDERGROUND RELAY OVERRIDDEN — STREET LASER GANTRY & SEARCHLIGHT DISABLED ABOVE!")
+
+
+func _spawn_sewer_drip(pos: Vector3) -> void:
+	var drip := GPUParticles3D.new()
+	drip.amount = 6
+	drip.lifetime = 1.25
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(0.18, 0.04, 0.12)
+	proc.direction = Vector3(0.0, -1.0, 0.0)
+	proc.spread = 3.0
+	proc.initial_velocity_min = 0.6
+	proc.initial_velocity_max = 1.2
+	proc.gravity = Vector3(0.0, -6.5, 0.0)
+	drip.process_material = proc
+
+	var drop_mesh := BoxMesh.new()
+	drop_mesh.size = Vector3(0.025, 0.14, 0.025)
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.albedo_color = Color(0.55, 0.82, 0.85, 0.42)
+	drop_mesh.material = dmat
+	drip.draw_pass_1 = drop_mesh
+	drip.position = pos
+	_world_root.add_child(drip)
+
+
+func _build_clinic_interior() -> void:
+	# Isolated Interior Pocket at Y = -22.0 (Dr. Mara's Night Market Clinic / Tech Lounge)
+	_create_solid_block("ClinicFloor", Vector3(14.0, 0.8, 6.4), Vector3(60.0, CLINIC_INTERIOR_Y - 0.4, -0.3), PixelArtFactory.get_clinic_tile_material())
+	_create_solid_block("ClinicCeiling", Vector3(14.0, 0.6, 6.4), Vector3(60.0, CLINIC_INTERIOR_Y + 5.3, -0.3), PixelArtFactory.get_metal_material())
+	_create_solid_block("ClinicWallL", Vector3(1.0, 6.0, 6.4), Vector3(53.5, CLINIC_INTERIOR_Y + 2.5, -0.3), PixelArtFactory.get_concrete_material())
+	_create_solid_block("ClinicWallR", Vector3(1.0, 6.0, 6.4), Vector3(66.5, CLINIC_INTERIOR_Y + 2.5, -0.3), PixelArtFactory.get_concrete_material())
+
+	# Wide interior back wall so street skyline/rain never peeks in from any angle or zoom preset
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color("#18212b")
+	wall_mat.roughness = 0.72
+	_create_visual_box("ClinicBackWall", Vector3(24.0, 10.0, 1.0), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, -2.55), wall_mat)
+
+	var clinic_bounds := StaticBody3D.new()
+	clinic_bounds.name = "ClinicDepthBounds"
+	clinic_bounds.collision_layer = 1
+	clinic_bounds.collision_mask = 0
+	_world_root.add_child(clinic_bounds)
+	_add_collider_box(clinic_bounds, Vector3(14.0, 6.0, 0.4), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, -2.02))
+	_add_collider_box(clinic_bounds, Vector3(14.0, 6.0, 0.4), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, 1.25))
+
+	# Warm tungsten overhead lamp + subtle muted cyan monitor glow
+	var lamp_mat := _make_emissive_mat(Color("#ffd7a3"), Color("#ffb870"), 1.35)
+	_create_visual_box("ClinicLampShade", Vector3(1.4, 0.12, 0.45), Vector3(60.0, CLINIC_INTERIOR_Y + 4.45, -0.6), PixelArtFactory.get_metal_material())
+	_create_visual_box("ClinicLampBulb", Vector3(1.2, 0.06, 0.30), Vector3(60.0, CLINIC_INTERIOR_Y + 4.38, -0.6), lamp_mat)
+	var warm_lamp := OmniLight3D.new()
+	warm_lamp.light_color = Color("#ffb870")
+	warm_lamp.light_energy = 1.65
+	warm_lamp.omni_range = 8.5
+	warm_lamp.light_volumetric_fog_energy = 0.0
+	warm_lamp.position = Vector3(60.0, CLINIC_INTERIOR_Y + 4.1, -0.45)
+	_world_root.add_child(warm_lamp)
+
+	var mon_frames := PixelArtFactory.get_prop_frames("monitor_face")
+	if mon_frames != null:
+		var mon := AnimatedSprite3D.new()
+		mon.name = "ClinicDiagScreen"
+		mon.sprite_frames = mon_frames
+		mon.play("idle")
+		mon.pixel_size = 0.032
+		mon.shaded = false
+		mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		mon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mon.position = Vector3(61.5, CLINIC_INTERIOR_Y + 2.2, -1.92)
+		_world_root.add_child(mon)
+
+	var cyan_glow := OmniLight3D.new()
+	cyan_glow.light_color = Color("#4ecdc4")
+	cyan_glow.light_energy = 0.95
+	cyan_glow.omni_range = 4.8
+	cyan_glow.light_volumetric_fog_energy = 0.0
+	cyan_glow.position = Vector3(61.5, CLINIC_INTERIOR_Y + 2.0, -1.1)
+	_world_root.add_child(cyan_glow)
+
+	# Examination Rig, Stacked Shelves & Workbench Clutter
+	_create_visual_box("ClinicExamBase", Vector3(2.1, 0.55, 0.95), Vector3(60.2, CLINIC_INTERIOR_Y + 0.275, -1.35), PixelArtFactory.get_metal_material())
+	var pad_mat := StandardMaterial3D.new()
+	pad_mat.albedo_color = Color("#24333d")
+	pad_mat.roughness = 0.55
+	_create_visual_box("ClinicExamPad", Vector3(2.25, 0.16, 1.02), Vector3(60.2, CLINIC_INTERIOR_Y + 0.62, -1.35), pad_mat)
+	_create_visual_box("ClinicExamArm", Vector3(0.14, 1.85, 0.14), Vector3(59.3, CLINIC_INTERIOR_Y + 1.55, -1.65), PixelArtFactory.get_metal_material())
+	_create_visual_box("ClinicExamHead", Vector3(0.95, 0.12, 0.40), Vector3(59.9, CLINIC_INTERIOR_Y + 2.42, -1.45), PixelArtFactory.get_crate_material())
+
+	for sx in [57.0, 64.8]:
+		_create_visual_box("ClinicShelfL_%d" % int(sx), Vector3(0.08, 2.2, 0.55), Vector3(sx - 0.65, CLINIC_INTERIOR_Y + 1.1, -1.78), PixelArtFactory.get_metal_material())
+		_create_visual_box("ClinicShelfR_%d" % int(sx), Vector3(0.08, 2.2, 0.55), Vector3(sx + 0.65, CLINIC_INTERIOR_Y + 1.1, -1.78), PixelArtFactory.get_metal_material())
+		for sy in [0.65, 1.35, 2.05]:
+			_create_visual_box("ClinicShelfBoard_%d_%d" % [int(sx), int(sy * 10)], Vector3(1.38, 0.06, 0.54), Vector3(sx, CLINIC_INTERIOR_Y + sy, -1.78), PixelArtFactory.get_crate_material())
+			_create_visual_box("ClinicCanister_%d_%d" % [int(sx), int(sy * 10)], Vector3(0.24, 0.28, 0.24), Vector3(sx - 0.25, CLINIC_INTERIOR_Y + sy + 0.17, -1.76), _make_emissive_mat(Color("#2a5458"), Color("#4ecdc4"), 0.55))
+
+	_create_visual_box("ClinicWorkbench", Vector3(2.2, 0.85, 0.72), Vector3(62.8, CLINIC_INTERIOR_Y + 0.425, -1.68), PixelArtFactory.get_crate_material())
+	_spawn_pack_sprite("ClinicCtrlBox", "ENVIRONMENT/props/control-box-1.png", Vector3(62.4, CLINIC_INTERIOR_Y + 1.25, -1.65), 0.028, true)
+
+	# Dr. Mara inside Clinic until Ripperdoc Rig is constructed on Rooftop
+	if not GameState.stations.get("ripperdoc_rig", false):
+		_market_mara_node = _spawn_npc("mara", "Dr. Mara", "Ripperdoc", Vector3(61.8, CLINIC_INTERIOR_Y, -1.05), {"flip_h": true})
+
+	# Clinic Stash Crate, Lore Terminal & Left Exit Doorway ([E] EXIT TO STREET)
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(58.2, CLINIC_INTERIOR_Y, -1.20), {
+		"title": "Clinic Supply Stash", "scrap": 15, "chips": 1, "stims": 1
+	})
+	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(63.8, CLINIC_INTERIOR_Y, -1.20), {
+		"title": "Clinic Patient Log", "lore_id": "lore_clinic"
+	})
+
+	var exit_portal := _spawn_prop(InteractableProp.PropKind.DOOR_PORTAL, Vector3(55.1, CLINIC_INTERIOR_Y, -1.45), {
+		"title": "EXIT TO STREET",
+		"target_pos": Vector3(CLINIC_STREET_X, 0.0, -0.95),
+		"enter_interior": false,
+		"accent_color": Color("#ffb057")
+	})
+	exit_portal.name = "ClinicExitPortal"
+	exit_portal.portal_requested.connect(func(tp: Vector3, enter_int: bool) -> void: portal_requested.emit(tp, enter_int))
+
+
+func _spawn_ladder(world_x: float, bottom_y: float, top_y: float, climb_z: float, opts: Dictionary = {}) -> Ladder3D:
+	var lad := LADDER_SCRIPT.new() as Ladder3D
+	_props_root.add_child(lad)
+	lad.setup_ladder(world_x, bottom_y, top_y, climb_z, opts)
+	return lad
+
+
+func _create_pass_through_slab(node_name: String, sz: Vector3, pos: Vector3, mat: Material) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = pos
+	_world_root.add_child(body)
+	_add_collider_box(body, sz, Vector3.ZERO)
+	_create_visual_box(node_name + "Mesh", sz, Vector3.ZERO, mat, body)
+	return body
+
+
+func _spawn_playable_container(node_name: String, center_x: float, width_x: float, base_y: float, top_y: float, tint: Color) -> void:
+	var h := maxf(1.0, top_y - base_y)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.68
+	mat.metallic = 0.35
+	var rib_mat := StandardMaterial3D.new()
+	rib_mat.albedo_color = tint.darkened(0.25)
+	rib_mat.roughness = 0.72
+	rib_mat.metallic = 0.38
+
+	# Solid roof deck spanning playable Z-band (-1.95 .. -0.15)
+	_create_solid_block(node_name + "TopDeck", Vector3(width_x, 0.20, 1.9), Vector3(center_x, top_y - 0.10, -1.05), mat)
+	# Container wall body tucked along Z = -1.70 so street combat lane (Z = -0.3) stays passable below
+	_create_visual_box(node_name + "Body", Vector3(width_x, h - 0.20, 1.35), Vector3(center_x, base_y + (h - 0.20) * 0.5, -1.72), mat)
+	var rib_count := maxi(3, int(floor(width_x / 1.1)))
+	for i in range(rib_count):
+		var rx := center_x - width_x * 0.42 + float(i) * (width_x * 0.84 / float(maxi(1, rib_count - 1)))
+		_create_visual_box(node_name + "Rib_%d" % i, Vector3(0.12, h - 0.32, 1.40), Vector3(rx, base_y + (h - 0.20) * 0.5, -1.72), rib_mat)
 
 
 func _build_district_5_boss_plaza() -> void:
@@ -723,7 +1151,7 @@ func _build_foreground_curb_silhouettes() -> void:
 		wheel_stop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _spawn_market_stall(stall_name: String, pos: Vector3, awning_col: Color, trim_col: Color) -> void:
+func _spawn_market_stall(stall_name: String, pos: Vector3, awning_col: Color, trim_col: Color, has_counter: bool = true) -> void:
 	var root := Node3D.new()
 	root.name = stall_name
 	root.position = pos
@@ -732,21 +1160,22 @@ func _spawn_market_stall(stall_name: String, pos: Vector3, awning_col: Color, tr
 	var awning_mat := StandardMaterial3D.new()
 	awning_mat.albedo_color = awning_col.darkened(0.45)
 	awning_mat.roughness = 0.65
-	_create_visual_box("StallCounter", Vector3(4.2, 0.95, 0.9), Vector3(0.0, 0.48, 0.0), PixelArtFactory.get_crate_material(), root)
-	_create_visual_box("StallPostL", Vector3(0.14, 2.8, 0.14), Vector3(-2.0, 1.4, 0.25), PixelArtFactory.get_metal_material(), root)
-	_create_visual_box("StallPostR", Vector3(0.14, 2.8, 0.14), Vector3(2.0, 1.4, 0.25), PixelArtFactory.get_metal_material(), root)
-	var roof := _create_visual_box("StallAwning", Vector3(4.6, 0.16, 1.65), Vector3(0.0, 2.85, 0.25), awning_mat, root)
+	if has_counter:
+		_create_visual_box("StallCounter", Vector3(4.2, 0.95, 0.85), Vector3(0.0, 0.48, 0.0), PixelArtFactory.get_crate_material(), root)
+	_create_visual_box("StallPostL", Vector3(0.14, 2.6, 0.14), Vector3(-2.0, 1.3, 0.20), PixelArtFactory.get_metal_material(), root)
+	_create_visual_box("StallPostR", Vector3(0.14, 2.6, 0.14), Vector3(2.0, 1.3, 0.20), PixelArtFactory.get_metal_material(), root)
+	var roof := _create_visual_box("StallAwning", Vector3(4.5, 0.16, 1.05), Vector3(0.0, 2.65, 0.15), awning_mat, root)
 	roof.rotation_degrees.x = 12.0
 
 	var strip_mat := _make_emissive_mat(trim_col, trim_col, 1.35)
-	_create_visual_box("StallNeonTrim", Vector3(4.3, 0.08, 0.08), Vector3(0.0, 2.70, 1.05), strip_mat, root)
+	_create_visual_box("StallNeonTrim", Vector3(4.2, 0.08, 0.08), Vector3(0.0, 2.54, 0.68), strip_mat, root)
 
 	var light := OmniLight3D.new()
 	light.light_color = trim_col.lerp(Color.WHITE, 0.35)
 	light.light_energy = 1.25
 	light.omni_range = 5.2
 	light.light_volumetric_fog_energy = 0.0
-	light.position = Vector3(0.0, 2.25, 0.95)
+	light.position = Vector3(0.0, 2.15, 0.75)
 	root.add_child(light)
 
 
@@ -820,25 +1249,46 @@ func _spawn_npc(id_str: String, p_name: String, role: String, pos: Vector3, opts
 	return npc
 
 
+func _sanitize_enemy_spawn_pos(pos: Vector3) -> Vector3:
+	if get_tree() == null:
+		return pos
+	var adjusted := pos
+	for node in get_tree().get_nodes_in_group("named_npcs"):
+		var npc := node as Node3D
+		if npc == null or not is_instance_valid(npc):
+			continue
+		if absf(adjusted.y - npc.global_position.y) > 4.2:
+			continue
+		var dx := adjusted.x - npc.global_position.x
+		var d_3d := adjusted.distance_to(npc.global_position)
+		if d_3d <= 6.0 or absf(dx) <= 6.0:
+			var push_dir := 1.0 if dx >= 0.0 else -1.0
+			adjusted.x = npc.global_position.x + push_dir * 6.5
+	return adjusted
+
+
 func _spawn_enforcer(pos: Vector3) -> EnemyEnforcer:
+	var safe_pos := _sanitize_enemy_spawn_pos(pos)
 	var enf := ENEMY_ENFORCER_SCRIPT.new()
+	enf.position = safe_pos
 	_entities_root.add_child(enf)
-	enf.global_position = pos
 	return enf
 
 
 func _spawn_boss(pos: Vector3) -> EnemyBoss:
+	var safe_pos := _sanitize_enemy_spawn_pos(pos)
 	var boss := ENEMY_BOSS_SCRIPT.new()
 	boss.name = "SectorWardenBoss"
+	boss.position = safe_pos
 	_entities_root.add_child(boss)
-	boss.global_position = pos
 	return boss
 
 
 func _spawn_drone(pos: Vector3) -> EnemyDrone:
+	var safe_pos := _sanitize_enemy_spawn_pos(pos)
 	var drone := ENEMY_DRONE_SCRIPT.new()
+	drone.position = safe_pos
 	_entities_root.add_child(drone)
-	drone.global_position = pos
 	return drone
 
 

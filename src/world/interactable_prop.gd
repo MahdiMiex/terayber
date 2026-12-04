@@ -10,6 +10,8 @@ extends Node3D
 
 signal wardrobe_requested
 signal metro_requested(station_id: String)
+signal portal_requested(target_pos: Vector3, enter_interior: bool)
+signal junction_hacked
 
 enum PropKind {
 	PUSH_CRATE = 0,
@@ -19,7 +21,9 @@ enum PropKind {
 	SEARCHLIGHT = 4,
 	WARDROBE_LOCKER = 5,
 	METRO_TERMINAL = 6,
-	VANCE_POWER_CORE = 7
+	VANCE_POWER_CORE = 7,
+	DOOR_PORTAL = 8,
+	JUNCTION_BOX = 9
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
@@ -33,6 +37,8 @@ enum PropKind {
 @export var min_push_x: float = 12.0
 @export var max_push_x: float = 21.6
 
+var portal_target: Vector3 = Vector3.ZERO
+var portal_enter_interior: bool = false
 var is_consumed: bool = false
 var hackable: HackableComponent
 
@@ -60,8 +66,10 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 	metro_station_id = str(opts.get("station_id", metro_station_id))
 	min_push_x = float(opts.get("min_x", min_push_x))
 	max_push_x = float(opts.get("max_x", max_push_x))
+	portal_target = opts.get("target_pos", Vector3.ZERO)
+	portal_enter_interior = bool(opts.get("enter_interior", false))
 
-	if prop_kind == PropKind.HACKABLE_GATE or prop_kind == PropKind.SEARCHLIGHT:
+	if prop_kind == PropKind.HACKABLE_GATE or prop_kind == PropKind.SEARCHLIGHT or prop_kind == PropKind.JUNCTION_BOX:
 		add_to_group("hackables")
 	else:
 		add_to_group("interactables")
@@ -351,6 +359,69 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			clight.position = Vector3(0.0, 0.9, 0.4)
 			add_child(clight)
 
+		PropKind.DOOR_PORTAL:
+			var door_col: Color = opts.get("accent_color", Color("#43f0b8"))
+			var dark_mat := StandardMaterial3D.new()
+			dark_mat.albedo_color = Color("#04070c")
+			dark_mat.roughness = 0.95
+			_box(Vector3(1.38, 2.24, 0.14), Vector3(0.0, 1.12, -0.06), dark_mat, self)
+			_box(Vector3(0.14, 2.34, 0.24), Vector3(-0.74, 1.17, 0.0), PixelArtFactory.get_metal_material(), self)
+			_box(Vector3(0.14, 2.34, 0.24), Vector3(0.74, 1.17, 0.0), PixelArtFactory.get_metal_material(), self)
+			_box(Vector3(1.64, 0.18, 0.28), Vector3(0.0, 2.30, 0.0), PixelArtFactory.get_metal_material(), self)
+
+			_led_mat.albedo_color = door_col
+			_led_mat.emission_enabled = true
+			_led_mat.emission = door_col
+			_led_mat.emission_energy_multiplier = 1.45
+			var header_bar := _box(Vector3(1.34, 0.10, 0.08), Vector3(0.0, 2.18, 0.12), _led_mat, self)
+			header_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			var dlight := OmniLight3D.new()
+			dlight.light_color = door_col.lerp(Color("#ffd9a8"), 0.35)
+			dlight.light_energy = 1.25
+			dlight.omni_range = 4.2
+			dlight.light_volumetric_fog_energy = 0.0
+			dlight.position = Vector3(0.0, 1.85, 0.65)
+			add_child(dlight)
+
+		PropKind.JUNCTION_BOX:
+			hackable = HackableComponent.new()
+			hackable.ram_cost = int(opts.get("ram_cost", 1))
+			hackable.action_label = str(opts.get("action_label", "HACK RELAY"))
+			hackable.one_shot = true
+			add_child(hackable)
+			hackable.hacked.connect(_on_junction_hacked)
+
+			var jtex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-2.png")
+			if jtex != null:
+				var jsp := Sprite3D.new()
+				jsp.texture = jtex
+				jsp.pixel_size = 0.034
+				jsp.shaded = true
+				jsp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				jsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				jsp.position = Vector3(0.0, 0.56, 0.02)
+				add_child(jsp)
+
+			_box(Vector3(0.74, 1.15, 0.30), Vector3(0.0, 0.58, -0.14), PixelArtFactory.get_metal_material(), self)
+			_box(Vector3(0.12, 3.2, 0.12), Vector3(-0.18, 2.6, -0.18), PixelArtFactory.get_crate_material(), self)
+			_box(Vector3(0.12, 3.2, 0.12), Vector3(0.18, 2.6, -0.18), PixelArtFactory.get_crate_material(), self)
+
+			_led_mat.albedo_color = Color("#ff7048")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff5030")
+			_led_mat.emission_energy_multiplier = 1.5
+			var jstrip := _box(Vector3(0.46, 0.10, 0.06), Vector3(0.0, 1.04, 0.04), _led_mat, self)
+			jstrip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ff7048")
+			_gate_light.light_energy = 1.05
+			_gate_light.omni_range = 3.8
+			_gate_light.light_volumetric_fog_energy = 0.0
+			_gate_light.position = Vector3(0.0, 1.15, 0.45)
+			add_child(_gate_light)
+
 
 func _physics_process(delta: float) -> void:
 	if prop_kind == PropKind.PUSH_CRATE and _crate_body != null:
@@ -401,7 +472,9 @@ func get_prompt_text() -> String:
 			if is_consumed:
 				return ""
 			return "[E] RECOVER LOST POWER CORE"
-		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT:
+		PropKind.DOOR_PORTAL:
+			return "[E] %s" % prop_title.to_upper()
+		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX:
 			return ""
 	return ""
 
@@ -451,6 +524,29 @@ func interact(actor: Node3D) -> void:
 				if not newly_unlocked:
 					var entry: Dictionary = GameState.LORE_DATABASE.get(lore_id, {})
 					GameState.push_notification("LOG READ (TAB PDA): %s" % str(entry.get("title", "DATA LOG")))
+
+		PropKind.DOOR_PORTAL:
+			portal_requested.emit(portal_target, portal_enter_interior)
+
+
+func remote_disable() -> void:
+	if hackable != null and not hackable.is_hacked:
+		hackable.is_hacked = true
+	if prop_kind == PropKind.HACKABLE_GATE:
+		_on_gate_hacked(self)
+	elif prop_kind == PropKind.SEARCHLIGHT:
+		_on_searchlight_hacked(self)
+
+
+func _on_junction_hacked(_by: Node3D) -> void:
+	if _led_mat != null:
+		_led_mat.albedo_color = Color("#4ecdc4")
+		_led_mat.emission = Color("#4ecdc4")
+	if _gate_light != null:
+		_gate_light.light_color = Color("#4ecdc4")
+		_gate_light.light_energy = 0.85
+	GameState.spawn_floating_text(global_position + Vector3(0, 1.45, 0), "RELAY OVERRIDDEN", Color("#4ecdc4"))
+	junction_hacked.emit()
 
 
 func try_hack(actor: Node3D) -> bool:

@@ -174,6 +174,10 @@ const LORE_DATABASE: Dictionary = {
 	"lore_yard": {
 		"title": "DEPOT MANIFEST #884 // CARGO YARD",
 		"body": "INTERNAL LOG: SpireCorp diverted fusion cores into Cargo Yard containers under the overpass. Overhead steel catwalks bypass laser security gantries; watch for patrols and the Vanguard Warden guarding Metro Boss Plaza."
+	},
+	"lore_clinic": {
+		"title": "CLINIC PATIENT LOG // DR. MARA",
+		"body": "ENCRYPTED CHART: Night Market backroom clinic running off stolen sub-metro conduit power. Beneath the market stairs and alley hatches, SpireCorp maintenance tunnels connect Districts 2 through 4 — including an override junction under the Cargo Yard laser gantry."
 	}
 }
 
@@ -227,6 +231,10 @@ var glow_preset: String = "cyan"
 var companion_drone_enabled: bool = false
 var unlocked_palettes: Array[String] = []
 var camera_zoom_preset: int = 1
+var in_interior: bool = false
+var player_invulnerable: bool = false
+var portal_transitioning: bool = false
+var _modal_grace_timer: float = 0.0
 
 var _open_modals: Array[String] = []
 
@@ -236,6 +244,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _modal_grace_timer > 0.0:
+		_modal_grace_timer = maxf(0.0, _modal_grace_timer - delta)
 	if ram < float(max_ram):
 		var old_segs := int(floor(ram))
 		ram = minf(float(max_ram), ram + ram_regen_rate * delta)
@@ -282,6 +292,10 @@ func reset_state() -> void:
 		"defense_turret": false
 	}
 	_open_modals.clear()
+	in_interior = false
+	player_invulnerable = false
+	portal_transitioning = false
+	_modal_grace_timer = 0.0
 	inventory_changed.emit()
 	stats_changed.emit()
 	quest_updated.emit(quest_stage, get_objective_text())
@@ -453,11 +467,27 @@ func set_modal_open(modal_id: String, is_open: bool) -> void:
 	if was_open != now_open:
 		if now_open:
 			Engine.time_scale = 1.0
+			player_invulnerable = true
+		else:
+			player_invulnerable = false
+			_modal_grace_timer = 0.35
 		ui_modal_state_changed.emit(now_open)
 
 
 func is_ui_open() -> bool:
-	return not _open_modals.is_empty()
+	return not _open_modals.is_empty() or portal_transitioning
+
+
+func is_player_invulnerable() -> bool:
+	return is_ui_open() or player_invulnerable or _modal_grace_timer > 0.0
+
+
+func set_interior_active(active: bool) -> void:
+	in_interior = active
+
+
+func is_underground_pos(world_pos: Vector3) -> bool:
+	return world_pos.y < -1.5 and world_pos.y > -15.0
 
 
 func is_modal_open(modal_id: String) -> bool:

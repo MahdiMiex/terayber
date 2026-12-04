@@ -44,6 +44,9 @@ static var _mat_concrete: StandardMaterial3D
 static var _mat_crate: StandardMaterial3D
 static var _mat_shutter: StandardMaterial3D
 static var _mat_fence: StandardMaterial3D
+static var _mat_sewer_concrete: StandardMaterial3D
+static var _mat_sewer_water: StandardMaterial3D
+static var _mat_clinic_tile: StandardMaterial3D
 
 
 static func ensure_initialized() -> void:
@@ -264,6 +267,21 @@ static func get_fence_material() -> StandardMaterial3D:
 	return _mat_fence
 
 
+static func get_sewer_concrete_material() -> StandardMaterial3D:
+	ensure_initialized()
+	return _mat_sewer_concrete
+
+
+static func get_sewer_water_material() -> StandardMaterial3D:
+	ensure_initialized()
+	return _mat_sewer_water
+
+
+static func get_clinic_tile_material() -> StandardMaterial3D:
+	ensure_initialized()
+	return _mat_clinic_tile
+
+
 static func get_tileset_patch_texture(region: Rect2i) -> ImageTexture:
 	ensure_initialized()
 	var tex := load_warped_texture("ENVIRONMENT/tileset.png")
@@ -479,6 +497,15 @@ static func _create_player_frames() -> SpriteFrames:
 	_add_frame_sequence(sf, "hurt", [
 		"SPRITES/player/hurt/hurt.png",
 	], 8.0, false)
+
+	_add_frame_sequence(sf, "climb", [
+		"SPRITES/player/climb/climb-1.png",
+		"SPRITES/player/climb/climb-2.png",
+		"SPRITES/player/climb/climb-3.png",
+		"SPRITES/player/climb/climb-4.png",
+		"SPRITES/player/climb/climb-5.png",
+		"SPRITES/player/climb/climb-6.png",
+	], 10.0, true)
 
 	return sf
 
@@ -846,6 +873,16 @@ static func _build_surface_materials() -> void:
 
 	_mat_shutter = _make_surface_mat(_make_shutter_tex(), 0.64, 0.30)
 
+	_mat_sewer_concrete = _make_surface_mat(_make_concrete_tex(), 0.78, 0.08)
+	_mat_sewer_concrete.albedo_color = Color("#5d6a75")
+
+	_mat_sewer_water = StandardMaterial3D.new()
+	_mat_sewer_water.albedo_color = Color("#0b1a1c")
+	_mat_sewer_water.roughness = 0.07
+	_mat_sewer_water.metallic = 0.38
+
+	_mat_clinic_tile = _make_surface_mat(_make_clinic_tile_tex(), 0.42, 0.14)
+
 	var ov_fence := try_load_override_texture("tex_fence")
 	var fence_tex := ov_fence if ov_fence != null else _make_fence_tex()
 	_mat_fence = StandardMaterial3D.new()
@@ -1026,4 +1063,21 @@ static func _make_fence_tex() -> ImageTexture:
 				img.set_pixel(x, y, wire)
 			elif d1 == 1 or d2 == 1:
 				img.set_pixel(x, y, dark)
+	return ImageTexture.create_from_image(img)
+
+
+static func _make_clinic_tile_tex() -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var tile_a := Color("#232d38")
+	var tile_b := Color("#1d2630")
+	var grout := Color("#12171e")
+	for y in range(64):
+		for x in range(64):
+			if x % 16 == 0 or y % 16 == 0:
+				img.set_pixel(x, y, grout)
+			else:
+				var checker := ((x / 16) + (y / 16)) % 2 == 0
+				var base := tile_a if checker else tile_b
+				var n := (_hash(x, y, 107) - 0.5) * 0.03
+				img.set_pixel(x, y, base.lightened(maxf(0.0, n)).darkened(maxf(0.0, -n)))
 	return ImageTexture.create_from_image(img)

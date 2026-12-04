@@ -21,6 +21,8 @@ const GRAVITY_DOWN: float = 32.0
 const MAX_FALL_SPEED: float = 18.0
 const COYOTE_TIME: float = 0.10
 const JUMP_BUFFER: float = 0.10
+const CLIMB_SPEED: float = 4.6
+const LADDER_REGRAB_COOLDOWN: float = 0.24
 
 const Z_MIN: float = -1.75
 const Z_MAX: float = 1.05
@@ -42,6 +44,10 @@ var _was_moving: bool = false
 var _afterimage_timer: float = 0.0
 var _drone_time: float = 0.0
 var _spawn_pos: Vector3 = Vector3(-12.0, 4.05, -0.3)
+var _climbing_ladder: Ladder3D = null
+var _nearby_ladder: Ladder3D = null
+var _ladder_regrab_timer: float = 0.0
+var _pass_through_ignored: Array[Dictionary] = []
 
 var _sprite: AnimatedSprite3D
 var _palette_mat: ShaderMaterial
@@ -191,8 +197,11 @@ func _apply_customization() -> void:
 
 
 func teleport_to(pos: Vector3) -> void:
+	if _climbing_ladder != null:
+		_stop_climbing(false)
 	global_position = pos
 	velocity = Vector3.ZERO
+	_cleanup_pass_through_exceptions(true)
 	GameState.update_player_district(global_position)
 	if camera_rig != null and camera_rig.has_method("snap_to_target"):
 		camera_rig.call("snap_to_target")
@@ -239,7 +248,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameState.is_ui_open():
 		return
 
-	if event.is_action_pressed("attack"):
+	if event.is_action_pressed("jump"):
+		_jump_buffer_timer = JUMP_BUFFER
+	elif event.is_action_pressed("attack"):
 		combat.try_attack(_facing_dir)
 	elif event.is_action_pressed("parry"):
 		combat.try_parry(_facing_dir)
@@ -251,7 +262,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("shoot"):
 		combat.try_shoot(_facing_dir)
 	elif event.is_action_pressed("interact"):
-		if _nearest_interactable != null and is_instance_valid(_nearest_interactable):
+		if _climbing_ladder == null and _nearby_ladder != null and _nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55) and _nearby_ladder.can_climb_down(global_position):
+			_start_climbing(_nearby_ladder, true)
+		elif _nearest_interactable != null and is_instance_valid(_nearest_interactable):
 			if _nearest_interactable.has_method("interact"):
 				_nearest_interactable.call("interact", self)
 	elif event.is_action_pressed("hack"):
@@ -263,15 +276,29 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if _hurt_timer > 0.0:
 		_hurt_timer = maxf(0.0, _hurt_timer - delta)
+	if _ladder_regrab_timer > 0.0:
+		_ladder_regrab_timer = maxf(0.0, _ladder_regrab_timer - delta)
+
+	_cleanup_pass_through_exceptions(false)
+	_nearby_ladder = _find_nearby_ladder()
 
 	if GameState.is_ui_open():
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		velocity.z = move_toward(velocity.z, 0.0, GROUND_DECEL * delta)
-		if not is_on_floor():
+		if _climbing_ladder == null and not is_on_floor():
 			velocity.y = maxf(velocity.y - GRAVITY_DOWN * delta, -MAX_FALL_SPEED)
+		elif _climbing_ladder != null:
+			velocity.y = 0.0
 		move_and_slide()
 		_update_animation(delta)
 		return
+
+	if _climbing_ladder != null:
+		if not is_instance_valid(_climbing_ladder) or not _climbing_ladder.is_player_in_zone(global_position):
+			_stop_climbing(false)
+		else:
+			_process_ladder_climb(delta)
+			return
 
 	if is_on_floor():
 		_coyote_timer = COYOTE_TIME
@@ -285,6 +312,18 @@ func _physics_process(delta: float) -> void:
 
 	var move_x := Input.get_axis("move_left", "move_right")
 	var move_z := Input.get_axis("move_depth_in", "move_depth_out")
+
+	if _nearby_ladder != null and _ladder_regrab_timer <= 0.0 and not combat.is_dodging():
+		var want_up := Input.is_action_pressed("move_depth_in")
+		var want_down := Input.is_action_pressed("move_depth_out")
+		if want_up and _nearby_ladder.can_climb_up(global_position):
+			_start_climbing(_nearby_ladder, false)
+			_process_ladder_climb(delta)
+			return
+		elif want_down and _nearby_ladder.can_climb_down(global_position):
+			_start_climbing(_nearby_ladder, true)
+			_process_ladder_climb(delta)
+			return
 
 	if combat.is_dodging():
 		velocity.x = float(combat.get_dodge_dir()) * DODGE_SPEED
@@ -411,6 +450,11 @@ func _scan_nearby_prompts() -> void:
 
 	_nearest_interactable = best_inter
 	_nearest_hackable = best_hack
+	if _climbing_ladder != null and is_instance_valid(_climbing_ladder):
+		inter_prompt = _climbing_ladder.get_prompt_text(global_position, true)
+	elif _nearby_ladder != null and is_instance_valid(_nearby_ladder):
+		if best_inter == null or (_nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55)) or best_inter_dist > 1.25:
+			inter_prompt = _nearby_ladder.get_prompt_text(global_position, false)
 	nearby_prompts_changed.emit(inter_prompt, hack_prompt)
 
 
@@ -424,6 +468,8 @@ func _update_animation(delta: float) -> void:
 	var target_anim := "idle"
 	if _hurt_timer > 0.0:
 		target_anim = "hurt"
+	elif _climbing_ladder != null:
+		target_anim = "climb"
 	elif combat != null:
 		if combat.is_dodging():
 			target_anim = "dodge"
@@ -442,8 +488,16 @@ func _update_animation(delta: float) -> void:
 	elif Vector2(velocity.x, velocity.z).length() > 0.35:
 		target_anim = "walk"
 
-	if _sprite.animation != target_anim:
-		_sprite.play(target_anim)
+	if target_anim == "climb":
+		if _sprite.animation != "climb":
+			_sprite.play("climb")
+		if absf(velocity.y) < 0.15:
+			_sprite.pause()
+		elif not _sprite.is_playing():
+			_sprite.play("climb")
+	else:
+		if _sprite.animation != target_anim or not _sprite.is_playing():
+			_sprite.play(target_anim)
 	_sync_sprite_shader_texture()
 
 
@@ -496,11 +550,161 @@ func _spawn_dodge_afterimage() -> void:
 	tw.finished.connect(ghost.queue_free)
 
 
+func is_climbing() -> bool:
+	return _climbing_ladder != null
+
+
+func get_climbing_ladder() -> Ladder3D:
+	return _climbing_ladder
+
+
+func _find_nearby_ladder() -> Ladder3D:
+	if get_tree() == null:
+		return null
+	var best: Ladder3D = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("ladders"):
+		var lad := node as Ladder3D
+		if lad == null or not is_instance_valid(lad):
+			continue
+		if lad.is_player_in_zone(global_position):
+			var d := absf(lad.global_position.x - global_position.x)
+			if d < best_d:
+				best_d = d
+				best = lad
+	return best
+
+
+func _start_climbing(ladder: Ladder3D, descending: bool = false) -> void:
+	_climbing_ladder = ladder
+	velocity = Vector3.ZERO
+	_coyote_timer = 0.0
+	_jump_buffer_timer = 0.0
+	for body in ladder.get_pass_through_bodies():
+		if body != null and is_instance_valid(body):
+			add_collision_exception_with(body)
+			var already := false
+			for entry in _pass_through_ignored:
+				if entry.get("body") == body:
+					already = true
+					break
+			if not already:
+				_pass_through_ignored.append({
+					"body": body,
+					"top_y": ladder.top_y,
+					"ladder_x": ladder.global_position.x,
+					"clear_dx": ladder.half_width_x + 0.35
+				})
+	if descending and global_position.y >= (ladder.top_y - 0.15):
+		global_position.y = ladder.top_y - 0.18
+
+
+func _stop_climbing(jump_off: bool = false, move_x: float = 0.0) -> void:
+	_climbing_ladder = null
+	_ladder_regrab_timer = LADDER_REGRAB_COOLDOWN
+	if jump_off:
+		_jump_buffer_timer = 0.0
+		velocity.y = sqrt(2.0 * GRAVITY_UP * JUMP_HEIGHT) * 0.85
+		velocity.x = move_x * MOVE_SPEED
+		_spawn_dust_puff(global_position, 4)
+		if _sprite != null:
+			_sprite.scale = Vector3(0.88, 1.12, 1.0)
+	_cleanup_pass_through_exceptions(false)
+
+
+func _cleanup_pass_through_exceptions(force_all: bool) -> void:
+	if _pass_through_ignored.is_empty():
+		return
+	var i := _pass_through_ignored.size() - 1
+	while i >= 0:
+		var entry: Dictionary = _pass_through_ignored[i]
+		var body := entry.get("body") as StaticBody3D
+		var top_y := float(entry.get("top_y", 0.0))
+		var ladder_x := float(entry.get("ladder_x", 0.0))
+		var clear_dx := float(entry.get("clear_dx", 1.3))
+		if body == null or not is_instance_valid(body):
+			_pass_through_ignored.remove_at(i)
+		elif force_all or (
+			_climbing_ladder == null
+			and (
+				global_position.y >= top_y + 0.01
+				or global_position.y <= top_y - 2.35
+				or absf(global_position.x - ladder_x) > clear_dx
+			)
+		):
+			remove_collision_exception_with(body)
+			_pass_through_ignored.remove_at(i)
+		i -= 1
+
+
+func _process_ladder_climb(delta: float) -> void:
+	var lad := _climbing_ladder
+	var move_x := Input.get_axis("move_left", "move_right")
+	var climb_in := 0.0
+	if Input.is_action_pressed("move_depth_in"):
+		climb_in += 1.0
+	if Input.is_action_pressed("move_depth_out"):
+		climb_in -= 1.0
+
+	if _jump_buffer_timer > 0.0 or Input.is_action_just_pressed("jump"):
+		_stop_climbing(true, move_x)
+		move_and_slide()
+		_update_animation(delta)
+		return
+
+	# Allow stepping horizontally onto top platform or bottom floor when aligned near endpoints
+	if absf(move_x) > 0.45:
+		if global_position.y >= (lad.top_y - 0.30):
+			global_position.y = lad.top_y + 0.04
+			velocity = Vector3(move_x * MOVE_SPEED, 0.0, 0.0)
+			_stop_climbing(false)
+			move_and_slide()
+			_update_animation(delta)
+			return
+		elif global_position.y <= (lad.bottom_y + 0.30):
+			global_position.y = lad.bottom_y + 0.02
+			velocity = Vector3(move_x * MOVE_SPEED, 0.0, 0.0)
+			_stop_climbing(false)
+			move_and_slide()
+			_update_animation(delta)
+			return
+
+	# Smoothly center onto ladder rails without fighting Z bounds
+	var target_x := lad.global_position.x
+	var target_z := clampf(lad.climb_z, Z_MIN, Z_MAX)
+	global_position.x = lerpf(global_position.x, target_x, 1.0 - exp(-12.0 * delta))
+	global_position.z = lerpf(global_position.z, target_z, 1.0 - exp(-12.0 * delta))
+
+	velocity = Vector3(0.0, climb_in * CLIMB_SPEED, 0.0)
+	move_and_slide()
+	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+
+	# Auto step-off at top onto upper platform
+	if global_position.y >= (lad.top_y + 0.03) and climb_in >= 0.0:
+		global_position.y = lad.top_y + 0.04
+		velocity = Vector3.ZERO
+		_stop_climbing(false)
+	# Auto step-off at bottom onto ground/tunnel floor
+	elif global_position.y <= (lad.bottom_y + 0.02) and climb_in < 0.0:
+		global_position.y = lad.bottom_y + 0.02
+		velocity = Vector3.ZERO
+		_stop_climbing(false)
+
+	_was_on_floor = is_on_floor()
+	GameState.update_player_district(global_position)
+	_update_companion_drone(delta)
+	_scan_nearby_prompts()
+	_update_animation(delta)
+
+
 func get_facing_dir() -> int:
 	return _facing_dir
 
 
 func _on_player_died() -> void:
+	if _climbing_ladder != null:
+		_stop_climbing(false)
+	_cleanup_pass_through_exceptions(true)
 	GameState.push_notification("SYSTEM CRITICAL — REBOOTING AT SAFEHOUSE")
 	health.is_dead = false
 	GameState.set_hp(GameState.max_hp)
