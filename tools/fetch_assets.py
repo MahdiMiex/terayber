@@ -20,6 +20,8 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PACKS_DIR = ROOT_DIR / "assets" / "packs"
+PBR_DIR = ROOT_DIR / "assets" / "textures_pbr"
+PBR_EXTRACTED_DIR = PBR_DIR / "extracted"
 MANIFEST_PATH = PACKS_DIR / "manifest.json"
 
 SOURCES = [
@@ -103,7 +105,7 @@ def has_pngs(directory: Path) -> bool:
     return any(p.suffix.lower() == ".png" for p in directory.rglob("*"))
 
 
-def safe_extract_zip(zip_path: Path, dest_dir: Path) -> int:
+def safe_extract_zip(zip_path: Path, dest_dir: Path, skip_exts: tuple[str, ...] = ()) -> int:
     dest_dir.mkdir(parents=True, exist_ok=True)
     extracted = 0
     with zipfile.ZipFile(zip_path, "r") as zf:
@@ -114,6 +116,9 @@ def safe_extract_zip(zip_path: Path, dest_dir: Path) -> int:
             if not rel_parts:
                 continue
             if rel_parts[0] == "__MACOSX" or rel_parts[-1].startswith("._"):
+                continue
+            lname = rel_parts[-1].lower()
+            if skip_exts and (lname.endswith(skip_exts) or "normaldx" in lname):
                 continue
             target = (dest_dir / Path(*rel_parts)).resolve()
             if not str(target).startswith(str(dest_dir.resolve())):
@@ -135,8 +140,36 @@ def _dest_for_zip_name(zip_name: str) -> Path:
         return PACKS_DIR / "townspeople_cyberpunk"
     if "cyberpunk" in lname and "sprite" in lname:
         return PACKS_DIR / "cyberpunk_sprites"
+    if "boss" in lname:
+        return PACKS_DIR / "bosses"
+    if "city" in lname and "enem" in lname:
+        return PACKS_DIR / "city_enemies"
+    if "antagonist" in lname or "sci-fi" in lname or "scifi" in lname:
+        return PACKS_DIR / "scifi_antagonists"
+    if "industrial" in lname:
+        return PACKS_DIR / "industrial_zone"
     stem = re.sub(r"[^a-z0-9]+", "_", Path(zip_name).stem.lower()).strip("_")
     return PACKS_DIR / (stem or "custom_pack")
+
+
+def _pbr_dest_for_zip_name(zip_name: str) -> Path:
+    stem = Path(zip_name).stem
+    base = stem.split("_")[0] if "_" in stem else stem
+    return PBR_EXTRACTED_DIR / base
+
+
+def extract_pbr_zips() -> int:
+    count_zips = 0
+    if not PBR_DIR.is_dir():
+        return 0
+    PBR_EXTRACTED_DIR.mkdir(parents=True, exist_ok=True)
+    for zp in sorted(PBR_DIR.glob("*.zip")):
+        count_zips += 1
+        dest = _pbr_dest_for_zip_name(zp.name)
+        print(f"[fetch_assets] Extracting PBR archive {zp.name} -> {dest.relative_to(ROOT_DIR)}")
+        count = safe_extract_zip(zp, dest, skip_exts=(".blend", ".usdc", ".mtlx"))
+        print(f"[fetch_assets] Extracted {count} files from {zp.name}")
+    return count_zips
 
 
 def extract_local_zips() -> bool:
@@ -269,8 +302,9 @@ def print_fallback_instructions() -> None:
 def main() -> int:
     PACKS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Extract any local .zip files already dropped in assets/packs/
+    # Extract any local .zip files already dropped in assets/packs/ and assets/textures_pbr/
     extract_local_zips()
+    extract_pbr_zips()
 
     warped_dir = PACKS_DIR / "warped_city"
     if not has_pngs(warped_dir):

@@ -1,8 +1,9 @@
 class_name EnemyBase
 extends CharacterBody3D
 
-## Base 2.5D enemy AI using AnimatedSprite3D + SpriteFrames, Yellow/Red telegraph icons,
-## circling parry stun stars, and post-parry movement slow penalty.
+## Base 2.5D enemy AI using shaded AnimatedSprite3D + harmonized 3D shader,
+## contact shadow decals, Yellow/Red telegraph icons, circling parry stun stars,
+## shared projectile & shockwave helpers, and post-parry movement slow penalty.
 
 enum AIState {
 	PATROL,
@@ -14,6 +15,7 @@ enum AIState {
 	DEAD
 }
 
+@export var enemy_archetype: String = "bat_brawler"
 @export var max_hp: float = 65.0
 @export var move_speed: float = 3.1
 @export var detect_range: float = 10.5
@@ -31,13 +33,18 @@ var _patrol_dir: int = 1
 var _state_timer: float = 0.0
 var _hurt_timer: float = 0.0
 var _slow_timer: float = 0.0
+var _attack_anim_timer: float = 0.0
 var _pending_damage: float = 16.0
 var _pending_unblockable: bool = false
+var _knockback_scale: float = 1.0
 var _stun_spin: float = 0.0
 
 var _sprite: AnimatedSprite3D
+var _sprite_mat: ShaderMaterial
+var _contact_shadow: MeshInstance3D
 var _telegraph_sprite: Sprite3D
 var _player_ref: Node3D
+var _active_projectiles: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -67,14 +74,17 @@ func _setup_collision() -> void:
 func _setup_visuals() -> void:
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "AnimatedSprite3D"
-	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
-	_sprite.shaded = true
-	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
-	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
 	add_child(_sprite)
+
+	_contact_shadow = PixelArtFactory.create_contact_shadow_mesh(0.42, 0.22)
+	add_child(_contact_shadow)
+
+	_configure_sprite_for_frames(
+		PixelArtFactory.get_enemy_frames(enemy_archetype),
+		PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
+		PixelArtFactory.get_enemy_sprite_height(enemy_archetype)
+	)
 
 	_telegraph_sprite = Sprite3D.new()
 	_telegraph_sprite.name = "TelegraphIcon"
@@ -85,6 +95,32 @@ func _setup_visuals() -> void:
 	_telegraph_sprite.position = Vector3(0.0, 2.25, 0.12)
 	_telegraph_sprite.visible = false
 	add_child(_telegraph_sprite)
+
+
+func _configure_sprite_for_frames(
+	sf: SpriteFrames,
+	px_sz: float,
+	frame_h: float,
+	shadow_rx: float = 0.42,
+	shadow_rz: float = 0.22,
+	rim_col: Color = Color("#ffd8a6")
+) -> void:
+	if _sprite == null:
+		return
+	_sprite.sprite_frames = sf
+	_sprite.pixel_size = px_sz
+	_sprite.position = Vector3(0.0, frame_h * px_sz * 0.5, 0.0)
+	if sf != null and sf.has_animation("idle"):
+		_sprite.play("idle")
+	_sprite_mat = PixelArtFactory.apply_harmonized_sprite_shader(_sprite, {
+		"palette_swap": false,
+		"saturation": 0.80,
+		"rim_strength": 0.28,
+		"wrap_backlight": 0.46,
+		"rim_color": rim_col,
+	})
+	if _contact_shadow != null:
+		_contact_shadow.scale = Vector3(shadow_rx / 0.42, 1.0, shadow_rz / 0.22)
 
 
 func _setup_health() -> void:
@@ -111,8 +147,8 @@ func receive_player_hit(damage: float, _from_pos: Vector3, knockback: Vector3) -
 	var mult := 1.45 if state == AIState.STUNNED else 1.0
 	health.take_damage(damage * mult)
 	_hurt_timer = 0.18
-	velocity.x = knockback.x
-	velocity.y = maxf(velocity.y, knockback.y)
+	velocity.x = knockback.x * _knockback_scale
+	velocity.y = maxf(velocity.y, knockback.y * _knockback_scale)
 
 
 func apply_parry_counter(damage: float, stun_duration: float, _from_pos: Vector3) -> void:
@@ -129,6 +165,8 @@ func apply_parry_counter(damage: float, stun_duration: float, _from_pos: Vector3
 
 
 func _physics_process(delta: float) -> void:
+	_update_active_projectiles(delta)
+
 	if state == AIState.DEAD or GameState.is_ui_open():
 		return
 
@@ -136,6 +174,8 @@ func _physics_process(delta: float) -> void:
 		_hurt_timer = maxf(0.0, _hurt_timer - delta)
 	if _slow_timer > 0.0:
 		_slow_timer = maxf(0.0, _slow_timer - delta)
+	if _attack_anim_timer > 0.0:
+		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		var players := get_tree().get_nodes_in_group("player")
@@ -201,7 +241,11 @@ func _is_same_world_layer(a: Vector3, b: Vector3) -> bool:
 		return false
 	var a_int := a.y <= -15.0
 	var b_int := b.y <= -15.0
-	return a_int == b_int
+	if a_int != b_int:
+		return false
+	if a_int:
+		return (a.y <= -28.0) == (b.y <= -28.0)
+	return true
 
 
 func _get_blocking_named_npc(check_pos: Vector3, radius: float = NPC_SAFE_CHASE_RADIUS) -> Node3D:
@@ -247,14 +291,148 @@ func _retreat_to_patrol_leash(delta: float, avoid_npc: Node3D = null) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 
 
+func _spawn_enemy_projectile(
+	start_pos: Vector3,
+	vel: Vector3,
+	dmg: float,
+	unblockable: bool,
+	tex_key: String,
+	tint: Color = Color("#ffbe5c")
+) -> void:
+	if get_tree() == null or get_tree().current_scene == null:
+		return
+	var proj := Node3D.new()
+	proj.name = "EnemyProjectile"
+	get_tree().current_scene.add_child(proj)
+	proj.global_position = start_pos
+
+	if DisplayServer.get_name() != "headless":
+		var tex := PixelArtFactory.get_projectile_texture(tex_key)
+		if tex != null:
+			var sp := Sprite3D.new()
+			sp.texture = tex
+			sp.pixel_size = 0.048
+			sp.shaded = false
+			sp.flip_h = vel.x < 0.0
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sp.modulate = tint.lightened(0.25)
+			proj.add_child(sp)
+		else:
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.26, 0.08, 0.08)
+			mi.mesh = bm
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = tint
+			mat.emission_enabled = true
+			mat.emission = tint
+			mat.emission_energy_multiplier = 2.0
+			mi.material_override = mat
+			proj.add_child(mi)
+
+	_active_projectiles.append({
+		"node": proj,
+		"vel": vel,
+		"dmg": dmg,
+		"unblockable": unblockable,
+		"age": 0.0,
+		"max_age": 2.2,
+	})
+
+
+func _update_active_projectiles(delta: float) -> void:
+	if _active_projectiles.is_empty():
+		return
+	var i := _active_projectiles.size() - 1
+	while i >= 0:
+		var item: Dictionary = _active_projectiles[i]
+		var pnode := item["node"] as Node3D
+		item["age"] = float(item["age"]) + delta
+		if pnode == null or not is_instance_valid(pnode) or float(item["age"]) >= float(item["max_age"]):
+			if is_instance_valid(pnode):
+				pnode.queue_free()
+			_active_projectiles.remove_at(i)
+			i -= 1
+			continue
+
+		if not GameState.is_ui_open():
+			var vel: Vector3 = item["vel"]
+			pnode.global_position += vel * delta
+			if _player_ref != null and is_instance_valid(_player_ref) and not GameState.is_player_invulnerable():
+				var ppos := pnode.global_position
+				var tpos := _player_ref.global_position + Vector3(0.0, 0.95, 0.0)
+				if absf(ppos.x - tpos.x) <= 0.55 and absf(ppos.y - tpos.y) <= 0.95 and absf(ppos.z - tpos.z) <= 0.95:
+					var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+					if combat_comp != null:
+						combat_comp.receive_enemy_attack(self, float(item["dmg"]), bool(item["unblockable"]))
+					pnode.queue_free()
+					_active_projectiles.remove_at(i)
+					i -= 1
+					continue
+		i -= 1
+
+
+func _clear_active_projectiles() -> void:
+	for item in _active_projectiles:
+		var pnode := item.get("node") as Node3D
+		if pnode != null and is_instance_valid(pnode):
+			pnode.queue_free()
+	_active_projectiles.clear()
+
+
+func _spawn_shockwave_ring(center_pos: Vector3, max_radius: float, col: Color) -> void:
+	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+		return
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.72
+	tm.outer_radius = 0.92
+	tm.rings = 16
+	tm.ring_segments = 6
+	ring.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.78)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 1.6
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_tree().current_scene.add_child(ring)
+	ring.global_position = center_pos + Vector3(0.0, 0.12, 0.0)
+	ring.scale = Vector3(0.3, 0.35, 0.3)
+
+	var tw := ring.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(max_radius, 0.25, max_radius), 0.34)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.34)
+	tw.chain().tween_callback(ring.queue_free)
+
+
 func _on_died() -> void:
 	state = AIState.DEAD
 	_hide_telegraph()
+	_clear_active_projectiles()
 	collision_layer = 0
+	if _contact_shadow != null:
+		_contact_shadow.visible = false
 	GameState.add_loot(scrap_drop, 0, 0, 0, global_position)
-	if _sprite != null:
-		var tw := create_tween()
-		tw.tween_property(_sprite, "modulate:a", 0.0, 0.35)
-		tw.finished.connect(queue_free)
-	else:
+	_fade_out_on_death()
+
+
+func _fade_out_on_death(delay_sec: float = 0.24) -> void:
+	if _sprite == null:
 		queue_free()
+		return
+	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("death"):
+		_sprite.play("death")
+	var tw := create_tween()
+	if delay_sec > 0.0:
+		tw.tween_interval(delay_sec)
+	if _sprite_mat != null:
+		tw.tween_property(_sprite_mat, "shader_parameter/modulate_tint:a", 0.0, 0.38)
+	else:
+		tw.tween_property(_sprite, "modulate:a", 0.0, 0.38)
+	tw.finished.connect(queue_free)

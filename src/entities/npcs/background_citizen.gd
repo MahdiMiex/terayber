@@ -46,22 +46,28 @@ func setup_bg_citizen(
 	var px_sz := PixelArtFactory.get_sprite_pixel_size(_sprite.sprite_frames)
 	var spr_h := PixelArtFactory.get_sprite_frame_height(_sprite.sprite_frames)
 	_sprite.pixel_size = px_sz
-	_sprite.shaded = false
-	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sprite.centered = true
 	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 	_sprite.flip_h = bool(opts.get("flip_h", _patrol_dir < 0.0))
 
-	# Subtle depth haze dimming so citizens blend naturally at Z = -5.8 .. -9.5
-	var depth_t := clampf((absf(world_pos.z) - 5.5) / 5.5, 0.0, 1.0)
-	var base_tint := Color(0.62, 0.72, 0.82, 1.0).lerp(Color(0.42, 0.52, 0.64, 1.0), depth_t)
+	# Subtle depth haze dimming + real 3D scene shading so background citizens sit naturally in world light
+	var depth_t := clampf((absf(world_pos.z) - 5.5) / 6.5, 0.0, 1.0)
+	var base_tint := Color(0.84, 0.88, 0.94, 1.0).lerp(Color(0.58, 0.68, 0.78, 1.0), depth_t)
 	if bool(opts.get("warm_lit", false)):
-		base_tint = base_tint.lerp(Color(0.84, 0.75, 0.64, 1.0), 0.35)
-	_sprite.modulate = base_tint
-
+		base_tint = base_tint.lerp(Color(0.95, 0.86, 0.74, 1.0), 0.35)
 	add_child(_sprite)
+
+	PixelArtFactory.apply_harmonized_sprite_shader(_sprite, {
+		"palette_swap": false,
+		"saturation": 0.78,
+		"rim_strength": 0.22,
+		"wrap_backlight": 0.55,
+		"tint": base_tint,
+		"cast_shadow": false,
+	})
+	var shadow := PixelArtFactory.create_contact_shadow_mesh(0.36, 0.18)
+	add_child(shadow)
+
 	if _patrol_span > 0.1 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
 		_sprite.play("walk")
 	else:

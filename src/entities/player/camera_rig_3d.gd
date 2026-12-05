@@ -43,12 +43,12 @@ func _ready() -> void:
 
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = true
-	attrs.dof_blur_far_distance = 36.0
-	attrs.dof_blur_far_transition = 22.0
+	attrs.dof_blur_far_distance = 26.0
+	attrs.dof_blur_far_transition = 28.0
 	attrs.dof_blur_near_enabled = true
 	attrs.dof_blur_near_distance = 11.4
 	attrs.dof_blur_near_transition = 2.0
-	attrs.dof_blur_amount = 0.050
+	attrs.dof_blur_amount = 0.08
 	camera.attributes = attrs
 
 	_setup_rain_and_splashes()
@@ -280,14 +280,18 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 	}
 
 
-func _update_rain_visibility() -> void:
-	var outdoor_rain := true
-	if GameState.in_interior:
-		outdoor_rain = false
-	elif target != null and target.global_position.y < -1.5:
-		outdoor_rain = false
+func should_emit_outdoor_rain() -> bool:
 	if GameState.is_modal_open("main_menu"):
-		outdoor_rain = true
+		return true
+	if GameState.in_interior:
+		return false
+	if target != null and (target.global_position.y < -1.5 or target.global_position.x < -30.5):
+		return false
+	return true
+
+
+func _update_rain_visibility() -> void:
+	var outdoor_rain := should_emit_outdoor_rain()
 
 	if _rain_particles != null and is_instance_valid(_rain_particles):
 		_rain_particles.emitting = outdoor_rain

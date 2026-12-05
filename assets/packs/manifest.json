@@ -1,6 +1,650 @@
 {
-  "total_pngs": 204,
+  "total_pngs": 445,
   "packs": {
+    "bosses": [
+      {
+        "pack": "bosses",
+        "file": "1/Attack.png",
+        "res_path": "res://assets/packs/bosses/1/Attack.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Death.png",
+        "res_path": "res://assets/packs/bosses/1/Death.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Death2.png",
+        "res_path": "res://assets/packs/bosses/1/Death2.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Hurt.png",
+        "res_path": "res://assets/packs/bosses/1/Hurt.png",
+        "width": 144,
+        "height": 72,
+        "frames": 2,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Hurt2.png",
+        "res_path": "res://assets/packs/bosses/1/Hurt2.png",
+        "width": 144,
+        "height": 72,
+        "frames": 2,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Idle.png",
+        "res_path": "res://assets/packs/bosses/1/Idle.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Idle2.png",
+        "res_path": "res://assets/packs/bosses/1/Idle2.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Idle3.png",
+        "res_path": "res://assets/packs/bosses/1/Idle3.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Out.png",
+        "res_path": "res://assets/packs/bosses/1/Out.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Walk.png",
+        "res_path": "res://assets/packs/bosses/1/Walk.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "1/Walk2.png",
+        "res_path": "res://assets/packs/bosses/1/Walk2.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Attack1.png",
+        "res_path": "res://assets/packs/bosses/2/Attack1.png",
+        "width": 576,
+        "height": 72,
+        "frames": 8,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Attack2.png",
+        "res_path": "res://assets/packs/bosses/2/Attack2.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Attack3.png",
+        "res_path": "res://assets/packs/bosses/2/Attack3.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Attack4.png",
+        "res_path": "res://assets/packs/bosses/2/Attack4.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Bullet.png",
+        "res_path": "res://assets/packs/bosses/2/Bullet.png",
+        "width": 12,
+        "height": 6,
+        "frames": 2,
+        "frame_width": 6,
+        "frame_height": 6
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Death.png",
+        "res_path": "res://assets/packs/bosses/2/Death.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Hurt.png",
+        "res_path": "res://assets/packs/bosses/2/Hurt.png",
+        "width": 144,
+        "height": 72,
+        "frames": 2,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Idle.png",
+        "res_path": "res://assets/packs/bosses/2/Idle.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Sneer.png",
+        "res_path": "res://assets/packs/bosses/2/Sneer.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "2/Walk.png",
+        "res_path": "res://assets/packs/bosses/2/Walk.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Attack1.png",
+        "res_path": "res://assets/packs/bosses/3/Attack1.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Attack2.png",
+        "res_path": "res://assets/packs/bosses/3/Attack2.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Attack3.png",
+        "res_path": "res://assets/packs/bosses/3/Attack3.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Attack4.png",
+        "res_path": "res://assets/packs/bosses/3/Attack4.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Ball.png",
+        "res_path": "res://assets/packs/bosses/3/Ball.png",
+        "width": 12,
+        "height": 8,
+        "frames": 1,
+        "frame_width": 12,
+        "frame_height": 8
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Death.png",
+        "res_path": "res://assets/packs/bosses/3/Death.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Hurt.png",
+        "res_path": "res://assets/packs/bosses/3/Hurt.png",
+        "width": 144,
+        "height": 72,
+        "frames": 2,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Idle.png",
+        "res_path": "res://assets/packs/bosses/3/Idle.png",
+        "width": 288,
+        "height": 72,
+        "frames": 4,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Sneer.png",
+        "res_path": "res://assets/packs/bosses/3/Sneer.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      },
+      {
+        "pack": "bosses",
+        "file": "3/Walk.png",
+        "res_path": "res://assets/packs/bosses/3/Walk.png",
+        "width": 432,
+        "height": 72,
+        "frames": 6,
+        "frame_width": 72,
+        "frame_height": 72
+      }
+    ],
+    "city_enemies": [
+      {
+        "pack": "city_enemies",
+        "file": "1/Attack.png",
+        "res_path": "res://assets/packs/city_enemies/1/Attack.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "1/Death.png",
+        "res_path": "res://assets/packs/city_enemies/1/Death.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "1/Hurt.png",
+        "res_path": "res://assets/packs/city_enemies/1/Hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "1/Idle.png",
+        "res_path": "res://assets/packs/city_enemies/1/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "1/Walk.png",
+        "res_path": "res://assets/packs/city_enemies/1/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "2/Attack.png",
+        "res_path": "res://assets/packs/city_enemies/2/Attack.png",
+        "width": 432,
+        "height": 48,
+        "frames": 9,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "2/Death.png",
+        "res_path": "res://assets/packs/city_enemies/2/Death.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "2/Hurt.png",
+        "res_path": "res://assets/packs/city_enemies/2/Hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "2/Idle.png",
+        "res_path": "res://assets/packs/city_enemies/2/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "2/Walk.png",
+        "res_path": "res://assets/packs/city_enemies/2/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "3/Attack.png",
+        "res_path": "res://assets/packs/city_enemies/3/Attack.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "3/Death.png",
+        "res_path": "res://assets/packs/city_enemies/3/Death.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "3/Hurt.png",
+        "res_path": "res://assets/packs/city_enemies/3/Hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "3/Hurt2.png",
+        "res_path": "res://assets/packs/city_enemies/3/Hurt2.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "3/Idle.png",
+        "res_path": "res://assets/packs/city_enemies/3/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "3/Walk.png",
+        "res_path": "res://assets/packs/city_enemies/3/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "4/Attack.png",
+        "res_path": "res://assets/packs/city_enemies/4/Attack.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "4/Death.png",
+        "res_path": "res://assets/packs/city_enemies/4/Death.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "4/Hurt.png",
+        "res_path": "res://assets/packs/city_enemies/4/Hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "4/Idle.png",
+        "res_path": "res://assets/packs/city_enemies/4/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "4/Walk.png",
+        "res_path": "res://assets/packs/city_enemies/4/Walk.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "5/Attack.png",
+        "res_path": "res://assets/packs/city_enemies/5/Attack.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "5/Death.png",
+        "res_path": "res://assets/packs/city_enemies/5/Death.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "5/Hurt.png",
+        "res_path": "res://assets/packs/city_enemies/5/Hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "5/Idle.png",
+        "res_path": "res://assets/packs/city_enemies/5/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "5/Walk.png",
+        "res_path": "res://assets/packs/city_enemies/5/Walk.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Attack.png",
+        "res_path": "res://assets/packs/city_enemies/6/Attack.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Ball1.png",
+        "res_path": "res://assets/packs/city_enemies/6/Ball1.png",
+        "width": 11,
+        "height": 4,
+        "frames": 1,
+        "frame_width": 11,
+        "frame_height": 4
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Ball2.png",
+        "res_path": "res://assets/packs/city_enemies/6/Ball2.png",
+        "width": 4,
+        "height": 4,
+        "frames": 1,
+        "frame_width": 4,
+        "frame_height": 4
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Death.png",
+        "res_path": "res://assets/packs/city_enemies/6/Death.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Hurt.png",
+        "res_path": "res://assets/packs/city_enemies/6/Hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Idle.png",
+        "res_path": "res://assets/packs/city_enemies/6/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "city_enemies",
+        "file": "6/Walk.png",
+        "res_path": "res://assets/packs/city_enemies/6/Walk.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      }
+    ],
     "cyberpunk_sprites": [
       {
         "pack": "cyberpunk_sprites",
@@ -403,6 +1047,1780 @@
         "frames": 1,
         "frame_width": 352,
         "frame_height": 192
+      }
+    ],
+    "industrial_zone": [
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_01.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_01.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_02.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_02.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_03.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_03.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_04.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_04.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_05.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_05.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_06.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_06.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_07.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_07.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_08.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_08.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_09.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_09.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_10.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_10.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_11.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_11.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_12.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_12.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_13.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_13.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_14.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_14.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_15.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_15.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_16.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_16.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_17.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_17.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_18.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_18.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_19.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_19.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_20.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_20.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_21.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_21.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_22.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_22.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_23.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_23.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_24.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_24.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_25.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_25.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_26.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_26.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_27.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_27.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_28.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_28.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_29.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_29.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_30.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_30.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_31.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_31.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_32.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_32.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_33.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_33.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_34.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_34.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_35.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_35.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_36.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_36.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_37.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_37.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_38.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_38.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_39.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_39.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_40.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_40.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_41.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_41.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_42.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_42.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_43.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_43.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_44.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_44.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_45.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_45.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_46.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_46.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_47.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_47.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_48.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_48.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_49.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_49.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_50.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_50.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_51.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_51.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_52.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_52.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_53.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_53.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_54.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_54.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_55.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_55.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_56.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_56.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_57.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_57.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_58.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_58.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_59.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_59.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_60.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_60.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_61.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_61.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_62.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_62.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_63.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_63.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_64.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_64.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_65.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_65.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_66.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_66.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_67.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_67.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_68.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_68.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_69.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_69.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_70.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_70.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_71.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_71.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_72.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_72.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_73.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_73.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_74.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_74.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_75.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_75.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_76.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_76.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_77.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_77.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_78.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_78.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_79.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_79.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_80.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_80.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "1 Tiles/IndustrialTile_81.png",
+        "res_path": "res://assets/packs/industrial_zone/1 Tiles/IndustrialTile_81.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "2 Background/1.png",
+        "res_path": "res://assets/packs/industrial_zone/2 Background/1.png",
+        "width": 576,
+        "height": 324,
+        "frames": 1,
+        "frame_width": 576,
+        "frame_height": 324
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "2 Background/2.png",
+        "res_path": "res://assets/packs/industrial_zone/2 Background/2.png",
+        "width": 576,
+        "height": 324,
+        "frames": 1,
+        "frame_width": 576,
+        "frame_height": 324
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "2 Background/3.png",
+        "res_path": "res://assets/packs/industrial_zone/2 Background/3.png",
+        "width": 576,
+        "height": 324,
+        "frames": 1,
+        "frame_width": 576,
+        "frame_height": 324
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "2 Background/4.png",
+        "res_path": "res://assets/packs/industrial_zone/2 Background/4.png",
+        "width": 576,
+        "height": 324,
+        "frames": 1,
+        "frame_width": 576,
+        "frame_height": 324
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "2 Background/5.png",
+        "res_path": "res://assets/packs/industrial_zone/2 Background/5.png",
+        "width": 576,
+        "height": 324,
+        "frames": 1,
+        "frame_width": 576,
+        "frame_height": 324
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "2 Background/Background.png",
+        "res_path": "res://assets/packs/industrial_zone/2 Background/Background.png",
+        "width": 576,
+        "height": 324,
+        "frames": 1,
+        "frame_width": 576,
+        "frame_height": 324
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/0.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/0.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/1.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/2.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/3.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/4.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/4.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/5.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/5.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/6.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/6.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/7.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/7.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/8.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/8.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/9.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/9.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Barrel1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Barrel1.png",
+        "width": 18,
+        "height": 26,
+        "frames": 1,
+        "frame_width": 18,
+        "frame_height": 26
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Barrel2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Barrel2.png",
+        "width": 18,
+        "height": 26,
+        "frames": 1,
+        "frame_width": 18,
+        "frame_height": 26
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Barrel3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Barrel3.png",
+        "width": 18,
+        "height": 26,
+        "frames": 1,
+        "frame_width": 18,
+        "frame_height": 26
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Barrel4.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Barrel4.png",
+        "width": 18,
+        "height": 26,
+        "frames": 1,
+        "frame_width": 18,
+        "frame_height": 26
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Bench.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Bench.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Board1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Board1.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Board2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Board2.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Board3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Board3.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box1.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box2.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box3.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box4.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box4.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box5.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box5.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box6.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box6.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box7.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box7.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Box8.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Box8.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Bucket.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Bucket.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Fence1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Fence1.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Fence2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Fence2.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Fence3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Fence3.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Fire-extinguisher1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Fire-extinguisher1.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Fire-extinguisher2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Fire-extinguisher2.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Fire-extinguisher3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Fire-extinguisher3.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Flag.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Flag.png",
+        "width": 32,
+        "height": 64,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 64
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Ladder1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Ladder1.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Ladder2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Ladder2.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Ladder3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Ladder3.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Locker1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Locker1.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Locker2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Locker2.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Locker3.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Locker3.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Locker4.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Locker4.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Mop.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Mop.png",
+        "width": 32,
+        "height": 36,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 36
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Pointer1.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Pointer1.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "3 Objects/Pointer2.png",
+        "res_path": "res://assets/packs/industrial_zone/3 Objects/Pointer2.png",
+        "width": 32,
+        "height": 32,
+        "frames": 1,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Card.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Card.png",
+        "width": 192,
+        "height": 24,
+        "frames": 8,
+        "frame_width": 24,
+        "frame_height": 24
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Chest.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Chest.png",
+        "width": 256,
+        "height": 32,
+        "frames": 8,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Entry.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Entry.png",
+        "width": 256,
+        "height": 64,
+        "frames": 4,
+        "frame_width": 64,
+        "frame_height": 64
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Hammer.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Hammer.png",
+        "width": 256,
+        "height": 64,
+        "frames": 4,
+        "frame_width": 64,
+        "frame_height": 64
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Money.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Money.png",
+        "width": 144,
+        "height": 24,
+        "frames": 6,
+        "frame_width": 24,
+        "frame_height": 24
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Platform.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Platform.png",
+        "width": 256,
+        "height": 32,
+        "frames": 8,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Screen1.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Screen1.png",
+        "width": 128,
+        "height": 32,
+        "frames": 4,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Screen2.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Screen2.png",
+        "width": 128,
+        "height": 42,
+        "frames": 2,
+        "frame_width": 64,
+        "frame_height": 42
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Transporter.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Transporter.png",
+        "width": 384,
+        "height": 32,
+        "frames": 12,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Transporter1.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Transporter1.png",
+        "width": 128,
+        "height": 32,
+        "frames": 4,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Transporter2.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Transporter2.png",
+        "width": 128,
+        "height": 32,
+        "frames": 4,
+        "frame_width": 32,
+        "frame_height": 32
+      },
+      {
+        "pack": "industrial_zone",
+        "file": "4 Animated objects/Transporter3.png",
+        "res_path": "res://assets/packs/industrial_zone/4 Animated objects/Transporter3.png",
+        "width": 128,
+        "height": 32,
+        "frames": 4,
+        "frame_width": 32,
+        "frame_height": 32
+      }
+    ],
+    "scifi_antagonists": [
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack1.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack1.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack2.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack2.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack3_1.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack3_1.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack3_2.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack3_2.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack3_3.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack3_3.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack4_1.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack4_1.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack4_2.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack4_2.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Attack4_3.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Attack4_3.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Death.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Death.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Hurt.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Hurt.png",
+        "width": 192,
+        "height": 96,
+        "frames": 2,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Idle.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Idle.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Special.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Special.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "1/Walk.png",
+        "res_path": "res://assets/packs/scifi_antagonists/1/Walk.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Attack1.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Attack1.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Attack2.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Attack2.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Attack3.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Attack3.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Attack4.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Attack4.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Death.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Death.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Hurt.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Hurt.png",
+        "width": 192,
+        "height": 96,
+        "frames": 2,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Idle.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Idle.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Projectile.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Projectile.png",
+        "width": 13,
+        "height": 10,
+        "frames": 1,
+        "frame_width": 13,
+        "frame_height": 10
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Special.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Special.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "2/Walk.png",
+        "res_path": "res://assets/packs/scifi_antagonists/2/Walk.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Attack1.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Attack1.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Attack2.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Attack2.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Attack3.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Attack3.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Attack4.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Attack4.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Attack4_2.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Attack4_2.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Death.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Death.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Hurt.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Hurt.png",
+        "width": 192,
+        "height": 96,
+        "frames": 2,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Idle.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Idle.png",
+        "width": 384,
+        "height": 96,
+        "frames": 4,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Projectile.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Projectile.png",
+        "width": 9,
+        "height": 2,
+        "frames": 1,
+        "frame_width": 9,
+        "frame_height": 2
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Special.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Special.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
+      },
+      {
+        "pack": "scifi_antagonists",
+        "file": "3/Walk.png",
+        "res_path": "res://assets/packs/scifi_antagonists/3/Walk.png",
+        "width": 576,
+        "height": 96,
+        "frames": 6,
+        "frame_width": 96,
+        "frame_height": 96
       }
     ],
     "townspeople_cyberpunk": [

@@ -44,6 +44,12 @@ enum VanceQuestStage {
 const ZOOM_PRESET_NAMES: Array[String] = ["CLOSE", "CINEMATIC DEFAULT", "WIDE"]
 
 const DISTRICTS: Dictionary = {
+	"outskirts": {
+		"title": "DISTRICT 00 // GOLDEN-HOUR OUTSKIRTS",
+		"short": "Sunset Outskirts",
+		"subtitle": "Highway Approach, Camper Camp & Scrub Pines",
+		"spawn": Vector3(-54.0, 0.05, -0.3)
+	},
 	"safehouse": {
 		"title": "DISTRICT 01 // ROOFTOP SAFEHOUSE",
 		"short": "Rooftop Safehouse",
@@ -65,7 +71,7 @@ const DISTRICTS: Dictionary = {
 	"cargo": {
 		"title": "DISTRICT 04 // INDUSTRIAL CARGO YARD",
 		"short": "Industrial Cargo Yard",
-		"subtitle": "Highway Underpass & Old Vance's Salvage",
+		"subtitle": "Highway Underpass, T-Mart Mall & Old Vance",
 		"spawn": Vector3(133.8, 0.05, 0.1)
 	},
 	"plaza": {
@@ -73,34 +79,44 @@ const DISTRICTS: Dictionary = {
 		"short": "Transit Boss Plaza",
 		"subtitle": "Metro Line 04 Bulkhead Perimeter",
 		"spawn": Vector3(188.5, 0.05, 0.1)
+	},
+	"tmart": {
+		"title": "INTERIOR // ABANDONED T-MART MALL",
+		"short": "T-Mart Mall",
+		"subtitle": "Collapsed Multi-Story Retail Atrium",
+		"spawn": Vector3(131.0, -35.95, -0.3)
 	}
 }
 
-const METRO_STOPS: Array[String] = ["safehouse", "market", "cargo", "plaza"]
+const METRO_STOPS: Array[String] = ["outskirts", "safehouse", "market", "cargo", "plaza"]
 
 const JACKET_PRESETS: Dictionary = {
+	"weathered_olive": {"name": "Drifter Olive Trench", "primary": Color("#4a5343"), "secondary": Color("#2c3227"), "default": true},
+	"weathered_charcoal": {"name": "Weathered Charcoal", "primary": Color("#383e47"), "secondary": Color("#21262d"), "default": true},
+	"drifter_leather": {"name": "Worn Saddle Leather", "primary": Color("#6e4c36"), "secondary": Color("#452e20"), "default": true},
+	"noir_black": {"name": "Noir Black", "primary": Color("#2c3340"), "secondary": Color("#171b24"), "default": true},
+	"tactical_olive": {"name": "Tactical Olive", "primary": Color("#5b6e44"), "secondary": Color("#364227"), "default": true},
+	"ghost_white": {"name": "Weathered Ash", "primary": Color("#b8c0c9"), "secondary": Color("#707c8a"), "default": true},
 	"cyber_yellow": {"name": "Cyber Yellow", "primary": Color("#ffd800"), "secondary": Color("#ec7809"), "default": true},
-	"drifter_leather": {"name": "Drifter Leather", "primary": Color("#9c5c2a"), "secondary": Color("#6b3b16"), "default": true},
-	"noir_black": {"name": "Noir Black", "primary": Color("#343d4f"), "secondary": Color("#191e29"), "default": true},
 	"crimson_runner": {"name": "Crimson Runner", "primary": Color("#e83852"), "secondary": Color("#8f182a"), "default": true},
 	"teal_synth": {"name": "Teal Synth", "primary": Color("#42e3d4"), "secondary": Color("#1a7b82"), "default": true},
-	"tactical_olive": {"name": "Tactical Olive", "primary": Color("#799456"), "secondary": Color("#44572e"), "default": true},
-	"ghost_white": {"name": "Ghost White", "primary": Color("#e6eef7"), "secondary": Color("#8fa3bd"), "default": true},
 	"hologram_gold": {"name": "Hologram Gold", "primary": Color("#ffe978"), "secondary": Color("#c47c18"), "default": false},
 	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false}
 }
 
 const JACKET_ORDER: Array[String] = [
-	"cyber_yellow", "drifter_leather", "noir_black", "crimson_runner", "teal_synth",
-	"tactical_olive", "ghost_white", "hologram_gold", "cobalt_synth"
+	"weathered_olive", "weathered_charcoal", "drifter_leather", "noir_black", "tactical_olive",
+	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth"
 ]
 
 const HAIR_PRESETS: Dictionary = {
-	"neon_violet": {"name": "Neon Violet", "primary": Color("#c51aea"), "secondary": Color("#93278f"), "default": true},
+	"ash_slate": {"name": "Muted Ash Slate", "primary": Color("#49464d"), "secondary": Color("#2d2b30"), "default": true},
+	"noir_chestnut": {"name": "Muted Chestnut", "primary": Color("#544038"), "secondary": Color("#362822"), "default": true},
 	"drifter_walnut": {"name": "Drifter Slate", "primary": Color("#574b5e"), "secondary": Color("#372e3d"), "default": true},
+	"jet_black": {"name": "Jet Black", "primary": Color("#292f3b"), "secondary": Color("#141821"), "default": true},
+	"silver_chrome": {"name": "Silver Chrome", "primary": Color("#c2ccd6"), "secondary": Color("#798799"), "default": true},
+	"neon_violet": {"name": "Neon Violet", "primary": Color("#c51aea"), "secondary": Color("#93278f"), "default": true},
 	"electric_cyan": {"name": "Electric Cyan", "primary": Color("#3cf2ff"), "secondary": Color("#198fb5"), "default": true},
-	"silver_chrome": {"name": "Silver Chrome", "primary": Color("#dce6f2"), "secondary": Color("#8797ad"), "default": true},
-	"jet_black": {"name": "Jet Black", "primary": Color("#2e3545"), "secondary": Color("#161a24"), "default": true},
 	"amber_gold": {"name": "Amber Gold", "primary": Color("#ffbe4f"), "secondary": Color("#b56418"), "default": true},
 	"crimson": {"name": "Crimson", "primary": Color("#ff3b5c"), "secondary": Color("#9c1632"), "default": true},
 	"plasma_pink": {"name": "Plasma Pink", "primary": Color("#ff6be0"), "secondary": Color("#a82489"), "default": false},
@@ -108,19 +124,20 @@ const HAIR_PRESETS: Dictionary = {
 }
 
 const HAIR_ORDER: Array[String] = [
-	"neon_violet", "drifter_walnut", "electric_cyan", "silver_chrome", "jet_black",
-	"amber_gold", "crimson", "plasma_pink", "acid_emerald"
+	"ash_slate", "noir_chestnut", "drifter_walnut", "jet_black", "silver_chrome",
+	"neon_violet", "electric_cyan", "amber_gold", "crimson", "plasma_pink", "acid_emerald"
 ]
 
 const TRIM_PRESETS: Dictionary = {
-	"synth_lavender": {"name": "Synth Lavender", "primary": Color("#fcfcfc"), "secondary": Color("#a096d1")},
-	"outlaw_crimson": {"name": "Outlaw Crimson", "primary": Color("#d93b36"), "secondary": Color("#8a1e1c")},
-	"hazard_amber": {"name": "Hazard Amber", "primary": Color("#ffe28a"), "secondary": Color("#d4832a")},
-	"carbon_slate": {"name": "Carbon Slate", "primary": Color("#93a4ba"), "secondary": Color("#434e61")},
+	"worn_leather": {"name": "Worn Leather", "primary": Color("#5c4434"), "secondary": Color("#36261c")},
+	"carbon_slate": {"name": "Carbon Slate", "primary": Color("#788699"), "secondary": Color("#3a4352")},
+	"outlaw_crimson": {"name": "Outlaw Crimson", "primary": Color("#a33530"), "secondary": Color("#631917")},
+	"synth_lavender": {"name": "Synth Lavender", "primary": Color("#dcdbe8"), "secondary": Color("#8b83b5")},
+	"hazard_amber": {"name": "Hazard Amber", "primary": Color("#d9be71"), "secondary": Color("#996022")},
 	"neon_crimson": {"name": "Neon Crimson", "primary": Color("#ffd4db"), "secondary": Color("#d93b56")}
 }
 
-const TRIM_ORDER: Array[String] = ["synth_lavender", "outlaw_crimson", "hazard_amber", "carbon_slate", "neon_crimson"]
+const TRIM_ORDER: Array[String] = ["worn_leather", "carbon_slate", "outlaw_crimson", "synth_lavender", "hazard_amber", "neon_crimson"]
 
 const ARCHETYPE_ORDER: Array[String] = ["vex", "arthur"]
 const ARCHETYPES: Dictionary = {
@@ -128,18 +145,18 @@ const ARCHETYPES: Dictionary = {
 		"name": "VEX",
 		"subtitle": "Cyber-Runner",
 		"accent": Color("#4ecdc4"),
-		"default_jacket": "cyber_yellow",
-		"default_hair": "neon_violet",
-		"default_trim": "synth_lavender",
+		"default_jacket": "weathered_olive",
+		"default_hair": "ash_slate",
+		"default_trim": "worn_leather",
 		"default_glow": "cyan"
 	},
 	"arthur": {
 		"name": "ARTHUR",
 		"subtitle": "Outlaw Drifter",
 		"accent": Color("#e8a848"),
-		"default_jacket": "drifter_leather",
-		"default_hair": "drifter_walnut",
-		"default_trim": "outlaw_crimson",
+		"default_jacket": "weathered_charcoal",
+		"default_hair": "noir_chestnut",
+		"default_trim": "worn_leather",
 		"default_glow": "amber"
 	}
 }
@@ -204,6 +221,14 @@ const LORE_DATABASE: Dictionary = {
 	"lore_clinic": {
 		"title": "CLINIC PATIENT LOG // DR. MARA",
 		"body": "ENCRYPTED CHART: Night Market backroom clinic running off stolen sub-metro conduit power. Beneath the market stairs and alley hatches, SpireCorp maintenance tunnels connect Districts 2 through 4 — including an override junction under the Cargo Yard laser gantry."
+	},
+	"lore_outskirts": {
+		"title": "CITY LIMITS DISPATCH // HIGHWAY WEST",
+		"body": "PERIMETER LOG: Beyond the west safehouse overpass lies the Dust-Bowl Outskirts. Acid scrub-pines and rusted trailers mark the border before SpireCorp's megacity smog thickens."
+	},
+	"lore_tmart": {
+		"title": "SECURITY MEMO // T-MART ATRIUM",
+		"body": "INTERNAL: T-Mart electronics department was sealed after a Cyber-Enforcer MK.IV unit went rogue on the mezzanine. Broken CRT walls still draw residual grid current."
 	}
 }
 
@@ -231,6 +256,7 @@ var quest_stage: int = QuestStage.TALK_TO_KAEL
 var vance_quest_stage: int = VanceQuestStage.NOT_STARTED
 var vance_core_recovered: bool = false
 var boss_defeated: bool = false
+var boss2_defeated: bool = false
 var bounty_wave_count: int = 0
 
 var tutorial_parry_done: bool = false
@@ -251,14 +277,15 @@ var stations: Dictionary = {
 
 # Persistent customization & user settings (synced with SaveManager)
 var player_archetype: String = "vex"
-var jacket_preset: String = "cyber_yellow"
-var hair_preset: String = "neon_violet"
-var trim_preset: String = "synth_lavender"
+var jacket_preset: String = "weathered_olive"
+var hair_preset: String = "ash_slate"
+var trim_preset: String = "worn_leather"
 var glow_preset: String = "cyan"
 var companion_drone_enabled: bool = false
 var unlocked_palettes: Array[String] = []
 var camera_zoom_preset: int = 1
 var in_interior: bool = false
+var current_interior_id: String = ""
 var player_invulnerable: bool = false
 var god_mode: bool = false
 var portal_transitioning: bool = false
@@ -308,6 +335,7 @@ func reset_state() -> void:
 	vance_quest_stage = VanceQuestStage.NOT_STARTED
 	vance_core_recovered = false
 	boss_defeated = false
+	boss2_defeated = false
 	bounty_wave_count = 0
 	tutorial_parry_done = false
 	tutorial_dodge_done = false
@@ -325,6 +353,7 @@ func reset_state() -> void:
 	}
 	_open_modals.clear()
 	in_interior = false
+	current_interior_id = ""
 	player_invulnerable = false
 	god_mode = false
 	portal_transitioning = false
@@ -347,14 +376,14 @@ func apply_saved_profile(data: Dictionary) -> void:
 	var arch := str(data.get("player_archetype", "vex"))
 	player_archetype = arch if ARCHETYPES.has(arch) else "vex"
 
-	var jp := str(data.get("jacket_preset", "cyber_yellow"))
-	jacket_preset = jp if JACKET_PRESETS.has(jp) else "cyber_yellow"
+	var jp := str(data.get("jacket_preset", "weathered_olive"))
+	jacket_preset = jp if JACKET_PRESETS.has(jp) else "weathered_olive"
 
-	var hp_key := str(data.get("hair_preset", "neon_violet"))
-	hair_preset = hp_key if HAIR_PRESETS.has(hp_key) else "neon_violet"
+	var hp_key := str(data.get("hair_preset", "ash_slate"))
+	hair_preset = hp_key if HAIR_PRESETS.has(hp_key) else "ash_slate"
 
-	var tp := str(data.get("trim_preset", "synth_lavender"))
-	trim_preset = tp if TRIM_PRESETS.has(tp) else "synth_lavender"
+	var tp := str(data.get("trim_preset", "worn_leather"))
+	trim_preset = tp if TRIM_PRESETS.has(tp) else "worn_leather"
 
 	var gp := str(data.get("glow_preset", "cyan"))
 	glow_preset = gp if GLOW_PRESETS.has(gp) else "cyan"
@@ -479,6 +508,10 @@ func _persist_customization() -> void:
 
 
 func get_district_for_pos(world_pos: Vector3) -> String:
+	if world_pos.y <= -28.0:
+		return "tmart"
+	if world_pos.x < -28.0:
+		return "outskirts"
 	if world_pos.x < 8.0 and world_pos.y > 2.0:
 		return "safehouse"
 	if world_pos.x < 48.0:
@@ -560,8 +593,15 @@ func toggle_god_mode() -> bool:
 	return god_mode
 
 
-func set_interior_active(active: bool) -> void:
+func set_interior_active(active: bool, interior_id: String = "") -> void:
 	in_interior = active
+	current_interior_id = interior_id if active else ""
+
+
+func mark_boss2_defeated() -> void:
+	if not boss2_defeated:
+		boss2_defeated = true
+		quest_updated.emit(quest_stage, get_objective_text())
 
 
 func is_underground_pos(world_pos: Vector3) -> bool:

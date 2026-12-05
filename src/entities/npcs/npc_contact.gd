@@ -16,6 +16,8 @@ var ambient_bubble_text: String = ""
 var citizen_talk_line: String = ""
 
 var _sprite: AnimatedSprite3D
+var _sprite_mat: ShaderMaterial
+var _contact_shadow: MeshInstance3D
 var _rim_light: OmniLight3D
 var _home_x: float = 0.0
 var _patrol_radius: float = 0.0
@@ -96,14 +98,25 @@ func _build_visuals(opts: Dictionary) -> void:
 	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 	add_child(_sprite)
 
-	# Local storefront spill / warm rim OmniLight3D so NPCs are always crisp & readable
+	_sprite_mat = PixelArtFactory.apply_harmonized_sprite_shader(_sprite, {
+		"palette_swap": false,
+		"saturation": 0.80,
+		"rim_strength": 0.28,
+		"wrap_backlight": 0.48,
+		"rim_color": _rim_color,
+	})
+
+	_contact_shadow = PixelArtFactory.create_contact_shadow_mesh(0.40, 0.21)
+	add_child(_contact_shadow)
+
+	# Gentle local key bounce (kept low so NPCs respond realistically to streetlamps & sunset)
 	_rim_light = OmniLight3D.new()
 	_rim_light.name = "NPCRimLight"
 	_rim_light.position = Vector3(0.0, 1.48, 0.72)
 	_rim_light.light_color = _rim_color
-	_rim_light.light_energy = 1.45 if not is_ambient_citizen else 1.25
-	_rim_light.omni_range = 4.4
-	_rim_light.omni_attenuation = 1.15
+	_rim_light.light_energy = 0.24 if not is_ambient_citizen else 0.16
+	_rim_light.omni_range = 2.6
+	_rim_light.omni_attenuation = 1.35
 	_rim_light.light_volumetric_fog_energy = 0.0
 	_rim_light.shadow_enabled = false
 	add_child(_rim_light)

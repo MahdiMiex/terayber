@@ -1,32 +1,127 @@
 class_name EnemyEnforcer
 extends EnemyBase
 
-## Melee faction brawler using AnimatedSprite3D with Yellow parryable strikes
-## and periodic Red unblockable heavy swings.
+## Multi-archetype ground enemy supporting 6 distinct CraftPix archetypes:
+## bat_brawler, skater_dasher, pistol_gunner, heavy_trooper, cyber_rifler, blade_dasher.
+## Each archetype has distinct HP, movement speed, range, attack behavior, and harmonized 3D visuals.
+
+const ARCHETYPE_CONFIGS: Dictionary = {
+	"bat_brawler": {
+		"hp": 72.0,
+		"speed": 3.1,
+		"detect": 11.0,
+		"range": 2.05,
+		"scrap": 10,
+		"dmg_yellow": 16.0,
+		"dmg_red": 26.0,
+		"windup_yellow": 0.45,
+		"windup_red": 0.56,
+		"recover": 0.75,
+	},
+	"skater_dasher": {
+		"hp": 60.0,
+		"speed": 4.55,
+		"detect": 12.5,
+		"range": 2.75,
+		"scrap": 12,
+		"dmg_yellow": 15.0,
+		"dmg_red": 24.0,
+		"windup_yellow": 0.38,
+		"windup_red": 0.48,
+		"dash_speed": 9.6,
+		"recover": 0.68,
+	},
+	"pistol_gunner": {
+		"hp": 64.0,
+		"speed": 2.7,
+		"detect": 13.5,
+		"range": 8.4,
+		"min_dist": 4.0,
+		"scrap": 12,
+		"dmg_yellow": 14.0,
+		"dmg_red": 20.0,
+		"windup_yellow": 0.50,
+		"windup_red": 0.60,
+		"ranged": true,
+		"proj_tex": "city_bullet",
+		"proj_speed": 10.6,
+		"proj_tint": Color("#ffba5c"),
+		"recover": 1.05,
+	},
+	"heavy_trooper": {
+		"hp": 138.0,
+		"speed": 2.15,
+		"detect": 11.5,
+		"range": 2.45,
+		"scrap": 18,
+		"dmg_yellow": 20.0,
+		"dmg_red": 30.0,
+		"windup_yellow": 0.54,
+		"windup_red": 0.68,
+		"kb_scale": 0.35,
+		"shockwave": true,
+		"shadow_rx": 0.62,
+		"shadow_rz": 0.30,
+		"recover": 0.92,
+	},
+	"cyber_rifler": {
+		"hp": 88.0,
+		"speed": 2.85,
+		"detect": 14.0,
+		"range": 9.0,
+		"min_dist": 4.5,
+		"scrap": 15,
+		"dmg_yellow": 16.0,
+		"dmg_red": 22.0,
+		"windup_yellow": 0.48,
+		"windup_red": 0.58,
+		"ranged": true,
+		"burst": 2,
+		"proj_tex": "scifi_bolt",
+		"proj_speed": 12.2,
+		"proj_tint": Color("#5ce8ff"),
+		"recover": 1.05,
+	},
+	"blade_dasher": {
+		"hp": 80.0,
+		"speed": 4.9,
+		"detect": 13.2,
+		"range": 3.1,
+		"scrap": 14,
+		"dmg_yellow": 18.0,
+		"dmg_red": 26.0,
+		"windup_yellow": 0.36,
+		"windup_red": 0.48,
+		"dash_speed": 11.0,
+		"recover": 0.65,
+	},
+}
 
 var _attack_counter: int = 0
+var _cfg: Dictionary = {}
+var _is_boss_unit: bool = false
 
 
 func _ready() -> void:
-	max_hp = 72.0
-	move_speed = 3.1
-	detect_range = 11.0
-	attack_range = 2.0
-	scrap_drop = 10
+	if not _is_boss_unit:
+		_cfg = ARCHETYPE_CONFIGS.get(enemy_archetype, ARCHETYPE_CONFIGS["bat_brawler"])
+		max_hp = float(_cfg.get("hp", 72.0))
+		move_speed = float(_cfg.get("speed", 3.1))
+		detect_range = float(_cfg.get("detect", 11.0))
+		attack_range = float(_cfg.get("range", 2.05))
+		scrap_drop = int(_cfg.get("scrap", 10))
+		_knockback_scale = float(_cfg.get("kb_scale", 1.0))
+
 	super._ready()
 
-	if _sprite != null:
-		_sprite.sprite_frames = PixelArtFactory.get_enforcer_frames()
-		_sprite.play("idle")
-
-	var rim := OmniLight3D.new()
-	rim.name = "VisorRimLight"
-	rim.position = Vector3(0.0, 1.35, 0.55)
-	rim.light_color = Color("#ff6b7a")
-	rim.light_energy = 0.65
-	rim.omni_range = 3.2
-	rim.shadow_enabled = false
-	add_child(rim)
+	if not _is_boss_unit and _sprite != null:
+		_configure_sprite_for_frames(
+			PixelArtFactory.get_enemy_frames(enemy_archetype),
+			PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
+			PixelArtFactory.get_enemy_sprite_height(enemy_archetype),
+			float(_cfg.get("shadow_rx", 0.42)),
+			float(_cfg.get("shadow_rz", 0.22))
+		)
 
 
 func _update_ai(delta: float) -> void:
@@ -67,13 +162,20 @@ func _update_ai(delta: float) -> void:
 		dist_x = absf(_player_ref.global_position.x - global_position.x)
 		dist_y = absf(_player_ref.global_position.y - global_position.y)
 
-	if has_player and dist_x <= detect_range and dist_y <= 3.0:
+	if has_player and dist_x <= detect_range and dist_y <= 3.2:
 		state = AIState.CHASE
 		var dir_x := 1 if (_player_ref.global_position.x >= global_position.x) else -1
 		_facing_dir = dir_x
 		var dz := _player_ref.global_position.z - global_position.z
+		var is_ranged := bool(_cfg.get("ranged", false))
+		var min_dist := float(_cfg.get("min_dist", 0.0))
 
-		if dist_x <= attack_range and absf(dz) <= 1.25:
+		if is_ranged and dist_x < min_dist * 0.72:
+			# Kite backward to maintain firing line
+			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 0.92)
+			velocity.x = move_toward(velocity.x, float(-dir_x) * spd, 16.0 * delta)
+			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
+		elif dist_x <= attack_range and absf(dz) <= (1.65 if is_ranged else 1.30):
 			_start_attack_telegraph()
 		else:
 			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
@@ -84,9 +186,9 @@ func _update_ai(delta: float) -> void:
 		var near_patrol_npc := _get_blocking_named_npc(global_position + Vector3(float(_patrol_dir) * 0.6, 0.0, 0.0), NPC_SAFE_CHASE_RADIUS + 0.3)
 		if near_patrol_npc != null:
 			_patrol_dir = 1 if global_position.x >= near_patrol_npc.global_position.x else -1
-		elif global_position.x > _spawn_x + 3.0:
+		elif global_position.x > _spawn_x + 3.2:
 			_patrol_dir = -1
-		elif global_position.x < _spawn_x - 3.0:
+		elif global_position.x < _spawn_x - 3.2:
 			_patrol_dir = 1
 		_facing_dir = _patrol_dir
 		velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.55), 14.0 * delta)
@@ -97,42 +199,68 @@ func _start_attack_telegraph() -> void:
 	_attack_counter += 1
 	var is_red := (_attack_counter % 3 == 0)
 	_pending_unblockable = is_red
-	_pending_damage = 26.0 if is_red else 16.0
+	_pending_damage = float(_cfg.get("dmg_red", 26.0)) if is_red else float(_cfg.get("dmg_yellow", 16.0))
 	if is_red:
 		state = AIState.TELEGRAPH_RED
-		_state_timer = 0.55
+		_state_timer = float(_cfg.get("windup_red", 0.55))
 		_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 		GameState.start_combat_tutorial("dodge")
 	else:
 		state = AIState.TELEGRAPH_YELLOW
-		_state_timer = 0.45
+		_state_timer = float(_cfg.get("windup_yellow", 0.45))
 		_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 		GameState.start_combat_tutorial("parry")
 
 
 func _execute_strike() -> void:
 	_hide_telegraph()
+	_attack_anim_timer = 0.35
 	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
 		state = AIState.PATROL
 		return
-	if _player_ref != null and is_instance_valid(_player_ref):
-		var dx := absf(_player_ref.global_position.x - global_position.x)
-		var dy := absf(_player_ref.global_position.y - global_position.y)
-		var dz := absf(_player_ref.global_position.z - global_position.z)
-		if dx <= attack_range + 0.55 and dy <= 1.6 and dz <= 1.4:
-			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
-			if combat_comp != null:
-				var outcome := combat_comp.receive_enemy_attack(self, _pending_damage, _pending_unblockable)
-				if outcome == "PARRIED":
-					return
+
+	var is_ranged := bool(_cfg.get("ranged", false))
+	var dash_spd := float(_cfg.get("dash_speed", 0.0))
+	if dash_spd > 0.1:
+		velocity.x = float(_facing_dir) * dash_spd
+
+	if is_ranged:
+		var burst := int(_cfg.get("burst", 1))
+		var p_tex := str(_cfg.get("proj_tex", "city_bullet"))
+		var p_spd := float(_cfg.get("proj_speed", 10.6))
+		var p_col: Color = _cfg.get("proj_tint", Color("#ffba5c"))
+		var muzzle := global_position + Vector3(float(_facing_dir) * 0.55, 1.05, 0.0)
+		_spawn_enemy_projectile(muzzle, Vector3(float(_facing_dir) * p_spd, 0.0, 0.0), _pending_damage, _pending_unblockable, p_tex, p_col)
+		if burst > 1 and get_tree() != null:
+			var shot_dir := _facing_dir
+			var shot_dmg := _pending_damage * 0.75
+			var shot_unblock := _pending_unblockable
+			get_tree().create_timer(0.16).timeout.connect(func() -> void:
+				if is_instance_valid(self) and is_alive() and not GameState.is_ui_open():
+					_spawn_enemy_projectile(global_position + Vector3(float(shot_dir) * 0.55, 1.05, 0.0), Vector3(float(shot_dir) * p_spd, 0.0, 0.0), shot_dmg, shot_unblock, p_tex, p_col)
+			)
+	else:
+		if bool(_cfg.get("shockwave", false)) and _pending_unblockable:
+			_spawn_shockwave_ring(global_position, 2.8, Color("#ff6842"))
+		if _player_ref != null and is_instance_valid(_player_ref):
+			var dx := absf(_player_ref.global_position.x - global_position.x)
+			var dy := absf(_player_ref.global_position.y - global_position.y)
+			var dz := absf(_player_ref.global_position.z - global_position.z)
+			var hit_reach := attack_range + (0.85 if dash_spd > 0.1 else 0.55)
+			if dx <= hit_reach and dy <= 1.65 and dz <= 1.45:
+				var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+				if combat_comp != null:
+					var outcome := combat_comp.receive_enemy_attack(self, _pending_damage, _pending_unblockable)
+					if outcome == "PARRIED":
+						return
 
 	state = AIState.RECOVER
-	_state_timer = 0.75
+	_state_timer = float(_cfg.get("recover", 0.75))
 
 
 func _update_sprite_visuals(delta: float) -> void:
 	super._update_sprite_visuals(delta)
-	if _sprite == null:
+	if _sprite == null or state == AIState.DEAD:
 		return
 
 	var target_anim := "idle"
@@ -140,10 +268,15 @@ func _update_sprite_visuals(delta: float) -> void:
 		target_anim = "stunned"
 	elif _hurt_timer > 0.0:
 		target_anim = "hurt"
-	elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+	elif state == AIState.TELEGRAPH_RED and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("attack_heavy"):
+		target_anim = "attack_heavy"
+	elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED or _attack_anim_timer > 0.0:
 		target_anim = "attack"
 	elif absf(velocity.x) > 0.3:
 		target_anim = "walk"
 
-	if _sprite.animation != target_anim:
-		_sprite.play(target_anim)
+	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(target_anim):
+		if _sprite.animation != target_anim:
+			_sprite.play(target_anim)
+	elif _sprite.animation != "idle":
+		_sprite.play("idle")

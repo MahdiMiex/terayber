@@ -51,6 +51,8 @@ var _pass_through_ignored: Array[Dictionary] = []
 
 var _sprite: AnimatedSprite3D
 var _palette_mat: ShaderMaterial
+var _contact_shadow: MeshInstance3D
+var _shadow_ray: RayCast3D
 var _active_archetype: String = ""
 var _shoulder_light: OmniLight3D
 var _companion_drone: Node3D
@@ -115,12 +117,25 @@ func _setup_visuals() -> void:
 
 	_palette_mat = ShaderMaterial.new()
 	_palette_mat.shader = PALETTE_SWAP_SHADER
+	_palette_mat.set_shader_parameter("enable_palette_swap", 1.0)
+	_palette_mat.set_shader_parameter("saturation_mult", 0.80)
+	_palette_mat.set_shader_parameter("rim_strength", 0.28)
+	_palette_mat.set_shader_parameter("wrap_backlight", 0.48)
 	_sprite.material_override = _palette_mat
 	if not _sprite.frame_changed.is_connected(_sync_sprite_shader_texture):
 		_sprite.frame_changed.connect(_sync_sprite_shader_texture)
 	if not _sprite.animation_changed.is_connected(_sync_sprite_shader_texture):
 		_sprite.animation_changed.connect(_sync_sprite_shader_texture)
 	_sync_sprite_shader_texture()
+
+	_contact_shadow = PixelArtFactory.create_contact_shadow_mesh(0.42, 0.22)
+	add_child(_contact_shadow)
+	_shadow_ray = RayCast3D.new()
+	_shadow_ray.name = "ContactShadowRay"
+	_shadow_ray.target_position = Vector3(0.0, -7.5, 0.0)
+	_shadow_ray.collision_mask = 1 | 16
+	_shadow_ray.position = Vector3(0.0, 0.25, 0.0)
+	add_child(_shadow_ray)
 
 	_shoulder_light = get_node_or_null("ShoulderLight") as OmniLight3D
 	if _shoulder_light == null:
@@ -129,10 +144,10 @@ func _setup_visuals() -> void:
 		add_child(_shoulder_light)
 	_shoulder_light.position = Vector3(0.0, 1.45, 0.55)
 	_shoulder_light.light_color = Color("#ffe0b8")
-	_shoulder_light.light_energy = 0.96
+	_shoulder_light.light_energy = 0.16
 	_shoulder_light.light_volumetric_fog_energy = 0.0
-	_shoulder_light.omni_range = 5.0
-	_shoulder_light.omni_attenuation = 1.30
+	_shoulder_light.omni_range = 2.6
+	_shoulder_light.omni_attenuation = 1.45
 	_shoulder_light.shadow_enabled = false
 
 	var rim_light := get_node_or_null("PlayerRimLight") as OmniLight3D
@@ -140,11 +155,11 @@ func _setup_visuals() -> void:
 		rim_light = OmniLight3D.new()
 		rim_light.name = "PlayerRimLight"
 		add_child(rim_light)
-	rim_light.position = Vector3(0.0, 2.10, -0.45)
+	rim_light.position = Vector3(0.0, 2.05, -0.42)
 	rim_light.light_color = Color("#ffcf94")
-	rim_light.light_energy = 0.65
+	rim_light.light_energy = 0.14
 	rim_light.light_volumetric_fog_energy = 0.0
-	rim_light.omni_range = 3.2
+	rim_light.omni_range = 2.2
 	rim_light.shadow_enabled = false
 
 	_setup_companion_drone()
@@ -440,8 +455,32 @@ func _physics_process(delta: float) -> void:
 
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
+	_update_contact_shadow()
 	_scan_nearby_prompts()
 	_update_animation(delta)
+
+
+func _update_contact_shadow() -> void:
+	if _contact_shadow == null:
+		return
+	if _climbing_ladder != null:
+		_contact_shadow.visible = false
+		return
+	if is_on_floor():
+		_contact_shadow.visible = true
+		_contact_shadow.position = Vector3(0.0, 0.018, 0.0)
+		_contact_shadow.scale = Vector3.ONE
+		return
+	if _shadow_ray != null and _shadow_ray.is_colliding():
+		var hit_y := _shadow_ray.get_collision_point().y
+		var height := maxf(0.0, global_position.y - hit_y)
+		if height < 4.5:
+			_contact_shadow.visible = true
+			_contact_shadow.global_position = Vector3(global_position.x, hit_y + 0.018, global_position.z)
+			var s := clampf(1.0 - height * 0.16, 0.35, 1.0)
+			_contact_shadow.scale = Vector3(s, 1.0, s)
+			return
+	_contact_shadow.visible = false
 
 
 func _update_companion_drone(delta: float) -> void:
@@ -757,6 +796,7 @@ func _process_ladder_climb(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
+	_update_contact_shadow()
 	_scan_nearby_prompts()
 	_update_animation(delta)
 

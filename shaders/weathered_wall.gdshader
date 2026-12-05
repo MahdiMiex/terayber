@@ -27,6 +27,14 @@ uniform float bump_strength : hint_range(0.0, 2.0) = 0.48;
 uniform float rust_strength : hint_range(0.0, 1.0) = 0.42;
 uniform float poster_strength : hint_range(0.0, 1.0) = 0.65;
 
+// Optional real PBR texture maps (e.g., Concrete034 Color, NormalGL, Roughness) via triplanar mapping
+uniform float use_pbr_maps : hint_range(0.0, 1.0) = 0.0;
+uniform float pbr_uv_scale : hint_range(0.05, 1.5) = 0.30;
+uniform float pbr_tint_mix : hint_range(0.0, 1.0) = 0.45;
+uniform sampler2D pbr_albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pbr_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pbr_roughness_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+
 // Optional embedded pixel-window grid & atmospheric twilight distance haze for 3D midground/skyline towers
 uniform float enable_window_grid : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D window_grid_tex : filter_nearest, repeat_enable;
@@ -252,6 +260,24 @@ void fragment() {
 	}
 
 	vec3 col = mix(base_color_a.rgb, base_color_b.rgb, clamp(cell_tint * 0.62 + wear * 0.38, 0.0, 1.0));
+	float pbr_rough_val = 0.72;
+	vec2 pbr_n_xy = vec2(0.0);
+	if (use_pbr_maps > 0.5) {
+		vec3 pbr_alb = texture(pbr_albedo_tex, uv_xy * pbr_uv_scale).rgb * weights.z
+			+ texture(pbr_albedo_tex, uv_zy * pbr_uv_scale).rgb * weights.x
+			+ texture(pbr_albedo_tex, uv_xz * pbr_uv_scale).rgb * weights.y;
+		pbr_rough_val = texture(pbr_roughness_tex, uv_xy * pbr_uv_scale).r * weights.z
+			+ texture(pbr_roughness_tex, uv_zy * pbr_uv_scale).r * weights.x
+			+ texture(pbr_roughness_tex, uv_xz * pbr_uv_scale).r * weights.y;
+		if (weights.z >= weights.x && weights.z >= weights.y) {
+			pbr_n_xy = texture(pbr_normal_tex, uv_xy * pbr_uv_scale).xy * 2.0 - 1.0;
+		} else if (weights.x >= weights.y) {
+			pbr_n_xy = texture(pbr_normal_tex, uv_zy * pbr_uv_scale).xy * 2.0 - 1.0;
+		} else {
+			pbr_n_xy = texture(pbr_normal_tex, uv_xz * pbr_uv_scale).xy * 2.0 - 1.0;
+		}
+		col = mix(pbr_alb * (base_color_a.rgb * 1.45), col, pbr_tint_mix * 0.55);
+	}
 	if (surface_style == 4) {
 		col = mix(col, undercoat_color.rgb, clamp(flake * 0.35, 0.0, 1.0));
 		col = mix(col, poster_col, clamp(poster_mask * 0.72, 0.0, 1.0));
@@ -269,6 +295,9 @@ void fragment() {
 	col = mix(col, col * 0.72, clamp(wet_band * 0.78, 0.0, 1.0));
 
 	float base_rough = mix(roughness_min, roughness_max, clamp(wear * 0.60 + grime * 0.40, 0.0, 1.0));
+	if (use_pbr_maps > 0.5) {
+		base_rough = mix(base_rough, clamp(mix(roughness_min, roughness_max, pbr_rough_val), 0.25, 0.96), 0.75);
+	}
 	if (surface_style == 3) {
 		// Glossy ceramic tiles vs matte mortar grout
 		base_rough = mix(base_rough, 0.85, seam);
@@ -276,6 +305,15 @@ void fragment() {
 	float final_rough = mix(base_rough, max(0.20, roughness_min * 0.54), clamp(wet_band * 0.78, 0.0, 1.0));
 
 	world_grad = clamp(world_grad, vec3(-0.85), vec3(0.85));
+	if (use_pbr_maps > 0.5) {
+		if (weights.z >= weights.x && weights.z >= weights.y) {
+			world_grad -= vec3(pbr_n_xy.x, pbr_n_xy.y, 0.0) * 0.55;
+		} else if (weights.x >= weights.y) {
+			world_grad -= vec3(0.0, pbr_n_xy.y, pbr_n_xy.x) * 0.55;
+		} else {
+			world_grad -= vec3(pbr_n_xy.x, 0.0, -pbr_n_xy.y) * 0.55;
+		}
+	}
 	vec3 view_grad = (VIEW_MATRIX * vec4(world_grad * bump_strength, 0.0)).xyz;
 	float nx = dot(view_grad, normalize(TANGENT + vec3(1e-5, 0.0, 0.0)));
 	float ny = dot(view_grad, normalize(BINORMAL + vec3(0.0, 1e-5, 0.0)));

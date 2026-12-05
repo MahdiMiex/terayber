@@ -165,8 +165,8 @@ func _process(delta: float) -> void:
 			_district_banner_panel.visible = false
 
 	if _boss_panel != null:
-		var in_plaza := (_player_ref != null and _player_ref.global_position.x >= 162.0)
-		_boss_panel.visible = _boss_active and in_plaza and not GameState.is_ui_open()
+		var in_boss_zone: bool = (_player_ref != null and (_player_ref.global_position.x >= 162.0 or _player_ref.global_position.y <= -28.0))
+		_boss_panel.visible = _boss_active and in_boss_zone and not GameState.is_ui_open()
 
 	if _onboarding_panel != null:
 		_onboarding_panel.visible = (

@@ -5,11 +5,11 @@ extends Node
 
 const SAVE_PATH: String = "user://sector_zero_save.json"
 const DEFAULT_DATA: Dictionary = {
-	"version": 3,
+	"version": 4,
 	"player_archetype": "vex",
-	"jacket_preset": "cyber_yellow",
-	"hair_preset": "neon_violet",
-	"trim_preset": "synth_lavender",
+	"jacket_preset": "weathered_olive",
+	"hair_preset": "ash_slate",
+	"trim_preset": "worn_leather",
 	"glow_preset": "cyan",
 	"companion_drone_enabled": false,
 	"unlocked_palettes": [],
@@ -48,9 +48,17 @@ func load_data() -> bool:
 	if not (parsed is Dictionary):
 		return false
 
+	var prev_version := int((parsed as Dictionary).get("version", 1))
 	_data = DEFAULT_DATA.duplicate(true)
 	for key in (parsed as Dictionary).keys():
 		_data[key] = parsed[key]
+
+	if prev_version < 4:
+		if str(_data.get("jacket_preset", "")) == "cyber_yellow" and str(_data.get("hair_preset", "")) == "neon_violet":
+			_data["jacket_preset"] = DEFAULT_DATA["jacket_preset"]
+			_data["hair_preset"] = DEFAULT_DATA["hair_preset"]
+			_data["trim_preset"] = DEFAULT_DATA["trim_preset"]
+		_data["version"] = 4
 
 	_apply_to_game_state()
 	return true

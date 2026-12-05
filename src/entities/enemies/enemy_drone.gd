@@ -8,9 +8,11 @@ var hackable: HackableComponent
 
 var _hover_base_y: float = 2.5
 var _hover_time: float = 0.0
+var _shadow_ray: RayCast3D
 
 
 func _ready() -> void:
+	enemy_archetype = "security_drone"
 	max_hp = 52.0
 	move_speed = 2.6
 	detect_range = 12.5
@@ -20,10 +22,19 @@ func _ready() -> void:
 	_hover_base_y = global_position.y
 
 	if _sprite != null:
-		_sprite.sprite_frames = PixelArtFactory.get_drone_frames()
-		_sprite.pixel_size = PixelArtFactory.DRONE_PIXEL_SIZE
-		_sprite.play("idle")
+		_configure_sprite_for_frames(
+			PixelArtFactory.get_enemy_frames("security_drone"),
+			PixelArtFactory.get_enemy_pixel_size("security_drone"),
+			PixelArtFactory.get_enemy_sprite_height("security_drone"),
+			0.36, 0.18, Color("#8ceeff")
+		)
 		_sprite.position = Vector3(0.0, 0.55, 0.0)
+
+	_shadow_ray = RayCast3D.new()
+	_shadow_ray.name = "DroneShadowRay"
+	_shadow_ray.target_position = Vector3(0.0, -6.5, 0.0)
+	_shadow_ray.collision_mask = 1 | 16
+	add_child(_shadow_ray)
 
 	if _telegraph_sprite != null:
 		_telegraph_sprite.position = Vector3(0.0, 1.35, 0.12)
@@ -187,10 +198,17 @@ func _update_sprite_visuals(delta: float) -> void:
 	super._update_sprite_visuals(delta)
 	if _telegraph_sprite != null:
 		_telegraph_sprite.position.y = 1.35
-	if _sprite == null:
+	if _sprite == null or state == AIState.DEAD:
 		return
-	# Warped City drone sprites face left by default
-	_sprite.flip_h = _facing_dir > 0
+	if _contact_shadow != null and _shadow_ray != null:
+		if _shadow_ray.is_colliding():
+			var hit_y := _shadow_ray.get_collision_point().y
+			_contact_shadow.visible = true
+			_contact_shadow.global_position = Vector3(global_position.x, hit_y + 0.018, global_position.z)
+		else:
+			_contact_shadow.visible = false
+	# CraftPix city_enemies/5 drone faces right (+X) by default
+	_sprite.flip_h = _facing_dir < 0
 	var target_anim := "idle"
 	if state == AIState.STUNNED:
 		target_anim = "stunned"
@@ -198,7 +216,7 @@ func _update_sprite_visuals(delta: float) -> void:
 		target_anim = "hurt"
 	elif state == AIState.TELEGRAPH_RED:
 		target_anim = "attack"
-	if _sprite.animation != target_anim:
+	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
 		_sprite.play(target_anim)
 
 
@@ -206,6 +224,8 @@ func _on_died() -> void:
 	state = AIState.DEAD
 	_hide_telegraph()
 	collision_layer = 0
+	if _contact_shadow != null:
+		_contact_shadow.visible = false
 	GameState.add_loot(scrap_drop, 0, 0, 0, global_position)
 	if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("explode"):
 		_sprite.play("explode")

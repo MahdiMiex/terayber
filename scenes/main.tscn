@@ -16,11 +16,15 @@
 [sub_resource type="GDScript" id="GDScript_main"]
 script/source = "extends Node3D
 
+const BIOME_MOOD_SCRIPT := preload(\"res://src/world/biome_mood_controller.gd\")
+
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var dir_light: DirectionalLight3D = $DirectionalLight3D
 @onready var district_builder: DistrictBuilder = $DistrictBuilder
 @onready var player: Player3D = $Player3D
 @onready var camera_rig: CameraRig3D = $CameraRig3D
+
+var _biome_mood: BiomeMoodController = null
 @onready var hud: GameHUD = $GameHUD
 @onready var dialogue_ui: DialogueUI = $DialogueUI
 @onready var safehouse_ui: SafehouseUI = $SafehouseUI
@@ -118,6 +122,10 @@ func _ready() -> void:
 	player.add_to_group(\"player\")
 	player.set_spawn_position(spawn_pos)
 	player.set_camera_rig(camera_rig)
+	_biome_mood = BIOME_MOOD_SCRIPT.new()
+	_biome_mood.name = \"BiomeMoodController\"
+	add_child(_biome_mood)
+	_biome_mood.setup(world_env, dir_light, player)
 
 	camera_rig.target = player
 	camera_rig.snap_to_target()
@@ -172,6 +180,8 @@ func _on_fast_travel_requested(district_id: String) -> void:
 	GameState.set_interior_active(false)
 	var target_pos: Vector3 = spec.get(\"spawn\", Vector3.ZERO)
 	player.teleport_to(target_pos)
+	if _biome_mood != null:
+		_biome_mood.snap_to_pos(target_pos)
 	GameState.push_notification(\"METRO ARRIVAL: %s\" % str(spec.get(\"short\", district_id)).to_upper())
 
 
@@ -179,18 +189,25 @@ func _on_portal_requested(target_pos: Vector3, enter_interior: bool) -> void:
 	if GameState.portal_transitioning or GameState.is_ui_open():
 		return
 	GameState.portal_transitioning = true
+	var interior_id := \"tmart\" if (enter_interior and target_pos.y <= -28.0) else (\"clinic\" if enter_interior else \"\")
+	var banner := (\"ABANDONED T-MART MALL\" if interior_id == \"tmart\" else \"DR. MARA'S CLINIC\") if enter_interior else (\"CARGO YARD ACCESS\" if target_pos.x >= 120.0 else \"NIGHT MARKET STRIP\")
 	if _portal_fade_rect == null:
-		GameState.set_interior_active(enter_interior)
+		GameState.set_interior_active(enter_interior, interior_id)
 		player.teleport_to(target_pos)
+		if _biome_mood != null:
+			_biome_mood.snap_to_pos(target_pos)
+		GameState.push_notification(banner)
 		GameState.portal_transitioning = false
 		return
 
 	var tw := create_tween()
 	tw.tween_property(_portal_fade_rect, \"color:a\", 1.0, 0.09)
 	tw.tween_callback(func() -> void:
-		GameState.set_interior_active(enter_interior)
+		GameState.set_interior_active(enter_interior, interior_id)
 		player.teleport_to(target_pos)
-		GameState.push_notification(\"DR. MARA'S CLINIC\" if enter_interior else \"NIGHT MARKET STRIP\")
+		if _biome_mood != null:
+			_biome_mood.snap_to_pos(target_pos)
+		GameState.push_notification(banner)
 	)
 	tw.tween_property(_portal_fade_rect, \"color:a\", 0.0, 0.09)
 	tw.finished.connect(func() -> void:
