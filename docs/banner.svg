@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="100%" role="img" aria-label="SECTOR ZERO — 2.5D Cyberpunk Action-RPG Banner">
+  <defs>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060d18"/>
+      <stop offset="52%" stop-color="#0d1e31"/>
+      <stop offset="86%" stop-color="#19334d"/>
+      <stop offset="100%" stop-color="#0b1521"/>
+    </linearGradient>
+
+    <radialGradient id="amberGlow" cx="18%" cy="76%" r="48%">
+      <stop offset="0%" stop-color="#ff9f47" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#9b4827" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#081322" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="cyanGlow" cx="76%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#4ecdc4" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#1b586e" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#081322" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="neonLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffae52" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#ffae52" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#4ecdc4" stop-opacity="1"/>
+      <stop offset="78%" stop-color="#ff4fd8" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#4ecdc4" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="wetReflect" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#102236" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#050a11" stop-opacity="1"/>
+    </linearGradient>
+
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000000" fill-opacity="0.16"/>
+    </pattern>
+
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#4ecdc4" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sky Backdrop -->
+  <rect width="1200" height="320" rx="14" fill="url(#skyGrad)"/>
+  <rect width="1200" height="320" rx="14" fill="url(#grid)"/>
+  <rect width="1200" height="320" rx="14" fill="url(#amberGlow)"/>
+  <rect width="1200" height="320" rx="14" fill="url(#cyanGlow)"/>
+
+  <!-- Distant Megacity Skyline Silhouette -->
+  <g fill="#09131f" opacity="0.95">
+    <rect x="28" y="138" width="52" height="122"/>
+    <rect x="86" y="102" width="44" height="158"/>
+    <rect x="138" y="150" width="60" height="110"/>
+    <rect x="206" y="84" width="56" height="176"/>
+    <rect x="228" y="58" width="12" height="26"/>
+    <rect x="270" y="128" width="48" height="132"/>
+    <rect x="845" y="116" width="52" height="144"/>
+    <rect x="904" y="72" width="64" height="188"/>
+    <rect x="932" y="42" width="6" height="30"/>
+    <rect x="976" y="132" width="48" height="128"/>
+    <rect x="1032" y="92" width="58" height="168"/>
+    <rect x="1098" y="122" width="74" height="138"/>
+  </g>
+
+  <!-- Midground Towers & Sparse Lit Windows -->
+  <g fill="#0d1b2b">
+    <rect x="52" y="166" width="68" height="94"/>
+    <rect x="155" y="172" width="84" height="88"/>
+    <rect x="875" y="156" width="72" height="104"/>
+    <rect x="990" y="148" width="86" height="112"/>
+  </g>
+  <g fill="#ffbe6b" opacity="0.55">
+    <rect x="96" y="118" width="6" height="4"/>
+    <rect x="110" y="118" width="6" height="4"/>
+    <rect x="96" y="130" width="6" height="4"/>
+    <rect x="218" y="102" width="8" height="4"/>
+    <rect x="234" y="102" width="8" height="4"/>
+    <rect x="218" y="116" width="8" height="4"/>
+    <rect x="916" y="92" width="8" height="4"/>
+    <rect x="932" y="92" width="8" height="4"/>
+    <rect x="1046" y="112" width="8" height="4"/>
+    <rect x="1064" y="124" width="8" height="4"/>
+  </g>
+  <g fill="#4ecdc4" opacity="0.55">
+    <rect x="220" y="140" width="6" height="4"/>
+    <rect x="236" y="140" width="6" height="4"/>
+    <rect x="918" y="126" width="6" height="4"/>
+    <rect x="946" y="126" width="6" height="4"/>
+    <rect x="1008" y="168" width="8" height="4"/>
+    <rect x="1024" y="168" width="8" height="4"/>
+  </g>
+
+  <!-- Rain Streaks -->
+  <g stroke="#8ad4f5" stroke-width="1" stroke-opacity="0.18">
+    <line x1="120" y1="20" x2="98" y2="95"/>
+    <line x1="250" y1="45" x2="225" y2="128"/>
+    <line x1="390" y1="15" x2="368" y2="85"/>
+    <line x1="510" y1="30" x2="486" y2="105"/>
+    <line x1="690" y1="18" x2="664" y2="100"/>
+    <line x1="820" y1="40" x2="796" y2="120"/>
+    <line x1="970" y1="22" x2="945" y2="98"/>
+    <line x1="1110" y1="35" x2="1085" y2="115"/>
+  </g>
+
+  <!-- Wet Asphalt Ground Strip & Neon Reflections -->
+  <rect x="0" y="256" width="1200" height="64" rx="0" fill="url(#wetReflect)"/>
+  <rect x="0" y="255" width="1200" height="2.5" fill="url(#neonLine)"/>
+  <rect x="180" y="274" width="180" height="2" rx="1" fill="#ffae52" opacity="0.24"/>
+  <rect x="440" y="286" width="320" height="2" rx="1" fill="#4ecdc4" opacity="0.30"/>
+  <rect x="830" y="276" width="170" height="2" rx="1" fill="#ff4fd8" opacity="0.22"/>
+
+  <!-- Tactical Corner Brackets -->
+  <g stroke="#4ecdc4" stroke-width="2" fill="none" opacity="0.85">
+    <path d="M 24 44 L 24 22 L 48 22"/>
+    <path d="M 1152 22 L 1176 22 L 1176 44"/>
+    <path d="M 24 276 L 24 298 L 48 298"/>
+    <path d="M 1152 298 L 1176 298 L 1176 276"/>
+  </g>
+
+  <!-- Status Pill Top Left -->
+  <rect x="46" y="34" width="214" height="24" rx="3" fill="#0b1826" stroke="#2c4e68" stroke-width="1"/>
+  <circle cx="62" cy="46" r="4" fill="#4ecdc4"/>
+  <text x="74" y="50" fill="#9fd8e8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.8">GODOT 4.3 // FORWARD+</text>
+
+  <!-- Status Pill Top Right -->
+  <rect x="944" y="34" width="210" height="24" rx="3" fill="#0b1826" stroke="#5b4027" stroke-width="1"/>
+  <circle cx="960" cy="46" r="4" fill="#ffae52"/>
+  <text x="972" y="50" fill="#ffd89c" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.6">2.5D CYBER-NOIR ARPG</text>
+
+  <!-- Center Title Block -->
+  <text x="600" y="138" text-anchor="middle" fill="#4ecdc4" opacity="0.26" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="800" font-size="74" letter-spacing="14" filter="url(#softGlow)">SECTOR ZERO</text>
+  <text x="600" y="138" text-anchor="middle" fill="#eef5fb" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="800" font-size="74" letter-spacing="14">SECTOR ZERO</text>
+
+  <!-- Accent Divider -->
+  <rect x="370" y="156" width="460" height="2" fill="url(#neonLine)"/>
+
+  <!-- Subtitle -->
+  <text x="600" y="186" text-anchor="middle" fill="#4ecdc4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="700" font-size="17" letter-spacing="5">TERAYBER // RAIN-SLICK MEGACITY PROTOTYPE</text>
+
+  <!-- Feature Chips -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.1">
+    <rect x="275" y="206" width="146" height="24" rx="3" fill="#0c1a29" stroke="#2c4e68"/>
+    <text x="348" y="222" text-anchor="middle" fill="#bce8f5">VEX &amp; ARTHUR</text>
+
+    <rect x="435" y="206" width="160" height="24" rx="3" fill="#0c1a29" stroke="#5c4628"/>
+    <text x="515" y="222" text-anchor="middle" fill="#ffcf87">PARRY &amp; HACKING</text>
+
+    <rect x="609" y="206" width="156" height="24" rx="3" fill="#0c1a29" stroke="#2c4e68"/>
+    <text x="687" y="222" text-anchor="middle" fill="#bce8f5">7 ZONES / 5 BIOMES</text>
+
+    <rect x="779" y="206" width="146" height="24" rx="3" fill="#0c1a29" stroke="#5c2848"/>
+    <text x="852" y="222" text-anchor="middle" fill="#f7b3e6">10 GLSL SHADERS</text>
+  </g>
+
+  <!-- Subtle CRT Scanline Overlay -->
+  <rect width="1200" height="320" rx="14" fill="url(#scanlines)" pointer-events="none"/>
+  <rect x="1" y="1" width="1198" height="318" rx="13" fill="none" stroke="#25425c" stroke-width="1.5"/>
+</svg>
