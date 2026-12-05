@@ -14,11 +14,11 @@ uniform vec4 marking_color : source_color = vec4(0.560, 0.455, 0.235, 1.0);  // 
 uniform float sidewalk_z : hint_range(-3.0, 0.0) = -1.20;
 uniform float enable_sidewalk : hint_range(0.0, 1.0) = 1.0;
 uniform float lane_center_z = 0.48;
-uniform float puddle_threshold : hint_range(0.35, 0.75) = 0.50;
-uniform float puddle_roughness : hint_range(0.01, 0.15) = 0.045;
+uniform float puddle_threshold : hint_range(0.35, 0.75) = 0.48;
+uniform float puddle_roughness : hint_range(0.01, 0.15) = 0.04;
 uniform float rain_speed : hint_range(0.0, 3.0) = 1.25;
-uniform float ripple_strength : hint_range(0.0, 1.5) = 0.78;
-uniform float bump_strength : hint_range(0.0, 2.0) = 0.92;
+uniform float ripple_strength : hint_range(0.0, 1.5) = 0.68;
+uniform float bump_strength : hint_range(0.0, 2.0) = 0.38;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -92,10 +92,10 @@ float asphalt_height(vec2 wp, out float out_crack, out float out_grain) {
 	float crack_b = 1.0 - smoothstep(0.0, 0.026, ridge_b);
 	out_crack = clamp(crack_a * 0.9 + crack_b * 0.45, 0.0, 1.0);
 
-	float g1 = vnoise(wp * 16.0);
-	float g2 = hash12(floor(wp * 44.0));
+	float g1 = vnoise(wp * 5.2);
+	float g2 = vnoise(wp * 10.4);
 	out_grain = g1 * 0.65 + g2 * 0.35;
-	return out_grain * 0.28 - out_crack * 0.85;
+	return out_grain * 0.14 - out_crack * 0.65;
 }
 
 void vertex() {
@@ -107,13 +107,13 @@ void fragment() {
 	vec2 wp = v_world_pos.xz;
 	float top_mask = smoothstep(0.45, 0.85, v_world_normal.y);
 
-	// 1. Base asphalt grain & micro-cracks
+	// 1. Smooth damp asphalt aggregate & micro-cracks (zero harsh white-noise static)
 	float crack = 0.0;
 	float grain = 0.0;
 	float h0 = asphalt_height(wp, crack, grain);
 	float tmp_c = 0.0;
 	float tmp_g = 0.0;
-	float eps = 0.018;
+	float eps = 0.036;
 	float hx = asphalt_height(wp + vec2(eps, 0.0), tmp_c, tmp_g);
 	float hz = asphalt_height(wp + vec2(0.0, eps), tmp_c, tmp_g);
 	vec2 asphalt_grad = vec2(hx - h0, hz - h0) / eps;
@@ -180,26 +180,26 @@ void fragment() {
 	float sw_puddle = smoothstep(0.68, 0.78, p_macro * 0.7 + p_detail * 0.3) * sw_mask * 0.55;
 	float total_wet_pool = clamp(puddle + sw_puddle, 0.0, 1.0);
 
-	// Darken asphalt inside puddles without turning it into a pitch-black void
-	vec3 wet_pool_col = base_albedo * 0.52;
-	vec3 final_albedo = mix(base_albedo, wet_pool_col, total_wet_pool * 0.75);
+	// Darken asphalt inside puddles gently so warm reflections shine without pitch-black voids
+	vec3 wet_pool_col = base_albedo * 0.66;
+	vec3 final_albedo = mix(base_albedo, wet_pool_col, total_wet_pool * 0.72);
 
-	// 5. Roughness: puddles = 0.05 (sharp SSR), damp asphalt = 0.68..0.82, sidewalk = 0.72..0.88
-	float damp_asphalt_rough = mix(0.68, 0.82, clamp(grain * 0.55 + (1.0 - macro_wear) * 0.45, 0.0, 1.0));
-	float sw_rough = mix(0.72, 0.88, grain);
+	// 5. Roughness: puddles = 0.04 (smooth SSR), damp asphalt = 0.56..0.72, sidewalk = 0.68..0.82
+	float damp_asphalt_rough = mix(0.56, 0.72, clamp(grain * 0.50 + (1.0 - macro_wear) * 0.50, 0.0, 1.0));
+	float sw_rough = mix(0.68, 0.82, grain);
 	float surface_rough = mix(damp_asphalt_rough, sw_rough, clamp(sw_mask + curb_face + front_curb, 0.0, 1.0));
 	float final_rough = mix(surface_rough, puddle_roughness, total_wet_pool);
 
-	// 6. Normal map: gritty micro-bump on damp asphalt + curb bevel + multi-ring rain ripples in puddles
-	vec2 curb_grad = vec2(0.0, -curb_face * 1.4 + curb_gutter * 0.8);
+	// 6. Normal map: subtle damp tarmac relief + curb bevel + smooth rain ripples in puddles
+	vec2 curb_grad = vec2(0.0, -curb_face * 1.15 + curb_gutter * 0.65);
 	vec2 ripple_grad = vec2(0.0);
 	if (total_wet_pool > 0.05) {
 		ripple_grad += rain_ripple_layer(wp, 1.35, TIME * rain_speed);
-		ripple_grad += rain_ripple_layer(wp + vec2(4.7, 2.3), 2.15, TIME * rain_speed * 1.18) * 0.78;
-		ripple_grad += rain_ripple_layer(wp + vec2(1.9, 6.1), 2.95, TIME * rain_speed * 1.35) * 0.56;
+		ripple_grad += rain_ripple_layer(wp + vec2(4.7, 2.3), 2.15, TIME * rain_speed * 1.18) * 0.72;
+		ripple_grad += rain_ripple_layer(wp + vec2(1.9, 6.1), 2.95, TIME * rain_speed * 1.35) * 0.48;
 	}
 
-	vec2 dry_grad = asphalt_grad * bump_strength * (1.0 - sw_mask * 0.45) + curb_grad;
+	vec2 dry_grad = asphalt_grad * bump_strength * (1.0 - sw_mask * 0.55) + curb_grad;
 	vec2 combined_grad = mix(dry_grad, ripple_grad * ripple_strength, total_wet_pool);
 	vec3 world_grad = vec3(combined_grad.x, 0.0, combined_grad.y);
 	vec3 view_grad = (VIEW_MATRIX * vec4(world_grad, 0.0)).xyz;
@@ -208,8 +208,8 @@ void fragment() {
 
 	ALBEDO = final_albedo;
 	ROUGHNESS = final_rough;
-	METALLIC = mix(0.04, 0.14, total_wet_pool);
-	SPECULAR = mix(0.42, 0.90, total_wet_pool);
-	NORMAL_MAP = vec3(clamp(-nx * 0.35 + 0.5, 0.05, 0.95), clamp(-ny * 0.35 + 0.5, 0.05, 0.95), 1.0);
+	METALLIC = mix(0.05, 0.16, total_wet_pool);
+	SPECULAR = mix(0.46, 0.94, total_wet_pool);
+	NORMAL_MAP = vec3(clamp(-nx * 0.25 + 0.5, 0.10, 0.90), clamp(-ny * 0.25 + 0.5, 0.10, 0.90), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 }

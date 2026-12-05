@@ -182,7 +182,7 @@ func _refresh() -> void:
 			steps_text += ("[%s] 3. Build Power Generator on the Rooftop Safehouse (X=-20.5)\n" % ("X" if GameState.quest_stage >= 3 else " "))
 			steps_text += ("[%s] 4. Report back to Kael\n" % ("X" if GameState.quest_stage >= 4 else " "))
 			steps_text += ("[%s] 5. Side Quest: Recover Old Vance's Lost Power Core (Cargo Yard)\n" % ("X" if GameState.vance_quest_stage >= 3 else " "))
-			steps_text += ("[%s] 6. Defeat Sector Warden in Transit Boss Plaza (X=142)" % ("X" if GameState.boss_defeated else " "))
+			steps_text += ("[%s] 6. Defeat Sector Warden in Transit Boss Plaza (X=182)" % ("X" if GameState.boss_defeated else " "))
 			_add_section("SECTOR ZERO MISSION LOG", steps_text, Color("#d4e1ef"))
 
 		PDATab.LORE_LOGS:

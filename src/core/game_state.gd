@@ -66,13 +66,13 @@ const DISTRICTS: Dictionary = {
 		"title": "DISTRICT 04 // INDUSTRIAL CARGO YARD",
 		"short": "Industrial Cargo Yard",
 		"subtitle": "Highway Underpass & Old Vance's Salvage",
-		"spawn": Vector3(93.8, 0.05, 0.1)
+		"spawn": Vector3(133.8, 0.05, 0.1)
 	},
 	"plaza": {
 		"title": "DISTRICT 05 // TRANSIT OVERPASS & BOSS PLAZA",
 		"short": "Transit Boss Plaza",
 		"subtitle": "Metro Line 04 Bulkhead Perimeter",
-		"spawn": Vector3(148.5, 0.05, 0.1)
+		"spawn": Vector3(188.5, 0.05, 0.1)
 	}
 }
 
@@ -483,9 +483,9 @@ func get_district_for_pos(world_pos: Vector3) -> String:
 		return "safehouse"
 	if world_pos.x < 48.0:
 		return "alley"
-	if world_pos.x < 88.0:
+	if world_pos.x < 128.0:
 		return "market"
-	if world_pos.x < 125.0:
+	if world_pos.x < 165.0:
 		return "cargo"
 	return "plaza"
 
@@ -807,9 +807,9 @@ func get_objective_text() -> String:
 			return "OBJECTIVE: Safehouse Online! Report back to Fixer Kael"
 		QuestStage.COMPLETED:
 			if vance_quest_stage == VanceQuestStage.SEARCH_CORE:
-				return "SIDE QUEST: Recover Vance's Lost Power Core in Cargo Yard (X=118)"
+				return "SIDE QUEST: Recover Vance's Lost Power Core in Cargo Yard (X=158)"
 			if vance_quest_stage == VanceQuestStage.RETURN_CORE:
-				return "SIDE QUEST: Return Lost Power Core to Old Vance (X=91.5)"
+				return "SIDE QUEST: Return Lost Power Core to Old Vance (X=131.5)"
 			if not boss_defeated:
 				return "OBJECTIVE: Push east to Transit Overpass & defeat Sector Warden"
 			return "SECTOR ZERO SECURED — Replay Bounty Waves via Metro Transit"

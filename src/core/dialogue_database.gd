@@ -195,7 +195,7 @@ static func _get_kael_node(node_id: String) -> Dictionary:
 		})
 	elif node_id == "contacts":
 		return _merge(header, {
-			"text": "East in Night Market Strip (X=48..88), talk to Sora — she sells RAM overclock cells, barrel rifling, and rare synth palettes. Look for Dr. Mara's clinic too; build the Ripperdoc Rig on your rooftop and she'll relocate straight to you.",
+			"text": "East in Night Market Strip (X=48..128), talk to Sora — she sells RAM overclock cells, barrel rifling, and rare synth palettes. Look for Dr. Mara's clinic too; build the Ripperdoc Rig on your rooftop and she'll relocate straight to you.",
 			"options": [
 				{"label": "Good intel, Kael.", "action": "close"}
 			]
@@ -367,7 +367,7 @@ static func _get_vance_node(node_id: String) -> Dictionary:
 
 	if node_id == "boss_tips":
 		return _merge(header, {
-			"text": "Past the Cargo Yard sits the Transit Overpass & Boss Plaza (X=125..155). The Sector Warden packs thick obsidian armor and calls hover-drones mid-fight. Hack drones with [Q], parry his yellow slams, and save charged Sidearm blasts for when he's stunned.",
+			"text": "Past the Cargo Yard sits the Transit Overpass & Boss Plaza (X=165..195). The Sector Warden packs thick obsidian armor and calls hover-drones mid-fight. Hack drones with [Q], parry his yellow slams, and save charged Sidearm blasts for when he's stunned.",
 			"options": [
 				{"label": "Good to know. Back.", "action": "goto:root"}
 			]
@@ -377,7 +377,7 @@ static func _get_vance_node(node_id: String) -> Dictionary:
 		GameState.VanceQuestStage.NOT_STARTED:
 			var already_has := GameState.vance_core_recovered
 			return _merge(header, {
-				"text": "Careful under this overpass, runner. Enforcers locked down the Cargo Yard with laser gantries, and a Lost Power Core fell near the eastern container stack (X=118). Haul it back to me and I'll pay heavy Scrap — or take the upper catwalks if you don't want to hack the gate.",
+				"text": "Careful under this overpass, runner. Enforcers locked down the Cargo Yard with laser gantries, and a Lost Power Core fell near the eastern container stack (X=158). Haul it back to me and I'll pay heavy Scrap — or take the upper catwalks if you don't want to hack the gate.",
 				"options": [
 					{"label": "Hand over the Lost Power Core right now!" if already_has else "I'll recover the Lost Power Core from the Cargo Yard.", "action": "complete_vance_quest" if already_has else "accept_vance_quest"},
 					{"label": "What's ahead past the Cargo Yard?", "action": "goto:boss_tips"},
@@ -386,7 +386,7 @@ static func _get_vance_node(node_id: String) -> Dictionary:
 			})
 		GameState.VanceQuestStage.SEARCH_CORE:
 			return _merge(header, {
-				"text": "That Lost Power Core is tucked by the eastern shipping containers around X=118. Climb the cargo stack at X=93.5 to take the high steel catwalk above the laser gantry, or burn RAM with [Q].",
+				"text": "That Lost Power Core is tucked by the eastern shipping containers around X=158. Climb the cargo stack at X=135.7 to take the high steel catwalk above the laser gantry, or burn RAM with [Q].",
 				"options": [
 					{"label": "Tell me about the Boss at the Overpass.", "action": "goto:boss_tips"},
 					{"label": "Heading deeper into the yard.", "action": "close"}

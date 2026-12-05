@@ -5,12 +5,12 @@ shader_type sky;
 // - Layered drifting storm clouds
 // - Subtle distant searchlight beams sweeping slowly across the cloud deck (ZERO white sky!)
 
-uniform vec3 horizon_color : source_color = vec3(0.086, 0.173, 0.255); // #162c41
-uniform vec3 mid_color : source_color = vec3(0.051, 0.106, 0.176);     // #0d1b2d
-uniform vec3 zenith_color : source_color = vec3(0.020, 0.043, 0.086);  // #050b16
-uniform vec3 smog_tint : source_color = vec3(0.118, 0.227, 0.333);     // #1e3a55
-uniform vec3 searchlight_color : source_color = vec3(0.28, 0.56, 0.72);
-uniform float sky_energy_multiplier : hint_range(0.1, 2.0) = 0.86;
+uniform vec3 horizon_color : source_color = vec3(0.106, 0.204, 0.302); // #1b344d
+uniform vec3 mid_color : source_color = vec3(0.063, 0.133, 0.212);     // #102236
+uniform vec3 zenith_color : source_color = vec3(0.031, 0.075, 0.133);  // #081322
+uniform vec3 smog_tint : source_color = vec3(0.133, 0.255, 0.373);     // #22415f
+uniform vec3 searchlight_color : source_color = vec3(0.36, 0.65, 0.81);
+uniform float sky_energy_multiplier : hint_range(0.1, 2.0) = 0.94;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);

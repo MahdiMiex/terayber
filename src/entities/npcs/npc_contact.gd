@@ -99,10 +99,10 @@ func _build_visuals(opts: Dictionary) -> void:
 	# Local storefront spill / warm rim OmniLight3D so NPCs are always crisp & readable
 	_rim_light = OmniLight3D.new()
 	_rim_light.name = "NPCRimLight"
-	_rim_light.position = Vector3(0.0, 1.45, 0.72)
+	_rim_light.position = Vector3(0.0, 1.48, 0.72)
 	_rim_light.light_color = _rim_color
-	_rim_light.light_energy = 1.2
-	_rim_light.omni_range = 4.0
+	_rim_light.light_energy = 1.45 if not is_ambient_citizen else 1.25
+	_rim_light.omni_range = 4.4
 	_rim_light.omni_attenuation = 1.15
 	_rim_light.light_volumetric_fog_energy = 0.0
 	_rim_light.shadow_enabled = false

@@ -29,6 +29,8 @@ uniform float band_tolerance : hint_range(0.01, 0.25) = 0.085;
 
 uniform vec4 hit_flash_tint : source_color = vec4(1.0, 0.35, 0.35, 1.0);
 uniform float hit_flash_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 rim_color : source_color = vec4(1.0, 0.81, 0.56, 1.0);
+uniform float rim_strength : hint_range(0.0, 1.0) = 0.26;
 
 vec3 linear_to_srgb(vec3 c) {
 	vec3 lo = c * 12.92;
@@ -90,6 +92,20 @@ void fragment() {
 	if (hit_flash_amount > 0.001) {
 		final_albedo = mix(final_albedo, hit_flash_tint.rgb, hit_flash_amount);
 		final_emission += hit_flash_tint.rgb * (hit_flash_amount * 1.2);
+	}
+
+	// Crisp 1-pixel warm silhouette rim-light on upper/edge sprite pixels so protagonist pops cleanly
+	if (tex.a >= 0.5 && rim_strength > 0.01) {
+		vec2 px_step = 1.0 / max(vec2(textureSize(sprite_texture, 0)), vec2(1.0));
+		float alpha_up = texture(sprite_texture, UV - vec2(0.0, px_step.y)).a;
+		float alpha_side = min(
+			texture(sprite_texture, UV - vec2(px_step.x, 0.0)).a,
+			texture(sprite_texture, UV + vec2(px_step.x, 0.0)).a
+		);
+		float edge_rim = step(alpha_up, 0.45) * 0.85 + step(alpha_side, 0.45) * 0.35;
+		edge_rim = clamp(edge_rim, 0.0, 1.0);
+		final_albedo = mix(final_albedo, rim_color.rgb, edge_rim * rim_strength);
+		final_emission += rim_color.rgb * (edge_rim * rim_strength * 0.42);
 	}
 
 	ALBEDO = final_albedo;

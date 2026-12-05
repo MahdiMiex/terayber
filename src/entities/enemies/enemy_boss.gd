@@ -72,7 +72,7 @@ func _call_support_drone() -> void:
 	var drone := DRONE_SCRIPT.new()
 	drone.name = "BossSupportDrone"
 	get_parent().add_child(drone)
-	drone.global_position = Vector3(clampf(global_position.x + 3.2, 128.0, 150.0), 2.55, -0.25)
+	drone.global_position = Vector3(clampf(global_position.x + 3.2, 168.0, 190.0), 2.55, -0.25)
 	GameState.spawn_floating_text(global_position + Vector3(0, 2.6, 0), "DRONE REINFORCEMENT!", Color("#ff4d5e"))
 	GameState.push_notification("SECTOR WARDEN DEPLOYED SUPPORT DRONE!")
 

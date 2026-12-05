@@ -110,6 +110,7 @@ static var _mat_skyline_far: Material
 static var _skyline_variants: Array[Material] = []
 static var _sign_mat_cache: Dictionary = {}
 static var _vending_mat_cache: Dictionary = {}
+static var _awning_mat_cache: Dictionary = {}
 static var _craftpix_npcs_loaded: bool = false
 static var _craftpix_arthur_loaded: bool = false
 
@@ -553,15 +554,52 @@ static func create_ground_pool_material(col: Color, opacity: float = 0.28, dual_
 	return mat
 
 
-static func create_recessed_window_interior_material(is_lit: bool, warm_col: Color, room_seed: float) -> ShaderMaterial:
+static func create_recessed_window_interior_material(
+	is_lit: bool,
+	warm_col: Color,
+	room_seed: float,
+	glow_override: float = -1.0,
+	blind_amt: float = 0.44,
+	curtain_amt: float = 0.36
+) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = RECESSED_WINDOW_SHADER
-	mat.set_shader_parameter("dark_room_color", Color("#070b10"))
+	mat.set_shader_parameter("dark_room_color", Color("#0c1724"))
 	mat.set_shader_parameter("warm_glow_color", warm_col)
 	mat.set_shader_parameter("is_lit", 1.0 if is_lit else 0.0)
-	mat.set_shader_parameter("blind_amount", 0.58)
+	mat.set_shader_parameter("blind_amount", blind_amt)
+	mat.set_shader_parameter("curtain_amount", curtain_amt)
 	mat.set_shader_parameter("room_seed", room_seed)
-	mat.set_shader_parameter("glow_energy", 0.24 if is_lit else 0.0)
+	var energy := glow_override if glow_override >= 0.0 else (0.82 if is_lit else 0.0)
+	mat.set_shader_parameter("glow_energy", energy)
+	return mat
+
+
+static func get_striped_awning_material(col_a: Color, col_b: Color) -> StandardMaterial3D:
+	ensure_initialized()
+	var key := "%s_%s" % [col_a.to_html(false), col_b.to_html(false)]
+	if _awning_mat_cache.has(key):
+		return _awning_mat_cache[key] as StandardMaterial3D
+	var w := 64
+	var h := 32
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in range(h):
+		for x in range(w):
+			var stripe := ((x / 8) % 2 == 0)
+			var base := col_a if stripe else col_b
+			var seam := (x % 8 == 0) or (y == 0) or (y == h - 1)
+			var weave := (_hash(x >> 1, y >> 1, 83) - 0.5) * 0.06
+			var c := base.lightened(maxf(0.0, weave)).darkened(maxf(0.0, -weave))
+			if seam:
+				c = c.darkened(0.24)
+			img.set_pixel(x, y, c)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = 0.78
+	mat.metallic = 0.04
+	mat.uv1_scale = Vector3(2.5, 1.0, 1.0)
+	_awning_mat_cache[key] = mat
 	return mat
 
 
@@ -1533,160 +1571,171 @@ static func _build_surface_materials() -> void:
 	# Custom PBR wet cracked asphalt shader with localized SSR puddles & sidewalk curb (Z < -1.2)
 	var asp_mat := ShaderMaterial.new()
 	asp_mat.shader = WET_ASPHALT_SHADER
-	asp_mat.set_shader_parameter("asphalt_dark", Color("#1d222b"))
-	asp_mat.set_shader_parameter("asphalt_light", Color("#282f3a"))
-	asp_mat.set_shader_parameter("sidewalk_a", Color("#465161"))
-	asp_mat.set_shader_parameter("sidewalk_b", Color("#343d4b"))
-	asp_mat.set_shader_parameter("curb_color", Color("#5f6b7d"))
-	asp_mat.set_shader_parameter("marking_color", Color("#9e8445"))
+	asp_mat.set_shader_parameter("asphalt_dark", Color("#1e2530"))
+	asp_mat.set_shader_parameter("asphalt_light", Color("#2a3240"))
+	asp_mat.set_shader_parameter("sidewalk_a", Color("#4a5566"))
+	asp_mat.set_shader_parameter("sidewalk_b", Color("#374150"))
+	asp_mat.set_shader_parameter("curb_color", Color("#647185"))
+	asp_mat.set_shader_parameter("marking_color", Color("#a68a48"))
 	asp_mat.set_shader_parameter("sidewalk_z", -1.20)
 	asp_mat.set_shader_parameter("enable_sidewalk", 1.0)
 	asp_mat.set_shader_parameter("lane_center_z", 0.48)
-	asp_mat.set_shader_parameter("puddle_threshold", 0.50)
-	asp_mat.set_shader_parameter("puddle_roughness", 0.045)
-	asp_mat.set_shader_parameter("ripple_strength", 0.78)
+	asp_mat.set_shader_parameter("puddle_threshold", 0.48)
+	asp_mat.set_shader_parameter("puddle_roughness", 0.04)
+	asp_mat.set_shader_parameter("ripple_strength", 0.68)
+	asp_mat.set_shader_parameter("bump_strength", 0.36)
 	_mat_asphalt = asp_mat
 
 	var bg_asp_mat := ShaderMaterial.new()
 	bg_asp_mat.shader = WET_ASPHALT_SHADER
-	bg_asp_mat.set_shader_parameter("asphalt_dark", Color("#171c24"))
-	bg_asp_mat.set_shader_parameter("asphalt_light", Color("#222833"))
-	bg_asp_mat.set_shader_parameter("marking_color", Color("#967a40"))
+	bg_asp_mat.set_shader_parameter("asphalt_dark", Color("#19202a"))
+	bg_asp_mat.set_shader_parameter("asphalt_light", Color("#242c38"))
+	bg_asp_mat.set_shader_parameter("marking_color", Color("#9c8044"))
 	bg_asp_mat.set_shader_parameter("enable_sidewalk", 0.0)
-	bg_asp_mat.set_shader_parameter("lane_center_z", -11.5)
-	bg_asp_mat.set_shader_parameter("puddle_threshold", 0.47)
+	bg_asp_mat.set_shader_parameter("lane_center_z", -13.9)
+	bg_asp_mat.set_shader_parameter("puddle_threshold", 0.46)
 	bg_asp_mat.set_shader_parameter("puddle_roughness", 0.04)
-	bg_asp_mat.set_shader_parameter("ripple_strength", 0.80)
+	bg_asp_mat.set_shader_parameter("ripple_strength", 0.70)
+	bg_asp_mat.set_shader_parameter("bump_strength", 0.34)
 	_mat_bg_asphalt = bg_asp_mat
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")
 	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)
 
-	# 5 Natural Weathered Urban PBR Materials (style 0..4)
-	# 1) Aged dark brick (lower noise frequency, natural mortar seams)
+	# 5 Natural Weathered Urban PBR Materials (style 0..4 — smooth, clean, zero static speckles)
+	# 1) Realistic damp brick with softer mortar contrast
 	var brick_mat := ShaderMaterial.new()
 	brick_mat.shader = WEATHERED_WALL_SHADER
 	brick_mat.set_shader_parameter("surface_style", 1)
-	brick_mat.set_shader_parameter("base_color_a", Color("#4a3638"))
-	brick_mat.set_shader_parameter("base_color_b", Color("#322427"))
-	brick_mat.set_shader_parameter("seam_color", Color("#191518"))
-	brick_mat.set_shader_parameter("grime_color", Color("#11141a"))
-	brick_mat.set_shader_parameter("roughness_min", 0.66)
-	brick_mat.set_shader_parameter("roughness_max", 0.88)
+	brick_mat.set_shader_parameter("base_color_a", Color("#594143"))
+	brick_mat.set_shader_parameter("base_color_b", Color("#3d2c2f"))
+	brick_mat.set_shader_parameter("seam_color", Color("#221b1e"))
+	brick_mat.set_shader_parameter("grime_color", Color("#181d25"))
+	brick_mat.set_shader_parameter("rust_color", Color("#3a221a"))
+	brick_mat.set_shader_parameter("bump_strength", 0.46)
+	brick_mat.set_shader_parameter("roughness_min", 0.64)
+	brick_mat.set_shader_parameter("roughness_max", 0.84)
 	brick_mat.set_shader_parameter("metallic_amount", 0.04)
 	brick_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	brick_mat.set_shader_parameter("wetness_height", 1.25)
+	brick_mat.set_shader_parameter("wetness_height", 1.45)
 	_mat_brick = brick_mat
 
-	# 2) Corrugated dark galvanized steel siding
+	# 2) Weathered galvanized steel siding & metal panels
 	var metal_mat := ShaderMaterial.new()
 	metal_mat.shader = WEATHERED_WALL_SHADER
 	metal_mat.set_shader_parameter("surface_style", 2)
-	metal_mat.set_shader_parameter("base_color_a", Color("#3d4959"))
-	metal_mat.set_shader_parameter("base_color_b", Color("#293340"))
-	metal_mat.set_shader_parameter("seam_color", Color("#141a23"))
-	metal_mat.set_shader_parameter("grime_color", Color("#11161d"))
-	metal_mat.set_shader_parameter("rust_strength", 0.50)
+	metal_mat.set_shader_parameter("base_color_a", Color("#435061"))
+	metal_mat.set_shader_parameter("base_color_b", Color("#2e3947"))
+	metal_mat.set_shader_parameter("seam_color", Color("#18202b"))
+	metal_mat.set_shader_parameter("grime_color", Color("#161c24"))
+	metal_mat.set_shader_parameter("rust_strength", 0.38)
+	metal_mat.set_shader_parameter("bump_strength", 0.48)
 	metal_mat.set_shader_parameter("roughness_min", 0.44)
-	metal_mat.set_shader_parameter("roughness_max", 0.72)
-	metal_mat.set_shader_parameter("metallic_amount", 0.46)
+	metal_mat.set_shader_parameter("roughness_max", 0.70)
+	metal_mat.set_shader_parameter("metallic_amount", 0.44)
 	metal_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	metal_mat.set_shader_parameter("wetness_height", 1.20)
+	metal_mat.set_shader_parameter("wetness_height", 1.45)
 	_mat_metal = metal_mat
 
 	var corr_mat := ShaderMaterial.new()
 	corr_mat.shader = WEATHERED_WALL_SHADER
 	corr_mat.set_shader_parameter("surface_style", 2)
-	corr_mat.set_shader_parameter("base_color_a", Color("#384757"))
-	corr_mat.set_shader_parameter("base_color_b", Color("#25313e"))
-	corr_mat.set_shader_parameter("seam_color", Color("#121820"))
-	corr_mat.set_shader_parameter("grime_color", Color("#12171f"))
-	corr_mat.set_shader_parameter("rust_strength", 0.60)
-	corr_mat.set_shader_parameter("roughness_min", 0.48)
-	corr_mat.set_shader_parameter("roughness_max", 0.76)
-	corr_mat.set_shader_parameter("metallic_amount", 0.42)
+	corr_mat.set_shader_parameter("base_color_a", Color("#3e4e60"))
+	corr_mat.set_shader_parameter("base_color_b", Color("#2a3745"))
+	corr_mat.set_shader_parameter("seam_color", Color("#161e28"))
+	corr_mat.set_shader_parameter("grime_color", Color("#161c25"))
+	corr_mat.set_shader_parameter("rust_strength", 0.42)
+	corr_mat.set_shader_parameter("bump_strength", 0.48)
+	corr_mat.set_shader_parameter("roughness_min", 0.46)
+	corr_mat.set_shader_parameter("roughness_max", 0.74)
+	corr_mat.set_shader_parameter("metallic_amount", 0.40)
 	corr_mat.set_shader_parameter("wetness_floor_y", 4.0)
-	corr_mat.set_shader_parameter("wetness_height", 0.90)
+	corr_mat.set_shader_parameter("wetness_height", 1.10)
 	corr_mat.set_shader_parameter("enable_ground_wetness", 0.70)
 	_mat_corrugated = corr_mat
 
-	# 0) Weathered poured concrete panels with expansion joints & rust streaks
+	# 0) Larger weathered concrete panels with subtle rust drips
 	var conc_mat := ShaderMaterial.new()
 	conc_mat.shader = WEATHERED_WALL_SHADER
 	conc_mat.set_shader_parameter("surface_style", 0)
-	conc_mat.set_shader_parameter("base_color_a", Color("#465261"))
-	conc_mat.set_shader_parameter("base_color_b", Color("#303a46"))
-	conc_mat.set_shader_parameter("seam_color", Color("#171e26"))
-	conc_mat.set_shader_parameter("grime_color", Color("#11161e"))
-	conc_mat.set_shader_parameter("rust_strength", 0.65)
-	conc_mat.set_shader_parameter("panel_scale", Vector2(1.85, 1.45))
-	conc_mat.set_shader_parameter("roughness_min", 0.58)
-	conc_mat.set_shader_parameter("roughness_max", 0.85)
+	conc_mat.set_shader_parameter("base_color_a", Color("#4e5b6c"))
+	conc_mat.set_shader_parameter("base_color_b", Color("#364250"))
+	conc_mat.set_shader_parameter("seam_color", Color("#1d2630"))
+	conc_mat.set_shader_parameter("grime_color", Color("#171e27"))
+	conc_mat.set_shader_parameter("rust_strength", 0.45)
+	conc_mat.set_shader_parameter("bump_strength", 0.46)
+	conc_mat.set_shader_parameter("panel_scale", Vector2(2.15, 1.55))
+	conc_mat.set_shader_parameter("roughness_min", 0.56)
+	conc_mat.set_shader_parameter("roughness_max", 0.82)
 	conc_mat.set_shader_parameter("metallic_amount", 0.06)
 	conc_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	conc_mat.set_shader_parameter("wetness_height", 1.25)
+	conc_mat.set_shader_parameter("wetness_height", 1.45)
 	_mat_concrete = conc_mat
 
-	# 3) Glossy wet ceramic subway / Chinatown market tiles (jade & cream/slate variants)
+	# 3) Clean glazed night-market ceramic tiles (jade & cream/slate variants)
 	var tile_mat := ShaderMaterial.new()
 	tile_mat.shader = WEATHERED_WALL_SHADER
 	tile_mat.set_shader_parameter("surface_style", 3)
-	tile_mat.set_shader_parameter("base_color_a", Color("#2a4d4a"))
-	tile_mat.set_shader_parameter("base_color_b", Color("#1d393a"))
-	tile_mat.set_shader_parameter("seam_color", Color("#0f1c1e"))
-	tile_mat.set_shader_parameter("grime_color", Color("#0c1518"))
+	tile_mat.set_shader_parameter("base_color_a", Color("#315955"))
+	tile_mat.set_shader_parameter("base_color_b", Color("#224243"))
+	tile_mat.set_shader_parameter("seam_color", Color("#142326"))
+	tile_mat.set_shader_parameter("grime_color", Color("#111b1f"))
+	tile_mat.set_shader_parameter("bump_strength", 0.44)
 	tile_mat.set_shader_parameter("roughness_min", 0.16)
 	tile_mat.set_shader_parameter("roughness_max", 0.34)
 	tile_mat.set_shader_parameter("metallic_amount", 0.08)
 	tile_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	tile_mat.set_shader_parameter("wetness_height", 1.35)
+	tile_mat.set_shader_parameter("wetness_height", 1.45)
 	_mat_ceramic_tile = tile_mat
 
 	var tile_cream := ShaderMaterial.new()
 	tile_cream.shader = WEATHERED_WALL_SHADER
 	tile_cream.set_shader_parameter("surface_style", 3)
-	tile_cream.set_shader_parameter("base_color_a", Color("#4c4c45"))
-	tile_cream.set_shader_parameter("base_color_b", Color("#373a37"))
-	tile_cream.set_shader_parameter("seam_color", Color("#171b1c"))
-	tile_cream.set_shader_parameter("grime_color", Color("#121518"))
+	tile_cream.set_shader_parameter("base_color_a", Color("#585850"))
+	tile_cream.set_shader_parameter("base_color_b", Color("#404340"))
+	tile_cream.set_shader_parameter("seam_color", Color("#1d2224"))
+	tile_cream.set_shader_parameter("grime_color", Color("#171b20"))
+	tile_cream.set_shader_parameter("bump_strength", 0.44)
 	tile_cream.set_shader_parameter("roughness_min", 0.18)
 	tile_cream.set_shader_parameter("roughness_max", 0.36)
 	tile_cream.set_shader_parameter("metallic_amount", 0.06)
 	tile_cream.set_shader_parameter("wetness_floor_y", 0.0)
-	tile_cream.set_shader_parameter("wetness_height", 1.30)
+	tile_cream.set_shader_parameter("wetness_height", 1.45)
 	_mat_ceramic_cream = tile_cream
 
 	# 4) Painted plaster facades with grime, posters, and flaking paint under awnings
 	var plaster_mat := ShaderMaterial.new()
 	plaster_mat.shader = WEATHERED_WALL_SHADER
 	plaster_mat.set_shader_parameter("surface_style", 4)
-	plaster_mat.set_shader_parameter("base_color_a", Color("#4d4642"))
-	plaster_mat.set_shader_parameter("base_color_b", Color("#383333"))
-	plaster_mat.set_shader_parameter("undercoat_color", Color("#251e20"))
-	plaster_mat.set_shader_parameter("seam_color", Color("#171418"))
-	plaster_mat.set_shader_parameter("grime_color", Color("#121419"))
-	plaster_mat.set_shader_parameter("poster_strength", 0.78)
-	plaster_mat.set_shader_parameter("roughness_min", 0.68)
-	plaster_mat.set_shader_parameter("roughness_max", 0.90)
+	plaster_mat.set_shader_parameter("base_color_a", Color("#58504b"))
+	plaster_mat.set_shader_parameter("base_color_b", Color("#403a3a"))
+	plaster_mat.set_shader_parameter("undercoat_color", Color("#2c2528"))
+	plaster_mat.set_shader_parameter("seam_color", Color("#1d1a1f"))
+	plaster_mat.set_shader_parameter("grime_color", Color("#171a20"))
+	plaster_mat.set_shader_parameter("poster_strength", 0.72)
+	plaster_mat.set_shader_parameter("bump_strength", 0.40)
+	plaster_mat.set_shader_parameter("roughness_min", 0.66)
+	plaster_mat.set_shader_parameter("roughness_max", 0.86)
 	plaster_mat.set_shader_parameter("metallic_amount", 0.02)
 	plaster_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	plaster_mat.set_shader_parameter("wetness_height", 1.25)
+	plaster_mat.set_shader_parameter("wetness_height", 1.45)
 	_mat_plaster = plaster_mat
 
 	var plaster_teal := ShaderMaterial.new()
 	plaster_teal.shader = WEATHERED_WALL_SHADER
 	plaster_teal.set_shader_parameter("surface_style", 4)
-	plaster_teal.set_shader_parameter("base_color_a", Color("#30434a"))
-	plaster_teal.set_shader_parameter("base_color_b", Color("#223238"))
-	plaster_teal.set_shader_parameter("undercoat_color", Color("#1b1f26"))
-	plaster_teal.set_shader_parameter("seam_color", Color("#121920"))
-	plaster_teal.set_shader_parameter("grime_color", Color("#0f151b"))
-	plaster_teal.set_shader_parameter("poster_strength", 0.75)
-	plaster_teal.set_shader_parameter("roughness_min", 0.66)
-	plaster_teal.set_shader_parameter("roughness_max", 0.88)
+	plaster_teal.set_shader_parameter("base_color_a", Color("#374d56"))
+	plaster_teal.set_shader_parameter("base_color_b", Color("#283940"))
+	plaster_teal.set_shader_parameter("undercoat_color", Color("#20262e"))
+	plaster_teal.set_shader_parameter("seam_color", Color("#172028"))
+	plaster_teal.set_shader_parameter("grime_color", Color("#141b22"))
+	plaster_teal.set_shader_parameter("poster_strength", 0.70)
+	plaster_teal.set_shader_parameter("bump_strength", 0.40)
+	plaster_teal.set_shader_parameter("roughness_min", 0.64)
+	plaster_teal.set_shader_parameter("roughness_max", 0.84)
 	plaster_teal.set_shader_parameter("metallic_amount", 0.03)
 	plaster_teal.set_shader_parameter("wetness_floor_y", 0.0)
-	plaster_teal.set_shader_parameter("wetness_height", 1.25)
+	plaster_teal.set_shader_parameter("wetness_height", 1.45)
 	_mat_plaster_teal = plaster_teal
 
 	var ov_crate := try_load_override_texture("tex_crate")
@@ -1727,8 +1776,10 @@ static func _build_surface_materials() -> void:
 		m.set_shader_parameter("surface_style", style_id)
 		m.set_shader_parameter("base_color_a", col_a)
 		m.set_shader_parameter("base_color_b", col_b)
-		m.set_shader_parameter("seam_color", Color("#141c27"))
-		m.set_shader_parameter("grime_color", Color("#101620"))
+		m.set_shader_parameter("seam_color", Color("#192432"))
+		m.set_shader_parameter("grime_color", Color("#151e2a"))
+		m.set_shader_parameter("bump_strength", 0.36)
+		m.set_shader_parameter("rust_strength", 0.25)
 		m.set_shader_parameter("roughness_min", rough_lo)
 		m.set_shader_parameter("roughness_max", rough_hi)
 		m.set_shader_parameter("metallic_amount", metal_amt)
@@ -1737,20 +1788,20 @@ static func _build_surface_materials() -> void:
 		m.set_shader_parameter("window_grid_tex", win_near[0])
 		m.set_shader_parameter("window_emit_tex", win_near[1])
 		m.set_shader_parameter("window_uv_scale", Vector2(0.088, 0.078))
-		m.set_shader_parameter("window_emission_energy", 0.26)
+		m.set_shader_parameter("window_emission_energy", 0.56)
 		m.set_shader_parameter("enable_distance_haze", 1.0)
-		m.set_shader_parameter("haze_color", Color("#112233"))
-		m.set_shader_parameter("haze_near_z", -14.0)
-		m.set_shader_parameter("haze_far_z", -52.0)
-		m.set_shader_parameter("haze_max_amount", 0.56)
-		m.set_shader_parameter("ambient_lift_energy", 0.16)
+		m.set_shader_parameter("haze_color", Color("#182c42"))
+		m.set_shader_parameter("haze_near_z", -18.0)
+		m.set_shader_parameter("haze_far_z", -58.0)
+		m.set_shader_parameter("haze_max_amount", 0.52)
+		m.set_shader_parameter("ambient_lift_energy", 0.22)
 		return m
 
-	_mat_midground_brick = make_mid_mat.call(1, Color("#3f363c"), Color("#2c252c"), 0.66, 0.88, 0.05)
-	_mat_midground_concrete = make_mid_mat.call(0, Color("#3b495c"), Color("#293444"), 0.60, 0.86, 0.08)
-	_mat_midground_corrugated = make_mid_mat.call(2, Color("#334150"), Color("#222d3a"), 0.46, 0.74, 0.42)
-	_mat_midground_tile = make_mid_mat.call(3, Color("#244242"), Color("#1a3133"), 0.22, 0.40, 0.08)
-	_mat_midground_plaster = make_mid_mat.call(4, Color("#403c3c"), Color("#2d2c30"), 0.68, 0.90, 0.03)
+	_mat_midground_brick = make_mid_mat.call(1, Color("#493d44"), Color("#342b33"), 0.64, 0.84, 0.05)
+	_mat_midground_concrete = make_mid_mat.call(0, Color("#425266"), Color("#2e3b4d"), 0.58, 0.82, 0.08)
+	_mat_midground_corrugated = make_mid_mat.call(2, Color("#394959"), Color("#273442"), 0.46, 0.72, 0.38)
+	_mat_midground_tile = make_mid_mat.call(3, Color("#2a4d4d"), Color("#1e393b"), 0.22, 0.40, 0.08)
+	_mat_midground_plaster = make_mid_mat.call(4, Color("#494444"), Color("#353338"), 0.66, 0.86, 0.03)
 
 	# Varied Tier 3 Megastructure Skyline Materials (skyline_tower.gdshader, 4 distinct architectural archetypes)
 	_skyline_variants.clear()
@@ -1759,13 +1810,13 @@ static func _build_surface_materials() -> void:
 		sm.shader = SKYLINE_TOWER_SHADER
 		sm.set_shader_parameter("tower_style", s_idx)
 		sm.set_shader_parameter("tower_seed", float(s_idx) * 7.3 + 1.5)
-		sm.set_shader_parameter("tower_dark", Color("#0a1420").lerp(Color("#101b29"), float(s_idx % 2) * 0.35))
-		sm.set_shader_parameter("tower_light", Color("#132436").lerp(Color("#192d42"), float(s_idx) * 0.22))
-		sm.set_shader_parameter("haze_color", Color("#112233"))
-		sm.set_shader_parameter("window_density", 0.18 + float(s_idx % 3) * 0.04)
-		sm.set_shader_parameter("window_emission_energy", 0.34 if s_idx != 2 else 0.26)
-		sm.set_shader_parameter("near_z", -24.0)
-		sm.set_shader_parameter("far_z", -82.0)
+		sm.set_shader_parameter("tower_dark", Color("#111f2f").lerp(Color("#17273b"), float(s_idx % 2) * 0.40))
+		sm.set_shader_parameter("tower_light", Color("#1c2f46").lerp(Color("#243b56"), float(s_idx) * 0.24))
+		sm.set_shader_parameter("haze_color", Color("#182c42"))
+		sm.set_shader_parameter("window_density", 0.24 + float(s_idx % 3) * 0.05)
+		sm.set_shader_parameter("window_emission_energy", 0.42 if s_idx != 2 else 0.32)
+		sm.set_shader_parameter("near_z", -28.0)
+		sm.set_shader_parameter("far_z", -86.0)
 		_skyline_variants.append(sm)
 
 	_mat_skyline_near = _skyline_variants[0]
@@ -1778,7 +1829,7 @@ static func _build_surface_materials() -> void:
 	sky_fallback.set_shader_parameter("window_emit_tex", win_far[1])
 	sky_fallback.set_shader_parameter("enable_window_grid", 1.0)
 	sky_fallback.set_shader_parameter("enable_distance_haze", 1.0)
-	sky_fallback.set_shader_parameter("haze_color", Color("#112233"))
+	sky_fallback.set_shader_parameter("haze_color", Color("#182c42"))
 
 	var ov_fence := try_load_override_texture("tex_fence")
 	var fence_tex := ov_fence if ov_fence != null else _make_fence_tex()
@@ -1982,18 +2033,18 @@ static func _make_skyline_facade_textures(is_far: bool) -> Array[ImageTexture]:
 	var sz := 128
 	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var em := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var hull_a := Color("#162333") if is_far else Color("#1c2b3d")
-	var hull_b := Color("#1c2c3f") if is_far else Color("#24364a")
-	var frame_col := Color("#0f1824")
-	var amber_win := Color("#b87435") if is_far else Color("#cf8840")
-	var teal_win := Color("#2e6b73") if is_far else Color("#3c848c")
-	var red_win := Color("#8c383e")
-	var dark_pane := Color("#101b29")
+	var hull_a := Color("#1a2b3d") if is_far else Color("#21344a")
+	var hull_b := Color("#21354c") if is_far else Color("#293f57")
+	var frame_col := Color("#142131")
+	var amber_win := Color("#d99446") if is_far else Color("#f2ac58")
+	var teal_win := Color("#3a858f") if is_far else Color("#4ca4b0")
+	var red_win := Color("#b0464c")
+	var dark_pane := Color("#152334")
 
 	for y in range(sz):
 		var floor_idx := y / 10
 		var local_y := y % 10
-		var is_slab := (local_y <= 3)
+		var is_slab := (local_y <= 2)
 		for x in range(sz):
 			var bay_idx := x / 6
 			var local_x := x % 6
@@ -2005,11 +2056,11 @@ static func _make_skyline_facade_textures(is_far: bool) -> Array[ImageTexture]:
 			else:
 				var pane_hash := _hash(bay_idx, floor_idx, 191 if is_far else 97)
 				var cluster_hash := _hash(bay_idx / 3, floor_idx / 2, 313)
-				var is_lit := (pane_hash > (0.86 if is_far else 0.80)) and (cluster_hash > 0.35)
+				var is_lit := (pane_hash > (0.76 if is_far else 0.64)) and (cluster_hash > 0.25)
 				if is_lit:
 					var cpick := _hash(bay_idx, floor_idx, 409)
-					var wcol := amber_win if cpick > 0.38 else (red_win if cpick < 0.08 else teal_win)
-					var v_shade := 0.45 if (local_y <= 5 or local_y == 9) else (0.70 + 0.25 * _hash(bay_idx, floor_idx, 503))
+					var wcol := amber_win if cpick > 0.30 else (red_win if cpick < 0.08 else teal_win)
+					var v_shade := 0.52 if (local_y <= 4 or local_y == 9) else (0.78 + 0.22 * _hash(bay_idx, floor_idx, 503))
 					var c := Color(wcol.r * v_shade, wcol.g * v_shade, wcol.b * v_shade, 1.0)
 					alb.set_pixel(x, y, c)
 					em.set_pixel(x, y, c)

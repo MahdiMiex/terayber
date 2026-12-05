@@ -9,14 +9,14 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform int tower_style : hint_range(0, 3) = 0;
 uniform float tower_seed = 0.0;
-uniform vec4 tower_dark : source_color = vec4(0.035, 0.063, 0.098, 1.0);   // #091019
-uniform vec4 tower_light : source_color = vec4(0.067, 0.114, 0.173, 1.0);  // #111d2c
-uniform vec4 haze_color : source_color = vec4(0.067, 0.133, 0.200, 1.0);   // #112233
-uniform vec4 window_amber : source_color = vec4(0.820, 0.520, 0.230, 1.0);
-uniform vec4 window_teal : source_color = vec4(0.220, 0.550, 0.580, 1.0);
-uniform vec4 window_crimson : source_color = vec4(0.680, 0.220, 0.240, 1.0);
-uniform float window_density : hint_range(0.04, 0.55) = 0.22;
-uniform float window_emission_energy : hint_range(0.0, 1.2) = 0.38;
+uniform vec4 tower_dark : source_color = vec4(0.068, 0.120, 0.184, 1.0);   // #111f2f
+uniform vec4 tower_light : source_color = vec4(0.112, 0.184, 0.275, 1.0);  // #1c2f46
+uniform vec4 haze_color : source_color = vec4(0.094, 0.173, 0.259, 1.0);   // #182c42
+uniform vec4 window_amber : source_color = vec4(0.920, 0.620, 0.290, 1.0);
+uniform vec4 window_teal : source_color = vec4(0.280, 0.660, 0.700, 1.0);
+uniform vec4 window_crimson : source_color = vec4(0.760, 0.260, 0.260, 1.0);
+uniform float window_density : hint_range(0.04, 0.55) = 0.28;
+uniform float window_emission_energy : hint_range(0.0, 1.2) = 0.44;
 uniform float near_z = -24.0;
 uniform float far_z = -82.0;
 
@@ -98,14 +98,14 @@ void fragment() {
 
 	// Heavy twilight-teal atmospheric perspective haze so distant towers separate visibly
 	float depth_t = clamp((near_z - v_world_pos.z) / max(1.0, near_z - far_z), 0.0, 1.0);
-	float haze_amt = clamp(0.18 + depth_t * 0.66 + (1.0 - height_fade) * 0.14, 0.0, 0.88);
+	float haze_amt = clamp(0.14 + depth_t * 0.56 + (1.0 - height_fade) * 0.12, 0.0, 0.82);
 
-	vec3 base_lit = mix(hull_col, win_col * (0.42 * win_dim), is_lit);
-	vec3 final_albedo = mix(base_lit, haze_color.rgb * 0.82, haze_amt);
+	vec3 base_lit = mix(hull_col, win_col * (0.58 * win_dim), is_lit);
+	vec3 final_albedo = mix(base_lit, haze_color.rgb * 0.90, haze_amt);
 
-	// Restrained ambient horizon bounce + hazy muted window glow
-	vec3 ambient_lift = mix(final_albedo * 0.24, haze_color.rgb * 0.42, haze_amt);
-	vec3 win_emit = win_col * (is_lit * win_dim * window_emission_energy * (1.0 - depth_t * 0.65));
+	// Lifted dark-teal architectural silhouette bounce + warm/teal hazy window glow
+	vec3 ambient_lift = mix(final_albedo * 0.30, haze_color.rgb * 0.48, haze_amt);
+	vec3 win_emit = win_col * (is_lit * win_dim * window_emission_energy * (1.0 - depth_t * 0.52));
 
 	ALBEDO = final_albedo;
 	EMISSION = ambient_lift + win_emit;

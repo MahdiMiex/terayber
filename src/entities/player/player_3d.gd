@@ -127,13 +127,25 @@ func _setup_visuals() -> void:
 		_shoulder_light = OmniLight3D.new()
 		_shoulder_light.name = "ShoulderLight"
 		add_child(_shoulder_light)
-	_shoulder_light.position = Vector3(0.0, 1.40, 0.55)
-	_shoulder_light.light_color = Color("#8fb8de")
-	_shoulder_light.light_energy = 0.85
+	_shoulder_light.position = Vector3(0.0, 1.45, 0.55)
+	_shoulder_light.light_color = Color("#ffe0b8")
+	_shoulder_light.light_energy = 0.96
 	_shoulder_light.light_volumetric_fog_energy = 0.0
-	_shoulder_light.omni_range = 5.2
-	_shoulder_light.omni_attenuation = 1.35
+	_shoulder_light.omni_range = 5.0
+	_shoulder_light.omni_attenuation = 1.30
 	_shoulder_light.shadow_enabled = false
+
+	var rim_light := get_node_or_null("PlayerRimLight") as OmniLight3D
+	if rim_light == null:
+		rim_light = OmniLight3D.new()
+		rim_light.name = "PlayerRimLight"
+		add_child(rim_light)
+	rim_light.position = Vector3(0.0, 2.10, -0.45)
+	rim_light.light_color = Color("#ffcf94")
+	rim_light.light_energy = 0.65
+	rim_light.light_volumetric_fog_energy = 0.0
+	rim_light.omni_range = 3.2
+	rim_light.shadow_enabled = false
 
 	_setup_companion_drone()
 

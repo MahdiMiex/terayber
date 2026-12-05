@@ -16,25 +16,25 @@ uniform vec4 grime_color : source_color = vec4(0.04, 0.05, 0.07, 1.0);
 uniform vec4 rust_color : source_color = vec4(0.28, 0.14, 0.08, 1.0);
 uniform vec4 undercoat_color : source_color = vec4(0.14, 0.13, 0.14, 1.0);
 
-uniform vec2 panel_scale = vec2(1.85, 1.45);
-uniform float roughness_min : hint_range(0.10, 0.95) = 0.55;
-uniform float roughness_max : hint_range(0.15, 1.00) = 0.85;
+uniform vec2 panel_scale = vec2(2.10, 1.55);
+uniform float roughness_min : hint_range(0.10, 0.95) = 0.56;
+uniform float roughness_max : hint_range(0.15, 1.00) = 0.84;
 uniform float metallic_amount : hint_range(0.0, 0.95) = 0.10;
 uniform float wetness_floor_y = 0.0;
-uniform float wetness_height : hint_range(0.0, 3.0) = 1.25;
+uniform float wetness_height : hint_range(0.0, 3.0) = 1.45;
 uniform float enable_ground_wetness : hint_range(0.0, 1.0) = 1.0;
-uniform float bump_strength : hint_range(0.0, 2.0) = 0.92;
-uniform float rust_strength : hint_range(0.0, 1.0) = 0.55;
-uniform float poster_strength : hint_range(0.0, 1.0) = 0.70;
+uniform float bump_strength : hint_range(0.0, 2.0) = 0.48;
+uniform float rust_strength : hint_range(0.0, 1.0) = 0.42;
+uniform float poster_strength : hint_range(0.0, 1.0) = 0.65;
 
 // Optional embedded pixel-window grid & atmospheric twilight distance haze for 3D midground/skyline towers
 uniform float enable_window_grid : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D window_grid_tex : filter_nearest, repeat_enable;
 uniform sampler2D window_emit_tex : filter_nearest, repeat_enable;
 uniform vec2 window_uv_scale = vec2(0.068, 0.058);
-uniform float window_emission_energy : hint_range(0.0, 1.5) = 0.42;
+uniform float window_emission_energy : hint_range(0.0, 1.5) = 0.48;
 uniform float enable_distance_haze : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 haze_color : source_color = vec4(0.067, 0.133, 0.200, 1.0); // #112233
+uniform vec4 haze_color : source_color = vec4(0.094, 0.173, 0.259, 1.0); // #182c42
 uniform float haze_near_z = -16.0;
 uniform float haze_far_z = -56.0;
 uniform float haze_max_amount : hint_range(0.0, 0.95) = 0.62;
@@ -81,129 +81,120 @@ vec4 eval_wall_plane(
 	out vec3 out_poster_col,
 	out float out_poster_mask
 ) {
-	// Smooth low/mid-frequency mineral & paint texture (zero high-frequency TV-static)
-	float smooth_grain = vnoise(uv * 3.8) * 0.65 + vnoise(uv * 8.2) * 0.35;
-	float macro = fbm(uv * 0.42);
+	// Smooth low-frequency architectural mineral & paint wash (zero speckled static grain)
+	float smooth_grain = vnoise(uv * 1.9) * 0.65 + vnoise(uv * 3.8) * 0.35;
+	float macro = fbm(uv * 0.38);
 
 	float seam = 0.0;
 	float cell_tint = 0.5;
-	float relief = smooth_grain * 0.14;
+	float relief = smooth_grain * 0.08;
 	out_rust = 0.0;
 	out_flake = 0.0;
 	out_poster_col = vec3(0.0);
 	out_poster_mask = 0.0;
 
 	if (surface_style == 1) {
-		// 1: Aged dark brick (lower noise frequency, natural recessed mortar seams)
-		vec2 b_uv = vec2(uv.x / 0.46, uv.y / 0.18);
+		// 1: Realistic damp brick with softer mortar contrast & smooth face tone
+		vec2 b_uv = vec2(uv.x / 0.52, uv.y / 0.20);
 		float row = floor(b_uv.y);
 		b_uv.x += mod(row, 2.0) * 0.5;
 		vec2 f = fract(b_uv);
 		vec2 id = floor(b_uv);
-		cell_tint = hash12(id) * 0.7 + macro * 0.3;
-		float mx = 1.0 - smoothstep(0.0, 0.055, min(f.x, 1.0 - f.x));
-		float my = 1.0 - smoothstep(0.0, 0.105, min(f.y, 1.0 - f.y));
-		seam = clamp(max(mx, my), 0.0, 1.0);
-		float brick_face_var = vnoise(uv * 2.6 + id * 0.37);
-		relief = (1.0 - seam) * (0.34 + brick_face_var * 0.10) + cell_tint * 0.10;
+		cell_tint = hash12(id) * 0.52 + macro * 0.48;
+		float mx = 1.0 - smoothstep(0.0, 0.065, min(f.x, 1.0 - f.x));
+		float my = 1.0 - smoothstep(0.0, 0.115, min(f.y, 1.0 - f.y));
+		seam = clamp(max(mx, my), 0.0, 1.0) * 0.72;
+		float brick_face_var = vnoise(uv * 1.2 + id * 0.23);
+		relief = (1.0 - seam) * (0.28 + brick_face_var * 0.05) + cell_tint * 0.06;
 	} else if (surface_style == 2) {
-		// 2: Corrugated dark galvanized steel siding
-		vec2 p_uv = uv / vec2(1.45, 1.75);
+		// 2: Weathered metal shutters & galvanized steel panels
+		vec2 p_uv = uv / vec2(1.65, 1.85);
 		vec2 f = fract(p_uv);
 		vec2 id = floor(p_uv);
-		cell_tint = hash12(id) * 0.6 + vnoise(uv * 1.4) * 0.4;
-		float sx = 1.0 - smoothstep(0.0, 0.028, min(f.x, 1.0 - f.x));
-		float sy = 1.0 - smoothstep(0.0, 0.024, min(f.y, 1.0 - f.y));
-		seam = clamp(max(sx, sy), 0.0, 1.0);
-		float rib = sin(uv.x * 24.0) * 0.5 + 0.5;
-		float rivet_x = step(abs(f.x - 0.055), 0.016) + step(abs(f.x - 0.945), 0.016);
-		float rivet_y = step(abs(fract(f.y * 4.0) - 0.5), 0.075);
-		float rivets = clamp(rivet_x * rivet_y, 0.0, 1.0);
-		relief = rib * 0.30 - seam * 0.42 + rivets * 0.22 + smooth_grain * 0.08;
-		float rust_noise = fbm(vec2(uv.x * 1.6, uv.y * 0.65));
-		out_rust = smoothstep(0.56, 0.78, rust_noise + sy * 0.35) * rust_strength;
+		cell_tint = hash12(id) * 0.48 + vnoise(uv * 1.1) * 0.52;
+		float sx = 1.0 - smoothstep(0.0, 0.032, min(f.x, 1.0 - f.x));
+		float sy = 1.0 - smoothstep(0.0, 0.028, min(f.y, 1.0 - f.y));
+		seam = clamp(max(sx, sy), 0.0, 1.0) * 0.85;
+		float rib = sin(uv.x * 18.0) * 0.5 + 0.5;
+		relief = rib * 0.24 - seam * 0.36 + smooth_grain * 0.05;
+		float rust_noise = fbm(vec2(uv.x * 1.2, uv.y * 0.55));
+		out_rust = smoothstep(0.58, 0.82, rust_noise + sy * 0.30) * rust_strength;
 	} else if (surface_style == 3) {
-		// 3: Glossy wet ceramic subway / Chinatown market tiles
-		vec2 t_uv = vec2(uv.x / 0.38, uv.y / 0.19);
+		// 3: Clean glazed night-market ceramic tiles
+		vec2 t_uv = vec2(uv.x / 0.42, uv.y / 0.21);
 		float row = floor(t_uv.y);
 		t_uv.x += mod(row, 2.0) * 0.5;
 		vec2 f = fract(t_uv);
 		vec2 id = floor(t_uv);
-		cell_tint = hash12(id + vec2(5.2, 9.1));
+		cell_tint = hash12(id + vec2(5.2, 9.1)) * 0.65 + macro * 0.35;
 		float gx = 1.0 - smoothstep(0.0, 0.048, min(f.x, 1.0 - f.x));
 		float gy = 1.0 - smoothstep(0.0, 0.085, min(f.y, 1.0 - f.y));
-		seam = clamp(max(gx, gy), 0.0, 1.0);
-		// Subtle pillowed ceramic glaze bevel per tile
+		seam = clamp(max(gx, gy), 0.0, 1.0) * 0.82;
 		float edge_d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y) * 0.5);
 		float bevel = smoothstep(0.02, 0.14, edge_d);
-		relief = bevel * 0.24 - seam * 0.35;
+		relief = bevel * 0.22 - seam * 0.30;
 	} else if (surface_style == 4) {
-		// 4: Painted plaster facades with grime, subtle weathered patches, and posters
-		float stucco = fbm(uv * 2.2);
-		float peel_field = fbm(uv * 1.15 + vec2(4.2, 1.7));
+		// 4: Painted plaster facades with soft grime, subtle weathered patches, and posters
+		float stucco = fbm(uv * 1.4);
+		float peel_field = fbm(uv * 0.95 + vec2(4.2, 1.7));
 		float under_awning_band = exp(-pow((uv.y - 2.6) / 0.95, 2.0)) * (is_vertical_face ? 1.0 : 0.0);
-		out_flake = smoothstep(0.44, 0.74, peel_field + under_awning_band * 0.12);
+		out_flake = smoothstep(0.46, 0.78, peel_field + under_awning_band * 0.12);
 		cell_tint = macro * 0.65 + stucco * 0.35;
 		seam = 0.0;
-		// Smooth plaster grain for normal map (keep flaking smooth in albedo, never create sharp ridge artifacts)
-		relief = stucco * 0.09 - out_flake * 0.03;
+		relief = stucco * 0.06 - out_flake * 0.02;
 
-		// Weathered faded street posters/flyers on lower vertical walls (Y = 0.7 .. 2.35m)
 		if (is_vertical_face && poster_strength > 0.01 && uv.y > 0.65 && uv.y < 2.38) {
-			vec2 pcell = floor(vec2(uv.x / 1.15, uv.y / 1.05));
-			vec2 pf = fract(vec2(uv.x / 1.15, uv.y / 1.05));
-			float has_poster = step(0.62, hash12(pcell + vec2(17.3, 3.1)));
+			vec2 pcell = floor(vec2(uv.x / 1.25, uv.y / 1.10));
+			vec2 pf = fract(vec2(uv.x / 1.25, uv.y / 1.10));
+			float has_poster = step(0.64, hash12(pcell + vec2(17.3, 3.1)));
 			float px0 = 0.18 + 0.16 * hash12(pcell + vec2(1.1, 2.2));
 			float py0 = 0.15 + 0.16 * hash12(pcell + vec2(4.7, 8.3));
 			float pw = 0.36 + 0.16 * hash12(pcell + vec2(9.2, 1.4));
 			float ph = 0.48 + 0.18 * hash12(pcell + vec2(6.5, 5.9));
-			float tear = (vnoise(uv * 7.5) - 0.5) * 0.05;
+			float tear = (vnoise(uv * 4.5) - 0.5) * 0.04;
 			float inside_x = step(px0 + tear, pf.x) * step(pf.x, px0 + pw + tear);
 			float inside_y = step(py0 + tear, pf.y) * step(pf.y, py0 + ph + tear);
 			float pmask = has_poster * inside_x * inside_y * poster_strength;
 			if (pmask > 0.01) {
 				float pick = hash12(pcell + vec2(31.0, 12.0));
 				vec3 pcol = (pick < 0.34)
-					? vec3(0.42, 0.24, 0.18)   // faded ochre/rust flyer
-					: ((pick < 0.68) ? vec3(0.18, 0.30, 0.32) : vec3(0.38, 0.35, 0.28)); // jade / aged paper
-				// Subtle printed stripe bands on poster
+					? vec3(0.46, 0.28, 0.22)
+					: ((pick < 0.68) ? vec3(0.22, 0.34, 0.36) : vec3(0.42, 0.38, 0.30));
 				float band = step(0.35, fract((pf.y - py0) * 5.0));
-				pcol *= mix(0.76, 1.06, band);
-				pcol *= (0.78 + 0.22 * vnoise(uv * 5.0));
+				pcol *= mix(0.80, 1.05, band);
+				pcol *= (0.84 + 0.16 * vnoise(uv * 3.0));
 				out_poster_col = pcol;
 				out_poster_mask = pmask;
 			}
 		}
 	} else {
-		// 0: Weathered poured concrete panels with expansion joints & rust streaks
+		// 0: Larger architectural concrete panels with crisp bevel joints & subtle rust drips
 		vec2 p_uv = uv / panel_scale;
 		vec2 f = fract(p_uv);
 		vec2 id = floor(p_uv);
-		cell_tint = hash12(id) * 0.55 + macro * 0.45;
-		float sx = 1.0 - smoothstep(0.0, 0.025, min(f.x, 1.0 - f.x));
-		float sy = 1.0 - smoothstep(0.0, 0.028, min(f.y, 1.0 - f.y));
+		cell_tint = hash12(id) * 0.45 + macro * 0.55;
+		float sx = 1.0 - smoothstep(0.0, 0.028, min(f.x, 1.0 - f.x));
+		float sy = 1.0 - smoothstep(0.0, 0.032, min(f.y, 1.0 - f.y));
 		seam = clamp(max(sx, sy), 0.0, 1.0);
 		vec2 corner = abs(f - 0.5);
-		float bolt_d = length(corner - vec2(0.39, 0.37));
+		float bolt_d = length(corner - vec2(0.40, 0.38));
 		float tie_hole = 1.0 - smoothstep(0.014, 0.028, bolt_d);
-		seam = clamp(seam + tie_hole * 0.80, 0.0, 1.0);
-		relief -= seam * 0.52;
+		seam = clamp(seam + tie_hole * 0.72, 0.0, 1.0);
+		relief -= seam * 0.42;
 
-		// Rust streaks weeping downward below tie-rod holes and horizontal panel joints
-		float tie_streak_x = exp(-pow((corner.x - 0.39) / 0.032, 2.0));
-		float below_tie = step(f.y, 0.88) * smoothstep(0.12, 0.85, f.y);
-		float streak_n = vnoise(vec2(uv.x * 6.0, uv.y * 0.35));
-		float seam_rust = sy * smoothstep(0.45, 0.78, streak_n);
-		out_rust = clamp((tie_streak_x * (1.0 - f.y) * 0.85 + seam_rust * 0.65) * streak_n * rust_strength, 0.0, 1.0);
+		float tie_streak_x = exp(-pow((corner.x - 0.40) / 0.035, 2.0));
+		float streak_n = vnoise(vec2(uv.x * 3.2, uv.y * 0.32));
+		float seam_rust = sy * smoothstep(0.48, 0.80, streak_n);
+		out_rust = clamp((tie_streak_x * (1.0 - f.y) * 0.72 + seam_rust * 0.55) * streak_n * rust_strength, 0.0, 1.0);
 	}
 
-	// Vertical rain / soot grime streaks running downward along Y
-	float streak_x = vnoise(vec2(uv.x * 2.8, uv.y * 0.14));
-	float streak_fine = vnoise(vec2(uv.x * 7.2, uv.y * 0.28));
-	float grime = smoothstep(0.42, 0.74, streak_x * 0.65 + streak_fine * 0.35);
+	// Soft vertical rain / soot weathering streaks (low-frequency, zero TV-static)
+	float streak_x = vnoise(vec2(uv.x * 1.6, uv.y * 0.14));
+	float streak_fine = vnoise(vec2(uv.x * 3.2, uv.y * 0.26));
+	float grime = smoothstep(0.45, 0.78, streak_x * 0.68 + streak_fine * 0.32);
 
 	out_height = relief;
-	return vec4(cell_tint, seam, grime, macro * 0.65 + smooth_grain * 0.35);
+	return vec4(cell_tint, seam, grime, macro * 0.70 + smooth_grain * 0.30);
 }
 
 void vertex() {
@@ -240,8 +231,8 @@ void fragment() {
 	vec3 poster_col = pcol_xy * weights.z + pcol_zy * weights.x + pcol_xz * weights.y;
 	float poster_mask = pm_xy * weights.z + pm_zy * weights.x + pm_xz * weights.y;
 
-	// Local finite-difference bump for dominant axis
-	float eps = 0.025;
+	// Local finite-difference bump for dominant axis (smooth architectural bevels)
+	float eps = 0.036;
 	float h_u = 0.0, h_v = 0.0;
 	float tr, tf, tpm;
 	vec3 tpc;
@@ -262,29 +253,29 @@ void fragment() {
 
 	vec3 col = mix(base_color_a.rgb, base_color_b.rgb, clamp(cell_tint * 0.62 + wear * 0.38, 0.0, 1.0));
 	if (surface_style == 4) {
-		col = mix(col, undercoat_color.rgb, clamp(flake * 0.42, 0.0, 1.0));
-		col = mix(col, poster_col, clamp(poster_mask * 0.75, 0.0, 1.0));
+		col = mix(col, undercoat_color.rgb, clamp(flake * 0.35, 0.0, 1.0));
+		col = mix(col, poster_col, clamp(poster_mask * 0.72, 0.0, 1.0));
 	}
-	col = mix(col, seam_color.rgb, clamp(seam * 0.88, 0.0, 1.0));
-	col = mix(col, rust_color.rgb, clamp(rust * 0.78, 0.0, 1.0));
-	col = mix(col, grime_color.rgb, clamp(grime * 0.56, 0.0, 1.0));
+	col = mix(col, seam_color.rgb, clamp(seam * 0.72, 0.0, 1.0));
+	col = mix(col, rust_color.rgb, clamp(rust * 0.56, 0.0, 1.0));
+	col = mix(col, grime_color.rgb, clamp(grime * 0.36, 0.0, 1.0));
 
-	// Ground-level moisture & splash darkening near Y < wetness_floor_y + 1.25
+	// Subtle wet sheen & dampness near wall base (Y < 1.5m) without crushing dark masonry
 	float rel_y = v_world_pos.y - wetness_floor_y;
-	float wet_jitter = (fbm(v_world_pos.xz * 0.75 + vec2(v_world_pos.y, 0.0)) - 0.5) * 0.45;
-	float wet_band = (1.0 - smoothstep(0.08, wetness_height + wet_jitter, rel_y))
+	float wet_jitter = (fbm(v_world_pos.xz * 0.65 + vec2(v_world_pos.y, 0.0)) - 0.5) * 0.42;
+	float wet_band = (1.0 - smoothstep(0.10, wetness_height + wet_jitter, rel_y))
 		* step(-0.35, rel_y)
 		* enable_ground_wetness;
-	col = mix(col, col * 0.54, clamp(wet_band * 0.85, 0.0, 1.0));
+	col = mix(col, col * 0.72, clamp(wet_band * 0.78, 0.0, 1.0));
 
 	float base_rough = mix(roughness_min, roughness_max, clamp(wear * 0.60 + grime * 0.40, 0.0, 1.0));
 	if (surface_style == 3) {
 		// Glossy ceramic tiles vs matte mortar grout
 		base_rough = mix(base_rough, 0.85, seam);
 	}
-	float final_rough = mix(base_rough, max(0.18, roughness_min * 0.58), clamp(wet_band * 0.75, 0.0, 1.0));
+	float final_rough = mix(base_rough, max(0.20, roughness_min * 0.54), clamp(wet_band * 0.78, 0.0, 1.0));
 
-	world_grad = clamp(world_grad, vec3(-1.8), vec3(1.8));
+	world_grad = clamp(world_grad, vec3(-0.85), vec3(0.85));
 	vec3 view_grad = (VIEW_MATRIX * vec4(world_grad * bump_strength, 0.0)).xyz;
 	float nx = dot(view_grad, normalize(TANGENT + vec3(1e-5, 0.0, 0.0)));
 	float ny = dot(view_grad, normalize(BINORMAL + vec3(0.0, 1e-5, 0.0)));
@@ -300,7 +291,7 @@ void fragment() {
 		float pane_mask = step(0.04, max(max(w_em.r, w_em.g), w_em.b)) * is_wall * above_street * enable_window_grid;
 		float dark_glass = step(0.001, is_wall * above_street) * (1.0 - pane_mask) * enable_window_grid;
 		col = mix(col, mix(col, w_alb, 0.35), dark_glass * 0.45);
-		col = mix(col, w_alb, pane_mask * 0.80);
+		col = mix(col, w_alb, pane_mask * 0.82);
 		final_emit += w_em * pane_mask * window_emission_energy;
 	}
 
@@ -308,8 +299,8 @@ void fragment() {
 		float haze_t = clamp((haze_near_z - v_world_pos.z) / max(1.0, haze_near_z - haze_far_z), 0.0, 1.0);
 		float haze_amt = haze_t * haze_max_amount * enable_distance_haze;
 		float height_grad = clamp((v_world_pos.y + 2.0) / 38.0, 0.0, 1.0);
-		col = mix(col, haze_color.rgb * 0.85, haze_amt);
-		final_emit *= (1.0 - haze_t * 0.52);
+		col = mix(col, haze_color.rgb * 0.90, haze_amt);
+		final_emit *= (1.0 - haze_t * 0.45);
 		final_emit += mix(col * ambient_lift_energy, haze_color.rgb * (ambient_lift_energy * 1.45), haze_t * 0.78 + (1.0 - height_grad) * 0.22);
 	}
 
@@ -317,7 +308,7 @@ void fragment() {
 	EMISSION = final_emit;
 	ROUGHNESS = final_rough;
 	METALLIC = metallic_amount * (1.0 - grime * 0.45) * (1.0 - rust * 0.65);
-	SPECULAR = (surface_style == 3) ? mix(0.76, 0.35, seam) : mix(0.45, 0.74, wet_band);
-	NORMAL_MAP = vec3(clamp(-nx * 0.30 + 0.5, 0.05, 0.95), clamp(-ny * 0.30 + 0.5, 0.05, 0.95), 1.0);
+	SPECULAR = (surface_style == 3) ? mix(0.76, 0.35, seam) : mix(0.45, 0.78, wet_band);
+	NORMAL_MAP = vec3(clamp(-nx * 0.22 + 0.5, 0.10, 0.90), clamp(-ny * 0.22 + 0.5, 0.10, 0.90), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 }

@@ -105,12 +105,15 @@ func bind_player(player: Player3D) -> void:
 		player.combat.combat_callout.connect(_on_combat_callout)
 
 
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_god_mode") and not event.is_echo():
+		GameState.toggle_god_mode()
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_debug"):
 		toggle_debug_overlay()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_god_mode"):
-		GameState.toggle_god_mode()
 		get_viewport().set_input_as_handled()
 
 
@@ -162,7 +165,7 @@ func _process(delta: float) -> void:
 			_district_banner_panel.visible = false
 
 	if _boss_panel != null:
-		var in_plaza := (_player_ref != null and _player_ref.global_position.x >= 122.0)
+		var in_plaza := (_player_ref != null and _player_ref.global_position.x >= 162.0)
 		_boss_panel.visible = _boss_active and in_plaza and not GameState.is_ui_open()
 
 	if _onboarding_panel != null:
