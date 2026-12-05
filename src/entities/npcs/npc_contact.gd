@@ -10,6 +10,7 @@ signal dialogue_requested(npc: Node3D)
 var npc_id: String = "kael"
 var npc_name: String = "Kael"
 var npc_role: String = "Sector Zero Fixer"
+var npc_archetype: String = "fixer_kael"
 var is_ambient_citizen: bool = false
 var ambient_bubble_text: String = ""
 var citizen_talk_line: String = ""
@@ -36,6 +37,7 @@ func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3,
 	citizen_talk_line = str(opts.get("talk_line", ambient_bubble_text))
 	_patrol_radius = float(opts.get("patrol_radius", 0.0))
 	_variant_idx = int(opts.get("variant", 0))
+	npc_archetype = str(opts.get("archetype", _default_archetype_for_id(p_id, _variant_idx)))
 	_rim_color = opts.get("rim_color", _default_rim_color(p_id))
 
 	add_to_group("interactables")
@@ -44,6 +46,21 @@ func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3,
 	else:
 		add_to_group("named_npcs")
 	_build_visuals(opts)
+
+
+func _default_archetype_for_id(id_str: String, variant_idx: int) -> String:
+	match id_str:
+		"kael":
+			return "fixer_kael"
+		"sora":
+			return "vendor_sora"
+		"mara", "vex":
+			return "dr_mara"
+		"vance":
+			return "scavenger_vance"
+		_:
+			var pool := ["commuter_umbrella", "street_punk", "armored_guard", "cafe_patron"]
+			return pool[posmod(variant_idx, pool.size())]
 
 
 func _default_rim_color(id_str: String) -> Color:
@@ -65,7 +82,7 @@ func _build_visuals(opts: Dictionary) -> void:
 
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "AnimatedSprite3D"
-	_sprite.sprite_frames = PixelArtFactory.get_npc_frames(npc_id, _variant_idx)
+	_sprite.sprite_frames = PixelArtFactory.get_npc_frames(npc_id, _variant_idx, npc_archetype)
 	_sprite.play("idle")
 	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
 	_sprite.shaded = true
@@ -138,12 +155,14 @@ func interact(_actor: Node3D) -> void:
 func get_dialogue_payload() -> Dictionary:
 	return DialogueDatabase.get_node_payload(npc_id, "root", {
 		"npc_name": npc_name,
-		"talk_line": citizen_talk_line
+		"talk_line": citizen_talk_line,
+		"speaker_id": npc_archetype
 	})
 
 
 func execute_dialogue_action(action: String) -> Dictionary:
 	return DialogueDatabase.execute_action(npc_id, action, {
 		"npc_name": npc_name,
-		"talk_line": citizen_talk_line
+		"talk_line": citizen_talk_line,
+		"speaker_id": npc_archetype
 	})

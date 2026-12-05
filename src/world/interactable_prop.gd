@@ -338,11 +338,13 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 				add_child(ksp)
 			var arch := _box(Vector3(1.45, 2.35, 0.28), Vector3(0.0, 1.18, -0.22), PixelArtFactory.get_metal_material(), self)
 			arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var header_hood := _box(Vector3(1.52, 0.14, 0.36), Vector3(0.0, 2.36, -0.18), PixelArtFactory.get_crate_material(), self)
+			header_hood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			_led_mat.albedo_color = Color("#4ecdc4")
 			_led_mat.emission_enabled = true
 			_led_mat.emission = Color("#4ecdc4")
-			_led_mat.emission_energy_multiplier = 0.95
-			_box(Vector3(1.25, 0.16, 0.32), Vector3(0.0, 2.26, -0.18), _led_mat, self)
+			_led_mat.emission_energy_multiplier = 0.68
+			_box(Vector3(1.18, 0.05, 0.04), Vector3(0.0, 2.26, -0.02), _led_mat, self)
 			var mon_frames := PixelArtFactory.get_prop_frames("monitor_face")
 			if mon_frames != null:
 				var mon := AnimatedSprite3D.new()

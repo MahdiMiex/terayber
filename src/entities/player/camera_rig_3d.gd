@@ -6,11 +6,11 @@ extends Node3D
 ## live V-key zoom preset cycling (Close / Cinematic Default / Wide),
 ## subtle far DOF blur, look-ahead, micro-shake, slim rain streaks, and splash rings.
 
-const DEFAULT_FOV: float = 36.0
-const BASE_OFFSET: Vector3 = Vector3(0.0, 2.75, 13.8)
+const DEFAULT_FOV: float = 38.0
+const BASE_OFFSET: Vector3 = Vector3(0.0, 2.50, 13.8)
 const PULLBACK_Z: float = 15.2
 const CLOSE_ZOOM_Z: float = 12.6
-const BASE_PITCH_DEG: float = -8.5
+const BASE_PITCH_DEG: float = -5.2
 
 const PRESET_Z_DELTAS: Array[float] = [-1.6, 0.0, 2.2]
 const PRESET_Y_DELTAS: Array[float] = [-0.18, 0.0, 0.25]

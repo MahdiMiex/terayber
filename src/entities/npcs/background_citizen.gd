@@ -5,6 +5,7 @@ extends Node3D
 ## bustling Background Promenade & Recessed Alleys (Z = -5.8 to -9.5).
 ## No physics colliders, no HUD bubbles, no heavy per-citizen lights.
 
+var archetype_id: String = ""
 var _sprite: AnimatedSprite3D
 var _home_pos: Vector3 = Vector3.ZERO
 var _patrol_axis: String = "x" # "x", "z", or "idle"
@@ -29,12 +30,19 @@ func setup_bg_citizen(
 	_patrol_dir = float(opts.get("dir", 1.0))
 	_walk_speed = float(opts.get("speed", 1.25))
 	_bob_phase = float(opts.get("phase", 0.0))
+	archetype_id = str(opts.get("archetype", ""))
+	if archetype_id.is_empty():
+		if with_umbrella:
+			archetype_id = "commuter_umbrella"
+		else:
+			var pool := ["street_punk", "armored_guard", "cafe_patron", "commuter_umbrella"]
+			archetype_id = pool[posmod(variant_idx, pool.size())]
 
 	add_to_group("background_citizens")
 
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "CitizenSprite"
-	_sprite.sprite_frames = PixelArtFactory.get_bg_citizen_frames(variant_idx, with_umbrella)
+	_sprite.sprite_frames = PixelArtFactory.get_bg_citizen_frames(variant_idx, with_umbrella, archetype_id)
 	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
 	_sprite.shaded = false
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD

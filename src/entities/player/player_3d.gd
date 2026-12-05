@@ -58,7 +58,7 @@ var _companion_drone_sprite: Sprite3D
 var _companion_drone_light: OmniLight3D
 var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
-var _dust_mesh: BoxMesh
+var _dust_mesh: QuadMesh
 var _dust_mat: StandardMaterial3D
 
 
@@ -255,12 +255,8 @@ func _setup_components() -> void:
 
 
 func _setup_fx_assets() -> void:
-	_dust_mesh = BoxMesh.new()
-	_dust_mesh.size = Vector3(0.08, 0.08, 0.08)
-	_dust_mat = StandardMaterial3D.new()
-	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_dust_mat.albedo_color = Color(0.55, 0.65, 0.78, 0.42)
-	_dust_mat.roughness = 0.9
+	_dust_mesh = VfxFactory.create_foot_dust_quad()
+	_dust_mat = VfxFactory.get_soft_smoke_material(Color(0.68, 0.78, 0.88, 0.36))
 
 
 func set_camera_rig(rig: Node3D) -> void:
@@ -552,6 +548,10 @@ func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
 	proc.initial_velocity_min = 0.8
 	proc.initial_velocity_max = 1.8
 	proc.gravity = Vector3(0.0, -2.0, 0.0)
+	proc.angle_min = -180.0
+	proc.angle_max = 180.0
+	proc.scale_min = 0.5
+	proc.scale_max = 1.1
 	dust.process_material = proc
 	dust.draw_pass_1 = _dust_mesh
 	dust.material_override = _dust_mat

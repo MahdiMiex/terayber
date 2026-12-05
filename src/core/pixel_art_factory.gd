@@ -6,6 +6,7 @@ extends RefCounted
 
 const OVERRIDE_DIR: String = "res://assets/sprites/"
 const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
+const NPCS_DIR: String = "res://assets/sprites/npcs/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
 const MODELS_DIR: String = "res://assets/models/"
@@ -16,6 +17,27 @@ const SKYLINE_TOWER_SHADER := preload("res://shaders/skyline_tower.gdshader")
 
 const HUMAN_PIXEL_SIZE: float = 0.038
 const DRONE_PIXEL_SIZE: float = 0.025
+
+const NPC_ARCHETYPES: Array[String] = [
+	"fixer_kael",
+	"vendor_sora",
+	"dr_mara",
+	"scavenger_vance",
+	"commuter_umbrella",
+	"street_punk",
+	"armored_guard",
+	"cafe_patron"
+]
+const PEDESTRIAN_ARCHETYPES: Array[String] = [
+	"commuter_umbrella",
+	"street_punk",
+	"armored_guard",
+	"cafe_patron",
+	"scavenger_vance",
+	"vendor_sora",
+	"dr_mara",
+	"fixer_kael"
+]
 
 static var _initialized: bool = false
 
@@ -30,9 +52,12 @@ static var _sora_frames: SpriteFrames
 static var _vance_frames: SpriteFrames
 static var _citizen_frames: Array[SpriteFrames] = []
 static var _citizen_umbrella_frames: Array[SpriteFrames] = []
+static var _npc_frames_map: Dictionary = {}
+static var _npc_sprite_paths: Dictionary = {}
 static var _prop_frames: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 static var _model_scene_cache: Dictionary = {}
+static var _model_part_cache: Dictionary = {}
 
 static var _portraits: Dictionary = {}
 static var _ui_icons: Dictionary = {}
@@ -56,6 +81,8 @@ static var _mat_fence: StandardMaterial3D
 static var _mat_sewer_concrete: Material
 static var _mat_sewer_water: StandardMaterial3D
 static var _mat_clinic_tile: StandardMaterial3D
+static var _mat_midground_brick: Material
+static var _mat_midground_concrete: Material
 static var _mat_skyline_near: Material
 static var _mat_skyline_far: Material
 static var _sign_mat_cache: Dictionary = {}
@@ -137,6 +164,34 @@ static func load_model_instance(model_name: String) -> Node3D:
 	return null
 
 
+static func load_model_part(model_name: String, part_name: String) -> MeshInstance3D:
+	var cache_key := model_name + "::" + part_name
+	if not _model_part_cache.has(cache_key):
+		var inst := load_model_instance(model_name)
+		if inst != null:
+			var found := _find_mesh_part_recursive(inst, part_name)
+			if found != null and found.mesh != null:
+				_model_part_cache[cache_key] = found.mesh
+			inst.free()
+	var cached_mesh := _model_part_cache.get(cache_key, null) as Mesh
+	if cached_mesh == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = part_name
+	mi.mesh = cached_mesh
+	return mi
+
+
+static func _find_mesh_part_recursive(node: Node, part_name: String) -> MeshInstance3D:
+	if node is MeshInstance3D and (node.name == part_name or node.name.begins_with(part_name)):
+		return node as MeshInstance3D
+	for child in node.get_children():
+		var hit := _find_mesh_part_recursive(child, part_name)
+		if hit != null:
+			return hit
+	return null
+
+
 static func try_load_override_texture(key: String) -> ImageTexture:
 	var res_path := OVERRIDE_DIR + key + ".png"
 	var abs_path := ProjectSettings.globalize_path(res_path)
@@ -185,8 +240,12 @@ static func get_drone_frames() -> SpriteFrames:
 	return _drone_frames
 
 
-static func get_npc_frames(npc_id: String, variant_idx: int = 0) -> SpriteFrames:
+static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_override: String = "") -> SpriteFrames:
 	ensure_initialized()
+	if not archetype_override.is_empty() and _npc_frames_map.has(archetype_override):
+		return _npc_frames_map[archetype_override] as SpriteFrames
+	if _npc_frames_map.has(npc_id):
+		return _npc_frames_map[npc_id] as SpriteFrames
 	match npc_id:
 		"kael":
 			return _kael_frames
@@ -196,19 +255,39 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0) -> SpriteFrames
 			return _sora_frames
 		"vance":
 			return _vance_frames
+		"commuter":
+			return _npc_frames_map.get("commuter_umbrella", _kael_frames) as SpriteFrames
+		"punk":
+			return _npc_frames_map.get("street_punk", _kael_frames) as SpriteFrames
+		"guard":
+			return _npc_frames_map.get("armored_guard", _kael_frames) as SpriteFrames
+		"patron":
+			return _npc_frames_map.get("cafe_patron", _kael_frames) as SpriteFrames
 		_:
 			if not _citizen_frames.is_empty():
 				return _citizen_frames[posmod(variant_idx, _citizen_frames.size())]
 			return _kael_frames
 
 
-static func get_bg_citizen_frames(variant_idx: int = 0, with_umbrella: bool = false) -> SpriteFrames:
+static func get_bg_citizen_frames(variant_idx: int = 0, with_umbrella: bool = false, archetype_override: String = "") -> SpriteFrames:
 	ensure_initialized()
-	if with_umbrella and not _citizen_umbrella_frames.is_empty():
-		return _citizen_umbrella_frames[posmod(variant_idx, _citizen_umbrella_frames.size())]
+	if not archetype_override.is_empty() and _npc_frames_map.has(archetype_override):
+		return _npc_frames_map[archetype_override] as SpriteFrames
+	if with_umbrella and _npc_frames_map.has("commuter_umbrella"):
+		return _npc_frames_map["commuter_umbrella"] as SpriteFrames
 	if not _citizen_frames.is_empty():
 		return _citizen_frames[posmod(variant_idx, _citizen_frames.size())]
 	return _kael_frames
+
+
+static func get_npc_archetype_names() -> Array[String]:
+	ensure_initialized()
+	return NPC_ARCHETYPES.duplicate()
+
+
+static func get_npc_archetype_paths() -> Dictionary:
+	ensure_initialized()
+	return _npc_sprite_paths.duplicate(true)
 
 
 static func get_fixer_frames() -> SpriteFrames:
@@ -333,6 +412,16 @@ static func get_sewer_water_material() -> StandardMaterial3D:
 static func get_clinic_tile_material() -> StandardMaterial3D:
 	ensure_initialized()
 	return _mat_clinic_tile
+
+
+static func get_midground_brick_material() -> Material:
+	ensure_initialized()
+	return _mat_midground_brick
+
+
+static func get_midground_concrete_material() -> Material:
+	ensure_initialized()
+	return _mat_midground_concrete
 
 
 static func get_skyline_tower_material(is_far: bool = false) -> Material:
@@ -469,41 +558,54 @@ static func _build_sprite_frames() -> void:
 		_rgb_key("#fcfcfc"): Color("#ff6b7a"),
 	})
 	_drone_frames = _create_drone_frames()
-	_kael_frames = _create_npc_frames("kael")
-	_mara_frames = _create_npc_frames("mara")
-	_sora_frames = _create_npc_frames("sora")
-	_vance_frames = _create_npc_frames("vance")
+	_npc_frames_map.clear()
+	_npc_sprite_paths.clear()
+	for arch in NPC_ARCHETYPES:
+		_npc_frames_map[arch] = _create_npc_archetype_frames(arch)
+
+	_kael_frames = _npc_frames_map.get("fixer_kael", _create_npc_frames("kael")) as SpriteFrames
+	_mara_frames = _npc_frames_map.get("dr_mara", _create_npc_frames("mara")) as SpriteFrames
+	_sora_frames = _npc_frames_map.get("vendor_sora", _create_npc_frames("sora")) as SpriteFrames
+	_vance_frames = _npc_frames_map.get("scavenger_vance", _create_npc_frames("vance")) as SpriteFrames
 	_citizen_frames = [
-		_create_npc_frames("citizen_0"),
-		_create_npc_frames("citizen_1"),
-		_create_npc_frames("citizen_2"),
+		_npc_frames_map["commuter_umbrella"] as SpriteFrames,
+		_npc_frames_map["street_punk"] as SpriteFrames,
+		_npc_frames_map["armored_guard"] as SpriteFrames,
+		_npc_frames_map["cafe_patron"] as SpriteFrames,
 	]
 	_citizen_umbrella_frames = [
-		_create_umbrella_citizen_frames("citizen_0", Color("#2a3b4f"), Color("#192433")),
-		_create_umbrella_citizen_frames("citizen_1", Color("#732635"), Color("#471520")),
-		_create_umbrella_citizen_frames("citizen_2", Color("#345c57"), Color("#1d3633")),
-		_create_umbrella_citizen_frames("citizen_0", Color("#876335"), Color("#543b1c")),
+		_npc_frames_map["commuter_umbrella"] as SpriteFrames,
 	]
 
-	for pair in [
-		["kael", _kael_frames],
-		["mara", _mara_frames],
-		["vex", _mara_frames],
-		["sora", _sora_frames],
-		["vance", _vance_frames],
-		["citizen", _citizen_frames[0]],
-		["player", _player_frames],
-		["arthur", _arthur_frames]
-	]:
-		var key: String = pair[0]
-		var sf: SpriteFrames = pair[1]
-		if sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
+	var portrait_specs := [
+		["kael", _kael_frames, 11],
+		["fixer_kael", _kael_frames, 11],
+		["mara", _mara_frames, 15],
+		["vex", _mara_frames, 15],
+		["dr_mara", _mara_frames, 15],
+		["sora", _sora_frames, 14],
+		["vendor_sora", _sora_frames, 14],
+		["vance", _vance_frames, 16],
+		["scavenger_vance", _vance_frames, 16],
+		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames, 16],
+		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames, 12],
+		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames, 11],
+		["cafe_patron", _npc_frames_map["cafe_patron"] as SpriteFrames, 16],
+		["citizen", _npc_frames_map["cafe_patron"] as SpriteFrames, 16],
+		["player", _player_frames, 18],
+		["arthur", _arthur_frames, 14]
+	]
+	for spec in portrait_specs:
+		var key: String = str(spec[0])
+		var sf: SpriteFrames = spec[1] as SpriteFrames
+		var head_ry: int = int(spec[2])
+		if sf != null and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
 			var frame0 := sf.get_frame_texture("idle", 0)
 			if frame0 != null:
 				var base_img := frame0.get_image()
 				if base_img != null and not base_img.is_empty():
-					var rx := clampi(27, 0, maxi(0, base_img.get_width() - 24))
-					var ry := clampi(18, 0, maxi(0, base_img.get_height() - 24))
+					var rx := clampi(23, 0, maxi(0, base_img.get_width() - 24))
+					var ry := clampi(head_ry, 0, maxi(0, base_img.get_height() - 24))
 					var port_img := base_img.get_region(Rect2i(rx, ry, mini(24, base_img.get_width()), mini(24, base_img.get_height())))
 					_portraits[key] = ImageTexture.create_from_image(port_img)
 
@@ -673,6 +775,51 @@ static func _create_humanoid_enemy_frames(pal: Dictionary) -> SpriteFrames:
 		"SPRITES/player/hurt/hurt.png",
 	], 8.0, false, pal)
 
+	return sf
+
+
+static func _add_spritesheet_strip(
+	sf: SpriteFrames,
+	anim_name: String,
+	res_path: String,
+	frame_w: int,
+	frame_h: int,
+	fps: float,
+	loop_anim: bool
+) -> void:
+	if sf.has_animation(anim_name):
+		sf.remove_animation(anim_name)
+	sf.add_animation(anim_name)
+	sf.set_animation_speed(anim_name, fps)
+	sf.set_animation_loop(anim_name, loop_anim)
+
+	var tex := load_pack_texture(res_path)
+	if tex == null:
+		push_warning("PixelArtFactory: missing NPC spritesheet " + res_path)
+		return
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		return
+	var fw := mini(frame_w, img.get_width())
+	var fh := mini(frame_h, img.get_height())
+	var count := maxi(1, img.get_width() / fw)
+	for fi in range(count):
+		var sub := img.get_region(Rect2i(fi * fw, 0, fw, fh))
+		sf.add_frame(anim_name, ImageTexture.create_from_image(sub))
+
+
+static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	var idle_path := NPCS_DIR + arch_name + "_idle.png"
+	var walk_path := NPCS_DIR + arch_name + "_walk.png"
+	_add_spritesheet_strip(sf, "idle", idle_path, 71, 67, 4.5, true)
+	_add_spritesheet_strip(sf, "walk", walk_path, 71, 67, 7.2, true)
+	_npc_sprite_paths[arch_name] = {
+		"idle": idle_path,
+		"walk": walk_path
+	}
 	return sf
 
 
@@ -1167,27 +1314,107 @@ static func _build_surface_materials() -> void:
 
 	_mat_clinic_tile = _make_surface_mat(_make_clinic_tile_tex(), 0.42, 0.14)
 
-	# 3D Noir Skyline Tower Materials (Layer C: #0a121c..#121f2e silhouettes + integrated lit bays + haze)
+	# Real Textured 3D Midground & Skyline Tower Materials (weathered_wall.gdshader + pixel-window grid + twilight distance haze)
+	var win_near := _make_skyline_facade_textures(false)
+	var win_far := _make_skyline_facade_textures(true)
+
+	var mid_brick := ShaderMaterial.new()
+	mid_brick.shader = WEATHERED_WALL_SHADER
+	mid_brick.set_shader_parameter("surface_style", 1)
+	mid_brick.set_shader_parameter("base_color_a", Color("#3b4457"))
+	mid_brick.set_shader_parameter("base_color_b", Color("#2a3242"))
+	mid_brick.set_shader_parameter("seam_color", Color("#161d29"))
+	mid_brick.set_shader_parameter("grime_color", Color("#141a24"))
+	mid_brick.set_shader_parameter("roughness_min", 0.65)
+	mid_brick.set_shader_parameter("roughness_max", 0.88)
+	mid_brick.set_shader_parameter("metallic_amount", 0.05)
+	mid_brick.set_shader_parameter("enable_ground_wetness", 1.0)
+	mid_brick.set_shader_parameter("enable_window_grid", 1.0)
+	mid_brick.set_shader_parameter("window_grid_tex", win_near[0])
+	mid_brick.set_shader_parameter("window_emit_tex", win_near[1])
+	mid_brick.set_shader_parameter("window_uv_scale", Vector2(0.095, 0.085))
+	mid_brick.set_shader_parameter("window_emission_energy", 0.30)
+	mid_brick.set_shader_parameter("enable_distance_haze", 1.0)
+	mid_brick.set_shader_parameter("haze_color", Color("#1d354f"))
+	mid_brick.set_shader_parameter("haze_near_z", -14.0)
+	mid_brick.set_shader_parameter("haze_far_z", -42.0)
+	mid_brick.set_shader_parameter("haze_max_amount", 0.38)
+	mid_brick.set_shader_parameter("ambient_lift_energy", 0.18)
+	_mat_midground_brick = mid_brick
+
+	var mid_conc := ShaderMaterial.new()
+	mid_conc.shader = WEATHERED_WALL_SHADER
+	mid_conc.set_shader_parameter("surface_style", 0)
+	mid_conc.set_shader_parameter("base_color_a", Color("#3e4c61"))
+	mid_conc.set_shader_parameter("base_color_b", Color("#2d394a"))
+	mid_conc.set_shader_parameter("seam_color", Color("#161f2b"))
+	mid_conc.set_shader_parameter("grime_color", Color("#141c26"))
+	mid_conc.set_shader_parameter("panel_scale", Vector2(2.0, 1.5))
+	mid_conc.set_shader_parameter("roughness_min", 0.60)
+	mid_conc.set_shader_parameter("roughness_max", 0.86)
+	mid_conc.set_shader_parameter("metallic_amount", 0.08)
+	mid_conc.set_shader_parameter("enable_ground_wetness", 1.0)
+	mid_conc.set_shader_parameter("enable_window_grid", 1.0)
+	mid_conc.set_shader_parameter("window_grid_tex", win_near[0])
+	mid_conc.set_shader_parameter("window_emit_tex", win_near[1])
+	mid_conc.set_shader_parameter("window_uv_scale", Vector2(0.095, 0.085))
+	mid_conc.set_shader_parameter("window_emission_energy", 0.30)
+	mid_conc.set_shader_parameter("enable_distance_haze", 1.0)
+	mid_conc.set_shader_parameter("haze_color", Color("#1d354f"))
+	mid_conc.set_shader_parameter("haze_near_z", -14.0)
+	mid_conc.set_shader_parameter("haze_far_z", -42.0)
+	mid_conc.set_shader_parameter("haze_max_amount", 0.38)
+	mid_conc.set_shader_parameter("ambient_lift_energy", 0.18)
+	_mat_midground_concrete = mid_conc
+
 	var sky_mat_near := ShaderMaterial.new()
-	sky_mat_near.shader = SKYLINE_TOWER_SHADER
-	sky_mat_near.set_shader_parameter("tower_dark", Color("#0a121c"))
-	sky_mat_near.set_shader_parameter("tower_light", Color("#121f2e"))
-	sky_mat_near.set_shader_parameter("haze_color", Color("#182a3b"))
-	sky_mat_near.set_shader_parameter("window_density", 0.28)
-	sky_mat_near.set_shader_parameter("window_emission_energy", 0.54)
-	sky_mat_near.set_shader_parameter("near_z", -24.0)
-	sky_mat_near.set_shader_parameter("far_z", -66.0)
+	sky_mat_near.shader = WEATHERED_WALL_SHADER
+	sky_mat_near.set_shader_parameter("surface_style", 0)
+	sky_mat_near.set_shader_parameter("base_color_a", Color("#2a3d54"))
+	sky_mat_near.set_shader_parameter("base_color_b", Color("#1f2e42"))
+	sky_mat_near.set_shader_parameter("seam_color", Color("#131d2b"))
+	sky_mat_near.set_shader_parameter("grime_color", Color("#111a26"))
+	sky_mat_near.set_shader_parameter("panel_scale", Vector2(2.4, 1.8))
+	sky_mat_near.set_shader_parameter("roughness_min", 0.68)
+	sky_mat_near.set_shader_parameter("roughness_max", 0.90)
+	sky_mat_near.set_shader_parameter("metallic_amount", 0.10)
+	sky_mat_near.set_shader_parameter("enable_ground_wetness", 0.0)
+	sky_mat_near.set_shader_parameter("enable_window_grid", 1.0)
+	sky_mat_near.set_shader_parameter("window_grid_tex", win_near[0])
+	sky_mat_near.set_shader_parameter("window_emit_tex", win_near[1])
+	sky_mat_near.set_shader_parameter("window_uv_scale", Vector2(0.078, 0.068))
+	sky_mat_near.set_shader_parameter("window_emission_energy", 0.32)
+	sky_mat_near.set_shader_parameter("enable_distance_haze", 1.0)
+	sky_mat_near.set_shader_parameter("haze_color", Color("#1d354f"))
+	sky_mat_near.set_shader_parameter("haze_near_z", -20.0)
+	sky_mat_near.set_shader_parameter("haze_far_z", -56.0)
+	sky_mat_near.set_shader_parameter("haze_max_amount", 0.56)
+	sky_mat_near.set_shader_parameter("ambient_lift_energy", 0.22)
 	_mat_skyline_near = sky_mat_near
 
 	var sky_mat_far := ShaderMaterial.new()
-	sky_mat_far.shader = SKYLINE_TOWER_SHADER
-	sky_mat_far.set_shader_parameter("tower_dark", Color("#0c1622"))
-	sky_mat_far.set_shader_parameter("tower_light", Color("#142233"))
-	sky_mat_far.set_shader_parameter("haze_color", Color("#182a3b"))
-	sky_mat_far.set_shader_parameter("window_density", 0.22)
-	sky_mat_far.set_shader_parameter("window_emission_energy", 0.40)
-	sky_mat_far.set_shader_parameter("near_z", -24.0)
-	sky_mat_far.set_shader_parameter("far_z", -66.0)
+	sky_mat_far.shader = WEATHERED_WALL_SHADER
+	sky_mat_far.set_shader_parameter("surface_style", 2)
+	sky_mat_far.set_shader_parameter("base_color_a", Color("#22344a"))
+	sky_mat_far.set_shader_parameter("base_color_b", Color("#182738"))
+	sky_mat_far.set_shader_parameter("seam_color", Color("#101b29"))
+	sky_mat_far.set_shader_parameter("grime_color", Color("#0f1926"))
+	sky_mat_far.set_shader_parameter("panel_scale", Vector2(2.6, 2.0))
+	sky_mat_far.set_shader_parameter("roughness_min", 0.72)
+	sky_mat_far.set_shader_parameter("roughness_max", 0.92)
+	sky_mat_far.set_shader_parameter("metallic_amount", 0.12)
+	sky_mat_far.set_shader_parameter("enable_ground_wetness", 0.0)
+	sky_mat_far.set_shader_parameter("enable_window_grid", 1.0)
+	sky_mat_far.set_shader_parameter("window_grid_tex", win_far[0])
+	sky_mat_far.set_shader_parameter("window_emit_tex", win_far[1])
+	sky_mat_far.set_shader_parameter("window_uv_scale", Vector2(0.060, 0.052))
+	sky_mat_far.set_shader_parameter("window_emission_energy", 0.24)
+	sky_mat_far.set_shader_parameter("enable_distance_haze", 1.0)
+	sky_mat_far.set_shader_parameter("haze_color", Color("#1d354f"))
+	sky_mat_far.set_shader_parameter("haze_near_z", -22.0)
+	sky_mat_far.set_shader_parameter("haze_far_z", -56.0)
+	sky_mat_far.set_shader_parameter("haze_max_amount", 0.68)
+	sky_mat_far.set_shader_parameter("ambient_lift_energy", 0.24)
 	_mat_skyline_far = sky_mat_far
 
 	var ov_fence := try_load_override_texture("tex_fence")
@@ -1394,31 +1621,34 @@ static func _make_skyline_facade_textures(is_far: bool) -> Array[ImageTexture]:
 	var sz := 128
 	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var em := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var hull_a := Color("#0b141f") if is_far else Color("#111e2b")
-	var hull_b := Color("#0f1b28") if is_far else Color("#152433")
-	var frame_col := Color("#070d14")
-	var amber_win := Color("#e09242") if is_far else Color("#ffaa4c")
-	var teal_win := Color("#2c7d82") if is_far else Color("#40a6ad")
-	var dark_pane := Color("#080f18")
+	var hull_a := Color("#1c2b3d") if is_far else Color("#233447")
+	var hull_b := Color("#23354a") if is_far else Color("#2c4057")
+	var frame_col := Color("#131f2e")
+	var amber_win := Color("#d99145") if is_far else Color("#eb9f4b")
+	var teal_win := Color("#3e878f") if is_far else Color("#4ca1ab")
+	var dark_pane := Color("#152333")
 
 	for y in range(sz):
 		var floor_idx := y / 8
-		var is_slab := (y % 8 <= 1)
+		var local_y := y % 8
+		var is_slab := (local_y <= 2)
 		for x in range(sz):
-			var bay_idx := x / 8
-			var is_mullion := (x % 8 == 0)
+			var bay_idx := x / 4
+			var local_x := x % 4
+			var is_mullion := (local_x == 0)
 			if is_slab or is_mullion:
 				var rib := hull_b if (y % 16 == 0) else frame_col
 				alb.set_pixel(x, y, rib)
 				em.set_pixel(x, y, Color(0, 0, 0, 1))
 			else:
-				var pane_hash := _hash(bay_idx, floor_idx, 191 if is_far else 97)
-				var cluster_hash := _hash(bay_idx / 2, floor_idx, 313)
-				var is_lit := (pane_hash > (0.86 if is_far else 0.78)) and (cluster_hash > 0.30)
+				var pane_hash := _hash(bay_idx / 2, floor_idx, 191 if is_far else 97)
+				var cluster_hash := _hash(bay_idx / 4, floor_idx, 313)
+				var is_lit := (pane_hash > (0.82 if is_far else 0.74)) and (cluster_hash > 0.30)
 				if is_lit:
-					var wcol := amber_win if _hash(bay_idx, floor_idx, 409) > 0.36 else teal_win
-					var dim := 0.55 + 0.35 * _hash(x, y, 503)
-					var c := Color(wcol.r * dim, wcol.g * dim, wcol.b * dim, 1.0)
+					var wcol := amber_win if _hash(bay_idx / 2, floor_idx, 409) > 0.34 else teal_win
+					# Subtle interior vertical venetian shade so panes look architectural, not solid squares
+					var v_shade := 0.58 if (local_y == 3 or local_y == 7) else (0.78 + 0.20 * _hash(bay_idx, floor_idx, 503))
+					var c := Color(wcol.r * v_shade, wcol.g * v_shade, wcol.b * v_shade, 1.0)
 					alb.set_pixel(x, y, c)
 					em.set_pixel(x, y, c)
 				else:

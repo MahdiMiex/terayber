@@ -140,14 +140,22 @@ func _build_visuals(opts: Dictionary) -> void:
 			add_child(tread)
 
 		if is_shaft:
-			# Glowing SUB-METRO top beacon strip (shaft entrances only)
-			var sign_bar := MeshInstance3D.new()
+			# Grounded steel stair rail post + subtle weathered SUB-METRO marker plate (no floating neon bar)
+			var sign_post := MeshInstance3D.new()
+			var sp_box := BoxMesh.new()
+			sp_box.size = Vector3(0.07, 0.95, 0.07)
+			sign_post.mesh = sp_box
+			sign_post.material_override = rail_mat
+			sign_post.position = Vector3(0.54, height + 0.48, visual_z_offset - 0.56)
+			add_child(sign_post)
+
+			var sign_plate := MeshInstance3D.new()
 			var sbox := BoxMesh.new()
-			sbox.size = Vector3(1.25, 0.12, 0.08)
-			sign_bar.mesh = sbox
-			sign_bar.material_override = glow_mat
-			sign_bar.position = Vector3(0.0, height + 1.05, visual_z_offset - 0.55)
-			add_child(sign_bar)
+			sbox.size = Vector3(0.68, 0.22, 0.06)
+			sign_plate.mesh = sbox
+			sign_plate.material_override = PixelArtFactory.create_weathered_sign_material("SUBWAY", accent_color, Color("#0a141a"), 84, 24, 0.65)
+			sign_plate.position = Vector3(0.24, height + 0.88, visual_z_offset - 0.52)
+			add_child(sign_plate)
 	else:
 		# Side steel rails anchored cleanly to backing wall/stanchions
 		for side_x in [-rail_span_x * 0.5, rail_span_x * 0.5]:

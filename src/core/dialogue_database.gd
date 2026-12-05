@@ -413,11 +413,12 @@ static func _get_vance_node(node_id: String) -> Dictionary:
 
 static func _get_citizen_node(opts: Dictionary) -> Dictionary:
 	var cname := str(opts.get("npc_name", "Street Citizen"))
+	var speaker_id := str(opts.get("speaker_id", "citizen"))
 	var lines: Array[String] = [
 		str(opts.get("talk_line", "Rain never stops in Sector Zero. Keep your visor dry and watch the alleys.")),
 	]
 	return {
-		"speaker_id": "citizen",
+		"speaker_id": speaker_id,
 		"speaker_name": cname.to_upper(),
 		"faction_tag": "SECTOR ZERO RESIDENT",
 		"voice_pitch": 1.0,

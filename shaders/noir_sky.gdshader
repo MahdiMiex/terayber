@@ -1,13 +1,13 @@
 shader_type sky;
 
-// Moody dark indigo-teal neo-noir city-smog horizon sky shader.
-// Produces a crisp vertical skyline silhouette gradient without ever washing out white.
+// Lively deep twilight-indigo neo-noir city-haze horizon sky shader.
+// Silhouettes 3D buildings clearly without collapsing to #000000 or washing out white.
 
-uniform vec3 horizon_color : source_color = vec3(0.094, 0.165, 0.231); // #182a3b
-uniform vec3 mid_color : source_color = vec3(0.043, 0.082, 0.133);     // #0b1522
-uniform vec3 zenith_color : source_color = vec3(0.016, 0.027, 0.055);  // #04070e
-uniform vec3 smog_tint : source_color = vec3(0.145, 0.235, 0.310);
-uniform float sky_energy_multiplier : hint_range(0.1, 2.0) = 0.65;
+uniform vec3 horizon_color : source_color = vec3(0.114, 0.208, 0.310); // #1d354f
+uniform vec3 mid_color : source_color = vec3(0.067, 0.125, 0.212);     // #112036
+uniform vec3 zenith_color : source_color = vec3(0.031, 0.059, 0.114);  // #080f1d
+uniform vec3 smog_tint : source_color = vec3(0.165, 0.282, 0.408);
+uniform float sky_energy_multiplier : hint_range(0.1, 2.0) = 0.85;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);

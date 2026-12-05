@@ -20,6 +20,19 @@ uniform float wetness_height : hint_range(0.0, 3.0) = 1.20;
 uniform float enable_ground_wetness : hint_range(0.0, 1.0) = 1.0;
 uniform float bump_strength : hint_range(0.0, 2.0) = 0.96;
 
+// Optional embedded pixel-window grid & atmospheric twilight distance haze for 3D midground/skyline towers
+uniform float enable_window_grid : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D window_grid_tex : filter_nearest, repeat_enable;
+uniform sampler2D window_emit_tex : filter_nearest, repeat_enable;
+uniform vec2 window_uv_scale = vec2(0.068, 0.058);
+uniform float window_emission_energy : hint_range(0.0, 1.5) = 0.50;
+uniform float enable_distance_haze : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 haze_color : source_color = vec4(0.114, 0.208, 0.310, 1.0); // #1d354f
+uniform float haze_near_z = -16.0;
+uniform float haze_far_z = -56.0;
+uniform float haze_max_amount : hint_range(0.0, 0.9) = 0.56;
+uniform float ambient_lift_energy : hint_range(0.0, 0.5) = 0.0;
+
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 
@@ -176,7 +189,33 @@ void fragment() {
 	float nx = dot(view_grad, normalize(TANGENT + vec3(1e-5, 0.0, 0.0)));
 	float ny = dot(view_grad, normalize(BINORMAL + vec3(0.0, 1e-5, 0.0)));
 
+	vec3 final_emit = vec3(0.0);
+	if (enable_window_grid > 0.01) {
+		float is_wall = 1.0 - smoothstep(0.32, 0.58, n_abs.y);
+		float above_street = smoothstep(1.6, 2.9, v_world_pos.y);
+		float horiz_coord = (n_abs.z >= n_abs.x) ? v_world_pos.x : v_world_pos.z;
+		vec2 w_uv = vec2(horiz_coord, -v_world_pos.y) * window_uv_scale;
+		vec3 w_alb = texture(window_grid_tex, w_uv).rgb;
+		vec3 w_em = texture(window_emit_tex, w_uv).rgb;
+		float pane_mask = step(0.04, max(max(w_em.r, w_em.g), w_em.b)) * is_wall * above_street * enable_window_grid;
+		float dark_glass = step(0.001, is_wall * above_street) * (1.0 - pane_mask) * enable_window_grid;
+		// Subtle structural dark pane tint inside masonry bays + embedded glowing pixel panes
+		col = mix(col, mix(col, w_alb, 0.35), dark_glass * 0.45);
+		col = mix(col, w_alb, pane_mask * 0.85);
+		final_emit += w_em * pane_mask * window_emission_energy;
+	}
+
+	if (enable_distance_haze > 0.01) {
+		float haze_t = clamp((haze_near_z - v_world_pos.z) / max(1.0, haze_near_z - haze_far_z), 0.0, 1.0);
+		float haze_amt = haze_t * haze_max_amount * enable_distance_haze;
+		float height_grad = clamp((v_world_pos.y + 2.0) / 34.0, 0.0, 1.0);
+		col = mix(col, haze_color.rgb * 0.72, haze_amt);
+		final_emit *= (1.0 - haze_t * 0.42);
+		final_emit += mix(col * ambient_lift_energy, haze_color.rgb * (ambient_lift_energy * 1.45), haze_t * 0.75 + (1.0 - height_grad) * 0.25);
+	}
+
 	ALBEDO = col;
+	EMISSION = final_emit;
 	ROUGHNESS = final_rough;
 	METALLIC = metallic_amount * (1.0 - grime * 0.45);
 	SPECULAR = mix(0.45, 0.72, wet_band);
