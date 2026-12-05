@@ -79,6 +79,7 @@ const METRO_STOPS: Array[String] = ["safehouse", "market", "cargo", "plaza"]
 
 const JACKET_PRESETS: Dictionary = {
 	"cyber_yellow": {"name": "Cyber Yellow", "primary": Color("#ffd800"), "secondary": Color("#ec7809"), "default": true},
+	"drifter_leather": {"name": "Drifter Leather", "primary": Color("#9c5c2a"), "secondary": Color("#6b3b16"), "default": true},
 	"noir_black": {"name": "Noir Black", "primary": Color("#343d4f"), "secondary": Color("#191e29"), "default": true},
 	"crimson_runner": {"name": "Crimson Runner", "primary": Color("#e83852"), "secondary": Color("#8f182a"), "default": true},
 	"teal_synth": {"name": "Teal Synth", "primary": Color("#42e3d4"), "secondary": Color("#1a7b82"), "default": true},
@@ -89,12 +90,13 @@ const JACKET_PRESETS: Dictionary = {
 }
 
 const JACKET_ORDER: Array[String] = [
-	"cyber_yellow", "noir_black", "crimson_runner", "teal_synth",
+	"cyber_yellow", "drifter_leather", "noir_black", "crimson_runner", "teal_synth",
 	"tactical_olive", "ghost_white", "hologram_gold", "cobalt_synth"
 ]
 
 const HAIR_PRESETS: Dictionary = {
 	"neon_violet": {"name": "Neon Violet", "primary": Color("#c51aea"), "secondary": Color("#93278f"), "default": true},
+	"drifter_walnut": {"name": "Drifter Slate", "primary": Color("#574b5e"), "secondary": Color("#372e3d"), "default": true},
 	"electric_cyan": {"name": "Electric Cyan", "primary": Color("#3cf2ff"), "secondary": Color("#198fb5"), "default": true},
 	"silver_chrome": {"name": "Silver Chrome", "primary": Color("#dce6f2"), "secondary": Color("#8797ad"), "default": true},
 	"jet_black": {"name": "Jet Black", "primary": Color("#2e3545"), "secondary": Color("#161a24"), "default": true},
@@ -105,18 +107,41 @@ const HAIR_PRESETS: Dictionary = {
 }
 
 const HAIR_ORDER: Array[String] = [
-	"neon_violet", "electric_cyan", "silver_chrome", "jet_black",
+	"neon_violet", "drifter_walnut", "electric_cyan", "silver_chrome", "jet_black",
 	"amber_gold", "crimson", "plasma_pink", "acid_emerald"
 ]
 
 const TRIM_PRESETS: Dictionary = {
 	"synth_lavender": {"name": "Synth Lavender", "primary": Color("#fcfcfc"), "secondary": Color("#a096d1")},
+	"outlaw_crimson": {"name": "Outlaw Crimson", "primary": Color("#d93b36"), "secondary": Color("#8a1e1c")},
 	"hazard_amber": {"name": "Hazard Amber", "primary": Color("#ffe28a"), "secondary": Color("#d4832a")},
 	"carbon_slate": {"name": "Carbon Slate", "primary": Color("#93a4ba"), "secondary": Color("#434e61")},
 	"neon_crimson": {"name": "Neon Crimson", "primary": Color("#ffd4db"), "secondary": Color("#d93b56")}
 }
 
-const TRIM_ORDER: Array[String] = ["synth_lavender", "hazard_amber", "carbon_slate", "neon_crimson"]
+const TRIM_ORDER: Array[String] = ["synth_lavender", "outlaw_crimson", "hazard_amber", "carbon_slate", "neon_crimson"]
+
+const ARCHETYPE_ORDER: Array[String] = ["vex", "arthur"]
+const ARCHETYPES: Dictionary = {
+	"vex": {
+		"name": "VEX",
+		"subtitle": "Cyber-Runner",
+		"accent": Color("#4ecdc4"),
+		"default_jacket": "cyber_yellow",
+		"default_hair": "neon_violet",
+		"default_trim": "synth_lavender",
+		"default_glow": "cyan"
+	},
+	"arthur": {
+		"name": "ARTHUR",
+		"subtitle": "Outlaw Drifter",
+		"accent": Color("#e8a848"),
+		"default_jacket": "drifter_leather",
+		"default_hair": "drifter_walnut",
+		"default_trim": "outlaw_crimson",
+		"default_glow": "amber"
+	}
+}
 
 const GLOW_PRESETS: Dictionary = {
 	"cyan": {"name": "Cyan", "color": Color("#4ecdc4"), "bright": Color("#b8f9ff")},
@@ -224,6 +249,7 @@ var stations: Dictionary = {
 }
 
 # Persistent customization & user settings (synced with SaveManager)
+var player_archetype: String = "vex"
 var jacket_preset: String = "cyber_yellow"
 var hair_preset: String = "neon_violet"
 var trim_preset: String = "synth_lavender"
@@ -310,6 +336,9 @@ func apply_saved_profile(data: Dictionary) -> void:
 		for item in raw_unlocked:
 			unlocked_palettes.append(str(item))
 
+	var arch := str(data.get("player_archetype", "vex"))
+	player_archetype = arch if ARCHETYPES.has(arch) else "vex"
+
 	var jp := str(data.get("jacket_preset", "cyber_yellow"))
 	jacket_preset = jp if JACKET_PRESETS.has(jp) else "cyber_yellow"
 
@@ -356,6 +385,28 @@ func unlock_palette(category: String, preset_id: String) -> bool:
 	_persist_customization()
 	customization_changed.emit()
 	return true
+
+
+func set_player_archetype(archetype_id: String, apply_signature_if_untouched: bool = true) -> void:
+	if not ARCHETYPES.has(archetype_id):
+		return
+	var prev_arch := player_archetype
+	player_archetype = archetype_id
+	if apply_signature_if_untouched and prev_arch != archetype_id:
+		var prev_spec: Dictionary = ARCHETYPES.get(prev_arch, ARCHETYPES["vex"])
+		var is_untouched := (
+			jacket_preset == str(prev_spec.get("default_jacket", ""))
+			and hair_preset == str(prev_spec.get("default_hair", ""))
+			and trim_preset == str(prev_spec.get("default_trim", ""))
+		)
+		if is_untouched:
+			var next_spec: Dictionary = ARCHETYPES[archetype_id]
+			jacket_preset = str(next_spec["default_jacket"])
+			hair_preset = str(next_spec["default_hair"])
+			trim_preset = str(next_spec["default_trim"])
+			glow_preset = str(next_spec["default_glow"])
+	_persist_customization()
+	customization_changed.emit()
 
 
 func set_jacket_preset(preset_id: String) -> void:

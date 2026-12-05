@@ -12,11 +12,13 @@ uniform vec4 curb_color : source_color = vec4(0.294, 0.337, 0.396, 1.0);     // 
 uniform vec4 marking_color : source_color = vec4(0.560, 0.455, 0.235, 1.0);  // faded ochre paint
 
 uniform float sidewalk_z : hint_range(-3.0, 0.0) = -1.20;
-uniform float puddle_threshold : hint_range(0.35, 0.75) = 0.52;
-uniform float puddle_roughness : hint_range(0.01, 0.15) = 0.05;
-uniform float rain_speed : hint_range(0.0, 3.0) = 1.15;
-uniform float ripple_strength : hint_range(0.0, 1.5) = 0.55;
-uniform float bump_strength : hint_range(0.0, 2.0) = 0.90;
+uniform float enable_sidewalk : hint_range(0.0, 1.0) = 1.0;
+uniform float lane_center_z = 0.48;
+uniform float puddle_threshold : hint_range(0.35, 0.75) = 0.50;
+uniform float puddle_roughness : hint_range(0.01, 0.15) = 0.045;
+uniform float rain_speed : hint_range(0.0, 3.0) = 1.25;
+uniform float ripple_strength : hint_range(0.0, 1.5) = 0.78;
+uniform float bump_strength : hint_range(0.0, 2.0) = 0.92;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -72,9 +74,9 @@ vec2 rain_ripple_layer(vec2 wp, float cell_scale, float time_val) {
 			float phase = fract(time_val + rnd.x * 3.7 + rnd.y * 5.3);
 			float radius = phase * 0.48;
 			float band = d - radius;
-			if (abs(band) < 0.11 && d > 0.002) {
-				float env = exp(-abs(band) * 26.0) * (1.0 - phase) * smoothstep(0.0, 0.08, phase);
-				float wave = cos(band * 56.0) * env;
+			if (abs(band) < 0.12 && d > 0.002) {
+				float env = exp(-abs(band) * 24.0) * (1.0 - phase) * smoothstep(0.0, 0.07, phase);
+				float wave = cos(band * 64.0) * env;
 				grad += (diff / d) * wave;
 			}
 		}
@@ -126,18 +128,18 @@ void fragment() {
 	float tracks = clamp(track_a + track_b * 0.85, 0.0, 1.0);
 	road_col = mix(road_col, road_col * 0.84, tracks * 0.45);
 
-	// 2. Faded weathered road markings (center lane dashes around Z = 0.48)
+	// 2. Faded weathered road markings (center lane dashes around Z = lane_center_z)
 	float dash_cycle = fract(wp.x / 4.2);
 	float dash_shape = smoothstep(0.02, 0.06, dash_cycle) * (1.0 - smoothstep(0.44, 0.48, dash_cycle));
-	float dash_z = 1.0 - smoothstep(0.055, 0.075, abs(wp.y - 0.48));
+	float dash_z = 1.0 - smoothstep(0.055, 0.075, abs(wp.y - lane_center_z));
 	float paint_wear = smoothstep(0.28, 0.68, fbm(wp * 2.4 + vec2(4.1, 2.3))) * (0.65 + 0.35 * grain);
 	float marking_mask = dash_shape * dash_z * paint_wear * top_mask;
 	road_col = mix(road_col, marking_color.rgb, marking_mask * 0.62);
 
-	// 3. Raised concrete sidewalk strip (Z < sidewalk_z) + beveled curb stone edge
-	float sw_mask = (1.0 - smoothstep(sidewalk_z - 0.04, sidewalk_z + 0.02, wp.y)) * top_mask;
-	float curb_gutter = exp(-pow((wp.y - (sidewalk_z + 0.10)) / 0.075, 2.0)) * top_mask;
-	float curb_face = (1.0 - smoothstep(0.0, 0.075, abs(wp.y - (sidewalk_z + 0.02)))) * top_mask;
+	// 3. Raised concrete sidewalk strip (Z < sidewalk_z) + beveled curb stone edge (optional for background avenue)
+	float sw_mask = (1.0 - smoothstep(sidewalk_z - 0.04, sidewalk_z + 0.02, wp.y)) * top_mask * enable_sidewalk;
+	float curb_gutter = exp(-pow((wp.y - (sidewalk_z + 0.10)) / 0.075, 2.0)) * top_mask * enable_sidewalk;
+	float curb_face = (1.0 - smoothstep(0.0, 0.075, abs(wp.y - (sidewalk_z + 0.02)))) * top_mask * enable_sidewalk;
 
 	// Curb expansion joints every 1.4m
 	float joint_x = 1.0 - smoothstep(0.0, 0.022, abs(fract(wp.x / 1.4) - 0.5) * 1.4);
@@ -157,8 +159,8 @@ void fragment() {
 	vec3 curb_stone = mix(curb_color.rgb, curb_color.rgb * 1.25, curb_top_hl * 0.55);
 	curb_stone = mix(curb_stone, curb_stone * 0.48, joint_x * 0.80);
 
-	// Front curb strip along Z > 3.12
-	float front_curb = smoothstep(3.12, 3.22, wp.y) * top_mask;
+	// Front curb strip along Z > 3.12 (disabled on background street where enable_sidewalk = 0.0)
+	float front_curb = smoothstep(3.12, 3.22, wp.y) * top_mask * enable_sidewalk;
 
 	vec3 base_albedo = road_col;
 	base_albedo = mix(base_albedo, curb_stone, clamp(curb_face * 0.92, 0.0, 1.0));
@@ -170,7 +172,8 @@ void fragment() {
 	float p_macro = fbm(wp * 0.21 + vec2(3.7, 1.9));
 	float p_detail = fbm(wp * 0.82 - vec2(1.4, 5.2));
 	float puddle_signal = p_macro * 0.72 + p_detail * 0.28 + tracks * 0.14;
-	float road_zone = smoothstep(sidewalk_z + 0.08, sidewalk_z + 0.34, wp.y) * (1.0 - smoothstep(2.85, 3.12, wp.y));
+	float road_zone_fg = smoothstep(sidewalk_z + 0.08, sidewalk_z + 0.34, wp.y) * (1.0 - smoothstep(2.85, 3.12, wp.y));
+	float road_zone = mix(1.0, road_zone_fg, enable_sidewalk);
 	float puddle = smoothstep(puddle_threshold, puddle_threshold + 0.12, puddle_signal) * road_zone * top_mask;
 
 	// Tiny occasional damp dips on sidewalk
@@ -187,12 +190,13 @@ void fragment() {
 	float surface_rough = mix(damp_asphalt_rough, sw_rough, clamp(sw_mask + curb_face + front_curb, 0.0, 1.0));
 	float final_rough = mix(surface_rough, puddle_roughness, total_wet_pool);
 
-	// 6. Normal map: gritty micro-bump on damp asphalt + curb bevel + concentric rain ripples in puddles
+	// 6. Normal map: gritty micro-bump on damp asphalt + curb bevel + multi-ring rain ripples in puddles
 	vec2 curb_grad = vec2(0.0, -curb_face * 1.4 + curb_gutter * 0.8);
 	vec2 ripple_grad = vec2(0.0);
 	if (total_wet_pool > 0.05) {
 		ripple_grad += rain_ripple_layer(wp, 1.35, TIME * rain_speed);
-		ripple_grad += rain_ripple_layer(wp + vec2(4.7, 2.3), 2.10, TIME * rain_speed * 1.18) * 0.72;
+		ripple_grad += rain_ripple_layer(wp + vec2(4.7, 2.3), 2.15, TIME * rain_speed * 1.18) * 0.78;
+		ripple_grad += rain_ripple_layer(wp + vec2(1.9, 6.1), 2.95, TIME * rain_speed * 1.35) * 0.56;
 	}
 
 	vec2 dry_grad = asphalt_grad * bump_strength * (1.0 - sw_mask * 0.45) + curb_grad;
@@ -205,7 +209,7 @@ void fragment() {
 	ALBEDO = final_albedo;
 	ROUGHNESS = final_rough;
 	METALLIC = mix(0.04, 0.14, total_wet_pool);
-	SPECULAR = mix(0.42, 0.85, total_wet_pool);
+	SPECULAR = mix(0.42, 0.90, total_wet_pool);
 	NORMAL_MAP = vec3(clamp(-nx * 0.35 + 0.5, 0.05, 0.95), clamp(-ny * 0.35 + 0.5, 0.05, 0.95), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 }

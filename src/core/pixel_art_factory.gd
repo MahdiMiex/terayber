@@ -5,12 +5,14 @@ extends RefCounted
 ## UI icons, and Blender .glb 3D model loader for SECTOR ZERO.
 
 const OVERRIDE_DIR: String = "res://assets/sprites/"
+const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
 const MODELS_DIR: String = "res://assets/models/"
 
 const WET_ASPHALT_SHADER := preload("res://shaders/wet_asphalt.gdshader")
 const WEATHERED_WALL_SHADER := preload("res://shaders/weathered_wall.gdshader")
+const SKYLINE_TOWER_SHADER := preload("res://shaders/skyline_tower.gdshader")
 
 const HUMAN_PIXEL_SIZE: float = 0.038
 const DRONE_PIXEL_SIZE: float = 0.025
@@ -18,6 +20,7 @@ const DRONE_PIXEL_SIZE: float = 0.025
 static var _initialized: bool = false
 
 static var _player_frames: SpriteFrames
+static var _arthur_frames: SpriteFrames
 static var _enforcer_frames: SpriteFrames
 static var _boss_frames: SpriteFrames
 static var _drone_frames: SpriteFrames
@@ -26,6 +29,7 @@ static var _mara_frames: SpriteFrames
 static var _sora_frames: SpriteFrames
 static var _vance_frames: SpriteFrames
 static var _citizen_frames: Array[SpriteFrames] = []
+static var _citizen_umbrella_frames: Array[SpriteFrames] = []
 static var _prop_frames: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 static var _model_scene_cache: Dictionary = {}
@@ -40,6 +44,7 @@ static var _rain_splash_ring_tex: ImageTexture
 static var _companion_drone_tex: ImageTexture
 
 static var _mat_asphalt: Material
+static var _mat_bg_asphalt: Material
 static var _mat_deck_grating: StandardMaterial3D
 static var _mat_brick: Material
 static var _mat_metal: Material
@@ -51,8 +56,8 @@ static var _mat_fence: StandardMaterial3D
 static var _mat_sewer_concrete: Material
 static var _mat_sewer_water: StandardMaterial3D
 static var _mat_clinic_tile: StandardMaterial3D
-static var _mat_skyline_near: StandardMaterial3D
-static var _mat_skyline_far: StandardMaterial3D
+static var _mat_skyline_near: Material
+static var _mat_skyline_far: Material
 static var _sign_mat_cache: Dictionary = {}
 
 
@@ -93,6 +98,10 @@ static func load_warped_texture(rel_path: String) -> Texture2D:
 
 static func load_street_texture(rel_path: String) -> Texture2D:
 	return load_pack_texture(PACK_STREET + rel_path)
+
+
+static func load_arthur_texture(rel_path: String) -> Texture2D:
+	return load_pack_texture(ARTHUR_DIR + rel_path)
 
 
 static func load_model_instance(model_name: String) -> Node3D:
@@ -144,9 +153,21 @@ static func try_load_override_texture(key: String) -> ImageTexture:
 	return null
 
 
-static func get_player_frames() -> SpriteFrames:
+static func get_player_frames(archetype: String = "") -> SpriteFrames:
 	ensure_initialized()
-	return _player_frames
+	var arch := archetype
+	if arch.is_empty():
+		var ml := Engine.get_main_loop()
+		if ml is SceneTree:
+			var gs := (ml as SceneTree).root.get_node_or_null("GameState")
+			if gs != null:
+				arch = str(gs.get("player_archetype"))
+	return _arthur_frames if arch == "arthur" else _player_frames
+
+
+static func get_arthur_frames() -> SpriteFrames:
+	ensure_initialized()
+	return _arthur_frames
 
 
 static func get_enforcer_frames() -> SpriteFrames:
@@ -181,6 +202,15 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0) -> SpriteFrames
 			return _kael_frames
 
 
+static func get_bg_citizen_frames(variant_idx: int = 0, with_umbrella: bool = false) -> SpriteFrames:
+	ensure_initialized()
+	if with_umbrella and not _citizen_umbrella_frames.is_empty():
+		return _citizen_umbrella_frames[posmod(variant_idx, _citizen_umbrella_frames.size())]
+	if not _citizen_frames.is_empty():
+		return _citizen_frames[posmod(variant_idx, _citizen_frames.size())]
+	return _kael_frames
+
+
 static func get_fixer_frames() -> SpriteFrames:
 	return get_npc_frames("kael")
 
@@ -206,6 +236,12 @@ static func get_prop_frames(key: String) -> SpriteFrames:
 
 static func get_portrait_texture(speaker_id: String) -> ImageTexture:
 	ensure_initialized()
+	if speaker_id == "player":
+		var ml := Engine.get_main_loop()
+		if ml is SceneTree:
+			var gs := (ml as SceneTree).root.get_node_or_null("GameState")
+			if gs != null and str(gs.get("player_archetype")) == "arthur":
+				return _portraits.get("arthur", _portraits.get("player")) as ImageTexture
 	return _portraits.get(speaker_id, _portraits.get("kael")) as ImageTexture
 
 
@@ -237,6 +273,11 @@ static func get_icon_stun_stars() -> ImageTexture:
 static func get_asphalt_material() -> Material:
 	ensure_initialized()
 	return _mat_asphalt
+
+
+static func get_bg_asphalt_material() -> Material:
+	ensure_initialized()
+	return _mat_bg_asphalt
 
 
 static func get_deck_grating_material() -> StandardMaterial3D:
@@ -294,7 +335,7 @@ static func get_clinic_tile_material() -> StandardMaterial3D:
 	return _mat_clinic_tile
 
 
-static func get_skyline_tower_material(is_far: bool = false) -> StandardMaterial3D:
+static func get_skyline_tower_material(is_far: bool = false) -> Material:
 	ensure_initialized()
 	return _mat_skyline_far if is_far else _mat_skyline_near
 
@@ -402,6 +443,7 @@ static func _rgb_key(hex_str: String) -> int:
 
 static func _build_sprite_frames() -> void:
 	_player_frames = _create_player_frames()
+	_arthur_frames = _create_arthur_frames()
 	_enforcer_frames = _create_humanoid_enemy_frames({
 		_rgb_key("#ffd800"): Color("#c42b40"),
 		_rgb_key("#ec7809"): Color("#7d1827"),
@@ -436,6 +478,12 @@ static func _build_sprite_frames() -> void:
 		_create_npc_frames("citizen_1"),
 		_create_npc_frames("citizen_2"),
 	]
+	_citizen_umbrella_frames = [
+		_create_umbrella_citizen_frames("citizen_0", Color("#2a3b4f"), Color("#192433")),
+		_create_umbrella_citizen_frames("citizen_1", Color("#732635"), Color("#471520")),
+		_create_umbrella_citizen_frames("citizen_2", Color("#345c57"), Color("#1d3633")),
+		_create_umbrella_citizen_frames("citizen_0", Color("#876335"), Color("#543b1c")),
+	]
 
 	for pair in [
 		["kael", _kael_frames],
@@ -444,7 +492,8 @@ static func _build_sprite_frames() -> void:
 		["sora", _sora_frames],
 		["vance", _vance_frames],
 		["citizen", _citizen_frames[0]],
-		["player", _player_frames]
+		["player", _player_frames],
+		["arthur", _arthur_frames]
 	]:
 		var key: String = pair[0]
 		var sf: SpriteFrames = pair[1]
@@ -482,12 +531,28 @@ static func _create_player_frames() -> SpriteFrames:
 		"SPRITES/player/run/run-8.png",
 	], 13.0, true)
 
+	_add_frame_sequence(sf, "run", [
+		"SPRITES/player/run/run-1.png",
+		"SPRITES/player/run/run-2.png",
+		"SPRITES/player/run/run-3.png",
+		"SPRITES/player/run/run-4.png",
+		"SPRITES/player/run/run-5.png",
+		"SPRITES/player/run/run-6.png",
+		"SPRITES/player/run/run-7.png",
+		"SPRITES/player/run/run-8.png",
+	], 13.0, true)
+
 	_add_frame_sequence(sf, "jump", [
 		"SPRITES/player/jump/jump-1.png",
 		"SPRITES/player/jump/jump-2.png",
 		"SPRITES/player/jump/jump-3.png",
 		"SPRITES/player/jump/jump-4.png",
 	], 9.0, false)
+
+	_add_frame_sequence(sf, "fall", [
+		"SPRITES/player/jump/jump-3.png",
+		"SPRITES/player/jump/jump-4.png",
+	], 8.0, true)
 
 	_add_frame_sequence(sf, "attack", [
 		"SPRITES/player/run-shoot/run-shoot-2.png",
@@ -525,6 +590,49 @@ static func _create_player_frames() -> SpriteFrames:
 		"SPRITES/player/climb/climb-6.png",
 	], 10.0, true)
 
+	return sf
+
+
+static func _add_arthur_sequence(sf: SpriteFrames, anim_name: String, rel_paths: Array, fps: float, loop_anim: bool) -> void:
+	if sf.has_animation(anim_name):
+		sf.remove_animation(anim_name)
+	sf.add_animation(anim_name)
+	sf.set_animation_speed(anim_name, fps)
+	sf.set_animation_loop(anim_name, loop_anim)
+	for rp in rel_paths:
+		var tex := load_arthur_texture(str(rp))
+		if tex != null:
+			sf.add_frame(anim_name, tex)
+
+
+static func _create_arthur_frames() -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+
+	_add_arthur_sequence(sf, "idle", [
+		"idle/idle-1.png", "idle/idle-2.png", "idle/idle-3.png", "idle/idle-4.png",
+	], 6.0, true)
+	var run_paths := [
+		"run/run-1.png", "run/run-2.png", "run/run-3.png", "run/run-4.png",
+		"run/run-5.png", "run/run-6.png", "run/run-7.png", "run/run-8.png",
+	]
+	_add_arthur_sequence(sf, "run", run_paths, 13.0, true)
+	_add_arthur_sequence(sf, "walk", run_paths, 13.0, true)
+	_add_arthur_sequence(sf, "jump", ["jump/jump-1.png", "jump/jump-2.png"], 9.0, false)
+	_add_arthur_sequence(sf, "fall", ["fall/fall-1.png", "fall/fall-2.png"], 8.0, true)
+	_add_arthur_sequence(sf, "climb", [
+		"climb/climb-1.png", "climb/climb-2.png", "climb/climb-3.png", "climb/climb-4.png",
+	], 9.0, true)
+	_add_arthur_sequence(sf, "attack", [
+		"attack/attack-1.png", "attack/attack-2.png", "attack/attack-3.png", "attack/attack-4.png",
+	], 16.0, false)
+	_add_arthur_sequence(sf, "parry", ["parry/parry-1.png", "parry/parry-2.png"], 10.0, false)
+	_add_arthur_sequence(sf, "shoot", ["shoot/shoot-1.png", "shoot/shoot-2.png", "shoot/shoot-3.png"], 13.0, false)
+	_add_arthur_sequence(sf, "dodge", [
+		"dodge/dodge-1.png", "dodge/dodge-2.png", "dodge/dodge-3.png", "dodge/dodge-4.png",
+	], 13.0, true)
+	_add_arthur_sequence(sf, "hurt", ["hurt/hurt-1.png", "hurt/hurt-2.png"], 10.0, false)
 	return sf
 
 
@@ -674,6 +782,80 @@ static func _create_npc_frames(npc_id: String) -> SpriteFrames:
 		], 6.5, true, pal)
 
 	return sf
+
+
+static func _create_umbrella_citizen_frames(citizen_key: String, canopy_light: Color, canopy_dark: Color) -> SpriteFrames:
+	var base_sf := _create_npc_frames(citizen_key)
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+
+	var idle_head_ys := [21, 17, 16, 17]
+	var walk_head_ys := [18, 18, 16, 17, 18, 18, 16, 17]
+	for spec in [
+		{"name": "idle", "fps": 4.5, "ys": idle_head_ys},
+		{"name": "walk", "fps": 6.5, "ys": walk_head_ys}
+	]:
+		var aname: String = str(spec["name"])
+		if not base_sf.has_animation(aname):
+			continue
+		sf.add_animation(aname)
+		sf.set_animation_speed(aname, float(spec["fps"]))
+		sf.set_animation_loop(aname, true)
+		var ys: Array = spec["ys"]
+		var count := base_sf.get_frame_count(aname)
+		for fi in range(count):
+			var src_tex := base_sf.get_frame_texture(aname, fi)
+			if src_tex == null:
+				continue
+			var hy := int(ys[fi % ys.size()])
+			sf.add_frame(aname, _overlay_pixel_umbrella(src_tex, 35, hy, canopy_light, canopy_dark))
+	return sf
+
+
+static func _overlay_pixel_umbrella(tex: Texture2D, cx: int, head_top_y: int, canopy_light: Color, canopy_dark: Color) -> ImageTexture:
+	var src := tex.get_image()
+	if src == null or src.is_empty():
+		return tex as ImageTexture
+	var img := src.duplicate() as Image
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+
+	var w := img.get_width()
+	var h := img.get_height()
+	var outline := Color("#050912")
+	var shaft := Color("#6a798c")
+	var highlight := canopy_light.lightened(0.22)
+	var dome_bot_y := head_top_y - 3
+	var dome_top_y := dome_bot_y - 8
+
+	# Vertical umbrella handle shaft extending down beside shoulder
+	var shaft_x := cx + 6
+	for sy in range(dome_bot_y, mini(h, head_top_y + 16)):
+		if shaft_x >= 0 and shaft_x < w and sy >= 0:
+			img.set_pixel(shaft_x, sy, shaft)
+
+	# Pixel umbrella canopy dome (23px span centered over cx + 1)
+	var ucx := cx + 1
+	_px(img, 0, ucx, dome_top_y - 1, outline, w, h)
+	_px(img, 0, ucx, dome_top_y, shaft, w, h)
+	for dy in range(1, 9):
+		var py := dome_top_y + dy
+		if py < 0 or py >= h:
+			continue
+		var half_span := int(round(11.0 * sqrt(float(dy) / 8.0)))
+		for dx in range(-half_span - 1, half_span + 2):
+			var px := ucx + dx
+			if px < 0 or px >= w:
+				continue
+			if absi(dx) == half_span + 1 or (dy == 8 and absi(dx) % 5 == 0):
+				img.set_pixel(px, py, outline)
+			elif absi(dx) <= half_span:
+				var rib: bool = (absi(dx) == 4 or absi(dx) == 8)
+				var col := canopy_dark if (dx > 2 or dy >= 7 or rib) else (highlight if (dx < -2 and dy <= 4) else canopy_light)
+				img.set_pixel(px, py, col)
+
+	return ImageTexture.create_from_image(img)
 
 
 static func _create_drone_frames() -> SpriteFrames:
@@ -877,9 +1059,24 @@ static func _build_surface_materials() -> void:
 	asp_mat.set_shader_parameter("curb_color", Color("#5f6b7d"))
 	asp_mat.set_shader_parameter("marking_color", Color("#9e8445"))
 	asp_mat.set_shader_parameter("sidewalk_z", -1.20)
-	asp_mat.set_shader_parameter("puddle_threshold", 0.52)
-	asp_mat.set_shader_parameter("puddle_roughness", 0.05)
+	asp_mat.set_shader_parameter("enable_sidewalk", 1.0)
+	asp_mat.set_shader_parameter("lane_center_z", 0.48)
+	asp_mat.set_shader_parameter("puddle_threshold", 0.50)
+	asp_mat.set_shader_parameter("puddle_roughness", 0.045)
+	asp_mat.set_shader_parameter("ripple_strength", 0.78)
 	_mat_asphalt = asp_mat
+
+	var bg_asp_mat := ShaderMaterial.new()
+	bg_asp_mat.shader = WET_ASPHALT_SHADER
+	bg_asp_mat.set_shader_parameter("asphalt_dark", Color("#171c24"))
+	bg_asp_mat.set_shader_parameter("asphalt_light", Color("#222833"))
+	bg_asp_mat.set_shader_parameter("marking_color", Color("#967a40"))
+	bg_asp_mat.set_shader_parameter("enable_sidewalk", 0.0)
+	bg_asp_mat.set_shader_parameter("lane_center_z", -11.5)
+	bg_asp_mat.set_shader_parameter("puddle_threshold", 0.47)
+	bg_asp_mat.set_shader_parameter("puddle_roughness", 0.04)
+	bg_asp_mat.set_shader_parameter("ripple_strength", 0.80)
+	_mat_bg_asphalt = bg_asp_mat
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")
 	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)
@@ -970,36 +1167,28 @@ static func _build_surface_materials() -> void:
 
 	_mat_clinic_tile = _make_surface_mat(_make_clinic_tile_tex(), 0.42, 0.14)
 
-	# 3D Noir Skyline Tower Materials (deep rainy teal-slate with restrained amber & cyan windows)
-	var sky_pair_near := _make_skyline_facade_textures(false)
-	_mat_skyline_near = StandardMaterial3D.new()
-	_mat_skyline_near.albedo_texture = sky_pair_near[0]
-	_mat_skyline_near.emission_enabled = true
-	_mat_skyline_near.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	_mat_skyline_near.emission_texture = sky_pair_near[1]
-	_mat_skyline_near.emission = Color.WHITE
-	_mat_skyline_near.emission_energy_multiplier = 0.72
-	_mat_skyline_near.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_mat_skyline_near.roughness = 0.80
-	_mat_skyline_near.metallic = 0.12
-	_mat_skyline_near.uv1_triplanar = true
-	_mat_skyline_near.uv1_world_triplanar = true
-	_mat_skyline_near.uv1_scale = Vector3(0.085, 0.085, 0.085)
+	# 3D Noir Skyline Tower Materials (Layer C: #0a121c..#121f2e silhouettes + integrated lit bays + haze)
+	var sky_mat_near := ShaderMaterial.new()
+	sky_mat_near.shader = SKYLINE_TOWER_SHADER
+	sky_mat_near.set_shader_parameter("tower_dark", Color("#0a121c"))
+	sky_mat_near.set_shader_parameter("tower_light", Color("#121f2e"))
+	sky_mat_near.set_shader_parameter("haze_color", Color("#182a3b"))
+	sky_mat_near.set_shader_parameter("window_density", 0.28)
+	sky_mat_near.set_shader_parameter("window_emission_energy", 0.54)
+	sky_mat_near.set_shader_parameter("near_z", -24.0)
+	sky_mat_near.set_shader_parameter("far_z", -66.0)
+	_mat_skyline_near = sky_mat_near
 
-	var sky_pair_far := _make_skyline_facade_textures(true)
-	_mat_skyline_far = StandardMaterial3D.new()
-	_mat_skyline_far.albedo_texture = sky_pair_far[0]
-	_mat_skyline_far.emission_enabled = true
-	_mat_skyline_far.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	_mat_skyline_far.emission_texture = sky_pair_far[1]
-	_mat_skyline_far.emission = Color.WHITE
-	_mat_skyline_far.emission_energy_multiplier = 0.48
-	_mat_skyline_far.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_mat_skyline_far.roughness = 0.88
-	_mat_skyline_far.metallic = 0.06
-	_mat_skyline_far.uv1_triplanar = true
-	_mat_skyline_far.uv1_world_triplanar = true
-	_mat_skyline_far.uv1_scale = Vector3(0.060, 0.060, 0.060)
+	var sky_mat_far := ShaderMaterial.new()
+	sky_mat_far.shader = SKYLINE_TOWER_SHADER
+	sky_mat_far.set_shader_parameter("tower_dark", Color("#0c1622"))
+	sky_mat_far.set_shader_parameter("tower_light", Color("#142233"))
+	sky_mat_far.set_shader_parameter("haze_color", Color("#182a3b"))
+	sky_mat_far.set_shader_parameter("window_density", 0.22)
+	sky_mat_far.set_shader_parameter("window_emission_energy", 0.40)
+	sky_mat_far.set_shader_parameter("near_z", -24.0)
+	sky_mat_far.set_shader_parameter("far_z", -66.0)
+	_mat_skyline_far = sky_mat_far
 
 	var ov_fence := try_load_override_texture("tex_fence")
 	var fence_tex := ov_fence if ov_fence != null else _make_fence_tex()

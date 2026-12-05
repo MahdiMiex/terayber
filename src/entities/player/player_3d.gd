@@ -51,6 +51,7 @@ var _pass_through_ignored: Array[Dictionary] = []
 
 var _sprite: AnimatedSprite3D
 var _palette_mat: ShaderMaterial
+var _active_archetype: String = ""
 var _shoulder_light: OmniLight3D
 var _companion_drone: Node3D
 var _companion_drone_sprite: Sprite3D
@@ -98,7 +99,8 @@ func _setup_visuals() -> void:
 		_sprite.name = "AnimatedSprite3D"
 		add_child(_sprite)
 
-	_sprite.sprite_frames = PixelArtFactory.get_player_frames()
+	_active_archetype = GameState.player_archetype
+	_sprite.sprite_frames = PixelArtFactory.get_player_frames(_active_archetype)
 	_sprite.animation = "idle"
 	_sprite.play("idle")
 	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
@@ -174,12 +176,40 @@ func _sync_sprite_shader_texture() -> void:
 
 
 func _apply_customization() -> void:
+	var arch := GameState.player_archetype
+	if _sprite != null and arch != _active_archetype:
+		_active_archetype = arch
+		var cur_anim := _sprite.animation
+		_sprite.sprite_frames = PixelArtFactory.get_player_frames(arch)
+		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(cur_anim):
+			_sprite.play(cur_anim)
+		else:
+			_sprite.play("idle")
+		_sync_sprite_shader_texture()
+
 	var jp: Dictionary = GameState.JACKET_PRESETS.get(GameState.jacket_preset, GameState.JACKET_PRESETS["cyber_yellow"])
 	var hp: Dictionary = GameState.HAIR_PRESETS.get(GameState.hair_preset, GameState.HAIR_PRESETS["neon_violet"])
 	var tp: Dictionary = GameState.TRIM_PRESETS.get(GameState.trim_preset, GameState.TRIM_PRESETS["synth_lavender"])
 	var glow_col: Color = GameState.get_active_glow_color(false)
 
 	if _palette_mat != null:
+		if arch == "arthur":
+			_palette_mat.set_shader_parameter("src_jacket_primary", Color("#9c5c2a"))
+			_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#6b3b16"))
+			_palette_mat.set_shader_parameter("src_hair_primary", Color("#574b5e"))
+			_palette_mat.set_shader_parameter("src_hair_secondary", Color("#372e3d"))
+			_palette_mat.set_shader_parameter("src_trim_primary", Color("#d93b36"))
+			_palette_mat.set_shader_parameter("src_trim_secondary", Color("#8a1e1c"))
+			_palette_mat.set_shader_parameter("src_glow_color", Color("#ff2245"))
+		else:
+			_palette_mat.set_shader_parameter("src_jacket_primary", Color("#ffd800"))
+			_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#ec7809"))
+			_palette_mat.set_shader_parameter("src_hair_primary", Color("#c51aea"))
+			_palette_mat.set_shader_parameter("src_hair_secondary", Color("#93278f"))
+			_palette_mat.set_shader_parameter("src_trim_primary", Color("#fcfcfc"))
+			_palette_mat.set_shader_parameter("src_trim_secondary", Color("#a096d1"))
+			_palette_mat.set_shader_parameter("src_glow_color", Color("#ff2245"))
+
 		_palette_mat.set_shader_parameter("jacket_primary", jp["primary"])
 		_palette_mat.set_shader_parameter("jacket_secondary", jp["secondary"])
 		_palette_mat.set_shader_parameter("hair_primary", hp["primary"])
@@ -480,13 +510,19 @@ func _update_animation(delta: float) -> void:
 		elif combat.is_attacking():
 			target_anim = "attack"
 		elif not is_on_floor():
-			target_anim = "jump"
+			if velocity.y < -0.5 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("fall"):
+				target_anim = "fall"
+			else:
+				target_anim = "jump"
 		elif Vector2(velocity.x, velocity.z).length() > 0.35:
-			target_anim = "walk"
+			target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
 	elif not is_on_floor():
-		target_anim = "jump"
+		if velocity.y < -0.5 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("fall"):
+			target_anim = "fall"
+		else:
+			target_anim = "jump"
 	elif Vector2(velocity.x, velocity.z).length() > 0.35:
-		target_anim = "walk"
+		target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
 
 	if target_anim == "climb":
 		if _sprite.animation != "climb":

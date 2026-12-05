@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_builder.gd" id="1_district"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://src/ui/main_menu_ui.gd" id="8_menu"]
 [ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="9_wardrobe"]
 [ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="10_metro"]
+[ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="11_sky_shader"]
 
 [sub_resource type="GDScript" id="GDScript_main"]
 script/source = "extends Node3D
@@ -35,8 +36,18 @@ func _ready() -> void:
 
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
-		env.background_mode = Environment.BG_COLOR
-		env.background_color = Color(\"#09131f\")
+		env.background_mode = Environment.BG_SKY
+		if env.sky == null:
+			var sky_res := Sky.new()
+			var sky_mat := ShaderMaterial.new()
+			sky_mat.shader = preload(\"res://shaders/noir_sky.gdshader\")
+			sky_mat.set_shader_parameter(\"horizon_color\", Color(\"#182a3b\"))
+			sky_mat.set_shader_parameter(\"mid_color\", Color(\"#0b1522\"))
+			sky_mat.set_shader_parameter(\"zenith_color\", Color(\"#04070e\"))
+			sky_mat.set_shader_parameter(\"sky_energy_multiplier\", 0.65)
+			sky_res.sky_material = sky_mat
+			env.sky = sky_res
+		env.background_energy_multiplier = 1.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(\"#1a2c40\")
 		env.ambient_light_energy = 0.56
@@ -62,12 +73,12 @@ func _ready() -> void:
 		env.adjustment_brightness = 1.0
 		env.fog_enabled = false
 		env.volumetric_fog_enabled = true
-		env.volumetric_fog_density = 0.011
-		env.volumetric_fog_albedo = Color(\"#5a8aa8\")
+		env.volumetric_fog_density = 0.0085
+		env.volumetric_fog_albedo = Color(\"#4a728c\")
 		env.volumetric_fog_emission = Color(0.0, 0.0, 0.0)
 		env.volumetric_fog_emission_energy = 0.0
 		env.volumetric_fog_anisotropy = 0.65
-		env.volumetric_fog_length = 48.0
+		env.volumetric_fog_length = 64.0
 		env.volumetric_fog_sky_affect = 0.0
 		env.ssr_enabled = true
 		env.ssr_max_steps = 48
@@ -79,6 +90,7 @@ func _ready() -> void:
 		dir_light.light_color = Color(\"#6e98c2\")
 		dir_light.light_energy = 0.34
 		dir_light.light_volumetric_fog_energy = 0.0
+		dir_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		dir_light.shadow_enabled = true
 		dir_light.rotation_degrees = Vector3(-42.0, 152.0, 0.0)
 
@@ -163,9 +175,20 @@ func _on_portal_requested(target_pos: Vector3, enter_interior: bool) -> void:
 	)
 "
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("11_sky_shader")
+shader_parameter/horizon_color = Color(0.0941176, 0.164706, 0.231373, 1)
+shader_parameter/mid_color = Color(0.0431373, 0.0823529, 0.133333, 1)
+shader_parameter/zenith_color = Color(0.0156863, 0.027451, 0.054902, 1)
+shader_parameter/smog_tint = Color(0.145, 0.235, 0.31, 1)
+shader_parameter/sky_energy_multiplier = 0.65
+
+[sub_resource type="Sky" id="Sky_noir"]
+sky_material = SubResource("ShaderMaterial_sky")
+
 [sub_resource type="Environment" id="Environment_world"]
-background_mode = 1
-background_color = Color(0.0352941, 0.0745098, 0.121569, 1)
+background_mode = 2
+sky = SubResource("Sky_noir")
 ambient_light_source = 2
 ambient_light_color = Color(0.101961, 0.172549, 0.25098, 1)
 ambient_light_energy = 0.56
@@ -186,12 +209,12 @@ glow_bloom = 0.04
 glow_hdr_threshold = 1.3
 fog_enabled = false
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.011
-volumetric_fog_albedo = Color(0.352941, 0.541176, 0.658824, 1)
+volumetric_fog_density = 0.0085
+volumetric_fog_albedo = Color(0.290196, 0.447059, 0.54902, 1)
 volumetric_fog_emission = Color(0, 0, 0, 1)
 volumetric_fog_emission_energy = 0.0
 volumetric_fog_anisotropy = 0.65
-volumetric_fog_length = 48.0
+volumetric_fog_length = 64.0
 volumetric_fog_sky_affect = 0.0
 adjustment_enabled = true
 adjustment_contrast = 1.08

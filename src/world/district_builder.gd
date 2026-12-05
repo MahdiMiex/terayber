@@ -18,6 +18,7 @@ const ENEMY_ENFORCER_SCRIPT := preload("res://src/entities/enemies/enemy_enforce
 const ENEMY_BOSS_SCRIPT := preload("res://src/entities/enemies/enemy_boss.gd")
 const ENEMY_DRONE_SCRIPT := preload("res://src/entities/enemies/enemy_drone.gd")
 const NPC_CONTACT_SCRIPT := preload("res://src/entities/npcs/npc_contact.gd")
+const BG_CITIZEN_SCRIPT := preload("res://src/entities/npcs/background_citizen.gd")
 const LADDER_SCRIPT := preload("res://src/world/ladder_3d.gd")
 
 const SKY_SPAN_MIN: float = -58.0
@@ -38,6 +39,7 @@ var _emergency_lights: Array[OmniLight3D] = []
 var _beacon_mats: Array[StandardMaterial3D] = []
 var _hover_traffic: Array[Dictionary] = []
 var _underpass_traffic: Array[Dictionary] = []
+var _bg_traffic: Array[Dictionary] = []
 var _fx_time: float = 0.0
 
 var _market_mara_node: NPCContact
@@ -61,6 +63,7 @@ func build_district() -> Vector3:
 	_beacon_mats.clear()
 	_hover_traffic.clear()
 	_underpass_traffic.clear()
+	_bg_traffic.clear()
 	_market_mara_node = null
 	_rooftop_mara_node = null
 	_shaft_hatch_bodies.clear()
@@ -91,6 +94,8 @@ func build_district() -> Vector3:
 	_build_district_5_boss_plaza()
 	_build_underground_sewers()
 	_build_clinic_interior()
+	_build_midground_city_layer()
+	_build_background_promenade_life()
 	_build_parallax_megacity()
 	_build_foreground_curb_silhouettes()
 
@@ -148,6 +153,19 @@ func _process(delta: float) -> void:
 		elif cspd < 0.0 and cnode.position.x < loop_min:
 			cnode.position.x = loop_max
 		cnode.visible = (cnode.position.x >= vis_min and cnode.position.x <= vis_max)
+
+	for bg_item in _bg_traffic:
+		var bnode := bg_item["node"] as Node3D
+		if not is_instance_valid(bnode):
+			continue
+		var bspd: float = float(bg_item["speed"])
+		var bmin: float = float(bg_item["loop_min"])
+		var bmax: float = float(bg_item["loop_max"])
+		bnode.position.x += bspd * delta
+		if bspd > 0.0 and bnode.position.x > bmax:
+			bnode.position.x = bmin
+		elif bspd < 0.0 and bnode.position.x < bmin:
+			bnode.position.x = bmax
 
 
 func _on_station_built(station_id: String) -> void:
@@ -372,12 +390,15 @@ func _build_district_1_rooftop() -> void:
 
 
 func _build_district_2_neon_alley() -> void:
-	# Bay A: Fixer Kael Shopfront (X = 9.5..17.9)
-	_create_visual_box("ShopBayA_Wall", Vector3(8.4, 6.6, 1.4), Vector3(13.7, 3.3, -3.15), PixelArtFactory.get_brick_material())
-	_create_visual_box("ShopBayA_RoofCap", Vector3(8.7, 0.34, 1.7), Vector3(13.7, 6.75, -3.10), PixelArtFactory.get_concrete_material())
-	_spawn_tileset_panel("ShopBayA_DoorPanel", Rect2i(224, 176, 48, 64), Vector3(11.8, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("ShopBayA_WindowPanel", Rect2i(48, 16, 48, 64), Vector3(14.8, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("ShopBayA_Vent", Rect2i(176, 144, 32, 32), Vector3(10.2, 2.35, -2.42), 0.036)
+	# Bay A: Fixer Kael Shopfront (X = 9.5..17.9) with real recessed 3D depth doorway & pawnshop window
+	_build_facade_with_bays("ShopBayA", 9.5, 17.9, 6.6, -2.45, PixelArtFactory.get_brick_material(), PixelArtFactory.get_concrete_material(), [
+		{"kind": "door", "x": 11.8, "w": 1.45, "h": 2.35, "tint": Color("#ffaa4c")},
+		{"kind": "window", "x": 15.0, "w": 2.75, "y0": 0.86, "y1": 2.38, "tint": Color("#ffb35c"), "props": "shop"},
+	], [
+		{"x": 11.8, "w": 1.55, "y0": 4.25, "y1": 5.50, "lit": true, "tint": Color("#d98b44")},
+		{"x": 15.4, "w": 1.55, "y0": 4.25, "y1": 5.50, "lit": false, "tint": Color("#386b75")},
+	])
+	_spawn_tileset_panel("ShopBayA_Vent", Rect2i(176, 144, 32, 32), Vector3(10.1, 2.35, -2.42), 0.036)
 	# Sloped storefront awning tucked cleanly under balcony (Y=2.45 < Y=3.68 balcony)
 	var fixer_awning := _create_visual_box("FixerAwning", Vector3(5.6, 0.14, 0.96), Vector3(13.3, 2.48, -2.02), PixelArtFactory.get_corrugated_material())
 	fixer_awning.rotation_degrees.x = 12.0
@@ -421,12 +442,16 @@ func _build_district_2_neon_alley() -> void:
 		"pass_through_body": _shaft_hatch_bodies.get(22, null)
 	})
 
-	# Bay B: Warehouse & Grounded Balcony Bay (X = 25.0..35.5)
-	_create_visual_box("BayB_Wall", Vector3(10.5, 6.2, 1.4), Vector3(30.25, 3.1, -3.15), PixelArtFactory.get_concrete_material())
-	_create_visual_box("BayB_RoofCap", Vector3(10.8, 0.34, 1.7), Vector3(30.25, 6.35, -3.10), PixelArtFactory.get_metal_material())
-	_spawn_tileset_panel("BayB_ShutterPanel", Rect2i(224, 96, 48, 64), Vector3(26.8, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("BayB_PipePanel", Rect2i(160, 96, 48, 32), Vector3(30.4, 2.10, -2.42), 0.040)
-	_spawn_pack_sprite("BayB_ControlBox", "ENVIRONMENT/props/control-box-3.png", Vector3(31.2, 0.65, -2.24), 0.038, true)
+	# Bay B: Warehouse & Dispatch Bay (X = 25.0..35.5) with recessed 3D shutter & dispatch window
+	_build_facade_with_bays("BayB", 25.0, 35.5, 6.2, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
+		{"kind": "shutter", "x": 27.2, "w": 2.35, "h": 2.45},
+		{"kind": "window", "x": 32.8, "w": 2.50, "y0": 0.92, "y1": 2.36, "tint": Color("#e89a4a"), "props": "office"},
+	], [
+		{"x": 27.4, "w": 1.65, "y0": 3.85, "y1": 5.05, "lit": false, "tint": Color("#386b75")},
+		{"x": 32.8, "w": 1.65, "y0": 3.85, "y1": 5.05, "lit": true, "tint": Color("#d48a42")},
+	])
+	_spawn_tileset_panel("BayB_PipePanel", Rect2i(160, 96, 48, 32), Vector3(30.2, 2.10, -2.42), 0.040)
+	_spawn_pack_sprite("BayB_ControlBox", "ENVIRONMENT/props/control-box-3.png", Vector3(30.2, 0.65, -2.24), 0.038, true)
 
 	# True 3D Chain-Link Fence Alley Gap 2 (X = 35.5..44.5, receding to Z = -20) + Quarantine Zone Checkpoint
 	_spawn_receding_alley_gap("AlleyGap2", 35.5, 44.5, -2.30, -20.0, false)
@@ -434,14 +459,14 @@ func _build_district_2_neon_alley() -> void:
 	_create_visual_box("QuarantineSignPostR", Vector3(0.14, 4.8, 0.14), Vector3(38.05, 2.4, -2.32), PixelArtFactory.get_metal_material())
 	_spawn_weathered_sign("Sign_Quarantine", "QUARANTINE ZONE", Vector3(36.8, 4.45, -2.22), Vector2(3.1, 0.68), Color("#e65058"), Color("#160e12"))
 
-	# Streetlamps + Hanging Catenary Cables + Drums + Steam Vents (Unified Noir Amber & Slate-Teal)
+	# Streetlamps + Hanging Catenary Cables anchored to lamp masts + Drums + Steam Vents
 	_spawn_industrial_streetlamp(Vector3(10.2, 0.08, -2.28), Color("#ffaa4c"))
 	_spawn_industrial_streetlamp(Vector3(23.5, 0.08, -2.28), Color("#ffaa4c"))
 	_spawn_industrial_streetlamp(Vector3(35.8, 0.08, -2.28), Color("#6fa8c9"))
 	_spawn_industrial_streetlamp(Vector3(44.2, 0.08, -2.28), Color("#ffaa4c"))
-	_spawn_catenary_cable(Vector3(10.2, 5.1, -2.1), Vector3(23.5, 5.1, -2.1), 0.65)
-	_spawn_catenary_cable(Vector3(23.5, 5.1, -2.1), Vector3(35.8, 5.1, -2.1), 0.72)
-	_spawn_catenary_cable(Vector3(35.8, 5.1, -2.1), Vector3(44.2, 5.1, -2.1), 0.58)
+	_spawn_catenary_cable(Vector3(10.2, 5.45, -2.28), Vector3(23.5, 5.45, -2.28), 0.58)
+	_spawn_catenary_cable(Vector3(23.5, 5.45, -2.28), Vector3(35.8, 5.45, -2.28), 0.62)
+	_spawn_catenary_cable(Vector3(35.8, 5.45, -2.28), Vector3(44.2, 5.45, -2.28), 0.50)
 
 	_spawn_burning_drum(Vector3(14.8, 0.0, -1.95))
 	_spawn_burning_drum(Vector3(31.2, 0.0, 1.85))
@@ -501,14 +526,18 @@ func _build_district_2_neon_alley() -> void:
 
 func _build_district_3_night_market() -> void:
 	# Night Market Strip (X: 51.5..88): Clinic Wall (51.5..62.5), Recessed Noodle Alley (62.5..70.5), Market Wall E (70.5..83.0)
-	_create_visual_box("MarketWallW", Vector3(11.0, 6.6, 1.4), Vector3(57.0, 3.3, -3.15), PixelArtFactory.get_brick_material())
-	_create_visual_box("MarketRoofCapW", Vector3(11.3, 0.34, 1.7), Vector3(57.0, 6.75, -3.10), PixelArtFactory.get_concrete_material())
-	_spawn_tileset_panel("MarketShutterW", Rect2i(224, 16, 48, 64), Vector3(53.4, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("MarketClinicDoorPanel", Rect2i(224, 176, 48, 64), Vector3(CLINIC_STREET_X, 1.44, -2.42), 0.045)
+	_build_facade_with_bays("MarketWallW", 51.5, 62.5, 6.6, -2.45, PixelArtFactory.get_brick_material(), PixelArtFactory.get_concrete_material(), [
+		{"kind": "shutter", "x": 53.5, "w": 2.15, "h": 2.45},
+		{"kind": "window", "x": 56.9, "w": 2.30, "y0": 0.85, "y1": 2.35, "tint": Color("#43d4ad"), "props": "clinic"},
+		{"kind": "door", "x": CLINIC_STREET_X, "w": 1.85, "h": 2.38, "tint": Color("#43f0b8")},
+	], [
+		{"x": 54.4, "w": 1.65, "y0": 4.25, "y1": 5.50, "lit": false, "tint": Color("#387075")},
+		{"x": 59.6, "w": 1.75, "y0": 4.25, "y1": 5.50, "lit": true, "tint": Color("#46b89e")},
+	])
 
 	# Dr. Mara's Enterable Clinic Entrance (X = +60.0) with restrained Clinic Awning & Unique CLINIC Sign
 	_spawn_market_stall("ClinicEntranceStall", Vector3(CLINIC_STREET_X, 0.0, -2.20), Color("#2c8070"), Color("#43f0b8"), false, 2.30)
-	_spawn_weathered_sign("Sign_Clinic", "CLINIC", Vector3(CLINIC_STREET_X, 5.35, -2.38), Vector2(1.9, 0.56), Color("#43f0b8"), Color("#0a1816"))
+	_spawn_weathered_sign("Sign_Clinic", "CLINIC", Vector3(CLINIC_STREET_X, 4.92, -2.38), Vector2(1.9, 0.56), Color("#43f0b8"), Color("#0a1816"))
 	var clinic_portal := _spawn_prop(InteractableProp.PropKind.DOOR_PORTAL, Vector3(CLINIC_STREET_X, 0.0, -1.72), {
 		"title": "ENTER CLINIC",
 		"target_pos": Vector3(56.5, CLINIC_INTERIOR_Y, -0.45),
@@ -522,10 +551,13 @@ func _build_district_3_night_market() -> void:
 	_spawn_receding_alley_gap("MarketNoodleAlley", 62.5, 70.5, -4.80, -20.0, false)
 	_spawn_noodle_cafe_awning(65.5, -2.10)
 
-	_create_visual_box("MarketWallE", Vector3(12.5, 6.6, 1.4), Vector3(76.75, 3.3, -3.15), PixelArtFactory.get_concrete_material())
-	_create_visual_box("MarketRoofCapE", Vector3(12.8, 0.34, 1.7), Vector3(76.75, 6.75, -3.10), PixelArtFactory.get_metal_material())
-	_spawn_tileset_panel("MarketDoorE", Rect2i(224, 176, 48, 64), Vector3(74.2, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("MarketWindowE", Rect2i(48, 16, 48, 64), Vector3(78.2, 1.44, -2.42), 0.045)
+	_build_facade_with_bays("MarketWallE", 70.5, 83.0, 6.6, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
+		{"kind": "door", "x": 73.6, "w": 1.55, "h": 2.35, "tint": Color("#ffaa4c")},
+		{"kind": "window", "x": 78.2, "w": 3.45, "y0": 0.84, "y1": 2.42, "tint": Color("#ffb45e"), "props": "shop"},
+	], [
+		{"x": 73.8, "w": 1.65, "y0": 4.25, "y1": 5.50, "lit": true, "tint": Color("#d98b44")},
+		{"x": 79.2, "w": 1.85, "y0": 4.25, "y1": 5.50, "lit": false, "tint": Color("#386b75")},
+	])
 
 	# East Market Chain-Link Alley Gap (X = 83.0..88.8, open to Z = -20)
 	_spawn_receding_alley_gap("MarketGapE", 83.0, 88.8, -2.30, -20.0, false)
@@ -543,9 +575,9 @@ func _build_district_3_night_market() -> void:
 	_spawn_industrial_streetlamp(Vector3(55.5, 0.08, -2.28), Color("#ffaa4c"))
 	_spawn_industrial_streetlamp(Vector3(67.5, 0.08, -2.28), Color("#4ecdc4"))
 	_spawn_industrial_streetlamp(Vector3(80.5, 0.08, -2.28), Color("#ffaa4c"))
-	_spawn_catenary_cable(Vector3(44.2, 5.1, -2.1), Vector3(55.5, 5.1, -2.1), 0.62)
-	_spawn_catenary_cable(Vector3(55.5, 5.1, -2.1), Vector3(67.5, 5.1, -2.1), 0.65)
-	_spawn_catenary_cable(Vector3(67.5, 5.1, -2.1), Vector3(80.5, 5.1, -2.1), 0.68)
+	_spawn_catenary_cable(Vector3(44.2, 5.45, -2.28), Vector3(55.5, 5.45, -2.28), 0.48)
+	_spawn_catenary_cable(Vector3(55.5, 5.45, -2.28), Vector3(67.5, 5.45, -2.28), 0.48)
+	_spawn_catenary_cable(Vector3(67.5, 5.45, -2.28), Vector3(80.5, 5.45, -2.28), 0.50)
 
 	# Market Sub-Stairs (X = +68.0) descending into Underground Sub-Metro (Y = -5.5) with stairwell side walls
 	_create_visual_box("SubStairsCheekL", Vector3(0.24, 1.35, 1.95), Vector3(66.9, -0.70, -1.15), PixelArtFactory.get_sewer_concrete_material())
@@ -620,9 +652,11 @@ func _build_district_3_night_market() -> void:
 		"pass_through_body": m_east_landing
 	})
 
-	# Warm tungsten string lights over the Market Y=+4.0 Roof Awning Catwalk (no neon pink!)
-	_spawn_catenary_cable(Vector3(52.0, 6.25, -1.35), Vector3(65.0, 6.25, -1.35), 0.34)
-	_spawn_catenary_cable(Vector3(65.0, 6.25, -1.35), Vector3(78.5, 6.25, -1.35), 0.34)
+	# Warm tungsten string lights anchored to steel masts on Market Y=+4.0 Roof Awning Catwalk
+	for post_x in [52.1, 64.5, 78.3]:
+		_create_cylinder("MarketStringPost_%d" % int(post_x * 10), 0.055, 2.25, Vector3(post_x, 5.125, -1.35), Vector3.ZERO, PixelArtFactory.get_metal_material())
+	_spawn_catenary_cable(Vector3(52.1, 6.22, -1.35), Vector3(64.5, 6.22, -1.35), 0.28)
+	_spawn_catenary_cable(Vector3(64.5, 6.22, -1.35), Vector3(78.3, 6.22, -1.35), 0.28)
 	for lx in [54.5, 59.0, 63.5, 68.0, 72.5, 76.5]:
 		var m_col := Color("#ffaa4c") if int(lx) % 2 == 0 else Color("#4ecdc4")
 		var bmat := _make_emissive_mat(m_col.lightened(0.20), m_col, 0.90)
@@ -680,10 +714,13 @@ func _build_district_4_cargo_yard() -> void:
 		front_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Industrial back walls & open receding yard bays (X: 89..98, 110..125)
-	_create_visual_box("CargoBackBay", Vector3(12.0, 5.6, 1.4), Vector3(104.0, 2.8, -3.15), PixelArtFactory.get_concrete_material())
-	_create_visual_box("CargoBackCap", Vector3(12.4, 0.32, 1.7), Vector3(104.0, 5.72, -3.10), PixelArtFactory.get_metal_material())
-	_spawn_tileset_panel("CargoShutter", Rect2i(224, 96, 48, 64), Vector3(103.5, 1.44, -2.42), 0.045)
-	_spawn_weathered_sign("Sign_CargoBay", "CARGO BAY", Vector3(100.2, 4.55, -2.38), Vector2(2.6, 0.68), Color("#ffaa4c"), Color("#121820"))
+	_build_facade_with_bays("CargoBackBay", 98.0, 110.0, 5.6, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
+		{"kind": "shutter", "x": 103.5, "w": 2.75, "h": 2.48},
+		{"kind": "window", "x": 107.6, "w": 2.05, "y0": 0.96, "y1": 2.28, "tint": Color("#e09242"), "props": "office"},
+	], [
+		{"x": 100.4, "w": 1.75, "y0": 3.45, "y1": 4.65, "lit": true, "tint": Color("#c97e38")},
+	])
+	_spawn_weathered_sign("Sign_CargoBay", "CARGO BAY", Vector3(100.2, 4.95, -2.38), Vector2(2.6, 0.68), Color("#ffaa4c"), Color("#121820"))
 	_spawn_receding_alley_gap("CargoYardGapW", 89.0, 98.0, -2.35, -20.0, false)
 	_spawn_receding_alley_gap("CargoYardGapE", 110.0, 125.0, -2.35, -20.0, true)
 	_spawn_cyber_car(Vector3(121.0, 0.10, -2.65), Color("#202830"))
@@ -693,8 +730,8 @@ func _build_district_4_cargo_yard() -> void:
 	_spawn_industrial_streetlamp(Vector3(92.5, 0.08, -2.28), Color("#ffaa4c"))
 	_spawn_industrial_streetlamp(Vector3(105.5, 0.08, -2.28), Color("#ffaa4c"))
 	_spawn_industrial_streetlamp(Vector3(119.5, 0.08, -2.28), Color("#6fa8c9"))
-	_spawn_catenary_cable(Vector3(92.5, 5.1, -2.1), Vector3(105.5, 5.1, -2.1), 0.65)
-	_spawn_catenary_cable(Vector3(105.5, 5.1, -2.1), Vector3(119.5, 5.1, -2.1), 0.65)
+	_spawn_catenary_cable(Vector3(92.5, 5.45, -2.28), Vector3(105.5, 5.45, -2.28), 0.56)
+	_spawn_catenary_cable(Vector3(105.5, 5.45, -2.28), Vector3(119.5, 5.45, -2.28), 0.56)
 
 	_spawn_burning_drum(Vector3(90.2, 0.0, -1.90))
 	_spawn_burning_drum(Vector3(110.5, 0.0, 1.85))
@@ -935,7 +972,7 @@ func _build_clinic_interior() -> void:
 	var wall_mat := StandardMaterial3D.new()
 	wall_mat.albedo_color = Color("#18212b")
 	wall_mat.roughness = 0.72
-	_create_visual_box("ClinicBackWall", Vector3(24.0, 10.0, 1.0), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, -2.55), wall_mat)
+	_create_visual_box("ClinicBackWall", Vector3(30.0, 12.0, 1.0), Vector3(60.0, CLINIC_INTERIOR_Y + 3.0, -2.55), wall_mat)
 
 	var clinic_bounds := StaticBody3D.new()
 	clinic_bounds.name = "ClinicDepthBounds"
@@ -1062,10 +1099,14 @@ func _spawn_playable_container(node_name: String, center_x: float, width_x: floa
 func _build_district_5_boss_plaza() -> void:
 	# Dramatic Open Plaza (X: 125..155) with recessed West Plaza Gap (125..131) + Sector Gate / Metro Station Facade
 	_spawn_receding_alley_gap("PlazaGapW", 125.0, 131.0, -2.35, -20.0, false)
-	_create_visual_box("PlazaBackWall", Vector3(23.0, 7.6, 1.4), Vector3(142.5, 3.8, -3.15), PixelArtFactory.get_concrete_material())
-	_create_visual_box("PlazaBackCap", Vector3(23.4, 0.38, 1.7), Vector3(142.5, 7.75, -3.10), PixelArtFactory.get_metal_material())
-	_spawn_tileset_panel("PlazaFacadePanelA", Rect2i(224, 96, 48, 64), Vector3(134.0, 1.44, -2.42), 0.045)
-	_spawn_tileset_panel("PlazaFacadePanelB", Rect2i(224, 16, 48, 64), Vector3(144.5, 1.44, -2.42), 0.045)
+	_build_facade_with_bays("PlazaBackWall", 131.0, 154.0, 7.6, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
+		{"kind": "window", "x": 134.5, "w": 2.90, "y0": 0.90, "y1": 2.45, "tint": Color("#4ecdc4"), "props": "office"},
+		{"kind": "shutter", "x": 144.5, "w": 3.05, "h": 2.55},
+	], [
+		{"x": 134.8, "w": 2.10, "y0": 4.45, "y1": 5.80, "lit": true, "tint": Color("#46a8a3")},
+		{"x": 141.5, "w": 2.10, "y0": 4.45, "y1": 5.80, "lit": false, "tint": Color("#386b75")},
+		{"x": 148.0, "w": 2.10, "y0": 4.45, "y1": 5.80, "lit": true, "tint": Color("#d48a42")},
+	])
 
 	# Overpass steel arch beams framing the Boss Plaza
 	for ox in [128.0, 138.0, 148.0]:
@@ -1075,8 +1116,8 @@ func _build_district_5_boss_plaza() -> void:
 	_spawn_industrial_streetlamp(Vector3(129.0, 0.08, -2.28), Color("#ff6870"))
 	_spawn_industrial_streetlamp(Vector3(140.5, 0.08, -2.28), Color("#ffaa4c"))
 	_spawn_industrial_streetlamp(Vector3(150.5, 0.08, -2.28), Color("#4ecdc4"))
-	_spawn_catenary_cable(Vector3(129.0, 5.1, -2.1), Vector3(140.5, 5.1, -2.1), 0.62)
-	_spawn_catenary_cable(Vector3(140.5, 5.1, -2.1), Vector3(150.5, 5.1, -2.1), 0.62)
+	_spawn_catenary_cable(Vector3(129.0, 5.45, -2.28), Vector3(140.5, 5.45, -2.28), 0.56)
+	_spawn_catenary_cable(Vector3(140.5, 5.45, -2.28), Vector3(150.5, 5.45, -2.28), 0.56)
 
 	_spawn_vending_machine(Vector3(127.6, 0.0, -2.22), Color("#308f8a"))
 	_spawn_burning_drum(Vector3(130.6, 0.0, 1.85))
@@ -1125,87 +1166,109 @@ func _spawn_bounty_wave() -> void:
 
 
 func _build_parallax_megacity() -> void:
-	# Deep rainy noir teal-slate gradient horizon curtain (NO purple/magenta 2D wallpaper!)
-	var grad_img := Image.create(2, 64, false, Image.FORMAT_RGBA8)
-	var sky_top := Color("#070d16")
-	var sky_mid := Color("#0d1c2b")
-	var sky_low := Color("#162c3f")
-	for gy in range(64):
-		var t := float(gy) / 63.0
-		var col := sky_top.lerp(sky_mid, smoothstep(0.0, 0.55, t)).lerp(sky_low, smoothstep(0.55, 1.0, t))
-		grad_img.set_pixel(0, gy, col)
-		grad_img.set_pixel(1, gy, col)
-	var mist_mat := StandardMaterial3D.new()
-	mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mist_mat.albedo_texture = ImageTexture.create_from_image(grad_img)
-	var sky_bg := _create_visual_box("NoirSkyHorizon", Vector3(260.0, 56.0, 0.5), Vector3(66.0, 20.0, -44.0), mist_mat, _backdrop_root)
-	sky_bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
+	# Layer C — Towering Silhouetted Megacity Skyline (Z = -26 .. -65)
+	# Silhouetted sharply against WorldEnvironment's dark indigo-teal sky gradient (#182a3b -> #04070e).
 	var near_mat := PixelArtFactory.get_skyline_tower_material(false)
 	var far_mat := PixelArtFactory.get_skyline_tower_material(true)
 	var dark_roof_mat := StandardMaterial3D.new()
-	dark_roof_mat.albedo_color = Color("#09111a")
+	dark_roof_mat.albedo_color = Color("#0c1520")
 	dark_roof_mat.roughness = 0.85
-	var beacon_mat := _make_emissive_mat(Color("#cf3a46"), Color("#cf3a46"), 1.10)
+	var steel_mast_mat := PixelArtFactory.get_metal_material()
+	var beacon_mat := _make_emissive_mat(Color("#e03846"), Color("#e03846"), 1.25)
 	_beacon_mats.append(beacon_mat)
 
-	# Layer A (Z = -17..-22): Mid-distance true 3D noir skyscrapers receding behind gaps
+	# Tier C1 (Z = -26 .. -37): Stepped 3D skyscrapers, water towers, giant billboards & aviation spires
 	var x_cursor := SKY_SPAN_MIN
 	var mid_idx := 0
+	var billboard_specs := [
+		{"text": "SPIRECORP", "accent": Color("#e09242"), "bg": Color("#0b131d")},
+		{"text": "KOWLOON",   "accent": Color("#c93b4b"), "bg": Color("#140b10")},
+		{"text": "SYNTH-09",  "accent": Color("#46a8ad"), "bg": Color("#0a161a")},
+		{"text": "NEXUS",     "accent": Color("#e09242"), "bg": Color("#10141c")},
+		{"text": "ORBIT",     "accent": Color("#46a8ad"), "bg": Color("#0b141c")},
+	]
 	while x_cursor < SKY_SPAN_MAX:
-		var w := 6.2 + float((mid_idx * 37) % 5) * 1.15
-		var h := 11.5 + float((mid_idx * 53) % 7) * 1.85
-		var d := 4.5 + float((mid_idx * 19) % 3) * 1.2
-		var z_pos := -18.0 - float((mid_idx * 29) % 4) * 1.35
+		var w := 7.0 + float((mid_idx * 37) % 5) * 1.35
+		var h := 16.5 + float((mid_idx * 53) % 7) * 2.15
+		var d := 5.0 + float((mid_idx * 19) % 3) * 1.25
+		var z_pos := -26.5 - float((mid_idx * 29) % 4) * 2.4
 		var cx := x_cursor + w * 0.5
-		var twr := _create_visual_box("MidTower3D_%d" % mid_idx, Vector3(w, h, d), Vector3(cx, h * 0.5 - 2.0, z_pos), near_mat, _backdrop_root)
-		twr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var base_y := -3.0
 
-		# Stepped penthouse crown + rooftop HVAC / water tower / antenna
+		var twr := _create_visual_box("SkyTowerC1_%d" % mid_idx, Vector3(w, h, d), Vector3(cx, base_y + h * 0.5, z_pos), near_mat, _backdrop_root)
+		twr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var top_y := base_y + h
+
+		# Stepped architectural setbacks + rooftop water towers / antennas
 		if mid_idx % 2 == 0:
-			var crown_h := 2.4 + float(mid_idx % 3) * 0.9
-			var crown := _create_visual_box("MidCrown_%d" % mid_idx, Vector3(w * 0.62, crown_h, d * 0.68), Vector3(cx, h - 2.0 + crown_h * 0.5, z_pos), near_mat, _backdrop_root)
+			var crown_h := 2.8 + float(mid_idx % 3) * 1.1
+			var crown := _create_visual_box("SkyCrownC1_%d" % mid_idx, Vector3(w * 0.64, crown_h, d * 0.68), Vector3(cx, top_y + crown_h * 0.5, z_pos), near_mat, _backdrop_root)
 			crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var top_y := h - 2.0 + crown_h
+			top_y += crown_h
 			if mid_idx % 4 == 0:
-				var mast := _create_cylinder("MidMast_%d" % mid_idx, 0.06, 3.6, Vector3(cx, top_y + 1.8, z_pos), Vector3.ZERO, dark_roof_mat, _backdrop_root)
+				var mast := _create_cylinder("SkyMastC1_%d" % mid_idx, 0.08, 4.6, Vector3(cx, top_y + 2.3, z_pos), Vector3.ZERO, steel_mast_mat, _backdrop_root)
 				mast.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var bcn := _create_visual_box("MidBeacon_%d" % mid_idx, Vector3(0.18, 0.18, 0.18), Vector3(cx, top_y + 3.65, z_pos), beacon_mat, _backdrop_root)
+				var bcn := _create_visual_box("SkyBeaconC1_%d" % mid_idx, Vector3(0.22, 0.22, 0.22), Vector3(cx, top_y + 4.65, z_pos), beacon_mat, _backdrop_root)
 				bcn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
-			var tank := _create_cylinder("MidWaterTank_%d" % mid_idx, 0.68, 1.35, Vector3(cx - w * 0.18, h - 1.3, z_pos), Vector3.ZERO, dark_roof_mat, _backdrop_root)
+			# Stilted steel water tower silhouette
+			var wt_x := cx - w * 0.18
+			var wt_z := z_pos + d * 0.12
+			for lx in [-0.55, 0.55]:
+				for lz in [-0.45, 0.45]:
+					var leg := _create_cylinder("WaterLeg_%d_%d_%d" % [mid_idx, int(lx * 10), int(lz * 10)], 0.05, 1.35, Vector3(wt_x + lx, top_y + 0.67, wt_z + lz), Vector3.ZERO, steel_mast_mat, _backdrop_root)
+					leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var tank := _create_cylinder("SkyWaterTank_%d" % mid_idx, 0.85, 1.55, Vector3(wt_x, top_y + 2.05, wt_z), Vector3.ZERO, dark_roof_mat, _backdrop_root)
 			tank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cap := _create_cylinder("SkyWaterCap_%d" % mid_idx, 0.88, 0.30, Vector3(wt_x, top_y + 2.95, wt_z), Vector3.ZERO, dark_roof_mat, _backdrop_root)
+			cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-		x_cursor += w + 2.4 + float((mid_idx * 17) % 3) * 1.2
+		# Giant distant neo-noir rooftop / facade billboards on select Tier C1 towers
+		if mid_idx % 3 == 1:
+			var bspec: Dictionary = billboard_specs[(mid_idx / 3) % billboard_specs.size()]
+			var bb_pos := Vector3(cx, top_y + 1.85, z_pos + d * 0.35)
+			_spawn_distant_billboard("DistantBillboard_%d" % mid_idx, str(bspec["text"]), bb_pos, Vector2(minf(w * 0.86, 6.8), 2.1), bspec["accent"] as Color, bspec["bg"] as Color)
+
+		x_cursor += w + 2.0 + float((mid_idx * 17) % 3) * 1.3
 		mid_idx += 1
 
-	# Layer B (Z = -27..-37): Deep background 3D megatower monoliths fading into teal mist
-	var far_x := SKY_SPAN_MIN - 4.0
+	# Tier C2 (Z = -42 .. -64): Towering silhouetted megatower monoliths against the misty horizon
+	var far_x := SKY_SPAN_MIN - 8.0
 	var far_idx := 0
-	while far_x < SKY_SPAN_MAX + 6.0:
-		var fw := 8.5 + float((far_idx * 41) % 5) * 1.6
-		var fh := 18.0 + float((far_idx * 61) % 7) * 2.6
-		var fd := 6.5 + float((far_idx * 23) % 3) * 1.4
-		var fz := -28.0 - float((far_idx * 31) % 4) * 2.2
+	while far_x < SKY_SPAN_MAX + 12.0:
+		var fw := 10.5 + float((far_idx * 41) % 5) * 1.85
+		var fh := 28.0 + float((far_idx * 61) % 7) * 3.1
+		var fd := 8.0 + float((far_idx * 23) % 3) * 1.6
+		var fz := -43.0 - float((far_idx * 31) % 5) * 4.2
 		var fcx := far_x + fw * 0.5
-		var ft := _create_visual_box("FarTower3D_%d" % far_idx, Vector3(fw, fh, fd), Vector3(fcx, fh * 0.5 - 3.0, fz), far_mat, _backdrop_root)
+		var f_base := -4.0
+
+		var ft := _create_visual_box("SkyTowerC2_%d" % far_idx, Vector3(fw, fh, fd), Vector3(fcx, f_base + fh * 0.5, fz), far_mat, _backdrop_root)
 		ft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if far_idx % 3 == 0:
-			var f_spire := _create_cylinder("FarSpire_%d" % far_idx, 0.08, 5.2, Vector3(fcx, fh - 3.0 + 2.6, fz), Vector3.ZERO, dark_roof_mat, _backdrop_root)
+		var f_top := f_base + fh
+
+		# Tiered upper setback + tall radio spire + blinking aviation beacon
+		var f_set := _create_visual_box("SkySetbackC2_%d" % far_idx, Vector3(fw * 0.58, 4.2 + float(far_idx % 3) * 1.6, fd * 0.62), Vector3(fcx, f_top + 2.1, fz), far_mat, _backdrop_root)
+		f_set.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var set_top := f_top + 4.2 + float(far_idx % 3) * 1.6
+
+		if far_idx % 2 == 0:
+			var f_spire := _create_cylinder("SkySpireC2_%d" % far_idx, 0.10, 6.8, Vector3(fcx, set_top + 3.4, fz), Vector3.ZERO, dark_roof_mat, _backdrop_root)
 			f_spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var fb := _create_visual_box("FarBeacon_%d" % far_idx, Vector3(0.22, 0.22, 0.22), Vector3(fcx, fh - 3.0 + 5.25, fz), beacon_mat, _backdrop_root)
+			var fb := _create_visual_box("SkyBeaconC2_%d" % far_idx, Vector3(0.28, 0.28, 0.28), Vector3(fcx, set_top + 6.85, fz), beacon_mat, _backdrop_root)
 			fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		far_x += fw + 1.8 + float((far_idx * 13) % 3) * 1.4
+
+		far_x += fw + 1.6 + float((far_idx * 13) % 3) * 1.5
 		far_idx += 1
 
-	# Distant high-altitude hover-vehicles + restrained amber/teal/crimson light trails (Z = -22..-34)
+	# Distant high-altitude hover-vehicles (restrained silhouette + integrated nav lights, no floating detached bars)
 	var vehicle_paths := [
 		"SPRITES/vehicles/v-red.png",
 		"SPRITES/vehicles/v-police.png",
 		"SPRITES/vehicles/v-yellow.png",
 		"SPRITES/vehicles/v-truck.png"
 	]
-	for i in range(10):
+	for i in range(8):
 		var vtex := PixelArtFactory.load_warped_texture(vehicle_paths[i % vehicle_paths.size()])
 		if vtex == null:
 			continue
@@ -1219,29 +1282,14 @@ func _build_parallax_megacity() -> void:
 		vsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		vsp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		vsp.flip_h = dir > 0.0
-		vsp.modulate = Color(0.55, 0.68, 0.78, 1.0)
+		vsp.modulate = Color(0.48, 0.60, 0.72, 1.0)
 		vsp.position = Vector3(
-			SKY_SPAN_MIN + float(i) * 24.0,
-			10.5 + float((i * 3) % 6) * 1.05,
-			-22.0 - float((i * 2) % 4) * 2.5
+			SKY_SPAN_MIN + float(i) * 28.0,
+			13.5 + float((i * 3) % 6) * 1.35,
+			-27.5 - float((i * 2) % 4) * 3.8
 		)
 		_backdrop_root.add_child(vsp)
-		_hover_traffic.append({"node": vsp, "speed": dir * (3.6 + float(i % 4) * 1.2)})
-
-	var trail_colors := [Color("#e09145"), Color("#4c9e9b"), Color("#b83b48")]
-	for t in range(16):
-		var dir_t := 1.0 if (t % 2 == 0) else -1.0
-		var t_col: Color = trail_colors[t % trail_colors.size()]
-		var t_mat := _make_emissive_mat(t_col, t_col, 1.0)
-		var trail := _create_visual_box(
-			"HoverLightTrail_%d" % t,
-			Vector3(0.85 + float(t % 3) * 0.40, 0.08, 0.08),
-			Vector3(SKY_SPAN_MIN + float(t) * 15.5, 9.2 + float((t * 5) % 7) * 1.1, -23.0 - float((t * 3) % 5) * 2.6),
-			t_mat,
-			_backdrop_root
-		)
-		trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_hover_traffic.append({"node": trail, "speed": dir_t * (5.0 + float(t % 5) * 1.3)})
+		_hover_traffic.append({"node": vsp, "speed": dir * (3.4 + float(i % 4) * 1.1)})
 
 
 func _build_foreground_curb_silhouettes() -> void:
@@ -1575,11 +1623,15 @@ func _spawn_catenary_cable(a: Vector3, b: Vector3, sag: float) -> void:
 		var t1 := float(i + 1) / float(segs)
 		var p0 := a.lerp(b, t0) - Vector3(0.0, sin(t0 * PI) * sag, 0.0)
 		var p1 := a.lerp(b, t1) - Vector3(0.0, sin(t1 * PI) * sag, 0.0)
+		var diff := p1 - p0
+		var len_seg := diff.length()
+		if len_seg < 0.01:
+			continue
 		var mid := (p0 + p1) * 0.5
-		var len_seg := p0.distance_to(p1)
-		var wire := _create_visual_box("CableSeg", Vector3(len_seg, 0.028, 0.028), mid, mat)
-		wire.look_at(p1, Vector3.UP)
-		wire.rotate_object_local(Vector3.UP, PI * 0.5)
+		var wire := _create_visual_box("CableSeg", Vector3(0.022, 0.022, len_seg + 0.01), mid, mat)
+		var dir := diff.normalized()
+		var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
+		wire.basis = Basis.looking_at(dir, up)
 		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -1851,59 +1903,68 @@ func _spawn_rooftop_monitor_desk(pos: Vector3) -> void:
 	desk.add_child(desk_lamp)
 
 
-func _spawn_receding_alley_gap(gap_name: String, x_start: float, x_end: float, front_z: float, back_z: float, has_car: bool) -> void:
+func _spawn_receding_alley_gap(gap_name: String, x_start: float, x_end: float, front_z: float, _back_z: float, has_car: bool) -> void:
 	var root := Node3D.new()
 	root.name = gap_name
 	_world_root.add_child(root)
 
+	var alley_end_z := -6.2
 	var width := maxf(2.0, x_end - x_start)
 	var cx := (x_start + x_end) * 0.5
-	var depth := absf(back_z - front_z)
-	var cz := (front_z + back_z) * 0.5
+	var depth := maxf(1.2, absf(alley_end_z - front_z))
+	var cz := (front_z + alley_end_z) * 0.5
 
 	# Front chain-link fence when front_z is near sidewalk
 	if front_z > -3.0:
 		_spawn_chain_link_fence(Vector3(cx, 0.10, front_z), width - 0.3, 2.2)
 
-	# Wet receding alley asphalt floor stretching back to Z = -20
-	var alley_floor := _create_visual_box(gap_name + "_Floor", Vector3(width + 0.8, 0.20, depth + 1.0), Vector3(cx, -0.10, cz), PixelArtFactory.get_asphalt_material(), root)
+	# Wet receding alley asphalt apron opening directly onto the Layer B Background Promenade
+	var alley_floor := _create_visual_box(gap_name + "_Floor", Vector3(width + 0.8, 0.20, depth + 1.2), Vector3(cx, -0.10, cz), PixelArtFactory.get_bg_asphalt_material(), root)
 	alley_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Flanking 3D side brick/concrete walls creating a true receding urban canyon
-	_create_visual_box(gap_name + "_SideWallL", Vector3(0.8, 6.8, depth), Vector3(x_start - 0.35, 3.4, cz), PixelArtFactory.get_brick_material(), root)
-	_create_visual_box(gap_name + "_SideWallR", Vector3(0.8, 6.8, depth), Vector3(x_end + 0.35, 3.4, cz), PixelArtFactory.get_concrete_material(), root)
-	# Layered distant building silhouette closing the rear of the alley at Z = back_z
-	_create_visual_box(gap_name + "_RearBldg", Vector3(width + 2.4, 9.5, 1.6), Vector3(cx, 4.75, back_z - 0.8), PixelArtFactory.get_skyline_tower_material(false), root)
+	# Flanking 3D side brick/concrete walls with stacked AC units, vertical pipes & hanging neo-noir signage
+	var wall_depth := maxf(2.2, absf(-5.7 - (-2.45)))
+	var wall_cz := (-2.45 + -5.7) * 0.5
+	_create_visual_box(gap_name + "_SideWallL", Vector3(0.75, 6.4, wall_depth), Vector3(x_start - 0.35, 3.2, wall_cz), PixelArtFactory.get_brick_material(), root)
+	_create_visual_box(gap_name + "_SideWallR", Vector3(0.75, 6.4, wall_depth), Vector3(x_end + 0.35, 3.2, wall_cz), PixelArtFactory.get_concrete_material(), root)
 
-	# Utility poles & sagging overhead catenary wires crisscrossing the receding alley
-	var pole_mat := PixelArtFactory.get_metal_material()
-	var z_poles := [front_z - 3.8, front_z - 10.2]
-	for pi in range(z_poles.size()):
-		var pz: float = float(z_poles[pi])
-		if pz <= back_z + 1.5:
-			continue
-		_create_cylinder(gap_name + "_PoleL_%d" % pi, 0.09, 5.8, Vector3(x_start + 0.45, 2.9, pz), Vector3.ZERO, pole_mat, root)
-		_create_cylinder(gap_name + "_PoleR_%d" % pi, 0.09, 5.8, Vector3(x_end - 0.45, 2.9, pz), Vector3.ZERO, pole_mat, root)
-		_spawn_catenary_cable(Vector3(x_start + 0.45, 5.2, pz), Vector3(x_end - 0.45, 5.2, pz), 0.48)
+	# Stacked AC units & vertical conduit pipes mounted on receding alley side walls
+	var metal_mat := PixelArtFactory.get_metal_material()
+	var crate_mat := PixelArtFactory.get_crate_material()
+	for ac_y in [2.35, 3.55]:
+		_create_visual_box(gap_name + "_ACL_%d" % int(ac_y * 10), Vector3(0.45, 0.52, 0.72), Vector3(x_start + 0.22, ac_y, -3.95), metal_mat, root)
+		_create_visual_box(gap_name + "_ACR_%d" % int(ac_y * 10), Vector3(0.45, 0.52, 0.72), Vector3(x_end - 0.22, ac_y + 0.45, -4.65), crate_mat, root)
+	_create_cylinder(gap_name + "_PipeL", 0.08, 6.0, Vector3(x_start + 0.12, 3.0, -4.95), Vector3.ZERO, metal_mat, root)
+	_create_cylinder(gap_name + "_PipeR", 0.08, 6.0, Vector3(x_end - 0.12, 3.0, -3.55), Vector3.ZERO, metal_mat, root)
 
-		# Recessed glowing amber alley bulkhead lamp reflecting in distant wet asphalt
-		var bulb_mat := _make_emissive_mat(Color("#ffd18a"), Color("#ffaa4c"), 0.95)
-		var l_x := x_start + 0.58 if pi % 2 == 0 else x_end - 0.58
-		_create_visual_box(gap_name + "_LampHead_%d" % pi, Vector3(0.28, 0.14, 0.22), Vector3(l_x, 4.15, pz), bulb_mat, root)
-		var al := OmniLight3D.new()
-		al.light_color = Color("#ffaa4c")
-		al.light_energy = 1.35
-		al.omni_range = 7.5
-		al.light_volumetric_fog_energy = 0.55
-		al.position = Vector3(cx, 3.85, pz)
-		root.add_child(al)
+	# Overhead alley cable & warm amber alley lamp illuminating wet pavement
+	_spawn_catenary_cable(Vector3(x_start + 0.12, 5.1, -4.6), Vector3(x_end - 0.12, 5.1, -4.6), 0.42)
+	var bulb_mat := _make_emissive_mat(Color("#ffd18a"), Color("#ffaa4c"), 0.95)
+	_create_visual_box(gap_name + "_LampHead", Vector3(0.28, 0.14, 0.22), Vector3(x_start + 0.28, 4.15, -4.6), bulb_mat, root)
+	var al := OmniLight3D.new()
+	al.light_color = Color("#ffaa4c")
+	al.light_energy = 1.25
+	al.omni_range = 7.2
+	al.light_volumetric_fog_energy = 0.45
+	al.position = Vector3(cx, 3.65, -4.6)
+	root.add_child(al)
+
+	# Vertical hanging neo-noir blade sign at alley mouth
+	var blade_specs := [
+		{"txt": "BAR",   "col": Color("#d94854")},
+		{"txt": "TECH",  "col": Color("#46a8ad")},
+		{"txt": "RAMEN", "col": Color("#e89a42")},
+		{"txt": "NOIR",  "col": Color("#e89a42")},
+	]
+	var bspec: Dictionary = blade_specs[absi(int(x_start)) % blade_specs.size()]
+	_spawn_vertical_blade_sign(gap_name + "_Blade", str(bspec["txt"]), Vector3(x_end - 0.45, 3.85, -3.25), bspec["col"] as Color, root)
 
 	if has_car:
-		_spawn_cyber_car(Vector3(cx - 0.4, 0.10, front_z - 1.65), Color("#1b2430"))
+		_spawn_cyber_car(Vector3(cx - 0.4, 0.10, front_z - 1.45), Color("#1b2430"))
 	else:
 		var crate := PixelArtFactory.load_model_instance("loot_crate")
 		if crate != null:
-			crate.position = Vector3(x_start + 1.2, 0.0, front_z - 3.4)
+			crate.position = Vector3(x_start + 1.15, 0.0, front_z - 1.55)
 			root.add_child(crate)
 
 
@@ -1931,16 +1992,21 @@ func _spawn_underpass_bridge_and_sunken_road() -> void:
 	_create_visual_box("BridgeGirderF", Vector3(7.2, 0.42, 0.28), Vector3(48.0, -0.22, 3.32), metal_mat, bridge_root)
 	_spawn_chain_link_fence(Vector3(48.0, 0.02, -2.52), 6.8, 0.96)
 
-	# Concrete bridge abutments & tunnel portal retaining walls framing sunken lower road (Y = -4, Z = -4..-14)
-	_create_visual_box("SunkenPortalWallW", Vector3(2.2, 5.2, 11.4), Vector3(42.8, -1.9, -9.2), conc_mat, bridge_root)
-	_create_visual_box("SunkenPortalWallE", Vector3(2.2, 5.2, 11.4), Vector3(53.2, -1.9, -9.2), conc_mat, bridge_root)
-	_create_visual_box("SunkenBackRetainer", Vector3(14.0, 4.8, 1.2), Vector3(48.0, -2.1, -14.8), conc_mat, bridge_root)
+	# Concrete bridge abutments & tunnel portal retaining walls framing sunken lower road (Y = -4, Z = -3.6..-13.0)
+	_create_visual_box("SunkenPortalWallW", Vector3(2.2, 5.2, 9.8), Vector3(42.8, -1.9, -8.3), conc_mat, bridge_root)
+	_create_visual_box("SunkenPortalWallE", Vector3(2.2, 5.2, 9.8), Vector3(53.2, -1.9, -8.3), conc_mat, bridge_root)
+	_create_visual_box("SunkenBackRetainer", Vector3(14.0, 4.8, 1.0), Vector3(48.0, -2.1, -13.1), conc_mat, bridge_root)
 	_create_visual_box("SunkenFrontRetainer", Vector3(7.6, 3.8, 0.7), Vector3(48.0, -2.1, -3.55), conc_mat, bridge_root)
 
-	# Sunken Lower Road at Y = -4.0, Z = -4 .. -14 (uses wet_asphalt shader + center concrete median)
-	var sunken_road := _create_visual_box("SunkenLowerRoad", Vector3(13.5, 0.30, 10.6), Vector3(48.0, -4.15, -9.1), PixelArtFactory.get_asphalt_material(), bridge_root)
+	# Concrete tunnel portal frames on Background Avenue (Z = -8.6) at X = 42.4 and 53.6
+	for px_p in [42.3, 53.7]:
+		_create_visual_box("BgPortalArch_%d" % int(px_p), Vector3(1.4, 3.6, 5.2), Vector3(px_p, 1.8, -8.6), conc_mat, bridge_root)
+		_create_visual_box("BgPortalOpening_%d" % int(px_p), Vector3(1.5, 2.5, 3.6), Vector3(px_p, 1.25, -8.6), _make_emissive_mat(Color("#05070c"), Color("#05070c"), 0.0), bridge_root)
+
+	# Sunken Lower Road at Y = -4.0, Z = -3.8 .. -12.6 (uses wet_asphalt shader + center concrete median)
+	var sunken_road := _create_visual_box("SunkenLowerRoad", Vector3(13.5, 0.30, 9.2), Vector3(48.0, -4.15, -8.2), PixelArtFactory.get_bg_asphalt_material(), bridge_root)
 	sunken_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_create_visual_box("SunkenMedianBarrier", Vector3(12.2, 0.46, 0.38), Vector3(48.0, -3.77, -9.1), conc_mat, bridge_root)
+	_create_visual_box("SunkenMedianBarrier", Vector3(12.2, 0.46, 0.36), Vector3(48.0, -3.77, -8.2), conc_mat, bridge_root)
 
 	# Recessed amber sodium-vapor glow inside sunken underpass tunnel portals
 	for px in [44.2, 51.8]:
@@ -1949,45 +2015,27 @@ func _spawn_underpass_bridge_and_sunken_road() -> void:
 		t_lamp.light_energy = 1.65
 		t_lamp.omni_range = 8.5
 		t_lamp.light_volumetric_fog_energy = 0.65
-		t_lamp.position = Vector3(px, -2.1, -8.8)
+		t_lamp.position = Vector3(px, -2.1, -8.2)
 		bridge_root.add_child(t_lamp)
 
-	# Tiny glowing car headlight/taillight streaks periodically gliding underneath (Y = -3.65, Z = -6.2 & -11.6)
-	var head_mat := _make_emissive_mat(Color("#ffe2ad"), Color("#ffd085"), 2.1)
-	var tail_mat := _make_emissive_mat(Color("#ff3b4e"), Color("#e82538"), 2.0)
-	var hull_mat := StandardMaterial3D.new()
-	hull_mat.albedo_color = Color("#0c121a")
-	hull_mat.roughness = 0.55
-
+	# Retro-cyberpunk cars with glowing headlights/taillights gliding beneath the overpass bridge (Y = -4.0)
 	var lane_specs := [
-		{"z": -6.2,  "dir": 1.0,  "speed": 9.5,  "x0": 33.0},
-		{"z": -6.2,  "dir": 1.0,  "speed": 9.5,  "x0": 48.0},
-		{"z": -11.6, "dir": -1.0, "speed": 11.0, "x0": 44.0},
-		{"z": -11.6, "dir": -1.0, "speed": 11.0, "x0": 60.0},
+		{"z": -6.0,  "dir": 1.0,  "speed": 9.2,  "x0": 34.0, "paint": Color("#181e28"), "cab": false},
+		{"z": -6.0,  "dir": 1.0,  "speed": 9.2,  "x0": 48.0, "paint": Color("#a37524"), "cab": true},
+		{"z": -10.5, "dir": -1.0, "speed": 10.6, "x0": 44.0, "paint": Color("#1d2b3b"), "cab": false},
+		{"z": -10.5, "dir": -1.0, "speed": 10.6, "x0": 59.0, "paint": Color("#3c1b24"), "cab": false},
 	]
 	for idx in range(lane_specs.size()):
 		var spec: Dictionary = lane_specs[idx]
 		var dir_x := float(spec["dir"])
-		var car := Node3D.new()
-		car.name = "SunkenCarStreak_%d" % idx
-		car.position = Vector3(float(spec["x0"]), -3.66, float(spec["z"]))
-		bridge_root.add_child(car)
-
-		_create_visual_box("StreakHull", Vector3(1.55, 0.34, 0.72), Vector3.ZERO, hull_mat, car)
-		var front_x := dir_x * 0.85
-		var rear_x := -dir_x * 0.85
-		var hl := _create_visual_box("HeadlightStreak", Vector3(0.55, 0.08, 0.54), Vector3(front_x, 0.02, 0.0), head_mat, car)
-		hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var tl := _create_visual_box("TaillightStreak", Vector3(0.45, 0.08, 0.54), Vector3(rear_x, 0.02, 0.0), tail_mat, car)
-		tl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
+		var car := _create_traffic_car_node("SunkenCar_%d" % idx, Vector3(float(spec["x0"]), -3.95, float(spec["z"])), dir_x, spec["paint"] as Color, bool(spec["cab"]), false, bridge_root)
 		_underpass_traffic.append({
 			"node": car,
 			"speed": dir_x * float(spec["speed"]),
-			"loop_min": 30.0,
-			"loop_max": 66.0,
-			"vis_min": 42.2,
-			"vis_max": 53.8
+			"loop_min": 32.0,
+			"loop_max": 64.0,
+			"vis_min": 42.4,
+			"vis_max": 53.6
 		})
 
 
@@ -2004,8 +2052,8 @@ func _spawn_noodle_cafe_awning(center_x: float, front_z: float) -> void:
 	cloth_mat.albedo_color = Color("#2f3e46")
 	cloth_mat.roughness = 0.82
 
-	# Recessed kitchen booth back wall & serving counter window (tucked behind Sora at Z = -2.10..-4.3)
-	_create_visual_box("CafeKitchenBack", Vector3(5.6, 2.95, 0.45), Vector3(0.0, 1.475, -2.25), corr_mat, cafe)
+	# Recessed kitchen booth back wall & serving counter window (leaves X=67.6..70.5 open to background avenue!)
+	_create_visual_box("CafeKitchenBack", Vector3(4.5, 2.95, 0.45), Vector3(-0.3, 1.475, -2.25), corr_mat, cafe)
 	_create_visual_box("CafeServingCounter", Vector3(4.8, 0.96, 0.72), Vector3(0.0, 0.48, -0.05), crate_mat, cafe)
 	for sx in [-1.5, -0.3, 0.9]:
 		# Industrial counter stools tucked neatly at Z = -2.10 + 0.35 = -1.75 (never blocking street!)
@@ -2100,3 +2148,535 @@ func _spawn_catwalk_columns(prefix: String, xs: Array, bottom_y: float, top_y: f
 			_create_visual_box("%s_Foot_%d" % [prefix, idx], Vector3(0.40, 0.18, 0.40), Vector3(cx, 0.09, z_pos), conc_mat)
 		if tie_depth > 0.1:
 			_create_visual_box("%s_Tie_%d" % [prefix, idx], Vector3(0.16, 0.16, tie_depth), Vector3(cx, top_y - 0.14, tie_z), metal_mat)
+
+
+func _build_facade_with_bays(
+	prefix: String,
+	x_start: float,
+	x_end: float,
+	top_y: float,
+	front_z: float,
+	wall_mat: Material,
+	cap_mat: Material,
+	ground_bays: Array,
+	upper_windows: Array
+) -> void:
+	var wall_depth := 1.4
+	var wall_cz := front_z - wall_depth * 0.5
+	var lower_top_y := 2.75
+
+	# Sort ground bays left-to-right to carve true 3D recessed openings into lower facade
+	var sorted_bays := ground_bays.duplicate()
+	sorted_bays.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["x"]) < float(b["x"]))
+
+	var cursor_x := x_start
+	for bi in range(sorted_bays.size()):
+		var bay: Dictionary = sorted_bays[bi]
+		var bx := float(bay["x"])
+		var bw := float(bay["w"])
+		var bx0 := maxf(cursor_x, bx - bw * 0.5)
+		var bx1 := minf(x_end, bx + bw * 0.5)
+		if bx0 - cursor_x > 0.08:
+			var pw := bx0 - cursor_x
+			_create_visual_box("%s_Pier_%d" % [prefix, bi], Vector3(pw, lower_top_y, wall_depth), Vector3((cursor_x + bx0) * 0.5, lower_top_y * 0.5, wall_cz), wall_mat)
+
+		var kind := str(bay.get("kind", "window"))
+		if kind == "window":
+			var y0 := float(bay.get("y0", 0.86))
+			var y1 := float(bay.get("y1", 2.38))
+			if y0 > 0.05:
+				_create_visual_box("%s_Knee_%d" % [prefix, bi], Vector3(bx1 - bx0, y0, wall_depth), Vector3((bx0 + bx1) * 0.5, y0 * 0.5, wall_cz), wall_mat)
+			if lower_top_y - y1 > 0.05:
+				var uh := lower_top_y - y1
+				_create_visual_box("%s_Lint_%d" % [prefix, bi], Vector3(bx1 - bx0, uh, wall_depth), Vector3((bx0 + bx1) * 0.5, y1 + uh * 0.5, wall_cz), wall_mat)
+			_spawn_recessed_window_interior("%s_Win_%d" % [prefix, bi], Vector3((bx0 + bx1) * 0.5, y0, front_z), bx1 - bx0, y1 - y0, bay.get("tint", Color("#ffb35c")) as Color, str(bay.get("props", "shop")))
+		elif kind == "door":
+			var dh := float(bay.get("h", 2.35))
+			if lower_top_y - dh > 0.05:
+				var duh := lower_top_y - dh
+				_create_visual_box("%s_DoorLint_%d" % [prefix, bi], Vector3(bx1 - bx0, duh, wall_depth), Vector3((bx0 + bx1) * 0.5, dh + duh * 0.5, wall_cz), wall_mat)
+			_spawn_recessed_door_vestibule("%s_Door_%d" % [prefix, bi], Vector3((bx0 + bx1) * 0.5, 0.0, front_z), bx1 - bx0, dh, bay.get("tint", Color("#ffaa4c")) as Color)
+		elif kind == "shutter":
+			var sh := float(bay.get("h", 2.45))
+			if lower_top_y - sh > 0.05:
+				var suh := lower_top_y - sh
+				_create_visual_box("%s_ShutLint_%d" % [prefix, bi], Vector3(bx1 - bx0, suh, wall_depth), Vector3((bx0 + bx1) * 0.5, sh + suh * 0.5, wall_cz), wall_mat)
+			_spawn_recessed_shutter_bay("%s_Shut_%d" % [prefix, bi], Vector3((bx0 + bx1) * 0.5, 0.0, front_z), bx1 - bx0, sh)
+
+		cursor_x = bx1
+
+	if x_end - cursor_x > 0.08:
+		_create_visual_box("%s_PierEnd" % prefix, Vector3(x_end - cursor_x, lower_top_y, wall_depth), Vector3((cursor_x + x_end) * 0.5, lower_top_y * 0.5, wall_cz), wall_mat)
+
+	# Upper facade band (Y = lower_top_y .. top_y) carved cleanly around upper-story recessed windows
+	if upper_windows.is_empty():
+		var uh := top_y - lower_top_y
+		_create_visual_box("%s_UpperSolid" % prefix, Vector3(x_end - x_start, uh, wall_depth), Vector3((x_start + x_end) * 0.5, lower_top_y + uh * 0.5, wall_cz), wall_mat)
+	else:
+		var sorted_up := upper_windows.duplicate()
+		sorted_up.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["x"]) < float(b["x"]))
+		var uy0 := float(sorted_up[0].get("y0", 4.2))
+		var uy1 := float(sorted_up[0].get("y1", 5.45))
+		if uy0 - lower_top_y > 0.05:
+			var band_h := uy0 - lower_top_y
+			_create_visual_box("%s_UpperBandLow" % prefix, Vector3(x_end - x_start, band_h, wall_depth), Vector3((x_start + x_end) * 0.5, lower_top_y + band_h * 0.5, wall_cz), wall_mat)
+		if top_y - uy1 > 0.05:
+			var top_band_h := top_y - uy1
+			_create_visual_box("%s_UpperBandTop" % prefix, Vector3(x_end - x_start, top_band_h, wall_depth), Vector3((x_start + x_end) * 0.5, uy1 + top_band_h * 0.5, wall_cz), wall_mat)
+
+		var u_cursor := x_start
+		for ui in range(sorted_up.size()):
+			var uwin: Dictionary = sorted_up[ui]
+			var ux := float(uwin["x"])
+			var uw := float(uwin["w"])
+			var ux0 := maxf(u_cursor, ux - uw * 0.5)
+			var ux1 := minf(x_end, ux + uw * 0.5)
+			if ux0 - u_cursor > 0.08:
+				_create_visual_box("%s_UpperPier_%d" % [prefix, ui], Vector3(ux0 - u_cursor, uy1 - uy0, wall_depth), Vector3((u_cursor + ux0) * 0.5, (uy0 + uy1) * 0.5, wall_cz), wall_mat)
+			_spawn_recessed_upper_window("%s_UWin_%d" % [prefix, ui], Vector3((ux0 + ux1) * 0.5, uy0, front_z), ux1 - ux0, uy1 - uy0, bool(uwin.get("lit", false)), uwin.get("tint", Color("#d98b44")) as Color)
+			u_cursor = ux1
+		if x_end - u_cursor > 0.08:
+			_create_visual_box("%s_UpperPierEnd" % prefix, Vector3(x_end - u_cursor, uy1 - uy0, wall_depth), Vector3((u_cursor + x_end) * 0.5, (uy0 + uy1) * 0.5, wall_cz), wall_mat)
+
+	# Roof cap parapet
+	_create_visual_box("%s_RoofCap" % prefix, Vector3((x_end - x_start) + 0.3, 0.34, 1.7), Vector3((x_start + x_end) * 0.5, top_y + 0.15, wall_cz + 0.05), cap_mat)
+
+
+func _spawn_recessed_window_interior(win_name: String, sill_pos: Vector3, width: float, height: float, lamp_col: Color, props_kind: String) -> void:
+	var root := Node3D.new()
+	root.name = win_name
+	root.position = sill_pos
+	root.add_to_group("recessed_storefronts")
+	_world_root.add_child(root)
+
+	var depth := 1.05
+	var room_mat := StandardMaterial3D.new()
+	room_mat.albedo_color = Color("#0c1118")
+	room_mat.roughness = 0.88
+	var shelf_mat := PixelArtFactory.get_metal_material()
+	var prop_mat := PixelArtFactory.get_crate_material()
+	var frame_mat := PixelArtFactory.get_metal_material()
+
+	# True recessed 3D interior room box behind glass (Z = 0 .. -depth)
+	_create_visual_box("BackWall", Vector3(width + 0.12, height + 0.12, 0.10), Vector3(0.0, height * 0.5, -depth), room_mat, root)
+	_create_visual_box("SideL", Vector3(0.08, height, depth), Vector3(-width * 0.5 + 0.04, height * 0.5, -depth * 0.5), room_mat, root)
+	_create_visual_box("SideR", Vector3(0.08, height, depth), Vector3(width * 0.5 - 0.04, height * 0.5, -depth * 0.5), room_mat, root)
+	_create_visual_box("Floor", Vector3(width, 0.08, depth), Vector3(0.0, 0.04, -depth * 0.5), room_mat, root)
+	_create_visual_box("Ceiling", Vector3(width, 0.08, depth), Vector3(0.0, height - 0.04, -depth * 0.5), room_mat, root)
+
+	# Interior counter, shelving rack & silhouette props for real 3D parallax depth
+	_create_visual_box("IntCounter", Vector3(width * 0.68, 0.44, 0.34), Vector3(0.0, 0.22, -0.45), prop_mat, root)
+	_create_visual_box("IntShelfPostL", Vector3(0.05, height * 0.82, 0.22), Vector3(-width * 0.28, height * 0.41, -0.84), shelf_mat, root)
+	_create_visual_box("IntShelfPostR", Vector3(0.05, height * 0.82, 0.22), Vector3(width * 0.28, height * 0.41, -0.84), shelf_mat, root)
+	for sy in [0.46, 0.92]:
+		_create_visual_box("IntShelf_%d" % int(sy * 10), Vector3(width * 0.60, 0.04, 0.22), Vector3(0.0, sy, -0.84), shelf_mat, root)
+		_create_visual_box("IntStockA_%d" % int(sy * 10), Vector3(0.22, 0.22, 0.16), Vector3(-width * 0.14, sy + 0.13, -0.82), prop_mat, root)
+		_create_visual_box("IntStockB_%d" % int(sy * 10), Vector3(0.18, 0.26, 0.16), Vector3(width * 0.12, sy + 0.15, -0.82), prop_mat, root)
+
+	if props_kind == "clinic":
+		var jar_mat := _make_emissive_mat(Color("#2a6b68"), Color("#43f0b8"), 0.55)
+		_create_visual_box("ClinicJar", Vector3(0.14, 0.22, 0.14), Vector3(0.0, 0.58, -0.45), jar_mat, root)
+	elif props_kind == "office":
+		var crt_mat := _make_emissive_mat(Color("#2b4d5c"), Color("#56b8c4"), 0.45)
+		_create_visual_box("OfficeMonitor", Vector3(0.32, 0.24, 0.18), Vector3(0.15, 0.56, -0.48), crt_mat, root)
+	else:
+		var lamp_box := _make_emissive_mat(Color("#a86a2e"), lamp_col, 0.55)
+		_create_visual_box("ShopCRT", Vector3(0.26, 0.22, 0.18), Vector3(-0.18, 0.55, -0.45), lamp_box, root)
+
+	# Warm interior pendant lamp fixture + subtle interior OmniLight3D
+	_create_cylinder("IntLampCord", 0.015, 0.30, Vector3(0.0, height - 0.20, -0.48), Vector3.ZERO, shelf_mat, root)
+	var shade_mat := _make_emissive_mat(lamp_col.lightened(0.25), lamp_col, 1.10)
+	_create_cylinder("IntLampShade", 0.14, 0.08, Vector3(0.0, height - 0.36, -0.48), Vector3.ZERO, shade_mat, root)
+	var int_light := OmniLight3D.new()
+	int_light.light_color = lamp_col
+	int_light.light_energy = 0.90
+	int_light.omni_range = 2.8
+	int_light.light_volumetric_fog_energy = 0.0
+	int_light.shadow_enabled = false
+	int_light.position = Vector3(0.0, height - 0.52, -0.48)
+	root.add_child(int_light)
+
+	# Outer steel sill, lintel, vertical mullions & semi-reflective dark glass pane
+	_create_visual_box("Sill", Vector3(width + 0.16, 0.09, 0.20), Vector3(0.0, 0.02, 0.05), frame_mat, root)
+	_create_visual_box("Header", Vector3(width + 0.16, 0.09, 0.18), Vector3(0.0, height - 0.02, 0.04), frame_mat, root)
+	_create_visual_box("JambL", Vector3(0.08, height, 0.16), Vector3(-width * 0.5 + 0.02, height * 0.5, 0.02), frame_mat, root)
+	_create_visual_box("JambR", Vector3(0.08, height, 0.16), Vector3(width * 0.5 - 0.02, height * 0.5, 0.02), frame_mat, root)
+	_create_visual_box("CenterMullion", Vector3(0.055, height - 0.10, 0.08), Vector3(0.0, height * 0.5, -0.02), frame_mat, root)
+
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.albedo_color = Color(0.08, 0.15, 0.21, 0.22)
+	glass_mat.roughness = 0.06
+	glass_mat.metallic = 0.28
+	var glass := _create_visual_box("GlassPane", Vector3(width - 0.12, height - 0.12, 0.02), Vector3(0.0, height * 0.5, -0.04), glass_mat, root)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _spawn_recessed_door_vestibule(door_name: String, base_pos: Vector3, width: float, height: float, accent_col: Color) -> void:
+	var root := Node3D.new()
+	root.name = door_name
+	root.position = base_pos
+	_world_root.add_child(root)
+
+	var depth := 0.55
+	var jamb_mat := PixelArtFactory.get_metal_material()
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color("#18212b")
+	leaf_mat.roughness = 0.58
+	leaf_mat.metallic = 0.35
+
+	_create_visual_box("DoorLeaf", Vector3(width - 0.14, height - 0.08, 0.12), Vector3(0.0, height * 0.5, -depth), leaf_mat, root)
+	_create_visual_box("SideL", Vector3(0.08, height, depth), Vector3(-width * 0.5 + 0.04, height * 0.5, -depth * 0.5), jamb_mat, root)
+	_create_visual_box("SideR", Vector3(0.08, height, depth), Vector3(width * 0.5 - 0.04, height * 0.5, -depth * 0.5), jamb_mat, root)
+	_create_visual_box("TopLintel", Vector3(width + 0.14, 0.10, depth + 0.08), Vector3(0.0, height - 0.04, -depth * 0.5), jamb_mat, root)
+	_create_visual_box("HandleBar", Vector3(0.06, 0.42, 0.07), Vector3(width * 0.24, 1.05, -depth + 0.08), PixelArtFactory.get_crate_material(), root)
+
+	# Small warm frosted glass vision strip in door + recessed overhead vestibule sconce
+	var slit_mat := _make_emissive_mat(accent_col.darkened(0.35), accent_col, 0.50)
+	_create_visual_box("DoorSlit", Vector3(width * 0.32, 0.48, 0.03), Vector3(-width * 0.10, 1.52, -depth + 0.07), slit_mat, root)
+	var sconce := _make_emissive_mat(accent_col.lightened(0.20), accent_col, 0.85)
+	_create_visual_box("DoorSconce", Vector3(0.46, 0.06, 0.12), Vector3(0.0, height - 0.14, -depth * 0.45), sconce, root)
+
+
+func _spawn_recessed_shutter_bay(shut_name: String, base_pos: Vector3, width: float, height: float) -> void:
+	var root := Node3D.new()
+	root.name = shut_name
+	root.position = base_pos
+	_world_root.add_child(root)
+
+	var depth := 0.36
+	var frame_mat := PixelArtFactory.get_metal_material()
+	_create_visual_box("ShutterDoor", Vector3(width - 0.14, height - 0.12, 0.12), Vector3(0.0, height * 0.5, -depth), PixelArtFactory.get_shutter_material(), root)
+	_create_visual_box("TrackL", Vector3(0.10, height, depth), Vector3(-width * 0.5 + 0.04, height * 0.5, -depth * 0.5), frame_mat, root)
+	_create_visual_box("TrackR", Vector3(0.10, height, depth), Vector3(width * 0.5 - 0.04, height * 0.5, -depth * 0.5), frame_mat, root)
+	_create_visual_box("HoodBox", Vector3(width + 0.16, 0.26, depth + 0.12), Vector3(0.0, height - 0.10, -depth * 0.45), frame_mat, root)
+
+
+func _spawn_recessed_upper_window(win_name: String, sill_pos: Vector3, width: float, height: float, is_lit: bool, tint: Color) -> void:
+	var root := Node3D.new()
+	root.name = win_name
+	root.position = sill_pos
+	_world_root.add_child(root)
+
+	var depth := 0.48
+	var frame_mat := PixelArtFactory.get_metal_material()
+	var back_mat: Material
+	if is_lit:
+		back_mat = _make_emissive_mat(tint.darkened(0.45), tint, 0.38)
+	else:
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color("#080d14")
+		dark.roughness = 0.85
+		back_mat = dark
+
+	_create_visual_box("UpperBack", Vector3(width, height, 0.08), Vector3(0.0, height * 0.5, -depth), back_mat, root)
+	_create_visual_box("UpperSill", Vector3(width + 0.12, 0.08, 0.18), Vector3(0.0, 0.02, 0.03), frame_mat, root)
+	_create_visual_box("UpperHead", Vector3(width + 0.12, 0.08, 0.16), Vector3(0.0, height - 0.02, 0.02), frame_mat, root)
+	_create_visual_box("UpperMullion", Vector3(0.05, height, 0.08), Vector3(0.0, height * 0.5, -0.05), frame_mat, root)
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.albedo_color = Color(0.08, 0.14, 0.20, 0.28)
+	glass_mat.roughness = 0.08
+	glass_mat.metallic = 0.25
+	var gp := _create_visual_box("UpperGlass", Vector3(width - 0.08, height - 0.08, 0.02), Vector3(0.0, height * 0.5, -0.04), glass_mat, root)
+	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_midground_city_layer() -> void:
+	# Layer B — Recessed Midground Streets & Cross-Alleys (Z = -6.5 .. -22.5)
+	var conc_mat := PixelArtFactory.get_concrete_material()
+	var metal_mat := PixelArtFactory.get_metal_material()
+	var brick_mat := PixelArtFactory.get_brick_material()
+	var bg_asphalt := PixelArtFactory.get_bg_asphalt_material()
+
+	# 1. Background Pedestrian Promenade Sidewalk (Z = -5.6 .. -7.0, Y = 0.08), split at Sunken Underpass (42.4..53.6)
+	for seg in [[-38.0, 42.4], [53.6, 168.0]]:
+		var x0 := float(seg[0])
+		var x1 := float(seg[1])
+		var w := x1 - x0
+		var cx := (x0 + x1) * 0.5
+		var prom := _create_visual_box("BgPromenade_%d" % int(x0), Vector3(w, 0.14, 1.45), Vector3(cx, 0.02, -6.30), conc_mat, _backdrop_root)
+		prom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rail := _create_visual_box("BgPromRailTop_%d" % int(x0), Vector3(w, 0.05, 0.05), Vector3(cx, 0.88, -6.96), metal_mat, _backdrop_root)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rx := x0 + 2.0
+		while rx < x1 - 1.5:
+			var post := _create_visual_box("BgRailPost_%d" % int(rx), Vector3(0.05, 0.88, 0.05), Vector3(rx, 0.44, -6.96), metal_mat, _backdrop_root)
+			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rx += 4.5
+
+	# 2. Parallel 2-Lane Wet Background Street (Z = -7.0 .. -16.8)
+	var bg_road_w := _create_visual_box("BgStreetAsphaltW", Vector3(80.6, 0.20, 9.8), Vector3(2.1, -0.10, -11.9), bg_asphalt, _backdrop_root)
+	bg_road_w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bg_road_e := _create_visual_box("BgStreetAsphaltE", Vector3(116.4, 0.20, 9.8), Vector3(111.8, -0.10, -11.9), bg_asphalt, _backdrop_root)
+	bg_road_e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bg_road_bridge_outer := _create_visual_box("BgStreetAsphaltN", Vector3(12.0, 0.20, 3.6), Vector3(48.0, -0.10, -15.0), bg_asphalt, _backdrop_root)
+	bg_road_bridge_outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Far-side sidewalk curb at Z = -16.8 .. -17.8
+	var far_sw := _create_visual_box("BgFarSidewalk", Vector3(212.0, 0.14, 1.3), Vector3(66.0, 0.03, -17.35), conc_mat, _backdrop_root)
+	far_sw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 3. Midground Streetlamps along Z = -6.55 & Z = -16.95 (subtle pools reflecting in wet asphalt)
+	var lamp_xs := [-22.0, -4.0, 14.0, 29.0, 39.5, 58.0, 72.0, 86.0, 101.0, 117.0, 132.0, 148.0]
+	for i in range(lamp_xs.size()):
+		var lx := float(lamp_xs[i])
+		var lcol := Color("#ffaa4c") if (i % 3 != 1) else Color("#52a8b5")
+		_spawn_midground_streetlamp("BgLamp_%d" % i, Vector3(lx, 0.08, -6.55), lcol)
+		if i % 2 == 0:
+			_spawn_midground_streetlamp("BgFarLamp_%d" % i, Vector3(lx + 6.0, 0.08, -16.95), Color("#ffaa4c") if (i % 4 == 0) else Color("#4a9aa3"))
+
+	# Glowing steam vents in recessed alleys & background promenade
+	if DisplayServer.get_name() != "headless":
+		for svx in [21.5, 40.0, 68.5, 85.5, 94.0, 118.0]:
+			_spawn_steam_vent(Vector3(svx, 0.06, -6.45))
+
+	# 4. Midground Row of 3D Buildings & Recessed Cross-Alleys along Z = -17.8 .. -22.5
+	var mid_signs := [
+		{"txt": "HOTEL",  "col": Color("#d94854")},
+		{"txt": "SYNTH",  "col": Color("#46a8ad")},
+		{"txt": "RAMEN",  "col": Color("#e89a42")},
+		{"txt": "ARCADE", "col": Color("#e89a42")},
+		{"txt": "NOIR",   "col": Color("#d94854")},
+		{"txt": "CLUB",   "col": Color("#46a8ad")},
+		{"txt": "TECH",   "col": Color("#e89a42")},
+		{"txt": "BAR",    "col": Color("#d94854")},
+	]
+	var bx := -36.0
+	var b_idx := 0
+	while bx < 166.0:
+		var bw := 8.5 + float((b_idx * 29) % 5) * 1.4
+		var bh := 9.5 + float((b_idx * 43) % 6) * 1.35
+		var bd := 4.4
+		var b_cz := -19.8
+		var bcx := bx + bw * 0.5
+		var wmat: Material = brick_mat if (b_idx % 2 == 0) else conc_mat
+		var bldg := _create_visual_box("MidRowBldg_%d" % b_idx, Vector3(bw, bh, bd), Vector3(bcx, bh * 0.5 - 0.2, b_cz), wmat, _backdrop_root)
+		bldg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cap := _create_visual_box("MidRowCap_%d" % b_idx, Vector3(bw + 0.25, 0.30, bd + 0.25), Vector3(bcx, bh - 0.05, b_cz), metal_mat, _backdrop_root)
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Stacked rooftop AC boxes & water tanks on midground rooftops
+		var ac := _create_visual_box("MidRowAC_%d" % b_idx, Vector3(1.6, 0.9, 1.2), Vector3(bcx - bw * 0.2, bh + 0.55, b_cz + 0.5), metal_mat, _backdrop_root)
+		ac.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Recessed glowing ground-level awning & muted upper windows on midground facades
+		var sspec: Dictionary = mid_signs[b_idx % mid_signs.size()]
+		var scol: Color = sspec["col"] as Color
+		var win_strip_mat := _make_emissive_mat(scol.darkened(0.5), scol, 0.42)
+		for wy in [3.8, 6.2]:
+			if wy < bh - 1.5:
+				var ws := _create_visual_box("MidWinRow_%d_%d" % [b_idx, int(wy)], Vector3(bw * 0.65, 0.72, 0.08), Vector3(bcx, wy, -17.56), win_strip_mat, _backdrop_root)
+				ws.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Vertical hanging neo-noir blade sign projecting over the background street
+		_spawn_vertical_blade_sign("MidBlade_%d" % b_idx, str(sspec["txt"]), Vector3(bx + bw - 0.6, 5.2, -16.95), scol, _backdrop_root)
+
+		# Open cross-alley between buildings (3.2m .. 4.4m wide) with warm cross-alley floor & light
+		var gap_w := 3.2 + float(b_idx % 3) * 0.6
+		var gap_cx := bx + bw + gap_w * 0.5
+		var cross_floor := _create_visual_box("MidCrossFloor_%d" % b_idx, Vector3(gap_w + 0.4, 0.16, 6.5), Vector3(gap_cx, -0.08, -20.2), bg_asphalt, _backdrop_root)
+		cross_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if b_idx % 2 == 0:
+			var cal := OmniLight3D.new()
+			cal.light_color = scol.lerp(Color("#ffaa4c"), 0.5)
+			cal.light_energy = 1.05
+			cal.omni_range = 6.0
+			cal.light_volumetric_fog_energy = 0.0
+			cal.shadow_enabled = false
+			cal.position = Vector3(gap_cx, 3.2, -19.5)
+			_backdrop_root.add_child(cal)
+
+		bx += bw + gap_w
+		b_idx += 1
+
+
+func _build_background_promenade_life() -> void:
+	# 1. Spawn 16 lightweight animated background pixel-art citizens (Districts 2-4, Z = -5.8 .. -9.5)
+	var citizen_specs := [
+		{"pos": Vector3(13.5, 0.09, -6.15), "v": 0, "umb": true,  "axis": "x", "span": 3.4, "dir": 1.0,  "spd": 1.25},
+		{"pos": Vector3(19.2, 0.02, -7.80), "v": 1, "umb": true,  "axis": "z", "span": 1.8, "dir": -1.0, "spd": 1.05},
+		{"pos": Vector3(22.4, 0.09, -6.25), "v": 2, "umb": false, "axis": "idle", "span": 0.0, "flip": true, "warm": true},
+		{"pos": Vector3(23.1, 0.09, -6.30), "v": 0, "umb": false, "axis": "idle", "span": 0.0, "flip": false, "warm": true},
+		{"pos": Vector3(31.0, 0.09, -6.10), "v": 3, "umb": true,  "axis": "x", "span": 4.2, "dir": -1.0, "spd": 1.35},
+		{"pos": Vector3(38.2, 0.02, -8.40), "v": 1, "umb": true,  "axis": "z", "span": 1.9, "dir": 1.0,  "spd": 1.15},
+		{"pos": Vector3(57.5, 0.09, -6.10), "v": 2, "umb": true,  "axis": "x", "span": 3.8, "dir": 1.0,  "spd": 1.20},
+		{"pos": Vector3(64.2, 0.02, -5.85), "v": 0, "umb": false, "axis": "idle", "span": 0.0, "flip": false, "warm": true},
+		{"pos": Vector3(68.2, 0.02, -7.60), "v": 3, "umb": true,  "axis": "z", "span": 1.8, "dir": -1.0, "spd": 1.10},
+		{"pos": Vector3(76.5, 0.09, -6.20), "v": 1, "umb": false, "axis": "x", "span": 4.0, "dir": -1.0, "spd": 1.30},
+		{"pos": Vector3(84.8, 0.09, -6.05), "v": 2, "umb": false, "axis": "idle", "span": 0.0, "flip": true, "warm": true},
+		{"pos": Vector3(85.5, 0.09, -6.12), "v": 0, "umb": false, "axis": "idle", "span": 0.0, "flip": false, "warm": true},
+		{"pos": Vector3(93.5, 0.02, -8.85), "v": 1, "umb": true,  "axis": "x", "span": 3.2, "dir": 1.0,  "spd": 1.15},
+		{"pos": Vector3(103.0, 0.09, -6.15),"v": 3, "umb": true,  "axis": "x", "span": 4.5, "dir": -1.0, "spd": 1.35},
+		{"pos": Vector3(114.5, 0.02, -7.90),"v": 0, "umb": true,  "axis": "z", "span": 1.7, "dir": 1.0,  "spd": 1.10},
+		{"pos": Vector3(121.0, 0.09, -6.10),"v": 2, "umb": true,  "axis": "x", "span": 3.5, "dir": -1.0, "spd": 1.20},
+	]
+	for idx in range(citizen_specs.size()):
+		var cs: Dictionary = citizen_specs[idx]
+		var cit := BG_CITIZEN_SCRIPT.new() as BackgroundCitizen
+		cit.name = "BgPromCitizen_%d" % idx
+		_entities_root.add_child(cit)
+		cit.setup_bg_citizen(cs["pos"] as Vector3, int(cs["v"]), bool(cs["umb"]), {
+			"axis": str(cs["axis"]),
+			"span": float(cs["span"]),
+			"dir": float(cs.get("dir", 1.0)),
+			"speed": float(cs.get("spd", 1.2)),
+			"flip_h": bool(cs.get("flip", false)),
+			"warm_lit": bool(cs.get("warm", false)),
+			"phase": float(idx) * 0.43,
+		})
+
+	# 2. Multi-Lane Background Street Traffic (Z = -8.6 and Z = -14.8) with glowing lights & reflection pools
+	var bg_cars := [
+		{"z": -8.6,  "dir": 1.0,  "speed": 6.8, "x0": -12.0, "min_x": -34.0, "max_x": 40.5,  "paint": Color("#a37524"), "cab": true},
+		{"z": -8.6,  "dir": 1.0,  "speed": 7.4, "x0": 16.0,  "min_x": -34.0, "max_x": 40.5,  "paint": Color("#141a24"), "cab": false},
+		{"z": -8.6,  "dir": 1.0,  "speed": 7.0, "x0": 66.0,  "min_x": 55.5,  "max_x": 162.0, "paint": Color("#a37524"), "cab": true},
+		{"z": -8.6,  "dir": 1.0,  "speed": 7.8, "x0": 108.0, "min_x": 55.5,  "max_x": 162.0, "paint": Color("#1d2b3a"), "cab": false},
+		{"z": -8.6,  "dir": 1.0,  "speed": 6.9, "x0": 144.0, "min_x": 55.5,  "max_x": 162.0, "paint": Color("#3c1a24"), "cab": false},
+		{"z": -14.8, "dir": -1.0, "speed": 8.2, "x0": 148.0, "min_x": -38.0, "max_x": 164.0, "paint": Color("#18202b"), "cab": false},
+		{"z": -14.8, "dir": -1.0, "speed": 8.6, "x0": 96.0,  "min_x": -38.0, "max_x": 164.0, "paint": Color("#a37524"), "cab": true},
+		{"z": -14.8, "dir": -1.0, "speed": 8.0, "x0": 38.0,  "min_x": -38.0, "max_x": 164.0, "paint": Color("#232d27"), "cab": false},
+		{"z": -14.8, "dir": -1.0, "speed": 8.4, "x0": -10.0, "min_x": -38.0, "max_x": 164.0, "paint": Color("#1c2838"), "cab": false},
+	]
+	for idx in range(bg_cars.size()):
+		var spec: Dictionary = bg_cars[idx]
+		var dir_x := float(spec["dir"])
+		var car := _create_traffic_car_node("BgTrafficCar_%d" % idx, Vector3(float(spec["x0"]), 0.0, float(spec["z"])), dir_x, spec["paint"] as Color, bool(spec["cab"]), true, _backdrop_root)
+		car.add_to_group("background_traffic")
+		_bg_traffic.append({
+			"node": car,
+			"speed": dir_x * float(spec["speed"]),
+			"loop_min": float(spec["min_x"]),
+			"loop_max": float(spec["max_x"]),
+		})
+
+
+func _create_traffic_car_node(
+	node_name: String,
+	pos: Vector3,
+	dir_x: float,
+	paint_col: Color,
+	is_cab: bool,
+	with_lights: bool,
+	parent: Node
+) -> Node3D:
+	var car := Node3D.new()
+	car.name = node_name
+	car.position = pos
+	car.rotation_degrees.y = 0.0 if dir_x >= 0.0 else 180.0
+	parent.add_child(car)
+
+	var car_model := PixelArtFactory.load_model_instance("retro_car_80s")
+	if car_model != null:
+		car_model.name = "RetroCarGLB"
+		_tint_car_paint(car_model, paint_col)
+		car.add_child(car_model)
+
+	# Glowing cab roof sign + subtle headlight/taillight beam reflection pools on wet asphalt
+	if is_cab:
+		var cab_mat := _make_emissive_mat(Color("#ffd16b"), Color("#ffaa3b"), 1.3)
+		var sign_box := _create_visual_box("CabRoofSign", Vector3(0.42, 0.14, 0.24), Vector3(-0.20, 1.28, 0.0), cab_mat, car)
+		sign_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var head_mat := _make_emissive_mat(Color("#fff1cf"), Color("#ffd996"), 1.65)
+	var tail_mat := _make_emissive_mat(Color("#ff3548"), Color("#ff2438"), 1.65)
+	var h_beam := _create_visual_box("HeadlightPool", Vector3(1.15, 0.02, 1.25), Vector3(2.45, 0.03, 0.0), _make_emissive_mat(Color(1.0, 0.88, 0.68, 1.0), Color("#ffcf87"), 0.35), car)
+	h_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var h_bar := _create_visual_box("HeadlightGlow", Vector3(0.08, 0.12, 1.24), Vector3(1.86, 0.48, 0.0), head_mat, car)
+	h_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var t_bar := _create_visual_box("TaillightGlow", Vector3(0.08, 0.12, 1.42), Vector3(-1.87, 0.64, 0.0), tail_mat, car)
+	t_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	if with_lights:
+		var hl := OmniLight3D.new()
+		hl.light_color = Color("#ffe0a6")
+		hl.light_energy = 1.45
+		hl.omni_range = 5.5
+		hl.light_volumetric_fog_energy = 0.25
+		hl.shadow_enabled = false
+		hl.position = Vector3(2.25, 0.48, 0.0)
+		car.add_child(hl)
+
+		var tl := OmniLight3D.new()
+		tl.light_color = Color("#ff2d40")
+		tl.light_energy = 1.05
+		tl.omni_range = 4.0
+		tl.light_volumetric_fog_energy = 0.15
+		tl.shadow_enabled = false
+		tl.position = Vector3(-2.15, 0.58, 0.0)
+		car.add_child(tl)
+
+	return car
+
+
+func _spawn_midground_streetlamp(lamp_name: String, base_pos: Vector3, light_col: Color) -> void:
+	var root := Node3D.new()
+	root.name = lamp_name
+	root.position = base_pos
+	_backdrop_root.add_child(root)
+
+	var metal_mat := PixelArtFactory.get_metal_material()
+	var pole := _create_cylinder("Mast", 0.075, 4.6, Vector3(0.0, 2.3, 0.0), Vector3.ZERO, metal_mat, root)
+	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var arm := _create_visual_box("Arm", Vector3(0.10, 0.10, 0.95), Vector3(0.0, 4.55, -0.40), metal_mat, root)
+	arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bulb := _create_visual_box("Bulb", Vector3(0.28, 0.07, 0.22), Vector3(0.0, 4.48, -0.78), _make_emissive_mat(light_col.lightened(0.2), light_col, 1.35), root)
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var ol := OmniLight3D.new()
+	ol.light_color = light_col
+	ol.light_energy = 1.55
+	ol.omni_range = 7.8
+	ol.light_volumetric_fog_energy = 0.35
+	ol.shadow_enabled = false
+	ol.position = Vector3(0.0, 4.15, -0.75)
+	root.add_child(ol)
+
+
+func _spawn_vertical_blade_sign(sign_name: String, label: String, pos: Vector3, accent: Color, parent: Node) -> void:
+	var root := Node3D.new()
+	root.name = sign_name
+	root.position = pos
+	parent.add_child(root)
+
+	var sign_h := 2.45
+	var sign_w := 0.58
+	var cab := _create_visual_box("BladeCabinet", Vector3(sign_w, sign_h, 0.14), Vector3.ZERO, PixelArtFactory.get_metal_material(), root)
+	cab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var strut := _create_visual_box("BladeStrut", Vector3(0.10, 0.10, 0.55), Vector3(0.0, sign_h * 0.28, -0.32), PixelArtFactory.get_metal_material(), root)
+	strut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var strut_b := _create_visual_box("BladeStrutB", Vector3(0.10, 0.10, 0.55), Vector3(0.0, -sign_h * 0.28, -0.32), PixelArtFactory.get_metal_material(), root)
+	strut_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var face := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(sign_h - 0.18, sign_w - 0.10)
+	face.mesh = qm
+	face.material_override = PixelArtFactory.create_weathered_sign_material(label, accent, Color("#0a1017"), 112, 28, 0.85)
+	face.position = Vector3(0.0, 0.0, 0.075)
+	face.rotation_degrees.z = -90.0
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(face)
+
+
+func _spawn_distant_billboard(bb_name: String, label: String, pos: Vector3, size_m: Vector2, accent: Color, bg: Color) -> void:
+	var root := Node3D.new()
+	root.name = bb_name
+	root.position = pos
+	_backdrop_root.add_child(root)
+
+	var metal_mat := PixelArtFactory.get_metal_material()
+	for lx in [-size_m.x * 0.34, size_m.x * 0.34]:
+		var leg := _create_visual_box("BB_Leg_%d" % int(lx * 10), Vector3(0.18, 2.2, 0.18), Vector3(lx, -size_m.y * 0.5 - 0.9, -0.15), metal_mat, root)
+		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var backing := _create_visual_box("BB_Backing", Vector3(size_m.x + 0.28, size_m.y + 0.28, 0.20), Vector3.ZERO, metal_mat, root)
+	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var face := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = size_m
+	face.mesh = qm
+	face.material_override = PixelArtFactory.create_weathered_sign_material(label, accent, bg, 128, 32, 0.72)
+	face.position = Vector3(0.0, 0.0, 0.11)
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(face)

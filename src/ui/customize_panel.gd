@@ -12,9 +12,11 @@ static func populate_into(container: VBoxContainer) -> void:
 		container.remove_child(c)
 		c.queue_free()
 
+	_add_archetype_section(container)
+
 	_add_category_section(
 		container,
-		"JACKET / COAT PALETTE",
+		"COAT / JACKET PALETTE",
 		"jacket",
 		GameState.JACKET_ORDER,
 		GameState.JACKET_PRESETS,
@@ -23,7 +25,7 @@ static func populate_into(container: VBoxContainer) -> void:
 	)
 	_add_category_section(
 		container,
-		"HAIR PALETTE",
+		"HAT / HAIR PALETTE",
 		"hair",
 		GameState.HAIR_ORDER,
 		GameState.HAIR_PRESETS,
@@ -32,7 +34,7 @@ static func populate_into(container: VBoxContainer) -> void:
 	)
 	_add_category_section(
 		container,
-		"BOOTS / ACCENT TRIM",
+		"BANDANA / BOOTS TRIM",
 		"trim",
 		GameState.TRIM_ORDER,
 		GameState.TRIM_PRESETS,
@@ -41,6 +43,39 @@ static func populate_into(container: VBoxContainer) -> void:
 	)
 	_add_glow_section(container)
 	_add_companion_drone_section(container)
+
+
+static func _add_archetype_section(container: VBoxContainer) -> void:
+	var card := _make_card()
+	container.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	card.add_child(vbox)
+
+	var lbl := Label.new()
+	lbl.text = "PLAYABLE OPERATIVE // ARCHETYPE"
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color("#4ecdc4"))
+	vbox.add_child(lbl)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 8)
+	vbox.add_child(hbox)
+
+	for arch_id in GameState.ARCHETYPE_ORDER:
+		var spec: Dictionary = GameState.ARCHETYPES[arch_id]
+		var is_active := (arch_id == GameState.player_archetype)
+		var btn := Button.new()
+		btn.name = "SelectOperative_%s" % arch_id.to_upper()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.text = "%s (%s)" % [str(spec["name"]), str(spec["subtitle"])]
+		btn.add_theme_font_size_override("font_size", 12)
+		_style_swatch_button(btn, spec["accent"] as Color, is_active, true)
+		btn.pressed.connect(func() -> void: GameState.set_player_archetype(arch_id))
+		hbox.add_child(btn)
 
 
 static func _add_category_section(

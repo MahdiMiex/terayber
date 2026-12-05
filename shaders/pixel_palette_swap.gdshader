@@ -7,6 +7,14 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 
 uniform sampler2D sprite_texture : source_color, filter_nearest;
 
+uniform vec4 src_jacket_primary : source_color = vec4(1.000, 0.847, 0.000, 1.0);
+uniform vec4 src_jacket_secondary : source_color = vec4(0.925, 0.471, 0.035, 1.0);
+uniform vec4 src_hair_primary : source_color = vec4(0.773, 0.102, 0.918, 1.0);
+uniform vec4 src_hair_secondary : source_color = vec4(0.576, 0.153, 0.561, 1.0);
+uniform vec4 src_trim_primary : source_color = vec4(0.988, 0.988, 0.988, 1.0);
+uniform vec4 src_trim_secondary : source_color = vec4(0.627, 0.588, 0.820, 1.0);
+uniform vec4 src_glow_color : source_color = vec4(1.000, 0.133, 0.271, 1.0);
+
 uniform vec4 jacket_primary : source_color = vec4(1.0, 0.847, 0.0, 1.0);
 uniform vec4 jacket_secondary : source_color = vec4(0.925, 0.471, 0.035, 1.0);
 
@@ -61,24 +69,20 @@ void fragment() {
 	vec3 final_albedo = tex.rgb;
 	vec3 final_emission = vec3(0.0);
 
-	// Exact Warped City player palette bands (measured from sprite pixels):
-	// Jacket: #ffd800 (1.000, 0.847, 0.000) & #ec7809 (0.925, 0.471, 0.035)
-	// Hair:   #c51aea (0.773, 0.102, 0.918) & #93278f (0.576, 0.153, 0.561)
-	// Trim:   #fcfcfc (0.988, 0.988, 0.988) & #a096d1 (0.627, 0.588, 0.820)
-	// Optic:  #ff2245 (1.000, 0.133, 0.271)
-	if (match_band(srgb, hsv, vec3(1.000, 0.847, 0.000), band_tolerance)) {
+	// Detect source archetype color bands (Vex defaults or Arthur overrides)
+	if (match_band(srgb, hsv, src_jacket_primary.rgb, band_tolerance)) {
 		final_albedo = jacket_primary.rgb;
-	} else if (match_band(srgb, hsv, vec3(0.925, 0.471, 0.035), band_tolerance)) {
+	} else if (match_band(srgb, hsv, src_jacket_secondary.rgb, band_tolerance)) {
 		final_albedo = jacket_secondary.rgb;
-	} else if (match_band(srgb, hsv, vec3(0.773, 0.102, 0.918), band_tolerance)) {
+	} else if (match_band(srgb, hsv, src_hair_primary.rgb, band_tolerance)) {
 		final_albedo = hair_primary.rgb;
-	} else if (match_band(srgb, hsv, vec3(0.576, 0.153, 0.561), band_tolerance)) {
+	} else if (match_band(srgb, hsv, src_hair_secondary.rgb, band_tolerance)) {
 		final_albedo = hair_secondary.rgb;
-	} else if (match_band(srgb, hsv, vec3(0.988, 0.988, 0.988), band_tolerance * 0.85)) {
+	} else if (match_band(srgb, hsv, src_trim_primary.rgb, band_tolerance * 0.85)) {
 		final_albedo = trim_primary.rgb;
-	} else if (match_band(srgb, hsv, vec3(0.627, 0.588, 0.820), band_tolerance)) {
+	} else if (match_band(srgb, hsv, src_trim_secondary.rgb, band_tolerance)) {
 		final_albedo = trim_secondary.rgb;
-	} else if (match_band(srgb, hsv, vec3(1.000, 0.133, 0.271), band_tolerance)) {
+	} else if (match_band(srgb, hsv, src_glow_color.rgb, band_tolerance)) {
 		final_albedo = glow_color.rgb;
 		final_emission = glow_color.rgb * 0.45;
 	}

@@ -1,0 +1,92 @@
+class_name BackgroundCitizen
+extends Node3D
+
+## Lightweight animated background pixel-art citizen for the John-Wick style
+## bustling Background Promenade & Recessed Alleys (Z = -5.8 to -9.5).
+## No physics colliders, no HUD bubbles, no heavy per-citizen lights.
+
+var _sprite: AnimatedSprite3D
+var _home_pos: Vector3 = Vector3.ZERO
+var _patrol_axis: String = "x" # "x", "z", or "idle"
+var _patrol_span: float = 0.0
+var _patrol_dir: float = 1.0
+var _walk_speed: float = 1.25
+var _pause_timer: float = 0.0
+var _bob_phase: float = 0.0
+
+
+func setup_bg_citizen(
+	world_pos: Vector3,
+	variant_idx: int,
+	with_umbrella: bool,
+	opts: Dictionary = {}
+) -> void:
+	PixelArtFactory.ensure_initialized()
+	position = world_pos
+	_home_pos = world_pos
+	_patrol_axis = str(opts.get("axis", "x"))
+	_patrol_span = float(opts.get("span", 0.0))
+	_patrol_dir = float(opts.get("dir", 1.0))
+	_walk_speed = float(opts.get("speed", 1.25))
+	_bob_phase = float(opts.get("phase", 0.0))
+
+	add_to_group("background_citizens")
+
+	_sprite = AnimatedSprite3D.new()
+	_sprite.name = "CitizenSprite"
+	_sprite.sprite_frames = PixelArtFactory.get_bg_citizen_frames(variant_idx, with_umbrella)
+	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
+	_sprite.shaded = false
+	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sprite.centered = true
+	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
+	_sprite.flip_h = bool(opts.get("flip_h", _patrol_dir < 0.0))
+
+	# Subtle depth haze dimming so citizens blend naturally at Z = -5.8 .. -9.5
+	var depth_t := clampf((absf(world_pos.z) - 5.5) / 5.5, 0.0, 1.0)
+	var base_tint := Color(0.62, 0.72, 0.82, 1.0).lerp(Color(0.42, 0.52, 0.64, 1.0), depth_t)
+	if bool(opts.get("warm_lit", false)):
+		base_tint = base_tint.lerp(Color(0.84, 0.75, 0.64, 1.0), 0.35)
+	_sprite.modulate = base_tint
+
+	add_child(_sprite)
+	if _patrol_span > 0.1 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
+		_sprite.play("walk")
+	else:
+		_sprite.play("idle")
+
+
+func _process(delta: float) -> void:
+	if _sprite == null or _patrol_span <= 0.1 or _patrol_axis == "idle":
+		return
+
+	if _pause_timer > 0.0:
+		_pause_timer = maxf(0.0, _pause_timer - delta)
+		if _sprite.animation != "idle":
+			_sprite.play("idle")
+		return
+
+	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
+		if _sprite.animation != "walk":
+			_sprite.play("walk")
+
+	if _patrol_axis == "z":
+		position.z += _patrol_dir * _walk_speed * delta
+		_sprite.flip_h = _patrol_dir < 0.0
+		if position.z >= _home_pos.z + _patrol_span:
+			_patrol_dir = -1.0
+			_pause_timer = 1.1 + fmod(_bob_phase, 1.2)
+		elif position.z <= _home_pos.z - _patrol_span:
+			_patrol_dir = 1.0
+			_pause_timer = 1.1 + fmod(_bob_phase, 1.2)
+	else:
+		position.x += _patrol_dir * _walk_speed * delta
+		_sprite.flip_h = _patrol_dir < 0.0
+		if position.x >= _home_pos.x + _patrol_span:
+			_patrol_dir = -1.0
+			_pause_timer = 0.9 + fmod(_bob_phase, 1.3)
+		elif position.x <= _home_pos.x - _patrol_span:
+			_patrol_dir = 1.0
+			_pause_timer = 0.9 + fmod(_bob_phase, 1.3)

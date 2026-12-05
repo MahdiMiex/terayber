@@ -38,17 +38,17 @@ func _ready() -> void:
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = DEFAULT_FOV
 	camera.near = 0.1
-	camera.far = 185.0
+	camera.far = 220.0
 	camera.current = true
 
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = true
-	attrs.dof_blur_far_distance = 25.0
-	attrs.dof_blur_far_transition = 14.0
+	attrs.dof_blur_far_distance = 36.0
+	attrs.dof_blur_far_transition = 22.0
 	attrs.dof_blur_near_enabled = true
 	attrs.dof_blur_near_distance = 11.4
 	attrs.dof_blur_near_transition = 2.0
-	attrs.dof_blur_amount = 0.065
+	attrs.dof_blur_amount = 0.050
 	camera.attributes = attrs
 
 	_setup_rain_and_splashes()
@@ -68,65 +68,66 @@ func _setup_rain_and_splashes() -> void:
 
 	PixelArtFactory.ensure_initialized()
 
-	# 1. Thinner, subtler ~15 deg wind-slanted rain streaks (non-cluttering)
+	# 1. Fine, crisp ~14 deg wind-slanted rain droplets restricted to street/midground Z (-9.2..+5.2),
+	# never passing directly in front of the camera lens at Z=8.8..16.0
 	_rain_particles = GPUParticles3D.new()
 	_rain_particles.name = "RainStreaks"
-	_rain_particles.amount = 340
-	_rain_particles.lifetime = 0.72
+	_rain_particles.amount = 440
+	_rain_particles.lifetime = 0.68
 	_rain_particles.preprocess = 0.7
-	_rain_particles.visibility_aabb = AABB(Vector3(-28, -18, -18), Vector3(56, 36, 36))
+	_rain_particles.visibility_aabb = AABB(Vector3(-30, -18, -14), Vector3(60, 36, 28))
 
 	var proc := ParticleProcessMaterial.new()
 	proc.particle_flag_align_y = true
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(23.0, 1.2, 9.5)
-	proc.direction = Vector3(-0.26, -0.965, 0.0)
-	proc.spread = 2.2
-	proc.initial_velocity_min = 21.0
-	proc.initial_velocity_max = 25.0
+	proc.emission_box_extents = Vector3(24.0, 1.0, 7.2)
+	proc.direction = Vector3(-0.24, -0.97, 0.0)
+	proc.spread = 1.6
+	proc.initial_velocity_min = 22.0
+	proc.initial_velocity_max = 26.0
 	proc.gravity = Vector3.ZERO
 	_rain_particles.process_material = proc
 
 	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.007, 0.48, 0.007)
+	streak_mesh.size = Vector3(0.0032, 0.24, 0.0032)
 	var rain_mat := StandardMaterial3D.new()
 	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rain_mat.albedo_color = Color(0.62, 0.80, 0.95, 0.17)
+	rain_mat.albedo_color = Color(0.68, 0.84, 0.96, 0.14)
 	streak_mesh.material = rain_mat
 
 	_rain_particles.draw_pass_1 = streak_mesh
-	_rain_particles.position = Vector3(1.5, 8.6, -10.0)
+	_rain_particles.position = Vector3(1.2, 8.8, -15.6)
 	add_child(_rain_particles)
 
 	# 2. Crisp ground rain-splash rings on the wet asphalt surface
 	_splash_particles = GPUParticles3D.new()
 	_splash_particles.name = "RainSplashes"
-	_splash_particles.amount = 140
-	_splash_particles.lifetime = 0.28
-	_splash_particles.visibility_aabb = AABB(Vector3(-24, -4, -14), Vector3(48, 8, 28))
+	_splash_particles.amount = 160
+	_splash_particles.lifetime = 0.26
+	_splash_particles.visibility_aabb = AABB(Vector3(-26, -4, -14), Vector3(52, 8, 28))
 
 	var s_proc := ParticleProcessMaterial.new()
 	s_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	s_proc.emission_box_extents = Vector3(16.0, 0.015, 2.8)
+	s_proc.emission_box_extents = Vector3(18.0, 0.015, 4.2)
 	s_proc.direction = Vector3(0.0, 1.0, 0.0)
 	s_proc.spread = 8.0
 	s_proc.initial_velocity_min = 0.01
 	s_proc.initial_velocity_max = 0.03
 	s_proc.gravity = Vector3.ZERO
-	s_proc.scale_min = 0.65
-	s_proc.scale_max = 1.35
+	s_proc.scale_min = 0.60
+	s_proc.scale_max = 1.25
 	_splash_particles.process_material = s_proc
 
 	var splash_mesh := QuadMesh.new()
-	splash_mesh.size = Vector2(0.18, 0.18)
+	splash_mesh.size = Vector2(0.16, 0.16)
 	splash_mesh.orientation = PlaneMesh.FACE_Y
 	var splash_mat := StandardMaterial3D.new()
 	splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	splash_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	splash_mat.albedo_texture = PixelArtFactory.get_rain_splash_ring_texture()
-	splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.34)
+	splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30)
 	splash_mesh.material = splash_mat
 	_splash_particles.draw_pass_1 = splash_mesh
 	add_child(_splash_particles)
@@ -297,6 +298,9 @@ func _update_rain_visibility() -> void:
 
 
 func _update_splash_height() -> void:
+	if _rain_particles != null and is_instance_valid(_rain_particles):
+		# Keep world Z fixed in the street/midground band (-9.0..+5.4) regardless of zoom preset
+		_rain_particles.global_position = Vector3(global_position.x + 1.2, global_position.y + 6.4, -1.8)
 	if _splash_particles == null or not is_instance_valid(_splash_particles):
 		return
 	var surface_y := 0.03
@@ -304,7 +308,7 @@ func _update_splash_height() -> void:
 		surface_y = 4.02
 	elif global_position.x < 3.5:
 		surface_y = 4.02
-	_splash_particles.global_position = Vector3(global_position.x, surface_y, 0.0)
+	_splash_particles.global_position = Vector3(global_position.x, surface_y, -1.2)
 
 
 func _is_in_active_combat() -> bool:

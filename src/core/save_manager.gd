@@ -5,7 +5,8 @@ extends Node
 
 const SAVE_PATH: String = "user://sector_zero_save.json"
 const DEFAULT_DATA: Dictionary = {
-	"version": 2,
+	"version": 3,
+	"player_archetype": "vex",
 	"jacket_preset": "cyber_yellow",
 	"hair_preset": "neon_violet",
 	"trim_preset": "synth_lavender",
@@ -77,6 +78,7 @@ func save_settings() -> bool:
 func _sync_from_game_state() -> void:
 	if GameState == null:
 		return
+	_data["player_archetype"] = GameState.player_archetype
 	_data["jacket_preset"] = GameState.jacket_preset
 	_data["hair_preset"] = GameState.hair_preset
 	_data["trim_preset"] = GameState.trim_preset

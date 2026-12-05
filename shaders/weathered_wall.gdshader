@@ -18,7 +18,7 @@ uniform float metallic_amount : hint_range(0.0, 0.95) = 0.10;
 uniform float wetness_floor_y = 0.0;
 uniform float wetness_height : hint_range(0.0, 3.0) = 1.20;
 uniform float enable_ground_wetness : hint_range(0.0, 1.0) = 1.0;
-uniform float bump_strength : hint_range(0.0, 2.0) = 0.75;
+uniform float bump_strength : hint_range(0.0, 2.0) = 0.96;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -60,17 +60,17 @@ vec4 eval_wall_plane(vec2 uv, out float out_height) {
 	float relief = grain * 0.18;
 
 	if (surface_style == 1) {
-		// Running-bond brick masonry
+		// Running-bond brick masonry (sharpened mortar relief & brick tone variation)
 		vec2 b_uv = vec2(uv.x / 0.44, uv.y / 0.17);
 		float row = floor(b_uv.y);
 		b_uv.x += mod(row, 2.0) * 0.5;
 		vec2 f = fract(b_uv);
 		vec2 id = floor(b_uv);
 		cell_tint = hash12(id);
-		float mx = 1.0 - smoothstep(0.0, 0.08, min(f.x, 1.0 - f.x));
-		float my = 1.0 - smoothstep(0.0, 0.14, min(f.y, 1.0 - f.y));
+		float mx = 1.0 - smoothstep(0.0, 0.06, min(f.x, 1.0 - f.x));
+		float my = 1.0 - smoothstep(0.0, 0.11, min(f.y, 1.0 - f.y));
 		seam = clamp(max(mx, my), 0.0, 1.0);
-		relief += (1.0 - seam) * 0.35 + cell_tint * 0.10;
+		relief += (1.0 - seam) * 0.44 + cell_tint * 0.15;
 	} else if (surface_style == 2) {
 		// Corrugated / riveted industrial steel panels
 		vec2 p_uv = uv / vec2(1.35, 1.65);
@@ -96,15 +96,15 @@ vec4 eval_wall_plane(vec2 uv, out float out_height) {
 		seam = clamp(max(sx, sy), 0.0, 1.0);
 		vec2 corner = abs(f - 0.5);
 		float bolt_d = length(corner - vec2(0.39, 0.37));
-		float tie_hole = 1.0 - smoothstep(0.015, 0.032, bolt_d);
-		seam = clamp(seam + tie_hole * 0.75, 0.0, 1.0);
-		relief -= seam * 0.48;
+		float tie_hole = 1.0 - smoothstep(0.014, 0.030, bolt_d);
+		seam = clamp(seam + tie_hole * 0.82, 0.0, 1.0);
+		relief -= seam * 0.56;
 	}
 
 	// Vertical rain / soot grime streaks running downward along Y
-	float streak_x = vnoise(vec2(uv.x * 3.4, uv.y * 0.16));
-	float streak_fine = vnoise(vec2(uv.x * 9.5, uv.y * 0.30));
-	float grime = smoothstep(0.46, 0.78, streak_x * 0.65 + streak_fine * 0.35);
+	float streak_x = vnoise(vec2(uv.x * 3.6, uv.y * 0.16));
+	float streak_fine = vnoise(vec2(uv.x * 10.5, uv.y * 0.32));
+	float grime = smoothstep(0.40, 0.72, streak_x * 0.65 + streak_fine * 0.35);
 
 	out_height = relief;
 	return vec4(cell_tint, seam, grime, macro * 0.6 + grain * 0.4);
@@ -157,9 +157,9 @@ void fragment() {
 		world_grad = vec3((h_u - h_xz) / eps, 0.0, (h_v - h_xz) / eps);
 	}
 
-	vec3 col = mix(base_color_a.rgb, base_color_b.rgb, clamp(cell_tint * 0.55 + wear * 0.45, 0.0, 1.0));
-	col = mix(col, seam_color.rgb, clamp(seam * 0.85, 0.0, 1.0));
-	col = mix(col, grime_color.rgb, clamp(grime * 0.52, 0.0, 1.0));
+	vec3 col = mix(base_color_a.rgb, base_color_b.rgb, clamp(cell_tint * 0.58 + wear * 0.42, 0.0, 1.0));
+	col = mix(col, seam_color.rgb, clamp(seam * 0.90, 0.0, 1.0));
+	col = mix(col, grime_color.rgb, clamp(grime * 0.62, 0.0, 1.0));
 
 	// Ground-level moisture & splash darkening near Y < wetness_floor_y + 1.2
 	float rel_y = v_world_pos.y - wetness_floor_y;

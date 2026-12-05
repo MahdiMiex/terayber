@@ -107,7 +107,7 @@ func try_attack(facing_dir: int) -> bool:
 		return false
 
 	_attack_cooldown_timer = ATTACK_COOLDOWN
-	_attack_anim_timer = 0.22
+	_attack_anim_timer = 0.25
 	_combo_reset_timer = COMBO_RESET_TIME
 
 	var dmg := COMBO_DAMAGES[combo_step]
@@ -233,7 +233,7 @@ func try_shoot(facing_dir: int) -> bool:
 	if not GameState.consume_sidearm_charge():
 		return false
 
-	_shoot_anim_timer = 0.22
+	_shoot_anim_timer = 0.24
 	action_triggered.emit("shoot")
 
 	var muzzle := player.global_position + Vector3(float(facing_dir) * 0.55, 1.25, 0.08)

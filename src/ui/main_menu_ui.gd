@@ -5,6 +5,7 @@ extends CanvasLayer
 
 var _menu_card: PanelContainer
 var _controls_card: PanelContainer
+var _arch_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -12,6 +13,9 @@ func _ready() -> void:
 	_build_ui()
 	if not GameState.game_started.is_connected(_on_game_started):
 		GameState.game_started.connect(_on_game_started)
+	if not GameState.customization_changed.is_connected(_refresh_archetype_buttons):
+		GameState.customization_changed.connect(_refresh_archetype_buttons)
+	_refresh_archetype_buttons()
 	open_menu()
 
 
@@ -52,7 +56,7 @@ func _build_ui() -> void:
 
 	# --- MAIN MENU CARD ---
 	_menu_card = _make_pixel_panel(Color("#4ecdc4"))
-	_menu_card.custom_minimum_size = Vector2(420, 310)
+	_menu_card.custom_minimum_size = Vector2(440, 355)
 	center.add_child(_menu_card)
 
 	var vbox := VBoxContainer.new()
@@ -78,6 +82,29 @@ func _build_ui() -> void:
 	div.custom_minimum_size = Vector2(280, 2)
 	div.color = Color("#2e455c")
 	vbox.add_child(div)
+
+	var arch_lbl := Label.new()
+	arch_lbl.text = "SELECT OPERATIVE"
+	arch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	arch_lbl.add_theme_font_size_override("font_size", 11)
+	arch_lbl.add_theme_color_override("font_color", Color("#9ab0c7"))
+	vbox.add_child(arch_lbl)
+
+	var arch_row := HBoxContainer.new()
+	arch_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	arch_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(arch_row)
+
+	_arch_buttons.clear()
+	for arch_id in GameState.ARCHETYPE_ORDER:
+		var spec: Dictionary = GameState.ARCHETYPES[arch_id]
+		var abtn := _make_menu_button("%s" % str(spec["name"]), spec["accent"] as Color)
+		abtn.name = "MenuOperative_%s" % arch_id.to_upper()
+		abtn.custom_minimum_size = Vector2(145, 34)
+		abtn.add_theme_font_size_override("font_size", 13)
+		abtn.pressed.connect(func() -> void: GameState.set_player_archetype(arch_id))
+		arch_row.add_child(abtn)
+		_arch_buttons[arch_id] = abtn
 
 	var play_btn := _make_menu_button("PLAY", Color("#4ecdc4"))
 	play_btn.pressed.connect(start_game)
@@ -139,6 +166,24 @@ func _show_controls() -> void:
 func _hide_controls() -> void:
 	_controls_card.visible = false
 	_menu_card.visible = true
+
+
+func _refresh_archetype_buttons() -> void:
+	for arch_id in _arch_buttons.keys():
+		var btn := _arch_buttons[arch_id] as Button
+		if btn == null:
+			continue
+		var spec: Dictionary = GameState.ARCHETYPES[arch_id]
+		var active: bool = (arch_id == GameState.player_archetype)
+		var accent := spec["accent"] as Color
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.11, 0.16, 0.24, 0.96) if active else Color(0.06, 0.09, 0.14, 0.86)
+		st.border_color = Color("#ffffff") if active else Color("#314359")
+		st.set_border_width_all(3 if active else 2)
+		st.set_corner_radius_all(0)
+		btn.add_theme_stylebox_override("normal", st)
+		btn.text = "[ %s: ON ]" % str(spec["name"]) if active else str(spec["name"])
+		btn.add_theme_color_override("font_color", Color("#ffffff") if active else accent.darkened(0.15))
 
 
 func _make_pixel_panel(border_col: Color) -> PanelContainer:
