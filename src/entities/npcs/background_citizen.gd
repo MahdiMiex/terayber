@@ -43,13 +43,15 @@ func setup_bg_citizen(
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "CitizenSprite"
 	_sprite.sprite_frames = PixelArtFactory.get_bg_citizen_frames(variant_idx, with_umbrella, archetype_id)
-	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
+	var px_sz := PixelArtFactory.get_sprite_pixel_size(_sprite.sprite_frames)
+	var spr_h := PixelArtFactory.get_sprite_frame_height(_sprite.sprite_frames)
+	_sprite.pixel_size = px_sz
 	_sprite.shaded = false
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sprite.centered = true
-	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
+	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 	_sprite.flip_h = bool(opts.get("flip_h", _patrol_dir < 0.0))
 
 	# Subtle depth haze dimming so citizens blend naturally at Z = -5.8 .. -9.5

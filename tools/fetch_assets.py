@@ -125,15 +125,25 @@ def safe_extract_zip(zip_path: Path, dest_dir: Path) -> int:
     return extracted
 
 
+def _dest_for_zip_name(zip_name: str) -> Path:
+    lname = zip_name.lower()
+    if "cyberpunk" in lname and "street" in lname:
+        return PACKS_DIR / "cyberpunk_street"
+    if "warped" in lname and "city" in lname:
+        return PACKS_DIR / "warped_city"
+    if "townspeople" in lname:
+        return PACKS_DIR / "townspeople_cyberpunk"
+    if "cyberpunk" in lname and "sprite" in lname:
+        return PACKS_DIR / "cyberpunk_sprites"
+    stem = re.sub(r"[^a-z0-9]+", "_", Path(zip_name).stem.lower()).strip("_")
+    return PACKS_DIR / (stem or "custom_pack")
+
+
 def extract_local_zips() -> bool:
     found_any = False
     for zp in sorted(PACKS_DIR.glob("*.zip")):
         found_any = True
-        lname = zp.name.lower()
-        if "cyberpunk" in lname and "street" in lname:
-            dest = PACKS_DIR / "cyberpunk_street"
-        else:
-            dest = PACKS_DIR / "warped_city"
+        dest = _dest_for_zip_name(zp.name)
         print(f"[fetch_assets] Extracting local archive {zp.name} -> {dest.relative_to(ROOT_DIR)}")
         count = safe_extract_zip(zp, dest)
         print(f"[fetch_assets] Extracted {count} files from {zp.name}")

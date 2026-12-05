@@ -9,13 +9,19 @@ const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
 const NPCS_DIR: String = "res://assets/sprites/npcs/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
+const PACK_TOWNSPEOPLE: String = "res://assets/packs/townspeople_cyberpunk/"
+const PACK_CYBERPUNK_SPRITES: String = "res://assets/packs/cyberpunk_sprites/"
 const MODELS_DIR: String = "res://assets/models/"
 
 const WET_ASPHALT_SHADER := preload("res://shaders/wet_asphalt.gdshader")
 const WEATHERED_WALL_SHADER := preload("res://shaders/weathered_wall.gdshader")
 const SKYLINE_TOWER_SHADER := preload("res://shaders/skyline_tower.gdshader")
+const VOLUMETRIC_BEAM_SHADER := preload("res://shaders/volumetric_beam.gdshader")
+const GROUND_POOL_SHADER := preload("res://shaders/ground_light_pool.gdshader")
+const RECESSED_WINDOW_SHADER := preload("res://shaders/recessed_window_interior.gdshader")
 
 const HUMAN_PIXEL_SIZE: float = 0.038
+const CRAFTPIX_PIXEL_SIZE: float = 0.052
 const DRONE_PIXEL_SIZE: float = 0.025
 
 const NPC_ARCHETYPES: Array[String] = [
@@ -26,13 +32,22 @@ const NPC_ARCHETYPES: Array[String] = [
 	"commuter_umbrella",
 	"street_punk",
 	"armored_guard",
-	"cafe_patron"
+	"cafe_patron",
+	"town_5",
+	"town_7",
+	"town_8",
+	"town_10",
+	"town_11",
+	"town_12"
 ]
 const PEDESTRIAN_ARCHETYPES: Array[String] = [
 	"commuter_umbrella",
 	"street_punk",
 	"armored_guard",
 	"cafe_patron",
+	"town_5",
+	"town_11",
+	"town_12",
 	"scavenger_vance",
 	"vendor_sora",
 	"dr_mara",
@@ -81,11 +96,22 @@ static var _mat_fence: StandardMaterial3D
 static var _mat_sewer_concrete: Material
 static var _mat_sewer_water: StandardMaterial3D
 static var _mat_clinic_tile: StandardMaterial3D
+static var _mat_ceramic_tile: Material
+static var _mat_ceramic_cream: Material
+static var _mat_plaster: Material
+static var _mat_plaster_teal: Material
 static var _mat_midground_brick: Material
 static var _mat_midground_concrete: Material
+static var _mat_midground_corrugated: Material
+static var _mat_midground_tile: Material
+static var _mat_midground_plaster: Material
 static var _mat_skyline_near: Material
 static var _mat_skyline_far: Material
+static var _skyline_variants: Array[Material] = []
 static var _sign_mat_cache: Dictionary = {}
+static var _vending_mat_cache: Dictionary = {}
+static var _craftpix_npcs_loaded: bool = false
+static var _craftpix_arthur_loaded: bool = false
 
 
 static func ensure_initialized() -> void:
@@ -218,6 +244,39 @@ static func get_player_frames(archetype: String = "") -> SpriteFrames:
 			if gs != null:
 				arch = str(gs.get("player_archetype"))
 	return _arthur_frames if arch == "arthur" else _player_frames
+
+
+static func is_craftpix_arthur_active() -> bool:
+	ensure_initialized()
+	return _craftpix_arthur_loaded
+
+
+static func is_craftpix_npcs_active() -> bool:
+	ensure_initialized()
+	return _craftpix_npcs_loaded
+
+
+static func get_sprite_frame_height(sf: SpriteFrames) -> float:
+	if sf != null and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
+		var tex := sf.get_frame_texture("idle", 0)
+		if tex != null:
+			return float(tex.get_height())
+	return 67.0
+
+
+static func get_sprite_pixel_size(sf: SpriteFrames) -> float:
+	var h := get_sprite_frame_height(sf)
+	if h <= 54.0:
+		return CRAFTPIX_PIXEL_SIZE
+	return HUMAN_PIXEL_SIZE
+
+
+static func get_player_pixel_size(archetype: String = "") -> float:
+	return get_sprite_pixel_size(get_player_frames(archetype))
+
+
+static func get_player_sprite_height(archetype: String = "") -> float:
+	return get_sprite_frame_height(get_player_frames(archetype))
 
 
 static func get_arthur_frames() -> SpriteFrames:
@@ -424,9 +483,86 @@ static func get_midground_concrete_material() -> Material:
 	return _mat_midground_concrete
 
 
+static func get_ceramic_tile_material() -> Material:
+	ensure_initialized()
+	return _mat_ceramic_tile
+
+
+static func get_ceramic_cream_tile_material() -> Material:
+	ensure_initialized()
+	return _mat_ceramic_cream
+
+
+static func get_plaster_material() -> Material:
+	ensure_initialized()
+	return _mat_plaster
+
+
+static func get_plaster_teal_material() -> Material:
+	ensure_initialized()
+	return _mat_plaster_teal
+
+
+static func get_midground_material(index: int) -> Material:
+	ensure_initialized()
+	var pool: Array[Material] = [
+		_mat_midground_brick,
+		_mat_midground_concrete,
+		_mat_midground_corrugated,
+		_mat_midground_tile,
+		_mat_midground_plaster,
+	]
+	return pool[posmod(index, pool.size())]
+
+
 static func get_skyline_tower_material(is_far: bool = false) -> Material:
 	ensure_initialized()
 	return _mat_skyline_far if is_far else _mat_skyline_near
+
+
+static func get_skyline_tower_variant(idx: int, z_pos: float) -> Material:
+	ensure_initialized()
+	if _skyline_variants.is_empty():
+		return get_skyline_tower_material(z_pos < -36.0)
+	var base := _skyline_variants[posmod(idx, _skyline_variants.size())] as ShaderMaterial
+	if z_pos < -58.0:
+		var far_dup := base.duplicate() as ShaderMaterial
+		far_dup.set_shader_parameter("window_emission_energy", 0.24)
+		far_dup.set_shader_parameter("window_density", 0.14)
+		return far_dup
+	return base
+
+
+static func create_volumetric_beam_material(col: Color, opacity: float = 0.24, intensity: float = 1.15, half_h: float = 1.5, fresnel_pow: float = 1.85) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = VOLUMETRIC_BEAM_SHADER
+	mat.set_shader_parameter("beam_color", col)
+	mat.set_shader_parameter("beam_opacity", opacity)
+	mat.set_shader_parameter("beam_intensity", intensity)
+	mat.set_shader_parameter("half_height", half_h)
+	mat.set_shader_parameter("fresnel_power", fresnel_pow)
+	return mat
+
+
+static func create_ground_pool_material(col: Color, opacity: float = 0.28, dual_split: float = 0.65) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND_POOL_SHADER
+	mat.set_shader_parameter("pool_color", col)
+	mat.set_shader_parameter("pool_opacity", opacity)
+	mat.set_shader_parameter("dual_beam_split", dual_split)
+	return mat
+
+
+static func create_recessed_window_interior_material(is_lit: bool, warm_col: Color, room_seed: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = RECESSED_WINDOW_SHADER
+	mat.set_shader_parameter("dark_room_color", Color("#070b10"))
+	mat.set_shader_parameter("warm_glow_color", warm_col)
+	mat.set_shader_parameter("is_lit", 1.0 if is_lit else 0.0)
+	mat.set_shader_parameter("blind_amount", 0.58)
+	mat.set_shader_parameter("room_seed", room_seed)
+	mat.set_shader_parameter("glow_energy", 0.24 if is_lit else 0.0)
+	return mat
 
 
 static func get_tileset_patch_texture(region: Rect2i) -> ImageTexture:
@@ -560,6 +696,7 @@ static func _build_sprite_frames() -> void:
 	_drone_frames = _create_drone_frames()
 	_npc_frames_map.clear()
 	_npc_sprite_paths.clear()
+	_craftpix_npcs_loaded = FileAccess.file_exists(ProjectSettings.globalize_path(PACK_TOWNSPEOPLE + "1/Idle.png"))
 	for arch in NPC_ARCHETYPES:
 		_npc_frames_map[arch] = _create_npc_archetype_frames(arch)
 
@@ -572,42 +709,41 @@ static func _build_sprite_frames() -> void:
 		_npc_frames_map["street_punk"] as SpriteFrames,
 		_npc_frames_map["armored_guard"] as SpriteFrames,
 		_npc_frames_map["cafe_patron"] as SpriteFrames,
+		_npc_frames_map["town_5"] as SpriteFrames,
+		_npc_frames_map["town_11"] as SpriteFrames,
+		_npc_frames_map["town_12"] as SpriteFrames,
 	]
 	_citizen_umbrella_frames = [
 		_npc_frames_map["commuter_umbrella"] as SpriteFrames,
 	]
 
 	var portrait_specs := [
-		["kael", _kael_frames, 11],
-		["fixer_kael", _kael_frames, 11],
-		["mara", _mara_frames, 15],
-		["vex", _mara_frames, 15],
-		["dr_mara", _mara_frames, 15],
-		["sora", _sora_frames, 14],
-		["vendor_sora", _sora_frames, 14],
-		["vance", _vance_frames, 16],
-		["scavenger_vance", _vance_frames, 16],
-		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames, 16],
-		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames, 12],
-		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames, 11],
-		["cafe_patron", _npc_frames_map["cafe_patron"] as SpriteFrames, 16],
-		["citizen", _npc_frames_map["cafe_patron"] as SpriteFrames, 16],
-		["player", _player_frames, 18],
-		["arthur", _arthur_frames, 14]
+		["kael", _kael_frames],
+		["fixer_kael", _kael_frames],
+		["mara", _mara_frames],
+		["vex", _mara_frames],
+		["dr_mara", _mara_frames],
+		["sora", _sora_frames],
+		["vendor_sora", _sora_frames],
+		["vance", _vance_frames],
+		["scavenger_vance", _vance_frames],
+		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
+		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
+		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
+		["cafe_patron", _npc_frames_map["cafe_patron"] as SpriteFrames],
+		["citizen", _npc_frames_map["cafe_patron"] as SpriteFrames],
+		["player", _player_frames],
+		["arthur", _arthur_frames]
 	]
 	for spec in portrait_specs:
 		var key: String = str(spec[0])
 		var sf: SpriteFrames = spec[1] as SpriteFrames
-		var head_ry: int = int(spec[2])
 		if sf != null and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
 			var frame0 := sf.get_frame_texture("idle", 0)
 			if frame0 != null:
 				var base_img := frame0.get_image()
 				if base_img != null and not base_img.is_empty():
-					var rx := clampi(23, 0, maxi(0, base_img.get_width() - 24))
-					var ry := clampi(head_ry, 0, maxi(0, base_img.get_height() - 24))
-					var port_img := base_img.get_region(Rect2i(rx, ry, mini(24, base_img.get_width()), mini(24, base_img.get_height())))
-					_portraits[key] = ImageTexture.create_from_image(port_img)
+					_portraits[key] = _crop_head_portrait(base_img)
 
 
 static func _create_player_frames() -> SpriteFrames:
@@ -707,11 +843,112 @@ static func _add_arthur_sequence(sf: SpriteFrames, anim_name: String, rel_paths:
 			sf.add_frame(anim_name, tex)
 
 
+static func _crop_head_portrait(base_img: Image) -> ImageTexture:
+	var w := base_img.get_width()
+	var h := base_img.get_height()
+	var min_x := w
+	var max_x := -1
+	var min_y := h
+	for y in range(h):
+		for x in range(w):
+			if base_img.get_pixel(x, y).a > 0.08:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+				min_y = mini(min_y, y)
+	if max_x < min_x:
+		return ImageTexture.create_from_image(base_img.get_region(Rect2i(0, 0, mini(24, w), mini(24, h))))
+	var cx := (min_x + max_x) / 2
+	var rx := clampi(cx - 12, 0, maxi(0, w - 24))
+	var ry := clampi(min_y - 2, 0, maxi(0, h - 24))
+	var port_img := base_img.get_region(Rect2i(rx, ry, mini(24, w), mini(24, h)))
+	return ImageTexture.create_from_image(port_img)
+
+
+static func _measure_strip_center_x(res_path: String, fw: int, fh: int) -> int:
+	var tex := load_pack_texture(res_path)
+	if tex == null:
+		return fw / 2
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		return fw / 2
+	var scan_w := mini(fw, img.get_width())
+	var scan_h := mini(fh, img.get_height())
+	var min_x := scan_w
+	var max_x := -1
+	for y in range(scan_h):
+		for x in range(scan_w):
+			if img.get_pixel(x, y).a > 0.08:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+	if max_x < min_x:
+		return fw / 2
+	return (min_x + max_x) / 2
+
+
+static func _add_craftpix_strip(
+	sf: SpriteFrames,
+	anim_name: String,
+	res_path: String,
+	center_x: int,
+	fps: float,
+	loop_anim: bool,
+	out_w: int = 72,
+	fw: int = 48,
+	fh: int = 48,
+	indices: Array = []
+) -> void:
+	if sf.has_animation(anim_name):
+		sf.remove_animation(anim_name)
+	sf.add_animation(anim_name)
+	sf.set_animation_speed(anim_name, fps)
+	sf.set_animation_loop(anim_name, loop_anim)
+
+	var tex := load_pack_texture(res_path)
+	if tex == null:
+		return
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		return
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+
+	var frame_w := mini(fw, img.get_width())
+	var frame_h := mini(fh, img.get_height())
+	var total := maxi(1, img.get_width() / frame_w)
+	var dest_x := clampi((out_w / 2) - center_x, 0, maxi(0, out_w - frame_w))
+
+	var frame_list: Array = indices if not indices.is_empty() else range(total)
+	for fi_raw in frame_list:
+		var fi := clampi(int(fi_raw), 0, total - 1)
+		var canvas := Image.create(out_w, frame_h, false, Image.FORMAT_RGBA8)
+		canvas.fill(Color(0, 0, 0, 0))
+		canvas.blit_rect(img, Rect2i(fi * frame_w, 0, frame_w, frame_h), Vector2i(dest_x, 0))
+		sf.add_frame(anim_name, ImageTexture.create_from_image(canvas))
+
+
 static func _create_arthur_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
+	var biker_idle := PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_idle.png"
+	if FileAccess.file_exists(ProjectSettings.globalize_path(biker_idle)):
+		_craftpix_arthur_loaded = true
+		var cx := _measure_strip_center_x(biker_idle, 48, 48)
+		_add_craftpix_strip(sf, "idle", biker_idle, cx, 6.0, true)
+		_add_craftpix_strip(sf, "run", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_run.png", cx, 12.0, true)
+		_add_craftpix_strip(sf, "walk", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_run.png", cx, 12.0, true)
+		_add_craftpix_strip(sf, "jump", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_jump.png", cx, 9.0, false)
+		_add_craftpix_strip(sf, "fall", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_doublejump.png", cx, 8.0, true, 72, 48, 48, [3, 4, 5])
+		_add_craftpix_strip(sf, "climb", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_climb.png", cx, 9.0, true)
+		_add_craftpix_strip(sf, "attack", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_attack2.png", cx, 16.0, false)
+		_add_craftpix_strip(sf, "parry", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_punch.png", cx, 11.0, false, 72, 48, 48, [0, 1, 2])
+		_add_craftpix_strip(sf, "shoot", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_attack3.png", cx, 14.0, false, 72, 48, 48, [0, 2, 4, 5])
+		_add_craftpix_strip(sf, "dodge", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_doublejump.png", cx, 13.0, true, 72, 48, 48, [0, 1, 2, 3])
+		_add_craftpix_strip(sf, "hurt", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_hurt.png", cx, 10.0, false)
+		return sf
+
+	_craftpix_arthur_loaded = false
 	_add_arthur_sequence(sf, "idle", [
 		"idle/idle-1.png", "idle/idle-2.png", "idle/idle-3.png", "idle/idle-4.png",
 	], 6.0, true)
@@ -808,10 +1045,90 @@ static func _add_spritesheet_strip(
 		sf.add_frame(anim_name, ImageTexture.create_from_image(sub))
 
 
+static func _craftpix_npc_paths(arch_name: String) -> Dictionary:
+	var table := {
+		"fixer_kael": {
+			"idle": PACK_TOWNSPEOPLE + "1/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "1/Walk.png",
+		},
+		"vendor_sora": {
+			"idle": PACK_TOWNSPEOPLE + "9/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "9/Walk.png",
+		},
+		"dr_mara": {
+			"idle": PACK_TOWNSPEOPLE + "6/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "6/Walk.png",
+		},
+		"scavenger_vance": {
+			"idle": PACK_TOWNSPEOPLE + "4/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "4/Walk.png",
+		},
+		"commuter_umbrella": {
+			"idle": PACK_TOWNSPEOPLE + "3/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "3/Walk.png",
+		},
+		"street_punk": {
+			"idle": PACK_CYBERPUNK_SPRITES + "2 Punk/Punk_idle.png",
+			"walk": PACK_CYBERPUNK_SPRITES + "2 Punk/Punk_run.png",
+		},
+		"armored_guard": {
+			"idle": PACK_CYBERPUNK_SPRITES + "3 Cyborg/Cyborg_idle.png",
+			"walk": PACK_CYBERPUNK_SPRITES + "3 Cyborg/Cyborg_run.png",
+		},
+		"cafe_patron": {
+			"idle": PACK_TOWNSPEOPLE + "2/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "2/Walk.png",
+		},
+		"town_5": {
+			"idle": PACK_TOWNSPEOPLE + "5/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "5/Walk.png",
+		},
+		"town_7": {
+			"idle": PACK_TOWNSPEOPLE + "7/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "7/Special.png",
+		},
+		"town_8": {
+			"idle": PACK_TOWNSPEOPLE + "8/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "8/Special.png",
+		},
+		"town_10": {
+			"idle": PACK_TOWNSPEOPLE + "10/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "10/Walk.png",
+		},
+		"town_11": {
+			"idle": PACK_TOWNSPEOPLE + "11/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "11/Walk.png",
+		},
+		"town_12": {
+			"idle": PACK_TOWNSPEOPLE + "12/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "12/Walk.png",
+		},
+	}
+	return table.get(arch_name, {}) as Dictionary
+
+
 static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
+
+	var cp_paths := _craftpix_npc_paths(arch_name)
+	if not cp_paths.is_empty():
+		var cp_idle := str(cp_paths["idle"])
+		var cp_walk := str(cp_paths["walk"])
+		if FileAccess.file_exists(ProjectSettings.globalize_path(cp_idle)):
+			var cx := _measure_strip_center_x(cp_idle, 48, 48)
+			_add_craftpix_strip(sf, "idle", cp_idle, cx, 5.2, true)
+			if FileAccess.file_exists(ProjectSettings.globalize_path(cp_walk)):
+				_add_craftpix_strip(sf, "walk", cp_walk, cx, 7.8, true)
+			else:
+				_add_craftpix_strip(sf, "walk", cp_idle, cx, 5.2, true)
+			_npc_sprite_paths[arch_name] = {
+				"idle": cp_idle,
+				"walk": cp_walk
+			}
+			return sf
+
 	var idle_path := NPCS_DIR + arch_name + "_idle.png"
 	var walk_path := NPCS_DIR + arch_name + "_walk.png"
 	_add_spritesheet_strip(sf, "idle", idle_path, 71, 67, 4.5, true)
@@ -1162,6 +1479,23 @@ static func _build_ui_icons() -> void:
 	_rect(gun_img, 0, 12, 6, 14, 8, Color("#e8a848"), 16, 16)
 	_ui_icons["gun"] = ImageTexture.create_from_image(gun_img)
 
+	# Detailed 28x16 pixel sidearm icon for Replaced-style tactical bottom-left HUD
+	var side_img := Image.create(28, 16, false, Image.FORMAT_RGBA8)
+	side_img.fill(Color(0, 0, 0, 0))
+	_rect(side_img, 0, 3, 3, 22, 7, Color("#151c24"), 28, 16)
+	_rect(side_img, 0, 4, 4, 21, 6, Color("#73879c"), 28, 16)
+	_rect(side_img, 0, 5, 4, 19, 5, Color("#b6cbe0"), 28, 16)
+	_rect(side_img, 0, 22, 4, 25, 6, Color("#49596b"), 28, 16)
+	_px(side_img, 0, 21, 3, Color("#ffae52"), 28, 16) # front sight pip
+	_px(side_img, 0, 5, 3, Color("#4ecdc4"), 28, 16)  # rear tritium dot
+	_rect(side_img, 0, 7, 7, 18, 9, Color("#2c3745"), 28, 16)
+	_rect(side_img, 0, 10, 9, 13, 11, Color("#182029"), 28, 16) # trigger guard
+	_px(side_img, 0, 11, 9, Color("#e8a848"), 28, 16) # trigger
+	_rect(side_img, 0, 4, 8, 8, 14, Color("#202833"), 28, 16) # grip frame
+	_rect(side_img, 0, 5, 9, 7, 13, Color("#9c5c2a"), 28, 16) # wood/polymer grip scale
+	_rect(side_img, 0, 14, 7, 18, 8, Color("#4ecdc4"), 28, 16) # underbarrel rail cell
+	_ui_icons["hud_sidearm"] = ImageTexture.create_from_image(side_img)
+
 	var scan := Image.create(4, 4, false, Image.FORMAT_RGBA8)
 	for y in range(4):
 		var col := Color(0.0, 0.0, 0.0, 0.16) if (y % 2 == 0) else Color(0.25, 0.78, 0.75, 0.03)
@@ -1228,64 +1562,132 @@ static func _build_surface_materials() -> void:
 	var ov_deck := try_load_override_texture("tex_deck_grating")
 	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)
 
-	# Custom PBR weathered wall shader variants (brick, concrete, ribbed steel, sewer concrete)
+	# 5 Natural Weathered Urban PBR Materials (style 0..4)
+	# 1) Aged dark brick (lower noise frequency, natural mortar seams)
 	var brick_mat := ShaderMaterial.new()
 	brick_mat.shader = WEATHERED_WALL_SHADER
 	brick_mat.set_shader_parameter("surface_style", 1)
-	brick_mat.set_shader_parameter("base_color_a", Color("#46383e"))
-	brick_mat.set_shader_parameter("base_color_b", Color("#2f262c"))
-	brick_mat.set_shader_parameter("seam_color", Color("#161419"))
-	brick_mat.set_shader_parameter("grime_color", Color("#12151c"))
-	brick_mat.set_shader_parameter("roughness_min", 0.62)
-	brick_mat.set_shader_parameter("roughness_max", 0.85)
+	brick_mat.set_shader_parameter("base_color_a", Color("#4a3638"))
+	brick_mat.set_shader_parameter("base_color_b", Color("#322427"))
+	brick_mat.set_shader_parameter("seam_color", Color("#191518"))
+	brick_mat.set_shader_parameter("grime_color", Color("#11141a"))
+	brick_mat.set_shader_parameter("roughness_min", 0.66)
+	brick_mat.set_shader_parameter("roughness_max", 0.88)
 	brick_mat.set_shader_parameter("metallic_amount", 0.04)
 	brick_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	brick_mat.set_shader_parameter("wetness_height", 1.20)
+	brick_mat.set_shader_parameter("wetness_height", 1.25)
 	_mat_brick = brick_mat
 
+	# 2) Corrugated dark galvanized steel siding
 	var metal_mat := ShaderMaterial.new()
 	metal_mat.shader = WEATHERED_WALL_SHADER
 	metal_mat.set_shader_parameter("surface_style", 2)
-	metal_mat.set_shader_parameter("base_color_a", Color("#435061"))
-	metal_mat.set_shader_parameter("base_color_b", Color("#2c3645"))
+	metal_mat.set_shader_parameter("base_color_a", Color("#3d4959"))
+	metal_mat.set_shader_parameter("base_color_b", Color("#293340"))
 	metal_mat.set_shader_parameter("seam_color", Color("#141a23"))
-	metal_mat.set_shader_parameter("grime_color", Color("#12161d"))
-	metal_mat.set_shader_parameter("roughness_min", 0.48)
-	metal_mat.set_shader_parameter("roughness_max", 0.76)
-	metal_mat.set_shader_parameter("metallic_amount", 0.40)
+	metal_mat.set_shader_parameter("grime_color", Color("#11161d"))
+	metal_mat.set_shader_parameter("rust_strength", 0.50)
+	metal_mat.set_shader_parameter("roughness_min", 0.44)
+	metal_mat.set_shader_parameter("roughness_max", 0.72)
+	metal_mat.set_shader_parameter("metallic_amount", 0.46)
 	metal_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	metal_mat.set_shader_parameter("wetness_height", 1.15)
+	metal_mat.set_shader_parameter("wetness_height", 1.20)
 	_mat_metal = metal_mat
 
 	var corr_mat := ShaderMaterial.new()
 	corr_mat.shader = WEATHERED_WALL_SHADER
 	corr_mat.set_shader_parameter("surface_style", 2)
-	corr_mat.set_shader_parameter("base_color_a", Color("#3d4d5e"))
-	corr_mat.set_shader_parameter("base_color_b", Color("#283442"))
-	corr_mat.set_shader_parameter("seam_color", Color("#121922"))
-	corr_mat.set_shader_parameter("grime_color", Color("#131820"))
-	corr_mat.set_shader_parameter("roughness_min", 0.55)
-	corr_mat.set_shader_parameter("roughness_max", 0.82)
-	corr_mat.set_shader_parameter("metallic_amount", 0.34)
+	corr_mat.set_shader_parameter("base_color_a", Color("#384757"))
+	corr_mat.set_shader_parameter("base_color_b", Color("#25313e"))
+	corr_mat.set_shader_parameter("seam_color", Color("#121820"))
+	corr_mat.set_shader_parameter("grime_color", Color("#12171f"))
+	corr_mat.set_shader_parameter("rust_strength", 0.60)
+	corr_mat.set_shader_parameter("roughness_min", 0.48)
+	corr_mat.set_shader_parameter("roughness_max", 0.76)
+	corr_mat.set_shader_parameter("metallic_amount", 0.42)
 	corr_mat.set_shader_parameter("wetness_floor_y", 4.0)
-	corr_mat.set_shader_parameter("wetness_height", 0.85)
-	corr_mat.set_shader_parameter("enable_ground_wetness", 0.65)
+	corr_mat.set_shader_parameter("wetness_height", 0.90)
+	corr_mat.set_shader_parameter("enable_ground_wetness", 0.70)
 	_mat_corrugated = corr_mat
 
+	# 0) Weathered poured concrete panels with expansion joints & rust streaks
 	var conc_mat := ShaderMaterial.new()
 	conc_mat.shader = WEATHERED_WALL_SHADER
 	conc_mat.set_shader_parameter("surface_style", 0)
-	conc_mat.set_shader_parameter("base_color_a", Color("#475363"))
-	conc_mat.set_shader_parameter("base_color_b", Color("#313b47"))
-	conc_mat.set_shader_parameter("seam_color", Color("#181f28"))
-	conc_mat.set_shader_parameter("grime_color", Color("#12171f"))
+	conc_mat.set_shader_parameter("base_color_a", Color("#465261"))
+	conc_mat.set_shader_parameter("base_color_b", Color("#303a46"))
+	conc_mat.set_shader_parameter("seam_color", Color("#171e26"))
+	conc_mat.set_shader_parameter("grime_color", Color("#11161e"))
+	conc_mat.set_shader_parameter("rust_strength", 0.65)
 	conc_mat.set_shader_parameter("panel_scale", Vector2(1.85, 1.45))
 	conc_mat.set_shader_parameter("roughness_min", 0.58)
 	conc_mat.set_shader_parameter("roughness_max", 0.85)
 	conc_mat.set_shader_parameter("metallic_amount", 0.06)
 	conc_mat.set_shader_parameter("wetness_floor_y", 0.0)
-	conc_mat.set_shader_parameter("wetness_height", 1.20)
+	conc_mat.set_shader_parameter("wetness_height", 1.25)
 	_mat_concrete = conc_mat
+
+	# 3) Glossy wet ceramic subway / Chinatown market tiles (jade & cream/slate variants)
+	var tile_mat := ShaderMaterial.new()
+	tile_mat.shader = WEATHERED_WALL_SHADER
+	tile_mat.set_shader_parameter("surface_style", 3)
+	tile_mat.set_shader_parameter("base_color_a", Color("#2a4d4a"))
+	tile_mat.set_shader_parameter("base_color_b", Color("#1d393a"))
+	tile_mat.set_shader_parameter("seam_color", Color("#0f1c1e"))
+	tile_mat.set_shader_parameter("grime_color", Color("#0c1518"))
+	tile_mat.set_shader_parameter("roughness_min", 0.16)
+	tile_mat.set_shader_parameter("roughness_max", 0.34)
+	tile_mat.set_shader_parameter("metallic_amount", 0.08)
+	tile_mat.set_shader_parameter("wetness_floor_y", 0.0)
+	tile_mat.set_shader_parameter("wetness_height", 1.35)
+	_mat_ceramic_tile = tile_mat
+
+	var tile_cream := ShaderMaterial.new()
+	tile_cream.shader = WEATHERED_WALL_SHADER
+	tile_cream.set_shader_parameter("surface_style", 3)
+	tile_cream.set_shader_parameter("base_color_a", Color("#4c4c45"))
+	tile_cream.set_shader_parameter("base_color_b", Color("#373a37"))
+	tile_cream.set_shader_parameter("seam_color", Color("#171b1c"))
+	tile_cream.set_shader_parameter("grime_color", Color("#121518"))
+	tile_cream.set_shader_parameter("roughness_min", 0.18)
+	tile_cream.set_shader_parameter("roughness_max", 0.36)
+	tile_cream.set_shader_parameter("metallic_amount", 0.06)
+	tile_cream.set_shader_parameter("wetness_floor_y", 0.0)
+	tile_cream.set_shader_parameter("wetness_height", 1.30)
+	_mat_ceramic_cream = tile_cream
+
+	# 4) Painted plaster facades with grime, posters, and flaking paint under awnings
+	var plaster_mat := ShaderMaterial.new()
+	plaster_mat.shader = WEATHERED_WALL_SHADER
+	plaster_mat.set_shader_parameter("surface_style", 4)
+	plaster_mat.set_shader_parameter("base_color_a", Color("#4d4642"))
+	plaster_mat.set_shader_parameter("base_color_b", Color("#383333"))
+	plaster_mat.set_shader_parameter("undercoat_color", Color("#251e20"))
+	plaster_mat.set_shader_parameter("seam_color", Color("#171418"))
+	plaster_mat.set_shader_parameter("grime_color", Color("#121419"))
+	plaster_mat.set_shader_parameter("poster_strength", 0.78)
+	plaster_mat.set_shader_parameter("roughness_min", 0.68)
+	plaster_mat.set_shader_parameter("roughness_max", 0.90)
+	plaster_mat.set_shader_parameter("metallic_amount", 0.02)
+	plaster_mat.set_shader_parameter("wetness_floor_y", 0.0)
+	plaster_mat.set_shader_parameter("wetness_height", 1.25)
+	_mat_plaster = plaster_mat
+
+	var plaster_teal := ShaderMaterial.new()
+	plaster_teal.shader = WEATHERED_WALL_SHADER
+	plaster_teal.set_shader_parameter("surface_style", 4)
+	plaster_teal.set_shader_parameter("base_color_a", Color("#30434a"))
+	plaster_teal.set_shader_parameter("base_color_b", Color("#223238"))
+	plaster_teal.set_shader_parameter("undercoat_color", Color("#1b1f26"))
+	plaster_teal.set_shader_parameter("seam_color", Color("#121920"))
+	plaster_teal.set_shader_parameter("grime_color", Color("#0f151b"))
+	plaster_teal.set_shader_parameter("poster_strength", 0.75)
+	plaster_teal.set_shader_parameter("roughness_min", 0.66)
+	plaster_teal.set_shader_parameter("roughness_max", 0.88)
+	plaster_teal.set_shader_parameter("metallic_amount", 0.03)
+	plaster_teal.set_shader_parameter("wetness_floor_y", 0.0)
+	plaster_teal.set_shader_parameter("wetness_height", 1.25)
+	_mat_plaster_teal = plaster_teal
 
 	var ov_crate := try_load_override_texture("tex_crate")
 	_mat_crate = _make_surface_mat(ov_crate if ov_crate != null else _make_crate_tex(), 0.68, 0.24)
@@ -1294,11 +1696,12 @@ static func _build_surface_materials() -> void:
 
 	var sewer_mat := ShaderMaterial.new()
 	sewer_mat.shader = WEATHERED_WALL_SHADER
-	sewer_mat.set_shader_parameter("surface_style", 3)
+	sewer_mat.set_shader_parameter("surface_style", 0)
 	sewer_mat.set_shader_parameter("base_color_a", Color("#3b4954"))
 	sewer_mat.set_shader_parameter("base_color_b", Color("#28333b"))
 	sewer_mat.set_shader_parameter("seam_color", Color("#12191f"))
 	sewer_mat.set_shader_parameter("grime_color", Color("#0e1518"))
+	sewer_mat.set_shader_parameter("rust_strength", 0.75)
 	sewer_mat.set_shader_parameter("panel_scale", Vector2(2.0, 1.5))
 	sewer_mat.set_shader_parameter("roughness_min", 0.55)
 	sewer_mat.set_shader_parameter("roughness_max", 0.84)
@@ -1314,108 +1717,68 @@ static func _build_surface_materials() -> void:
 
 	_mat_clinic_tile = _make_surface_mat(_make_clinic_tile_tex(), 0.42, 0.14)
 
-	# Real Textured 3D Midground & Skyline Tower Materials (weathered_wall.gdshader + pixel-window grid + twilight distance haze)
+	# Varied Tier 2 Midground Building Materials (5 natural surfaces + subtle twilight distance haze)
 	var win_near := _make_skyline_facade_textures(false)
 	var win_far := _make_skyline_facade_textures(true)
 
-	var mid_brick := ShaderMaterial.new()
-	mid_brick.shader = WEATHERED_WALL_SHADER
-	mid_brick.set_shader_parameter("surface_style", 1)
-	mid_brick.set_shader_parameter("base_color_a", Color("#3b4457"))
-	mid_brick.set_shader_parameter("base_color_b", Color("#2a3242"))
-	mid_brick.set_shader_parameter("seam_color", Color("#161d29"))
-	mid_brick.set_shader_parameter("grime_color", Color("#141a24"))
-	mid_brick.set_shader_parameter("roughness_min", 0.65)
-	mid_brick.set_shader_parameter("roughness_max", 0.88)
-	mid_brick.set_shader_parameter("metallic_amount", 0.05)
-	mid_brick.set_shader_parameter("enable_ground_wetness", 1.0)
-	mid_brick.set_shader_parameter("enable_window_grid", 1.0)
-	mid_brick.set_shader_parameter("window_grid_tex", win_near[0])
-	mid_brick.set_shader_parameter("window_emit_tex", win_near[1])
-	mid_brick.set_shader_parameter("window_uv_scale", Vector2(0.095, 0.085))
-	mid_brick.set_shader_parameter("window_emission_energy", 0.30)
-	mid_brick.set_shader_parameter("enable_distance_haze", 1.0)
-	mid_brick.set_shader_parameter("haze_color", Color("#1d354f"))
-	mid_brick.set_shader_parameter("haze_near_z", -14.0)
-	mid_brick.set_shader_parameter("haze_far_z", -42.0)
-	mid_brick.set_shader_parameter("haze_max_amount", 0.38)
-	mid_brick.set_shader_parameter("ambient_lift_energy", 0.18)
-	_mat_midground_brick = mid_brick
+	var make_mid_mat := func(style_id: int, col_a: Color, col_b: Color, rough_lo: float, rough_hi: float, metal_amt: float) -> ShaderMaterial:
+		var m := ShaderMaterial.new()
+		m.shader = WEATHERED_WALL_SHADER
+		m.set_shader_parameter("surface_style", style_id)
+		m.set_shader_parameter("base_color_a", col_a)
+		m.set_shader_parameter("base_color_b", col_b)
+		m.set_shader_parameter("seam_color", Color("#141c27"))
+		m.set_shader_parameter("grime_color", Color("#101620"))
+		m.set_shader_parameter("roughness_min", rough_lo)
+		m.set_shader_parameter("roughness_max", rough_hi)
+		m.set_shader_parameter("metallic_amount", metal_amt)
+		m.set_shader_parameter("enable_ground_wetness", 1.0)
+		m.set_shader_parameter("enable_window_grid", 1.0)
+		m.set_shader_parameter("window_grid_tex", win_near[0])
+		m.set_shader_parameter("window_emit_tex", win_near[1])
+		m.set_shader_parameter("window_uv_scale", Vector2(0.088, 0.078))
+		m.set_shader_parameter("window_emission_energy", 0.26)
+		m.set_shader_parameter("enable_distance_haze", 1.0)
+		m.set_shader_parameter("haze_color", Color("#112233"))
+		m.set_shader_parameter("haze_near_z", -14.0)
+		m.set_shader_parameter("haze_far_z", -52.0)
+		m.set_shader_parameter("haze_max_amount", 0.56)
+		m.set_shader_parameter("ambient_lift_energy", 0.16)
+		return m
 
-	var mid_conc := ShaderMaterial.new()
-	mid_conc.shader = WEATHERED_WALL_SHADER
-	mid_conc.set_shader_parameter("surface_style", 0)
-	mid_conc.set_shader_parameter("base_color_a", Color("#3e4c61"))
-	mid_conc.set_shader_parameter("base_color_b", Color("#2d394a"))
-	mid_conc.set_shader_parameter("seam_color", Color("#161f2b"))
-	mid_conc.set_shader_parameter("grime_color", Color("#141c26"))
-	mid_conc.set_shader_parameter("panel_scale", Vector2(2.0, 1.5))
-	mid_conc.set_shader_parameter("roughness_min", 0.60)
-	mid_conc.set_shader_parameter("roughness_max", 0.86)
-	mid_conc.set_shader_parameter("metallic_amount", 0.08)
-	mid_conc.set_shader_parameter("enable_ground_wetness", 1.0)
-	mid_conc.set_shader_parameter("enable_window_grid", 1.0)
-	mid_conc.set_shader_parameter("window_grid_tex", win_near[0])
-	mid_conc.set_shader_parameter("window_emit_tex", win_near[1])
-	mid_conc.set_shader_parameter("window_uv_scale", Vector2(0.095, 0.085))
-	mid_conc.set_shader_parameter("window_emission_energy", 0.30)
-	mid_conc.set_shader_parameter("enable_distance_haze", 1.0)
-	mid_conc.set_shader_parameter("haze_color", Color("#1d354f"))
-	mid_conc.set_shader_parameter("haze_near_z", -14.0)
-	mid_conc.set_shader_parameter("haze_far_z", -42.0)
-	mid_conc.set_shader_parameter("haze_max_amount", 0.38)
-	mid_conc.set_shader_parameter("ambient_lift_energy", 0.18)
-	_mat_midground_concrete = mid_conc
+	_mat_midground_brick = make_mid_mat.call(1, Color("#3f363c"), Color("#2c252c"), 0.66, 0.88, 0.05)
+	_mat_midground_concrete = make_mid_mat.call(0, Color("#3b495c"), Color("#293444"), 0.60, 0.86, 0.08)
+	_mat_midground_corrugated = make_mid_mat.call(2, Color("#334150"), Color("#222d3a"), 0.46, 0.74, 0.42)
+	_mat_midground_tile = make_mid_mat.call(3, Color("#244242"), Color("#1a3133"), 0.22, 0.40, 0.08)
+	_mat_midground_plaster = make_mid_mat.call(4, Color("#403c3c"), Color("#2d2c30"), 0.68, 0.90, 0.03)
 
-	var sky_mat_near := ShaderMaterial.new()
-	sky_mat_near.shader = WEATHERED_WALL_SHADER
-	sky_mat_near.set_shader_parameter("surface_style", 0)
-	sky_mat_near.set_shader_parameter("base_color_a", Color("#2a3d54"))
-	sky_mat_near.set_shader_parameter("base_color_b", Color("#1f2e42"))
-	sky_mat_near.set_shader_parameter("seam_color", Color("#131d2b"))
-	sky_mat_near.set_shader_parameter("grime_color", Color("#111a26"))
-	sky_mat_near.set_shader_parameter("panel_scale", Vector2(2.4, 1.8))
-	sky_mat_near.set_shader_parameter("roughness_min", 0.68)
-	sky_mat_near.set_shader_parameter("roughness_max", 0.90)
-	sky_mat_near.set_shader_parameter("metallic_amount", 0.10)
-	sky_mat_near.set_shader_parameter("enable_ground_wetness", 0.0)
-	sky_mat_near.set_shader_parameter("enable_window_grid", 1.0)
-	sky_mat_near.set_shader_parameter("window_grid_tex", win_near[0])
-	sky_mat_near.set_shader_parameter("window_emit_tex", win_near[1])
-	sky_mat_near.set_shader_parameter("window_uv_scale", Vector2(0.078, 0.068))
-	sky_mat_near.set_shader_parameter("window_emission_energy", 0.32)
-	sky_mat_near.set_shader_parameter("enable_distance_haze", 1.0)
-	sky_mat_near.set_shader_parameter("haze_color", Color("#1d354f"))
-	sky_mat_near.set_shader_parameter("haze_near_z", -20.0)
-	sky_mat_near.set_shader_parameter("haze_far_z", -56.0)
-	sky_mat_near.set_shader_parameter("haze_max_amount", 0.56)
-	sky_mat_near.set_shader_parameter("ambient_lift_energy", 0.22)
-	_mat_skyline_near = sky_mat_near
+	# Varied Tier 3 Megastructure Skyline Materials (skyline_tower.gdshader, 4 distinct architectural archetypes)
+	_skyline_variants.clear()
+	for s_idx in range(4):
+		var sm := ShaderMaterial.new()
+		sm.shader = SKYLINE_TOWER_SHADER
+		sm.set_shader_parameter("tower_style", s_idx)
+		sm.set_shader_parameter("tower_seed", float(s_idx) * 7.3 + 1.5)
+		sm.set_shader_parameter("tower_dark", Color("#0a1420").lerp(Color("#101b29"), float(s_idx % 2) * 0.35))
+		sm.set_shader_parameter("tower_light", Color("#132436").lerp(Color("#192d42"), float(s_idx) * 0.22))
+		sm.set_shader_parameter("haze_color", Color("#112233"))
+		sm.set_shader_parameter("window_density", 0.18 + float(s_idx % 3) * 0.04)
+		sm.set_shader_parameter("window_emission_energy", 0.34 if s_idx != 2 else 0.26)
+		sm.set_shader_parameter("near_z", -24.0)
+		sm.set_shader_parameter("far_z", -82.0)
+		_skyline_variants.append(sm)
 
-	var sky_mat_far := ShaderMaterial.new()
-	sky_mat_far.shader = WEATHERED_WALL_SHADER
-	sky_mat_far.set_shader_parameter("surface_style", 2)
-	sky_mat_far.set_shader_parameter("base_color_a", Color("#22344a"))
-	sky_mat_far.set_shader_parameter("base_color_b", Color("#182738"))
-	sky_mat_far.set_shader_parameter("seam_color", Color("#101b29"))
-	sky_mat_far.set_shader_parameter("grime_color", Color("#0f1926"))
-	sky_mat_far.set_shader_parameter("panel_scale", Vector2(2.6, 2.0))
-	sky_mat_far.set_shader_parameter("roughness_min", 0.72)
-	sky_mat_far.set_shader_parameter("roughness_max", 0.92)
-	sky_mat_far.set_shader_parameter("metallic_amount", 0.12)
-	sky_mat_far.set_shader_parameter("enable_ground_wetness", 0.0)
-	sky_mat_far.set_shader_parameter("enable_window_grid", 1.0)
-	sky_mat_far.set_shader_parameter("window_grid_tex", win_far[0])
-	sky_mat_far.set_shader_parameter("window_emit_tex", win_far[1])
-	sky_mat_far.set_shader_parameter("window_uv_scale", Vector2(0.060, 0.052))
-	sky_mat_far.set_shader_parameter("window_emission_energy", 0.24)
-	sky_mat_far.set_shader_parameter("enable_distance_haze", 1.0)
-	sky_mat_far.set_shader_parameter("haze_color", Color("#1d354f"))
-	sky_mat_far.set_shader_parameter("haze_near_z", -22.0)
-	sky_mat_far.set_shader_parameter("haze_far_z", -56.0)
-	sky_mat_far.set_shader_parameter("haze_max_amount", 0.68)
-	sky_mat_far.set_shader_parameter("ambient_lift_energy", 0.24)
-	_mat_skyline_far = sky_mat_far
+	_mat_skyline_near = _skyline_variants[0]
+	_mat_skyline_far = _skyline_variants[2]
+
+	var sky_fallback := ShaderMaterial.new()
+	sky_fallback.shader = WEATHERED_WALL_SHADER
+	sky_fallback.set_shader_parameter("surface_style", 0)
+	sky_fallback.set_shader_parameter("window_grid_tex", win_far[0])
+	sky_fallback.set_shader_parameter("window_emit_tex", win_far[1])
+	sky_fallback.set_shader_parameter("enable_window_grid", 1.0)
+	sky_fallback.set_shader_parameter("enable_distance_haze", 1.0)
+	sky_fallback.set_shader_parameter("haze_color", Color("#112233"))
 
 	var ov_fence := try_load_override_texture("tex_fence")
 	var fence_tex := ov_fence if ov_fence != null else _make_fence_tex()
@@ -1485,17 +1848,15 @@ static func _make_asphalt_roughness_tex() -> ImageTexture:
 
 static func _make_deck_grating_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var base := Color("#36404f")
-	var slot := Color("#171d26")
+	var base := Color("#27303c")
+	var slot := Color("#131820")
 	for y in range(64):
 		for x in range(64):
 			var col := base
 			if y % 16 == 0 or x % 16 == 0:
-				col = Color("#5b6c82")
-			elif (x % 8 < 4) and (y % 8 < 4):
+				col = Color("#3d4a5c")
+			elif (x % 4 == 1) and (y % 4 == 1):
 				col = slot
-			elif y == 1 or y == 2:
-				col = Color("#a87b39")
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
@@ -1621,38 +1982,39 @@ static func _make_skyline_facade_textures(is_far: bool) -> Array[ImageTexture]:
 	var sz := 128
 	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	var em := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var hull_a := Color("#1c2b3d") if is_far else Color("#233447")
-	var hull_b := Color("#23354a") if is_far else Color("#2c4057")
-	var frame_col := Color("#131f2e")
-	var amber_win := Color("#d99145") if is_far else Color("#eb9f4b")
-	var teal_win := Color("#3e878f") if is_far else Color("#4ca1ab")
-	var dark_pane := Color("#152333")
+	var hull_a := Color("#162333") if is_far else Color("#1c2b3d")
+	var hull_b := Color("#1c2c3f") if is_far else Color("#24364a")
+	var frame_col := Color("#0f1824")
+	var amber_win := Color("#b87435") if is_far else Color("#cf8840")
+	var teal_win := Color("#2e6b73") if is_far else Color("#3c848c")
+	var red_win := Color("#8c383e")
+	var dark_pane := Color("#101b29")
 
 	for y in range(sz):
-		var floor_idx := y / 8
-		var local_y := y % 8
-		var is_slab := (local_y <= 2)
+		var floor_idx := y / 10
+		var local_y := y % 10
+		var is_slab := (local_y <= 3)
 		for x in range(sz):
-			var bay_idx := x / 4
-			var local_x := x % 4
-			var is_mullion := (local_x == 0)
+			var bay_idx := x / 6
+			var local_x := x % 6
+			var is_mullion := (local_x == 0 or local_x == 5)
 			if is_slab or is_mullion:
-				var rib := hull_b if (y % 16 == 0) else frame_col
+				var rib := hull_b if (y % 20 == 0) else frame_col
 				alb.set_pixel(x, y, rib)
 				em.set_pixel(x, y, Color(0, 0, 0, 1))
 			else:
-				var pane_hash := _hash(bay_idx / 2, floor_idx, 191 if is_far else 97)
-				var cluster_hash := _hash(bay_idx / 4, floor_idx, 313)
-				var is_lit := (pane_hash > (0.82 if is_far else 0.74)) and (cluster_hash > 0.30)
+				var pane_hash := _hash(bay_idx, floor_idx, 191 if is_far else 97)
+				var cluster_hash := _hash(bay_idx / 3, floor_idx / 2, 313)
+				var is_lit := (pane_hash > (0.86 if is_far else 0.80)) and (cluster_hash > 0.35)
 				if is_lit:
-					var wcol := amber_win if _hash(bay_idx / 2, floor_idx, 409) > 0.34 else teal_win
-					# Subtle interior vertical venetian shade so panes look architectural, not solid squares
-					var v_shade := 0.58 if (local_y == 3 or local_y == 7) else (0.78 + 0.20 * _hash(bay_idx, floor_idx, 503))
+					var cpick := _hash(bay_idx, floor_idx, 409)
+					var wcol := amber_win if cpick > 0.38 else (red_win if cpick < 0.08 else teal_win)
+					var v_shade := 0.45 if (local_y <= 5 or local_y == 9) else (0.70 + 0.25 * _hash(bay_idx, floor_idx, 503))
 					var c := Color(wcol.r * v_shade, wcol.g * v_shade, wcol.b * v_shade, 1.0)
 					alb.set_pixel(x, y, c)
 					em.set_pixel(x, y, c)
 				else:
-					var shade := hull_a if ((x + y) % 3 == 0) else dark_pane
+					var shade := hull_a if ((x + y) % 4 == 0) else dark_pane
 					alb.set_pixel(x, y, shade)
 					em.set_pixel(x, y, Color(0, 0, 0, 1))
 
@@ -1795,4 +2157,232 @@ static func create_weathered_sign_material(label: String, accent: Color, bg: Col
 	mat.roughness = 0.65
 	mat.metallic = 0.28
 	_sign_mat_cache[key] = mat
+	return mat
+
+
+const _CHINATOWN_GLYPHS_9X9 := {
+	# Stylized 9x9 Kanji / Hanzi pixel glyphs for authentic Chinatown-cyberpunk shop & street signage
+	"RAMEN_A": [
+		"111111111",
+		"001010100",
+		"111111111",
+		"101010101",
+		"111111111",
+		"101010101",
+		"111111111",
+		"001000100",
+		"010000010",
+	],
+	"RAMEN_B": [
+		"111111111",
+		"100010001",
+		"101111101",
+		"101010101",
+		"101111101",
+		"100010001",
+		"111111111",
+		"000010000",
+		"011111110",
+	],
+	"CYBER_A": [
+		"111111111",
+		"000010000",
+		"111111111",
+		"101010101",
+		"111111111",
+		"101010101",
+		"111111111",
+		"000010000",
+		"000011111",
+	],
+	"CYBER_B": [
+		"010011110",
+		"111010010",
+		"010011110",
+		"101010010",
+		"010011110",
+		"111001010",
+		"010010010",
+		"101100010",
+		"000000110",
+	],
+	"NIGHT_A": [
+		"000010000",
+		"111111111",
+		"001000100",
+		"011011110",
+		"101010010",
+		"001001100",
+		"001001100",
+		"001010010",
+		"001100001",
+	],
+	"MARKET_B": [
+		"000010000",
+		"111111111",
+		"000000000",
+		"011111110",
+		"010010010",
+		"010010010",
+		"010010110",
+		"000010000",
+		"000010000",
+	],
+	"DRAGON_A": [
+		"001010000",
+		"111111111",
+		"010100100",
+		"111110111",
+		"001010100",
+		"011110111",
+		"010010100",
+		"100010111",
+		"000010001",
+	],
+	"TEA_A": [
+		"001000100",
+		"111111111",
+		"001000100",
+		"000010000",
+		"001101100",
+		"110000011",
+		"011111110",
+		"000010000",
+		"001010100",
+	],
+}
+
+
+static func _draw_kanji_glyph(alb: Image, em: Image, glyph_key: String, x0: int, y0: int, scale: int, col: Color, emit_col: Color) -> void:
+	var rows: Array = _CHINATOWN_GLYPHS_9X9.get(glyph_key, _CHINATOWN_GLYPHS_9X9["RAMEN_A"])
+	for ry in range(rows.size()):
+		var line: String = str(rows[ry])
+		for rx in range(line.length()):
+			if line.substr(rx, 1) == "1":
+				for dy in range(scale):
+					for dx in range(scale):
+						var tx := x0 + rx * scale + dx
+						var ty := y0 + ry * scale + dy
+						if tx >= 1 and tx < alb.get_width() - 1 and ty >= 1 and ty < alb.get_height() - 1:
+							alb.set_pixel(tx, ty, col)
+							em.set_pixel(tx, ty, emit_col)
+
+
+static func create_chinatown_sign_material(
+	glyphs: Array,
+	sub_label: String,
+	accent: Color,
+	bg: Color = Color("#12090c"),
+	vertical: bool = true,
+	emit_energy: float = 0.72
+) -> StandardMaterial3D:
+	ensure_initialized()
+	var key := "cn_%s_%s_%s_%s_%s" % [",".join(glyphs), sub_label, accent.to_html(false), bg.to_html(false), str(vertical)]
+	if _sign_mat_cache.has(key):
+		return _sign_mat_cache[key] as StandardMaterial3D
+
+	var width_px := 36 if vertical else 96
+	var height_px := 84 if vertical else 30
+	var alb := Image.create(width_px, height_px, false, Image.FORMAT_RGBA8)
+	var em := Image.create(width_px, height_px, false, Image.FORMAT_RGBA8)
+	var rim_col := accent.darkened(0.32)
+
+	for y in range(height_px):
+		for x in range(width_px):
+			var is_border := (x <= 1 or y <= 1 or x >= width_px - 2 or y >= height_px - 2)
+			var is_trim := (x == 2 or y == 2 or x == width_px - 3 or y == height_px - 3)
+			if is_border:
+				alb.set_pixel(x, y, Color("#0b0f14"))
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+			elif is_trim:
+				alb.set_pixel(x, y, rim_col)
+				em.set_pixel(x, y, rim_col * 0.40)
+			else:
+				var streak := _hash(x >> 1, y >> 2, 271)
+				var base := bg.darkened(0.22 if streak > 0.75 else 0.0)
+				alb.set_pixel(x, y, base)
+				em.set_pixel(x, y, base * 0.12)
+
+	var bright_c := accent.lightened(0.18)
+	if vertical:
+		var gy := 6
+		for gk in glyphs:
+			_draw_kanji_glyph(alb, em, str(gk), 9, gy, 2, bright_c, accent)
+			gy += 22
+		var trimmed := sub_label.left(5)
+		if not trimmed.is_empty() and gy + 10 < height_px:
+			var tw := maxi(1, trimmed.length() * 6 - 1)
+			var tx := maxi(3, (width_px - tw) / 2)
+			_draw_pixel_text(alb, em, trimmed, tx, height_px - 12, 1, Color("#ffe3ad"), accent * 0.78)
+	else:
+		var gx := 6
+		for gk in glyphs:
+			_draw_kanji_glyph(alb, em, str(gk), gx, 6, 2, bright_c, accent)
+			gx += 22
+		if not sub_label.is_empty():
+			_draw_pixel_text(alb, em, sub_label.left(7), gx + 2, 11, 1, Color("#ffe3ad"), accent * 0.85)
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(alb)
+	mat.emission_enabled = true
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat.emission_texture = ImageTexture.create_from_image(em)
+	mat.emission = Color.WHITE
+	mat.emission_energy_multiplier = emit_energy
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = 0.58
+	mat.metallic = 0.22
+	_sign_mat_cache[key] = mat
+	return mat
+
+
+static func get_vending_front_material(accent: Color) -> StandardMaterial3D:
+	ensure_initialized()
+	var key := accent.to_html(false)
+	if _vending_mat_cache.has(key):
+		return _vending_mat_cache[key] as StandardMaterial3D
+
+	var w := 32
+	var h := 48
+	var alb := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var em := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in range(h):
+		for x in range(w):
+			var is_frame := (x <= 1 or x >= w - 2 or y <= 1 or y >= h - 2)
+			if is_frame:
+				alb.set_pixel(x, y, Color("#151c24"))
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+			else:
+				alb.set_pixel(x, y, Color("#0a1017"))
+				em.set_pixel(x, y, Color(0, 0, 0, 1))
+
+	# 4 illuminated drink shelves inside glass case (never a flat single glowing square!)
+	var can_cols := [accent, Color("#e8a848"), Color("#4ecdc4"), Color("#d94854")]
+	for row_i in range(4):
+		var sy := 4 + row_i * 8
+		for x in range(3, w - 3):
+			alb.set_pixel(x, sy + 5, Color("#24303d"))
+			alb.set_pixel(x, sy, accent.darkened(0.45))
+			em.set_pixel(x, sy, accent * 0.25)
+		for ci in range(5):
+			var cx := 4 + ci * 5
+			var ccol: Color = can_cols[(row_i + ci) % can_cols.size()]
+			_rect(alb, 0, cx, sy + 1, cx + 2, sy + 4, ccol, w, h)
+			_rect(em, 0, cx, sy + 1, cx + 2, sy + 4, ccol * 0.65, w, h)
+
+	# Bottom pickup flap & coin slot
+	_rect(alb, 0, 4, 38, w - 5, 44, Color("#161d26"), w, h)
+	_rect(alb, 0, 6, 40, w - 7, 42, Color("#070a0f"), w, h)
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(alb)
+	mat.emission_enabled = true
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat.emission_texture = ImageTexture.create_from_image(em)
+	mat.emission = Color.WHITE
+	mat.emission_energy_multiplier = 0.62
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = 0.22
+	mat.metallic = 0.18
+	_vending_mat_cache[key] = mat
 	return mat

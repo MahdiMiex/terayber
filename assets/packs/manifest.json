@@ -1,6 +1,368 @@
 {
-  "total_pngs": 138,
+  "total_pngs": 204,
   "packs": {
+    "cyberpunk_sprites": [
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_attack1.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_attack1.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_attack2.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_attack2.png",
+        "width": 384,
+        "height": 48,
+        "frames": 8,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_attack3.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_attack3.png",
+        "width": 384,
+        "height": 48,
+        "frames": 8,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_climb.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_climb.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_death.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_death.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_doublejump.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_doublejump.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_hurt.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_idle.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_jump.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_jump.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_punch.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_punch.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_run.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_run.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "1 Biker/Biker_run_attack.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/1 Biker/Biker_run_attack.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_attack1.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_attack1.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_attack2.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_attack2.png",
+        "width": 384,
+        "height": 48,
+        "frames": 8,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_attack3.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_attack3.png",
+        "width": 384,
+        "height": 48,
+        "frames": 8,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_climb.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_climb.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_death.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_death.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_doublejump.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_doublejump.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_hurt.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_idle.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_jump.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_jump.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_punch.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_punch.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_run.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_run.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "2 Punk/Punk_run_attack.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/2 Punk/Punk_run_attack.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_attack1.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_attack1.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_attack2.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_attack2.png",
+        "width": 384,
+        "height": 48,
+        "frames": 8,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_attack3.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_attack3.png",
+        "width": 384,
+        "height": 48,
+        "frames": 8,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_climb.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_climb.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_death.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_death.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_doublejump.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_doublejump.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_hurt.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_hurt.png",
+        "width": 96,
+        "height": 48,
+        "frames": 2,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_idle.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_jump.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_jump.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_punch.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_punch.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_run.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_run.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "cyberpunk_sprites",
+        "file": "3 Cyborg/Cyborg_run_attack.png",
+        "res_path": "res://assets/packs/cyberpunk_sprites/3 Cyborg/Cyborg_run_attack.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      }
+    ],
     "cyberpunk_street": [
       {
         "pack": "cyberpunk_street",
@@ -41,6 +403,308 @@
         "frames": 1,
         "frame_width": 352,
         "frame_height": 192
+      }
+    ],
+    "townspeople_cyberpunk": [
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "1/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/1/Idle.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "1/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/1/Special.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "1/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/1/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "10/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/10/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "10/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/10/Special.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "10/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/10/Walk.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "11/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/11/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "11/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/11/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "12/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/12/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "12/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/12/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "2/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/2/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "2/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/2/Special.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "2/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/2/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "3/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/3/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "3/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/3/Special.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "3/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/3/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "4/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/4/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "4/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/4/Special.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "4/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/4/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "5/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/5/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "5/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/5/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "6/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/6/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "6/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/6/Special.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "6/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/6/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "7/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/7/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "7/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/7/Special.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "8/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/8/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "8/Special.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/8/Special.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "9/Idle.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/9/Idle.png",
+        "width": 192,
+        "height": 48,
+        "frames": 4,
+        "frame_width": 48,
+        "frame_height": 48
+      },
+      {
+        "pack": "townspeople_cyberpunk",
+        "file": "9/Walk.png",
+        "res_path": "res://assets/packs/townspeople_cyberpunk/9/Walk.png",
+        "width": 288,
+        "height": 48,
+        "frames": 6,
+        "frame_width": 48,
+        "frame_height": 48
       }
     ],
     "warped_city": [

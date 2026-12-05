@@ -282,6 +282,10 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 		_execute_parry_counter(attacker, facing)
 		return "PARRIED"
 
+	if GameState.god_mode:
+		GameState.spawn_floating_text(player.global_position + Vector3(0, 1.9, 0), "0 [GOD]", Color("#ffd86b"))
+		return "IGNORED"
+
 	if health_component != null:
 		if health_component.take_damage(damage, attacker):
 			_trigger_shake(0.20)

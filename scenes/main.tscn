@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_builder.gd" id="1_district"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="9_wardrobe"]
 [ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="10_metro"]
 [ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="11_sky_shader"]
+[ext_resource type="Script" path="res://src/ui/pause_menu_ui.gd" id="12_pause"]
 
 [sub_resource type="GDScript" id="GDScript_main"]
 script/source = "extends Node3D
@@ -27,6 +28,7 @@ script/source = "extends Node3D
 @onready var main_menu_ui: MainMenuUI = $MainMenuUI
 @onready var wardrobe_ui: WardrobeUI = $WardrobeUI
 @onready var metro_ui: MetroUI = $MetroUI
+@onready var pause_menu_ui: PauseMenuUI = $PauseMenuUI
 
 var _portal_fade_rect: ColorRect
 
@@ -41,20 +43,22 @@ func _ready() -> void:
 			var sky_res := Sky.new()
 			var sky_mat := ShaderMaterial.new()
 			sky_mat.shader = preload(\"res://shaders/noir_sky.gdshader\")
-			sky_mat.set_shader_parameter(\"horizon_color\", Color(\"#1d354f\"))
-			sky_mat.set_shader_parameter(\"mid_color\", Color(\"#112036\"))
-			sky_mat.set_shader_parameter(\"zenith_color\", Color(\"#080f1d\"))
-			sky_mat.set_shader_parameter(\"smog_tint\", Color(\"#2a4869\"))
-			sky_mat.set_shader_parameter(\"sky_energy_multiplier\", 0.85)
+			sky_mat.set_shader_parameter(\"horizon_color\", Color(\"#162c41\"))
+			sky_mat.set_shader_parameter(\"mid_color\", Color(\"#0d1b2d\"))
+			sky_mat.set_shader_parameter(\"zenith_color\", Color(\"#050b16\"))
+			sky_mat.set_shader_parameter(\"smog_tint\", Color(\"#1e3a55\"))
+			sky_mat.set_shader_parameter(\"searchlight_color\", Color(\"#478fb8\"))
+			sky_mat.set_shader_parameter(\"sky_energy_multiplier\", 0.86)
 			sky_res.sky_material = sky_mat
 			env.sky = sky_res
 		elif env.sky != null and env.sky.sky_material is ShaderMaterial:
 			var sm := env.sky.sky_material as ShaderMaterial
-			sm.set_shader_parameter(\"horizon_color\", Color(\"#1d354f\"))
-			sm.set_shader_parameter(\"mid_color\", Color(\"#112036\"))
-			sm.set_shader_parameter(\"zenith_color\", Color(\"#080f1d\"))
-			sm.set_shader_parameter(\"smog_tint\", Color(\"#2a4869\"))
-			sm.set_shader_parameter(\"sky_energy_multiplier\", 0.85)
+			sm.set_shader_parameter(\"horizon_color\", Color(\"#162c41\"))
+			sm.set_shader_parameter(\"mid_color\", Color(\"#0d1b2d\"))
+			sm.set_shader_parameter(\"zenith_color\", Color(\"#050b16\"))
+			sm.set_shader_parameter(\"smog_tint\", Color(\"#1e3a55\"))
+			sm.set_shader_parameter(\"searchlight_color\", Color(\"#478fb8\"))
+			sm.set_shader_parameter(\"sky_energy_multiplier\", 0.86)
 		env.background_energy_multiplier = 1.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(\"#213852\")
@@ -118,6 +122,9 @@ func _ready() -> void:
 	district_builder.metro_requested.connect(_on_metro_requested)
 	district_builder.portal_requested.connect(_on_portal_requested)
 	GameState.fast_travel_requested.connect(_on_fast_travel_requested)
+	if pause_menu_ui != null:
+		pause_menu_ui.debug_overlay_requested.connect(hud.toggle_debug_overlay)
+		pause_menu_ui.main_menu_requested.connect(main_menu_ui.open_menu)
 
 	var fade_layer := CanvasLayer.new()
 	fade_layer.name = \"PortalFadeLayer\"
@@ -185,11 +192,12 @@ func _on_portal_requested(target_pos: Vector3, enter_interior: bool) -> void:
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("11_sky_shader")
-shader_parameter/horizon_color = Color(0.113725, 0.207843, 0.309804, 1)
-shader_parameter/mid_color = Color(0.0666667, 0.12549, 0.211765, 1)
-shader_parameter/zenith_color = Color(0.0313726, 0.0588235, 0.113725, 1)
-shader_parameter/smog_tint = Color(0.164706, 0.282353, 0.407843, 1)
-shader_parameter/sky_energy_multiplier = 0.85
+shader_parameter/horizon_color = Color(0.0862745, 0.172549, 0.254902, 1)
+shader_parameter/mid_color = Color(0.0509804, 0.105882, 0.176471, 1)
+shader_parameter/zenith_color = Color(0.0196078, 0.0431373, 0.0862745, 1)
+shader_parameter/smog_tint = Color(0.117647, 0.227451, 0.333333, 1)
+shader_parameter/searchlight_color = Color(0.278431, 0.560784, 0.721569, 1)
+shader_parameter/sky_energy_multiplier = 0.86
 
 [sub_resource type="Sky" id="Sky_noir"]
 sky_material = SubResource("ShaderMaterial_sky")
@@ -272,3 +280,6 @@ script = ExtResource("9_wardrobe")
 
 [node name="MetroUI" type="CanvasLayer" parent="."]
 script = ExtResource("10_metro")
+
+[node name="PauseMenuUI" type="CanvasLayer" parent="."]
+script = ExtResource("12_pause")

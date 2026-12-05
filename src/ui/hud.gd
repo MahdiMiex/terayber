@@ -13,8 +13,9 @@ var _floating_layer: Control
 var _letterbox_top: ColorRect
 var _letterbox_bot: ColorRect
 
-var _hp_bar: ProgressBar
+var _hp_segments: Array[ColorRect] = []
 var _hp_label: Label
+var _god_badge: Label
 var _ram_box: HBoxContainer
 var _ram_segments: Array[ColorRect] = []
 var _sidearm_pips: Array[ColorRect] = []
@@ -38,11 +39,14 @@ var _district_banner_timer: float = 0.0
 
 var _boss_panel: PanelContainer
 var _boss_name_label: Label
-var _boss_hp_bar: ProgressBar
+var _boss_hp_segments: Array[ColorRect] = []
+var _boss_hp_val: float = 0.0
+var _boss_hp_max: float = 100.0
 var _boss_active: bool = false
 
 var _debug_panel: PanelContainer
 var _debug_label: Label
+var _debug_god_btn: Button
 var _debug_visible: bool = false
 
 var _prompt_panel: PanelContainer
@@ -55,7 +59,8 @@ var _onboarding_panel: PanelContainer
 
 var _player_ref: Player3D
 var _floating_items: Array[Dictionary] = []
-var _speech_bubbles: Dictionary = {}
+var _ambient_tooltip: PanelContainer
+var _ambient_tooltip_lbl: Label
 
 
 func _ready() -> void:
@@ -86,6 +91,8 @@ func _connect_signals() -> void:
 		GameState.district_changed.connect(_on_district_changed)
 	if not GameState.boss_status_changed.is_connected(_on_boss_status_changed):
 		GameState.boss_status_changed.connect(_on_boss_status_changed)
+	if not GameState.god_mode_changed.is_connected(_on_god_mode_changed):
+		GameState.god_mode_changed.connect(_on_god_mode_changed)
 
 
 func bind_player(player: Player3D) -> void:
@@ -101,6 +108,9 @@ func bind_player(player: Player3D) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_debug"):
 		toggle_debug_overlay()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_god_mode"):
+		GameState.toggle_god_mode()
 		get_viewport().set_input_as_handled()
 
 
@@ -166,8 +176,8 @@ func _process(delta: float) -> void:
 		var pos_str := "0.0, 0.0, 0.0"
 		if _player_ref != null:
 			pos_str = "%.1f, %.1f, %.1f" % [_player_ref.global_position.x, _player_ref.global_position.y, _player_ref.global_position.z]
-		_debug_label.text = "FPS: %d  |  POS: %s  |  DIST: %s  |  TS: %.2f" % [
-			Engine.get_frames_per_second(), pos_str, GameState.current_district_id.to_upper(), Engine.time_scale
+		_debug_label.text = "FPS: %d  |  POS: %s  |  DIST: %s  |  TS: %.2f  |  [F4] GOD: %s" % [
+			Engine.get_frames_per_second(), pos_str, GameState.current_district_id.to_upper(), Engine.time_scale, "ON" if GameState.god_mode else "OFF"
 		]
 
 	_update_floating_texts(delta)
@@ -275,10 +285,21 @@ func _build_ui() -> void:
 	_debug_panel = _create_pixel_card(Color("#32455c"))
 	_debug_panel.visible = false
 	top_hbox.add_child(_debug_panel)
+	var dbg_hbox := HBoxContainer.new()
+	dbg_hbox.add_theme_constant_override("separation", 8)
+	_debug_panel.add_child(dbg_hbox)
 	_debug_label = Label.new()
-	_debug_label.add_theme_font_size_override("font_size", 11)
+	_debug_label.add_theme_font_size_override("font_size", 10)
 	_debug_label.add_theme_color_override("font_color", Color("#7d94ad"))
-	_debug_panel.add_child(_debug_label)
+	dbg_hbox.add_child(_debug_label)
+	_debug_god_btn = Button.new()
+	_debug_god_btn.text = "[GOD: OFF]"
+	_debug_god_btn.focus_mode = Control.FOCUS_NONE
+	_debug_god_btn.add_theme_font_size_override("font_size", 10)
+	_debug_god_btn.pressed.connect(func() -> void:
+		GameState.toggle_god_mode()
+	)
+	dbg_hbox.add_child(_debug_god_btn)
 
 	var top_spacer := Control.new()
 	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -372,19 +393,28 @@ func _build_ui() -> void:
 	_boss_name_label.add_theme_color_override("font_color", Color("#ff8a96"))
 	boss_vbox.add_child(_boss_name_label)
 
-	_boss_hp_bar = ProgressBar.new()
-	_boss_hp_bar.custom_minimum_size = Vector2(336, 10)
-	_boss_hp_bar.show_percentage = false
-	_boss_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var b_bg := StyleBoxFlat.new()
-	b_bg.bg_color = Color(0.08, 0.04, 0.05, 0.92)
-	b_bg.set_corner_radius_all(0)
-	var b_fg := StyleBoxFlat.new()
-	b_fg.bg_color = Color("#ff3b4e")
-	b_fg.set_corner_radius_all(0)
-	_boss_hp_bar.add_theme_stylebox_override("background", b_bg)
-	_boss_hp_bar.add_theme_stylebox_override("fill", b_fg)
-	boss_vbox.add_child(_boss_hp_bar)
+	var boss_bezel := PanelContainer.new()
+	boss_bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bb_style := StyleBoxFlat.new()
+	bb_style.bg_color = Color(0.05, 0.025, 0.035, 0.94)
+	bb_style.border_color = Color("#7a2835")
+	bb_style.set_border_width_all(1)
+	bb_style.set_corner_radius_all(0)
+	bb_style.set_content_margin_all(2)
+	boss_bezel.add_theme_stylebox_override("panel", bb_style)
+	boss_vbox.add_child(boss_bezel)
+
+	var boss_seg_box := HBoxContainer.new()
+	boss_seg_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_seg_box.add_theme_constant_override("separation", 2)
+	boss_bezel.add_child(boss_seg_box)
+	for _bi in range(24):
+		var bpip := ColorRect.new()
+		bpip.custom_minimum_size = Vector2(12, 8)
+		bpip.color = Color("#ff3b4e")
+		bpip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		boss_seg_box.add_child(bpip)
+		_boss_hp_segments.append(bpip)
 
 	# --- CENTER SPACER ---
 	var mid_spacer := Control.new()
@@ -398,14 +428,74 @@ func _build_ui() -> void:
 	bot_hbox.alignment = BoxContainer.ALIGNMENT_END
 	outer_vbox.add_child(bot_hbox)
 
-	# Compact Bottom-Left Diegetic Vitals + Resources Cluster
-	var vitals_panel := _create_pixel_card(Color("#2b3e52"), 0.84)
+	# Replaced-Style Tight Bottom-Left Tactical Vitals Cluster (Sidearm Left | Segmented HP & RAM Pips Right)
+	var vitals_panel := PanelContainer.new()
+	vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp_style := StyleBoxFlat.new()
+	vp_style.bg_color = Color(0.028, 0.042, 0.068, 0.88)
+	vp_style.border_color = Color("#293b4f")
+	vp_style.set_border_width_all(2)
+	vp_style.set_corner_radius_all(0)
+	vp_style.set_content_margin_all(7)
+	vitals_panel.add_theme_stylebox_override("panel", vp_style)
 	bot_hbox.add_child(vitals_panel)
 
+	var vitals_split := HBoxContainer.new()
+	vitals_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals_split.add_theme_constant_override("separation", 8)
+	vitals_panel.add_child(vitals_split)
+
+	# Left: Crisp Pixel Sidearm Silhouette Frame + Charge Pips
+	var gun_frame := PanelContainer.new()
+	gun_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gf_style := StyleBoxFlat.new()
+	gf_style.bg_color = Color(0.045, 0.065, 0.10, 0.94)
+	gf_style.border_color = Color("#344a61")
+	gf_style.set_border_width_all(1)
+	gf_style.set_corner_radius_all(0)
+	gf_style.set_content_margin_all(4)
+	gun_frame.add_theme_stylebox_override("panel", gf_style)
+	vitals_split.add_child(gun_frame)
+
+	var gun_vbox := VBoxContainer.new()
+	gun_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gun_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	gun_vbox.add_theme_constant_override("separation", 3)
+	gun_frame.add_child(gun_vbox)
+
+	var sidearm_tex := TextureRect.new()
+	sidearm_tex.texture = PixelArtFactory.get_ui_icon("hud_sidearm")
+	sidearm_tex.custom_minimum_size = Vector2(38, 22)
+	sidearm_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sidearm_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sidearm_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gun_vbox.add_child(sidearm_tex)
+
+	var pip_box := HBoxContainer.new()
+	pip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pip_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	pip_box.add_theme_constant_override("separation", 2)
+	gun_vbox.add_child(pip_box)
+	for _si in range(5):
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(6, 4)
+		pip.color = Color("#1e2630")
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pip_box.add_child(pip)
+		_sidearm_pips.append(pip)
+
+	_sidearm_label = Label.new()
+	_sidearm_label.text = "0%"
+	_sidearm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sidearm_label.add_theme_font_size_override("font_size", 9)
+	_sidearm_label.add_theme_color_override("font_color", Color("#9ab0c7"))
+	gun_vbox.add_child(_sidearm_label)
+
+	# Right: Segmented HP Blocks, Segmented Cyan RAM Cells, Discreet [GOD MODE] Tag & Resources
 	var vitals_vbox := VBoxContainer.new()
 	vitals_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vitals_vbox.add_theme_constant_override("separation", 4)
-	vitals_panel.add_child(vitals_vbox)
+	vitals_vbox.add_theme_constant_override("separation", 5)
+	vitals_split.add_child(vitals_vbox)
 
 	var hp_row := HBoxContainer.new()
 	hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -413,62 +503,63 @@ func _build_ui() -> void:
 	vitals_vbox.add_child(hp_row)
 	hp_row.add_child(_make_icon("hp"))
 
-	_hp_bar = ProgressBar.new()
-	_hp_bar.custom_minimum_size = Vector2(124, 10)
-	_hp_bar.show_percentage = false
-	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg_hp := StyleBoxFlat.new()
-	bg_hp.bg_color = Color(0.08, 0.05, 0.07, 0.92)
-	bg_hp.set_corner_radius_all(0)
-	var fg_hp := StyleBoxFlat.new()
-	fg_hp.bg_color = Color("#e04a5d")
-	fg_hp.set_corner_radius_all(0)
-	_hp_bar.add_theme_stylebox_override("background", bg_hp)
-	_hp_bar.add_theme_stylebox_override("fill", fg_hp)
-	hp_row.add_child(_hp_bar)
+	var hp_bezel := PanelContainer.new()
+	hp_bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hb_style := StyleBoxFlat.new()
+	hb_style.bg_color = Color(0.035, 0.045, 0.065, 0.96)
+	hb_style.border_color = Color("#3a4e63")
+	hb_style.set_border_width_all(1)
+	hb_style.set_corner_radius_all(0)
+	hb_style.set_content_margin_all(2)
+	hp_bezel.add_theme_stylebox_override("panel", hb_style)
+	hp_row.add_child(hp_bezel)
+
+	var hp_seg_box := HBoxContainer.new()
+	hp_seg_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_seg_box.add_theme_constant_override("separation", 2)
+	hp_bezel.add_child(hp_seg_box)
+	for _hi in range(12):
+		var hpip := ColorRect.new()
+		hpip.custom_minimum_size = Vector2(9, 9)
+		hpip.color = Color("#e04a5d")
+		hpip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hp_seg_box.add_child(hpip)
+		_hp_segments.append(hpip)
 
 	_hp_label = Label.new()
 	_hp_label.text = "100/100"
-	_hp_label.add_theme_font_size_override("font_size", 11)
+	_hp_label.add_theme_font_size_override("font_size", 10)
 	_hp_label.add_theme_color_override("font_color", Color("#dbe6f2"))
 	hp_row.add_child(_hp_label)
 
-	var ram_side_row := HBoxContainer.new()
-	ram_side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ram_side_row.add_theme_constant_override("separation", 10)
-	vitals_vbox.add_child(ram_side_row)
+	_god_badge = Label.new()
+	_god_badge.text = "[GOD MODE]"
+	_god_badge.visible = GameState.god_mode
+	_god_badge.add_theme_font_size_override("font_size", 10)
+	_god_badge.add_theme_color_override("font_color", Color("#ffd86b"))
+	hp_row.add_child(_god_badge)
 
 	var ram_row := HBoxContainer.new()
 	ram_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ram_row.add_theme_constant_override("separation", 4)
-	ram_side_row.add_child(ram_row)
+	ram_row.add_theme_constant_override("separation", 5)
+	vitals_vbox.add_child(ram_row)
 	ram_row.add_child(_make_icon("ram"))
+
+	var ram_bezel := PanelContainer.new()
+	ram_bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rb_style := StyleBoxFlat.new()
+	rb_style.bg_color = Color(0.035, 0.05, 0.072, 0.96)
+	rb_style.border_color = Color("#28555c")
+	rb_style.set_border_width_all(1)
+	rb_style.set_corner_radius_all(0)
+	rb_style.set_content_margin_all(2)
+	ram_bezel.add_theme_stylebox_override("panel", rb_style)
+	ram_row.add_child(ram_bezel)
+
 	_ram_box = HBoxContainer.new()
 	_ram_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ram_box.add_theme_constant_override("separation", 3)
-	ram_row.add_child(_ram_box)
-
-	var side_row := HBoxContainer.new()
-	side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side_row.add_theme_constant_override("separation", 4)
-	ram_side_row.add_child(side_row)
-	side_row.add_child(_make_icon("gun"))
-	var pip_box := HBoxContainer.new()
-	pip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pip_box.add_theme_constant_override("separation", 2)
-	side_row.add_child(pip_box)
-	for i in range(5):
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(12, 7)
-		pip.color = Color("#242c38")
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip_box.add_child(pip)
-		_sidearm_pips.append(pip)
-	_sidearm_label = Label.new()
-	_sidearm_label.text = "0%"
-	_sidearm_label.add_theme_font_size_override("font_size", 10)
-	_sidearm_label.add_theme_color_override("font_color", Color("#9ab0c7"))
-	side_row.add_child(_sidearm_label)
+	_ram_box.add_theme_constant_override("separation", 2)
+	ram_bezel.add_child(_ram_box)
 
 	var res_row := HBoxContainer.new()
 	res_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -594,11 +685,16 @@ func _on_district_changed(district_id: String) -> void:
 
 func _on_boss_status_changed(active: bool, hp_val: float, max_hp_val: float, boss_name: String) -> void:
 	_boss_active = active
+	_boss_hp_val = clampf(hp_val, 0.0, maxf(1.0, max_hp_val))
+	_boss_hp_max = maxf(1.0, max_hp_val)
 	if _boss_name_label != null and not boss_name.is_empty():
 		_boss_name_label.text = boss_name
-	if _boss_hp_bar != null:
-		_boss_hp_bar.max_value = maxf(1.0, max_hp_val)
-		_boss_hp_bar.value = clampf(hp_val, 0.0, max_hp_val)
+	var ratio := clampf(_boss_hp_val / _boss_hp_max, 0.0, 1.0)
+	var lit_count := int(ceil(ratio * float(_boss_hp_segments.size())))
+	if _boss_hp_val <= 0.0:
+		lit_count = 0
+	for bi in range(_boss_hp_segments.size()):
+		_boss_hp_segments[bi].color = Color("#ff3b4e") if (bi < lit_count) else Color("#1c1015")
 
 
 func _update_citizen_speech_bubbles() -> void:
@@ -606,67 +702,91 @@ func _update_citizen_speech_bubbles() -> void:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or GameState.is_ui_open():
-		for b in _speech_bubbles.values():
-			if is_instance_valid(b):
-				(b as Control).visible = false
+		if _ambient_tooltip != null:
+			_ambient_tooltip.visible = false
 		return
 
-	var seen_ids := {}
+	# Max 1 compact single-line ambient tooltip visible at a time (nearest ambient NPC within 4.5m)
+	var best_npc: NPCContact = null
+	var best_txt := ""
+	var best_dist := 4.501
 	for node in get_tree().get_nodes_in_group("ambient_citizens"):
 		var npc := node as NPCContact
 		if npc == null or not is_instance_valid(npc):
 			continue
-		var txt := npc.get_ambient_bubble_text()
+		var txt := npc.get_ambient_bubble_text().strip_edges()
 		if txt.is_empty():
 			continue
-		var key := npc.get_instance_id()
-		seen_ids[key] = true
+		if absf(npc.global_position.y - _player_ref.global_position.y) > 2.4:
+			continue
+		var dist := Vector2(npc.global_position.x - _player_ref.global_position.x, npc.global_position.z - _player_ref.global_position.z).length()
+		if dist <= 4.5 and dist < best_dist:
+			var wpos_chk := npc.global_position + Vector3(0.0, 2.22, 0.0)
+			if not cam.is_position_behind(wpos_chk):
+				best_dist = dist
+				best_npc = npc
+				best_txt = txt
 
-		var dist := Vector2(npc.global_position.x - _player_ref.global_position.x, npc.global_position.y - _player_ref.global_position.y).length()
-		var bubble := _speech_bubbles.get(key, null) as PanelContainer
-		if dist <= 6.5:
-			if bubble == null or not is_instance_valid(bubble):
-				bubble = _create_pixel_card(Color("#4ecdc4"), 0.88)
-				var lbl := Label.new()
-				lbl.name = "BubbleLabel"
-				lbl.text = txt
-				lbl.add_theme_font_size_override("font_size", 11)
-				lbl.add_theme_color_override("font_color", Color("#e2ecf5"))
-				bubble.add_child(lbl)
-				_floating_layer.add_child(bubble)
-				_speech_bubbles[key] = bubble
-			var wpos := npc.global_position + Vector3(0.0, 2.55, 0.0)
-			if not cam.is_position_behind(wpos):
-				var spos := cam.unproject_position(wpos)
-				bubble.position = spos - Vector2(bubble.size.x * 0.5, bubble.size.y + 4.0)
-				bubble.visible = true
-			else:
-				bubble.visible = false
-		elif bubble != null and is_instance_valid(bubble):
-			bubble.visible = false
+	if best_npc == null:
+		if _ambient_tooltip != null:
+			_ambient_tooltip.visible = false
+		return
 
-	for k in _speech_bubbles.keys():
-		if not seen_ids.has(k):
-			var stale := _speech_bubbles[k] as Control
-			if is_instance_valid(stale):
-				stale.queue_free()
-			_speech_bubbles.erase(k)
+	if _ambient_tooltip == null or not is_instance_valid(_ambient_tooltip):
+		_ambient_tooltip = PanelContainer.new()
+		_ambient_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tip_style := StyleBoxFlat.new()
+		tip_style.bg_color = Color(0.025, 0.036, 0.058, 0.78)
+		tip_style.border_color = Color("#2e455c")
+		tip_style.set_border_width_all(1)
+		tip_style.set_corner_radius_all(0)
+		tip_style.content_margin_left = 6
+		tip_style.content_margin_right = 6
+		tip_style.content_margin_top = 3
+		tip_style.content_margin_bottom = 3
+		_ambient_tooltip.add_theme_stylebox_override("panel", tip_style)
+		_ambient_tooltip_lbl = Label.new()
+		_ambient_tooltip_lbl.add_theme_font_size_override("font_size", 9)
+		_ambient_tooltip_lbl.add_theme_color_override("font_color", Color("#cfe0ee"))
+		_ambient_tooltip.add_child(_ambient_tooltip_lbl)
+		_floating_layer.add_child(_ambient_tooltip)
+
+	_ambient_tooltip_lbl.text = best_txt
+	var wpos := best_npc.global_position + Vector3(0.0, 2.22, 0.0)
+	var spos := cam.unproject_position(wpos)
+	_ambient_tooltip.position = spos - Vector2(_ambient_tooltip.size.x * 0.5, _ambient_tooltip.size.y + 4.0)
+	_ambient_tooltip.visible = true
+
+
+func _on_god_mode_changed(enabled: bool) -> void:
+	if _god_badge != null:
+		_god_badge.visible = enabled
+	if _debug_god_btn != null:
+		_debug_god_btn.text = "[GOD: ON]" if enabled else "[GOD: OFF]"
+	_refresh_stats()
 
 
 func _refresh_all() -> void:
 	_refresh_stats()
 	_refresh_inventory()
+	_on_god_mode_changed(GameState.god_mode)
 	if _objective_label != null:
 		_objective_label.text = GameState.get_objective_text()
 		_objective_fade_timer = 5.0
 
 
 func _refresh_stats() -> void:
-	if _hp_bar != null:
-		_hp_bar.max_value = GameState.max_hp
-		_hp_bar.value = GameState.hp
+	var hp_ratio := clampf(GameState.hp / maxf(1.0, GameState.max_hp), 0.0, 1.0)
+	var lit_hp := int(ceil(hp_ratio * float(_hp_segments.size())))
+	if GameState.hp <= 0.0:
+		lit_hp = 0
+	var hp_col := Color("#ffd86b") if GameState.god_mode else (Color("#e04a5d") if hp_ratio > 0.5 else (Color("#e8a848") if hp_ratio > 0.25 else Color("#ff5c6c")))
+	for hi in range(_hp_segments.size()):
+		_hp_segments[hi].color = hp_col if (hi < lit_hp) else Color("#18202c")
 	if _hp_label != null:
 		_hp_label.text = "%d/%d" % [int(round(GameState.hp)), int(round(GameState.max_hp))]
+	if _god_badge != null:
+		_god_badge.visible = GameState.god_mode
 
 	if _ram_box != null:
 		if _ram_segments.size() != GameState.max_ram:
@@ -676,7 +796,7 @@ func _refresh_stats() -> void:
 			_ram_segments.clear()
 			for _i in range(GameState.max_ram):
 				var seg := ColorRect.new()
-				seg.custom_minimum_size = Vector2(18, 7)
+				seg.custom_minimum_size = Vector2(16, 7)
 				seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				_ram_box.add_child(seg)
 				_ram_segments.append(seg)

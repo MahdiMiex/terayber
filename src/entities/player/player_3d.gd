@@ -103,13 +103,15 @@ func _setup_visuals() -> void:
 	_sprite.sprite_frames = PixelArtFactory.get_player_frames(_active_archetype)
 	_sprite.animation = "idle"
 	_sprite.play("idle")
-	_sprite.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
+	var px_sz := PixelArtFactory.get_player_pixel_size(_active_archetype)
+	var spr_h := PixelArtFactory.get_player_sprite_height(_active_archetype)
+	_sprite.pixel_size = px_sz
 	_sprite.shaded = true
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
-	_sprite.position = Vector3(0.0, 67.0 * PixelArtFactory.HUMAN_PIXEL_SIZE * 0.5, 0.0)
+	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 
 	_palette_mat = ShaderMaterial.new()
 	_palette_mat.shader = PALETTE_SWAP_SHADER
@@ -181,6 +183,10 @@ func _apply_customization() -> void:
 		_active_archetype = arch
 		var cur_anim := _sprite.animation
 		_sprite.sprite_frames = PixelArtFactory.get_player_frames(arch)
+		var px_sz := PixelArtFactory.get_player_pixel_size(arch)
+		var spr_h := PixelArtFactory.get_player_sprite_height(arch)
+		_sprite.pixel_size = px_sz
+		_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(cur_anim):
 			_sprite.play(cur_anim)
 		else:
@@ -194,13 +200,23 @@ func _apply_customization() -> void:
 
 	if _palette_mat != null:
 		if arch == "arthur":
-			_palette_mat.set_shader_parameter("src_jacket_primary", Color("#9c5c2a"))
-			_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#6b3b16"))
-			_palette_mat.set_shader_parameter("src_hair_primary", Color("#574b5e"))
-			_palette_mat.set_shader_parameter("src_hair_secondary", Color("#372e3d"))
-			_palette_mat.set_shader_parameter("src_trim_primary", Color("#d93b36"))
-			_palette_mat.set_shader_parameter("src_trim_secondary", Color("#8a1e1c"))
-			_palette_mat.set_shader_parameter("src_glow_color", Color("#ff2245"))
+			if PixelArtFactory.is_craftpix_arthur_active():
+				# Preserve 1 Biker's dark #38002c outline ink; remap jacket, navy sleeves/pants, hair & tech accent cleanly
+				_palette_mat.set_shader_parameter("src_jacket_primary", Color("#e6336a"))
+				_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#222a5c"))
+				_palette_mat.set_shader_parameter("src_hair_primary", Color("#683c34"))
+				_palette_mat.set_shader_parameter("src_hair_secondary", Color("#4e2c26"))
+				_palette_mat.set_shader_parameter("src_trim_primary", Color("#663b93"))
+				_palette_mat.set_shader_parameter("src_trim_secondary", Color("#2c5b6d"))
+				_palette_mat.set_shader_parameter("src_glow_color", Color("#158968"))
+			else:
+				_palette_mat.set_shader_parameter("src_jacket_primary", Color("#9c5c2a"))
+				_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#6b3b16"))
+				_palette_mat.set_shader_parameter("src_hair_primary", Color("#574b5e"))
+				_palette_mat.set_shader_parameter("src_hair_secondary", Color("#372e3d"))
+				_palette_mat.set_shader_parameter("src_trim_primary", Color("#d93b36"))
+				_palette_mat.set_shader_parameter("src_trim_secondary", Color("#8a1e1c"))
+				_palette_mat.set_shader_parameter("src_glow_color", Color("#ff2245"))
 		else:
 			_palette_mat.set_shader_parameter("src_jacket_primary", Color("#ffd800"))
 			_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#ec7809"))
@@ -572,7 +588,7 @@ func _spawn_dodge_afterimage() -> void:
 
 	var ghost := Sprite3D.new()
 	ghost.texture = tex
-	ghost.pixel_size = PixelArtFactory.HUMAN_PIXEL_SIZE
+	ghost.pixel_size = PixelArtFactory.get_player_pixel_size(_active_archetype)
 	ghost.flip_h = _sprite.flip_h
 	ghost.shaded = false
 	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST

@@ -24,6 +24,7 @@ signal district_unlocked(district_id: String)
 signal boss_status_changed(active: bool, hp: float, max_hp: float, boss_name: String)
 signal fast_travel_requested(district_id: String)
 signal bounty_wave_requested
+signal god_mode_changed(enabled: bool)
 
 enum QuestStage {
 	TALK_TO_KAEL = 0,
@@ -259,6 +260,7 @@ var unlocked_palettes: Array[String] = []
 var camera_zoom_preset: int = 1
 var in_interior: bool = false
 var player_invulnerable: bool = false
+var god_mode: bool = false
 var portal_transitioning: bool = false
 var _modal_grace_timer: float = 0.0
 
@@ -272,9 +274,13 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _modal_grace_timer > 0.0:
 		_modal_grace_timer = maxf(0.0, _modal_grace_timer - delta)
+	if god_mode and hp < max_hp:
+		hp = max_hp
+		stats_changed.emit()
+	var effective_regen := 4.5 if god_mode else ram_regen_rate
 	if ram < float(max_ram):
 		var old_segs := int(floor(ram))
-		ram = minf(float(max_ram), ram + ram_regen_rate * delta)
+		ram = minf(float(max_ram), ram + effective_regen * delta)
 		if int(floor(ram)) != old_segs or ram >= float(max_ram):
 			stats_changed.emit()
 
@@ -320,10 +326,12 @@ func reset_state() -> void:
 	_open_modals.clear()
 	in_interior = false
 	player_invulnerable = false
+	god_mode = false
 	portal_transitioning = false
 	_modal_grace_timer = 0.0
 	inventory_changed.emit()
 	stats_changed.emit()
+	god_mode_changed.emit(false)
 	quest_updated.emit(quest_stage, get_objective_text())
 	vance_quest_updated.emit(vance_quest_stage)
 	combat_tutorial_changed.emit("", false)
@@ -531,6 +539,25 @@ func is_ui_open() -> bool:
 
 func is_player_invulnerable() -> bool:
 	return is_ui_open() or player_invulnerable or _modal_grace_timer > 0.0
+
+
+func set_god_mode(enabled: bool) -> void:
+	if god_mode == enabled:
+		return
+	god_mode = enabled
+	if god_mode:
+		hp = max_hp
+		ram = float(max_ram)
+		stats_changed.emit()
+		push_notification("GOD MODE ENABLED [F4] — INVULNERABLE + RAPID RAM")
+	else:
+		push_notification("GOD MODE DISABLED")
+	god_mode_changed.emit(god_mode)
+
+
+func toggle_god_mode() -> bool:
+	set_god_mode(not god_mode)
+	return god_mode
 
 
 func set_interior_active(active: bool) -> void:
