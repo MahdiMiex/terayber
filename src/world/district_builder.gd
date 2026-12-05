@@ -268,14 +268,13 @@ func _build_depth_corridor_and_road() -> void:
 		_create_visual_box("ShaftSleeveR_%d" % int(sx), Vector3(0.24, 1.5, 1.95), Vector3(sx + 1.18, -0.90, -1.15), PixelArtFactory.get_bunker_concrete_material())
 		_create_visual_box("ShaftSleeveB_%d" % int(sx), Vector3(2.4, 1.5, 0.24), Vector3(sx, -0.90, -2.05), PixelArtFactory.get_bunker_concrete_material())
 
-	# Back concrete sidewalk ledge behind playable bounds (Z < -2.10) + front curb split at bridge
+	# Back concrete sidewalk ledge behind playable bounds (Z < -2.10) — no front curb bar blocking bottom frame
 	for idx in range(2):
 		var sx0 := -28.0 if idx == 0 else 51.5
 		var sx1 := 44.5 if idx == 0 else 232.0
 		var sw := sx1 - sx0
 		var scx := (sx0 + sx1) * 0.5
 		_create_visual_box("BackSidewalk_%d" % idx, Vector3(sw, 0.12, 1.1), Vector3(scx, 0.06, -2.65), PixelArtFactory.get_concrete_material())
-		_create_visual_box("FrontCurb_%d" % idx, Vector3(sw, 0.08, 0.45), Vector3(scx, 0.04, 3.35), PixelArtFactory.get_concrete_material())
 
 	# Playable grated steel overpass bridge (X=44.5..51.5) spanning sunken lower road (Y=-4, Z=-4..-14)
 	_spawn_underpass_bridge_and_sunken_road()
@@ -728,8 +727,8 @@ func _build_district_2_neon_alley() -> void:
 		"pass_through_body": _shaft_hatch_bodies.get(22, null)
 	})
 
-	# Bay B: Warehouse & Dispatch Bay (X = 25.0..35.5) — solid 5.6m 3D block with warm interiors & striped awning
-	_build_facade_with_bays("BayB", 25.0, 35.5, 6.2, -2.45, PixelArtFactory.get_plaster_material(), PixelArtFactory.get_metal_material(), [
+	# Bay B: Warehouse & Dispatch Bay (X = 25.0..35.5) — weathered brutalist concrete facade
+	_build_facade_with_bays("BayB", 25.0, 35.5, 6.2, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
 		{"kind": "shutter", "x": 27.2, "w": 2.35, "h": 2.45},
 		{"kind": "window", "x": 32.8, "w": 2.65, "y0": 0.90, "y1": 2.38, "tint": Color("#ffbe6b"), "props": "office"},
 	], [
@@ -831,8 +830,8 @@ func _build_district_3_night_market() -> void:
 	# Overhead Industrial Gantry Arch with Interlocking Gears at Night Market Entrance (X = 50.9)
 	_spawn_gantry_arch_gears("MarketEntryGantry", Vector3(50.9, 0.0, 0.0), Color("#ffaa4c"))
 
-	# 1. Street Pharmacy & Dr. Mara's Clinic (X: 51.5..62.5, top_y=7.0, depth=6.5m)
-	_build_facade_with_bays("MarketWallW", 51.5, 62.5, 7.0, -2.45, PixelArtFactory.get_ceramic_tile_material(), PixelArtFactory.get_concrete_material(), [
+	# 1. Street Pharmacy & Dr. Mara's Clinic (X: 51.5..62.5, top_y=7.0, depth=6.5m) — crisp weathered brick
+	_build_facade_with_bays("MarketWallW", 51.5, 62.5, 7.0, -2.45, PixelArtFactory.get_brick_material(), PixelArtFactory.get_concrete_material(), [
 		{"kind": "shutter", "x": 53.5, "w": 2.15, "h": 2.45},
 		{"kind": "window", "x": 56.9, "w": 2.45, "y0": 0.84, "y1": 2.38, "tint": Color("#6ef0c8"), "props": "clinic"},
 		{"kind": "door", "x": CLINIC_STREET_X, "w": 1.85, "h": 2.38, "tint": Color("#4ab89a")},
@@ -863,8 +862,8 @@ func _build_district_3_night_market() -> void:
 	_spawn_lantern_string("MarketLanternCanopy1B", Vector3(70.5, 4.85, -2.8), Vector3(62.6, 4.95, -8.2), 7, 0.48, _world_root)
 	_spawn_noodle_cafe_awning(65.5, -2.10)
 
-	# 3. Cyber-Parts Repair Shop (X = 70.5..82.0, top_y=6.8, depth=5.8m)
-	_build_facade_with_bays("MarketWallE", 70.5, 82.0, 6.8, -2.45, PixelArtFactory.get_plaster_teal_material(), PixelArtFactory.get_metal_material(), [
+	# 3. Cyber-Parts Repair Shop (X = 70.5..82.0, top_y=6.8, depth=5.8m) — weathered concrete panel masonry
+	_build_facade_with_bays("MarketWallE", 70.5, 82.0, 6.8, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
 		{"kind": "door", "x": 73.6, "w": 1.55, "h": 2.35, "tint": Color("#ffbe6b")},
 		{"kind": "window", "x": 77.8, "w": 3.55, "y0": 0.82, "y1": 2.42, "tint": Color("#ffbe6b"), "props": "shop"},
 	], [
@@ -907,7 +906,7 @@ func _build_district_3_night_market() -> void:
 	_spawn_potted_plants_and_crates("MarketPlantsTea", Vector3(106.4, 0.0, -2.08))
 
 	# 7. Pawn & Tech Market (107.5..113.8, depth=7.2m) + Night Izakaya & Herbs (113.8..120.0, top_y=5.1, depth=5.4m)
-	_build_facade_with_bays("MarketTechRowW", 107.5, 113.8, 6.6, -2.45, PixelArtFactory.get_ceramic_cream_tile_material(), PixelArtFactory.get_concrete_material(), [
+	_build_facade_with_bays("MarketTechRowW", 107.5, 113.8, 6.6, -2.45, PixelArtFactory.get_brick_material(), PixelArtFactory.get_concrete_material(), [
 		{"kind": "door", "x": 108.9, "w": 1.40, "h": 2.34, "tint": Color("#ffbe6b")},
 		{"kind": "window", "x": 111.5, "w": 2.60, "y0": 0.84, "y1": 2.40, "tint": Color("#ffbe6b"), "props": "shop"},
 	], [
@@ -918,7 +917,7 @@ func _build_district_3_night_market() -> void:
 	_spawn_projecting_blade_sign("Sign_PawnBlade", ["CYBER_B", "MARKET_B"], "TECH", Vector3(108.0, 5.20, -2.32), Color("#ffaa4c"), Color("#120e08"))
 	_spawn_vending_bank("MarketVendClusterTech", Vector3(113.2, 0.0, -2.18), [Color("#46a8ad"), Color("#e89a42")], _world_root)
 
-	_build_facade_with_bays("MarketTechRowE", 113.8, 120.0, 5.1, -2.45, PixelArtFactory.get_plaster_material(), PixelArtFactory.get_metal_material(), [
+	_build_facade_with_bays("MarketTechRowE", 113.8, 120.0, 5.1, -2.45, PixelArtFactory.get_corrugated_material(), PixelArtFactory.get_metal_material(), [
 		{"kind": "window", "x": 116.3, "w": 2.95, "y0": 0.82, "y1": 2.38, "tint": Color("#ff9b4a"), "props": "bar"},
 		{"kind": "shutter", "x": 118.9, "w": 1.55, "h": 2.38},
 	], [
@@ -961,7 +960,7 @@ func _build_district_3_night_market() -> void:
 
 	# Under catwalks: compact wall sconces & catwalk under-lights (ZERO streetlamps poking through Y=+4!)
 	_spawn_wall_sconce(Vector3(54.0, 2.18, -2.38), Color("#ffaa4c"))
-	_spawn_wall_sconce(Vector3(58.6, 2.18, -2.38), Color("#43f0b8"))
+	_spawn_wall_sconce(Vector3(58.6, 2.18, -2.38), Color("#ffaa4c"))
 	_spawn_catwalk_underlight(Vector3(63.2, 2.24, -0.65), Color("#ffaa4c"))
 	_spawn_wall_sconce(Vector3(73.2, 2.18, -2.38), Color("#ffaa4c"))
 	_spawn_catwalk_underlight(Vector3(76.5, 3.68, -0.95), Color("#ffaa4c"))
@@ -1797,14 +1796,8 @@ func _create_pass_through_slab(node_name: String, sz: Vector3, pos: Vector3, mat
 
 func _spawn_playable_container(node_name: String, center_x: float, width_x: float, base_y: float, top_y: float, tint: Color) -> void:
 	var h := maxf(1.0, top_y - base_y)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.68
-	mat.metallic = 0.35
-	var rib_mat := StandardMaterial3D.new()
-	rib_mat.albedo_color = tint.darkened(0.25)
-	rib_mat.roughness = 0.72
-	rib_mat.metallic = 0.38
+	var mat := PixelArtFactory.create_corrugated_container_material(tint)
+	var rib_mat := PixelArtFactory.get_metal_material()
 
 	# Solid roof deck spanning playable Z-band (-1.95 .. -0.15)
 	_create_solid_block(node_name + "TopDeck", Vector3(width_x, 0.20, 1.9), Vector3(center_x, top_y - 0.10, -1.05), mat)
@@ -2112,69 +2105,13 @@ func _build_parallax_megacity() -> void:
 
 
 func _build_foreground_curb_silhouettes() -> void:
-	# Layer 1 (Z = +2.9 .. +4.1): Low out-of-focus foreground silhouettes along the bottom frame edge (NEVER blocking gameplay center)
-	var mat_fg := StandardMaterial3D.new()
-	mat_fg.albedo_color = Color("#0c141d")
-	mat_fg.roughness = 0.88
-	var mat_rust_fg := StandardMaterial3D.new()
-	mat_rust_fg.albedo_color = Color("#1e1615")
-	mat_rust_fg.roughness = 0.82
-
-	# Golden-Hour Outskirts foreground silhouettes: swaying weeds/grass blades & rusted scrap pipes (X = -82..-30)
+	# Outskirts roadside grass wisps only; city bottom edge stays completely clear (no blurry horizontal foreground bar)
 	var fg_gx := -82.0
 	var fg_gi := 0
 	while fg_gx < -30.5:
 		_spawn_sway_grass_tuft("FG_OutGrass_%d" % fg_gi, Vector3(fg_gx, -0.02, 3.05 + float(fg_gi % 3) * 0.28), 1.35 + float(fg_gi % 3) * 0.22, 0.62 + float(fg_gi % 4) * 0.08, true, _backdrop_root)
 		fg_gx += 1.45
 		fg_gi += 1
-
-	# Low parked foreground car hood silhouettes framing the street edge cleanly (Y <= 0.68m, Z = +3.35)
-	for hood_x in [-44.0, 2.5, 110.0]:
-		var hood_body := _create_visual_box("FG_CarHood_%d" % int(hood_x), Vector3(3.4, 0.46, 0.92), Vector3(hood_x, 0.23, 3.42), mat_fg, _backdrop_root)
-		hood_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var hood_roof := _create_visual_box("FG_CarCabin_%d" % int(hood_x), Vector3(1.65, 0.34, 0.86), Vector3(hood_x - 0.35, 0.56, 3.45), mat_fg, _backdrop_root)
-		hood_roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Low rusted horizontal curb pipe runs (Y = 0.22) across Outskirts & City
-	for pipe_x in [-64.0, -20.0, 14.0, 58.0, 96.0, 138.0, 176.0, 206.0]:
-		var fpipe := _create_cylinder("FG_CurbPipe_%d" % int(pipe_x), 0.085, 8.5, Vector3(pipe_x, 0.22, 3.22), Vector3(0.0, 0.0, 90.0), mat_rust_fg, _backdrop_root)
-		fpipe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for br_x in [pipe_x - 3.6, pipe_x, pipe_x + 3.6]:
-			var br := _create_visual_box("FG_PipeBracket_%d_%d" % [int(pipe_x), int(br_x)], Vector3(0.14, 0.28, 0.18), Vector3(br_x, 0.14, 3.22), mat_fg, _backdrop_root)
-			br.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	for cx in range(-26, 222, 8):
-		if cx >= 44 and cx <= 52:
-			continue
-		var bollard := _create_visual_box(
-			"CurbBollard_%d" % cx,
-			Vector3(0.22, 0.44, 0.22),
-			Vector3(float(cx), 0.22, 3.22),
-			mat_fg,
-			_backdrop_root
-		)
-		bollard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var wheel_stop := _create_visual_box(
-			"CurbStop_%d" % cx,
-			Vector3(1.65, 0.14, 0.24),
-			Vector3(float(cx) + 3.2, 0.07, 3.26),
-			mat_fg,
-			_backdrop_root
-		)
-		wheel_stop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		# Occasional low fire hydrant (0.58m tall) or low curb trash bags (0.34m tall)
-		if posmod(cx, 24) == 0:
-			var hyd := _create_cylinder("FG_Hydrant_%d" % cx, 0.12, 0.56, Vector3(float(cx) + 1.4, 0.28, 3.20), Vector3.ZERO, mat_rust_fg, _backdrop_root)
-			hyd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var hyd_cap := _create_cylinder("FG_HydrantCap_%d" % cx, 0.15, 0.10, Vector3(float(cx) + 1.4, 0.56, 3.20), Vector3.ZERO, mat_fg, _backdrop_root)
-			hyd_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif posmod(cx, 16) == 8:
-			var bag1 := _create_visual_box("FG_TrashA_%d" % cx, Vector3(0.44, 0.34, 0.36), Vector3(float(cx) + 4.8, 0.17, 3.18), mat_fg, _backdrop_root)
-			bag1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var bag2 := _create_visual_box("FG_TrashB_%d" % cx, Vector3(0.32, 0.26, 0.30), Vector3(float(cx) + 5.15, 0.13, 3.24), mat_fg, _backdrop_root)
-			bag2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _spawn_clinic_door_canopy(pos: Vector3) -> void:
@@ -2191,9 +2128,9 @@ func _spawn_clinic_door_canopy(pos: Vector3) -> void:
 	var roof := _create_visual_box("ClinicCanopyRoof", Vector3(2.35, 0.10, 0.72), Vector3(0.0, 2.25, 0.04), canopy_mat, root)
 	roof.rotation_degrees.x = 12.0
 	var light := OmniLight3D.new()
-	light.light_color = Color("#8cf5d8")
-	light.light_energy = 1.15
-	light.omni_range = 4.6
+	light.light_color = Color("#f0cfa0")
+	light.light_energy = 0.78
+	light.omni_range = 4.2
 	light.light_volumetric_fog_energy = 0.0
 	light.position = Vector3(0.0, 1.92, 0.45)
 	root.add_child(light)
@@ -2333,14 +2270,8 @@ func _spawn_trash_clutter(pos: Vector3) -> void:
 
 
 func _spawn_shipping_container(pos: Vector3, tint: Color) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.68
-	mat.metallic = 0.35
-	var rib_mat := StandardMaterial3D.new()
-	rib_mat.albedo_color = tint.darkened(0.25)
-	rib_mat.roughness = 0.72
-	rib_mat.metallic = 0.38
+	var mat := PixelArtFactory.create_corrugated_container_material(tint)
+	var rib_mat := PixelArtFactory.get_metal_material()
 	_create_visual_box("ShippingContainer", Vector3(5.8, 2.35, 1.45), pos + Vector3(0.0, 1.175, 0.0), mat)
 	for rx in [-2.2, -1.1, 0.0, 1.1, 2.2]:
 		_create_visual_box("ContainerRib", Vector3(0.12, 2.15, 1.50), pos + Vector3(rx, 1.175, 0.0), rib_mat)
@@ -3325,11 +3256,11 @@ func _spawn_recessed_window_interior(win_name: String, sill_pos: Vector3, width:
 
 	var spill_light := OmniLight3D.new()
 	spill_light.name = "SidewalkWarmSpill"
-	spill_light.light_color = Color("#ffba66") if props_kind != "clinic" else Color("#72f0cb")
-	spill_light.light_energy = 2.05
-	spill_light.omni_range = 8.4
+	spill_light.light_color = Color("#ffba66") if props_kind != "clinic" else Color("#ffd29c")
+	spill_light.light_energy = 1.25 if props_kind != "clinic" else 0.95
+	spill_light.omni_range = 8.0
 	spill_light.omni_attenuation = 1.35
-	spill_light.light_volumetric_fog_energy = 0.6
+	spill_light.light_volumetric_fog_energy = 0.45
 	spill_light.shadow_enabled = false
 	spill_light.position = Vector3(0.0, height + 0.08, 0.56)
 	root.add_child(spill_light)

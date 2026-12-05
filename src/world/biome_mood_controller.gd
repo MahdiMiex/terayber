@@ -24,7 +24,7 @@ var _initialized: bool = false
 
 const BLEND_SPEED: float = 3.2
 const OUTSKIRTS_BLEND_WEST_X: float = -35.0
-const OUTSKIRTS_BLEND_EAST_X: float = -24.5
+const OUTSKIRTS_BLEND_EAST_X: float = -24.0
 
 static var _profiles: Dictionary = {}
 
@@ -70,12 +70,12 @@ static func _ensure_profiles() -> void:
 			"mid_color": Color("#102236"),
 			"zenith_color": Color("#081322"),
 			"smog_tint": Color("#22415f"),
-			"searchlight_strength": 0.28,
+			"searchlight_strength": 0.0,
 			"sun_glow_color": Color("#ffb35c"),
 			"sun_glow_strength": 0.0,
 			"sky_energy_multiplier": 0.94,
-			"fog_light_color": Color("#182c42"),
-			"fog_density": 0.0115,
+			"fog_light_color": Color("#16283c"),
+			"fog_density": 0.011,
 			"fog_height_density": 0.035,
 			"fog_sky_affect": 0.25,
 			"volumetric_fog_albedo": Color("#6ba3c7"),
@@ -85,7 +85,7 @@ static func _ensure_profiles() -> void:
 			"dir_light_color": Color("#7fa7d4"),
 			"dir_light_energy": 0.42,
 			"dir_quat": city_quat,
-			"haze_color": Color("#182c42"),
+			"haze_color": Color("#16283c"),
 			"skyline_window_energy": 0.20,
 		},
 		"bunker": {

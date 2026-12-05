@@ -144,9 +144,9 @@ func _setup_visuals() -> void:
 		add_child(_shoulder_light)
 	_shoulder_light.position = Vector3(0.0, 1.45, 0.55)
 	_shoulder_light.light_color = Color("#ffe0b8")
-	_shoulder_light.light_energy = 0.16
+	_shoulder_light.light_energy = 0.10
 	_shoulder_light.light_volumetric_fog_energy = 0.0
-	_shoulder_light.omni_range = 2.6
+	_shoulder_light.omni_range = 2.4
 	_shoulder_light.omni_attenuation = 1.45
 	_shoulder_light.shadow_enabled = false
 
@@ -157,7 +157,7 @@ func _setup_visuals() -> void:
 		add_child(rim_light)
 	rim_light.position = Vector3(0.0, 2.05, -0.42)
 	rim_light.light_color = Color("#ffcf94")
-	rim_light.light_energy = 0.14
+	rim_light.light_energy = 0.08
 	rim_light.light_volumetric_fog_energy = 0.0
 	rim_light.omni_range = 2.2
 	rim_light.shadow_enabled = false
@@ -220,7 +220,7 @@ func _apply_customization() -> void:
 			_sprite.play("idle")
 		_sync_sprite_shader_texture()
 
-	var jp: Dictionary = GameState.JACKET_PRESETS.get(GameState.jacket_preset, GameState.JACKET_PRESETS["cyber_yellow"])
+	var jp: Dictionary = GameState.JACKET_PRESETS.get(GameState.jacket_preset, GameState.JACKET_PRESETS["weathered_olive"])
 	var hp: Dictionary = GameState.HAIR_PRESETS.get(GameState.hair_preset, GameState.HAIR_PRESETS["neon_violet"])
 	var tp: Dictionary = GameState.TRIM_PRESETS.get(GameState.trim_preset, GameState.TRIM_PRESETS["synth_lavender"])
 	var glow_col: Color = GameState.get_active_glow_color(false)

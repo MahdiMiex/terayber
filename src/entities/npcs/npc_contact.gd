@@ -114,7 +114,7 @@ func _build_visuals(opts: Dictionary) -> void:
 	_rim_light.name = "NPCRimLight"
 	_rim_light.position = Vector3(0.0, 1.48, 0.72)
 	_rim_light.light_color = _rim_color
-	_rim_light.light_energy = 0.24 if not is_ambient_citizen else 0.16
+	_rim_light.light_energy = 0.12 if not is_ambient_citizen else 0.08
 	_rim_light.omni_range = 2.6
 	_rim_light.omni_attenuation = 1.35
 	_rim_light.light_volumetric_fog_energy = 0.0

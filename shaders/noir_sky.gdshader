@@ -9,7 +9,7 @@ uniform vec3 mid_color : source_color = vec3(0.063, 0.133, 0.212);
 uniform vec3 zenith_color : source_color = vec3(0.031, 0.075, 0.133);
 uniform vec3 smog_tint : source_color = vec3(0.133, 0.255, 0.373);
 uniform vec3 searchlight_color : source_color = vec3(0.36, 0.65, 0.81);
-uniform float searchlight_strength : hint_range(0.0, 1.5) = 0.26;
+uniform float searchlight_strength : hint_range(0.0, 1.5) = 0.0;
 uniform vec3 sun_glow_color : source_color = vec3(1.0, 0.66, 0.28);
 uniform float sun_glow_strength : hint_range(0.0, 2.0) = 0.0;
 uniform vec3 sun_direction = vec3(-0.62, 0.16, -0.76);
@@ -30,18 +30,6 @@ float vnoise(vec2 p) {
 		mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x),
 		u.y
 	);
-}
-
-float eval_searchlight(float az, float h, float origin_az, float tilt, float width_scale) {
-	if (h < 0.01 || h > 0.42) {
-		return 0.0;
-	}
-	float beam_az = origin_az + h * tilt;
-	float d_az = abs(az - beam_az);
-	float half_w = 0.012 + h * width_scale;
-	float radial = exp(-pow(d_az / half_w, 2.0));
-	float v_env = smoothstep(0.02, 0.09, h) * (1.0 - smoothstep(0.16, 0.40, h));
-	return radial * v_env;
 }
 
 void sky() {
@@ -75,16 +63,6 @@ void sky() {
 		float disk = smoothstep(0.9965, 0.9988, sdot) * 1.15;
 		float ray_band = (0.55 + 0.45 * cloud_band) * pow(sdot, 3.0) * exp(-pow((h - 0.10) / 0.22, 2.0));
 		col += sun_glow_color * ((halo + disk + ray_band * 0.45) * sun_glow_strength);
-	}
-
-	// Subtle distant searchlight beams sweeping slowly across clouds (city night mood)
-	if (searchlight_strength > 0.005) {
-		float sl1 = eval_searchlight(az, h, -0.58, sin(TIME * 0.24) * 0.48 + 0.12, 0.085);
-		float sl2 = eval_searchlight(az, h, 0.14, sin(TIME * 0.18 + 2.1) * 0.52 - 0.10, 0.095);
-		float sl3 = eval_searchlight(az, h, 0.68, sin(TIME * 0.21 + 4.4) * 0.44 - 0.18, 0.080);
-		float beam_sum = clamp(sl1 + sl2 * 0.85 + sl3 * 0.78, 0.0, 1.0);
-		float cloud_bounce = 0.48 + 0.52 * cloud_band;
-		col += searchlight_color * (beam_sum * cloud_bounce * searchlight_strength);
 	}
 
 	COLOR = col * sky_energy_multiplier;

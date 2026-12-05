@@ -42,10 +42,10 @@ func _ready() -> void:
 	camera.current = true
 
 	var attrs := CameraAttributesPractical.new()
-	attrs.dof_blur_far_enabled = true
+	attrs.dof_blur_far_enabled = false
 	attrs.dof_blur_far_distance = 26.0
 	attrs.dof_blur_far_transition = 28.0
-	attrs.dof_blur_near_enabled = true
+	attrs.dof_blur_near_enabled = false
 	attrs.dof_blur_near_distance = 11.4
 	attrs.dof_blur_near_transition = 2.0
 	attrs.dof_blur_amount = 0.08
@@ -333,12 +333,8 @@ func _update_foreground_dof() -> void:
 	if camera == null or not (camera.attributes is CameraAttributesPractical):
 		return
 	var attrs := camera.attributes as CameraAttributesPractical
-	var customizing := GameState.is_modal_open("wardrobe") or GameState.is_modal_open("pda_customize")
-	if customizing or GameState.in_interior:
-		attrs.dof_blur_near_enabled = false
-		return
-	attrs.dof_blur_near_enabled = true
-	attrs.dof_blur_near_distance = maxf(2.0, camera.global_position.z - 2.35)
+	attrs.dof_blur_far_enabled = false
+	attrs.dof_blur_near_enabled = false
 
 
 func get_camera() -> Camera3D:
