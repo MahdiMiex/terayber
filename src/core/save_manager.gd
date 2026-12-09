@@ -6,6 +6,7 @@ extends Node
 const SAVE_PATH: String = "user://sector_zero_save.json"
 const DEFAULT_DATA: Dictionary = {
 	"version": 4,
+	"palette_v4_migrated": true,
 	"player_archetype": "vex",
 	"jacket_preset": "weathered_olive",
 	"hair_preset": "ash_slate",
@@ -48,19 +49,30 @@ func load_data() -> bool:
 	if not (parsed is Dictionary):
 		return false
 
-	var prev_version := int((parsed as Dictionary).get("version", 1))
+	var parsed_dict := parsed as Dictionary
+	var prev_version := int(parsed_dict.get("version", 1))
+	var already_migrated := bool(parsed_dict.get("palette_v4_migrated", false))
 	_data = DEFAULT_DATA.duplicate(true)
-	for key in (parsed as Dictionary).keys():
-		_data[key] = parsed[key]
+	for key in parsed_dict.keys():
+		_data[key] = parsed_dict[key]
 
-	if prev_version < 4:
-		if str(_data.get("jacket_preset", "")) == "cyber_yellow" and str(_data.get("hair_preset", "")) == "neon_violet":
+	var migrated_now := false
+	if not already_migrated:
+		if str(_data.get("jacket_preset", "")) == "cyber_yellow":
 			_data["jacket_preset"] = DEFAULT_DATA["jacket_preset"]
-			_data["hair_preset"] = DEFAULT_DATA["hair_preset"]
-			_data["trim_preset"] = DEFAULT_DATA["trim_preset"]
+			if prev_version < 4 and str(_data.get("hair_preset", "")) == "neon_violet":
+				_data["hair_preset"] = DEFAULT_DATA["hair_preset"]
+				_data["trim_preset"] = DEFAULT_DATA["trim_preset"]
+		_data["palette_v4_migrated"] = true
 		_data["version"] = 4
+		migrated_now = true
 
 	_apply_to_game_state()
+	if migrated_now:
+		var out_file := FileAccess.open(path, FileAccess.WRITE)
+		if out_file != null:
+			out_file.store_string(JSON.stringify(_data, "\t"))
+			out_file.close()
 	return true
 
 

@@ -7,6 +7,7 @@ extends RefCounted
 const OVERRIDE_DIR: String = "res://assets/sprites/"
 const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
 const NPCS_DIR: String = "res://assets/sprites/npcs/"
+const OUTSKIRTS_SPRITES_DIR: String = "res://assets/sprites/outskirts/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
 const PACK_TOWNSPEOPLE: String = "res://assets/packs/townspeople_cyberpunk/"
@@ -106,6 +107,9 @@ static var _mat_bunker_concrete: Material
 static var _mat_tmart_floor: Material
 static var _mat_foliage_sway: Material
 static var _mat_foliage_dark: Material
+static var _outskirts_pine_texs: Array[Texture2D] = []
+static var _outskirts_grass_mats: Array[Material] = []
+static var _outskirts_grass_dark_mats: Array[Material] = []
 static var _mat_deck_grating: StandardMaterial3D
 static var _mat_brick: Material
 static var _mat_metal: Material
@@ -555,6 +559,26 @@ static func get_foliage_sway_material(dark_variant: bool = false) -> Material:
 	return _mat_foliage_dark if dark_variant else _mat_foliage_sway
 
 
+static func get_outskirts_pine_texture(variant_idx: int) -> Texture2D:
+	ensure_initialized()
+	if _outskirts_pine_texs.is_empty():
+		for i in range(4):
+			var tex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "pine_tree_%d.png" % i)
+			if tex != null:
+				_outskirts_pine_texs.append(tex)
+	if _outskirts_pine_texs.is_empty():
+		return null
+	return _outskirts_pine_texs[posmod(variant_idx, _outskirts_pine_texs.size())]
+
+
+static func get_outskirts_grass_material(variant_idx: int, dark_variant: bool = false) -> Material:
+	ensure_initialized()
+	var pool: Array[Material] = _outskirts_grass_dark_mats if dark_variant else _outskirts_grass_mats
+	if not pool.is_empty():
+		return pool[posmod(variant_idx, pool.size())]
+	return _mat_foliage_dark if dark_variant else _mat_foliage_sway
+
+
 static func get_skyline_variants() -> Array[Material]:
 	ensure_initialized()
 	var out: Array[Material] = []
@@ -963,10 +987,10 @@ static func _build_sprite_frames() -> void:
 	for arch in NPC_ARCHETYPES:
 		_npc_frames_map[arch] = _create_npc_archetype_frames(arch)
 
-	_kael_frames = _npc_frames_map.get("fixer_kael", _create_npc_frames("kael")) as SpriteFrames
-	_mara_frames = _npc_frames_map.get("dr_mara", _create_npc_frames("mara")) as SpriteFrames
-	_sora_frames = _npc_frames_map.get("vendor_sora", _create_npc_frames("sora")) as SpriteFrames
-	_vance_frames = _npc_frames_map.get("scavenger_vance", _create_npc_frames("vance")) as SpriteFrames
+	_kael_frames = _npc_frames_map["fixer_kael"] as SpriteFrames if _npc_frames_map.has("fixer_kael") else _create_npc_frames("kael")
+	_mara_frames = _npc_frames_map["dr_mara"] as SpriteFrames if _npc_frames_map.has("dr_mara") else _create_npc_frames("mara")
+	_sora_frames = _npc_frames_map["vendor_sora"] as SpriteFrames if _npc_frames_map.has("vendor_sora") else _create_npc_frames("sora")
+	_vance_frames = _npc_frames_map["scavenger_vance"] as SpriteFrames if _npc_frames_map.has("scavenger_vance") else _create_npc_frames("vance")
 	_citizen_frames = [
 		_npc_frames_map["commuter_umbrella"] as SpriteFrames,
 		_npc_frames_map["street_punk"] as SpriteFrames,
@@ -1591,14 +1615,14 @@ static func _build_enemy_and_boss_frames() -> void:
 	_boss_frames_map.clear()
 	_boss_meta_map.clear()
 
-	# 1. Bat Brawler (Free City Enemies #1 — 48x48 melee club brawler)
-	_enemy_frames_map["bat_brawler"] = _build_craftpix_unit_frames(PACK_CITY_ENEMIES + "1/", {
-		"idle": ["Idle.png", 5.5, true],
-		"walk": ["Walk.png", 9.0, true],
-		"attack": ["Attack.png", 12.0, false],
-		"hurt": ["Hurt.png", 8.0, false],
-		"stunned": ["Hurt.png", 4.0, true],
-		"death": ["Death.png", 9.0, false],
+	# 1. Bat Brawler -> Free 3 Cyberpunk Sprites (#2 Punk) replacing legacy blocky green/purple enemy
+	_enemy_frames_map["bat_brawler"] = _build_craftpix_unit_frames(PACK_CYBERPUNK_SPRITES + "2 Punk/", {
+		"idle": ["Punk_idle.png", 5.5, true],
+		"walk": ["Punk_run.png", 9.5, true],
+		"attack": ["Punk_attack2.png", 14.0, false],
+		"hurt": ["Punk_hurt.png", 8.0, false],
+		"stunned": ["Punk_hurt.png", 4.0, true],
+		"death": ["Punk_death.png", 9.5, false],
 	}, 48, 48, 84)
 	_enemy_meta_map["bat_brawler"] = {"pixel_size": 0.052, "frame_h": 48.0}
 
@@ -1726,7 +1750,8 @@ static func _build_craftpix_unit_frames(
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
-	var idle_path := base_dir + "Idle.png"
+	var idle_spec: Array = anim_specs.get("idle", ["Idle.png"])
+	var idle_path := base_dir + str(idle_spec[0])
 	var cx := _measure_strip_center_x(idle_path, fw, fh)
 	for anim_name in anim_specs.keys():
 		var spec: Array = anim_specs[anim_name]
@@ -1797,7 +1822,7 @@ static func _build_animated_prop_frames() -> void:
 	_industrial_anim_frames.clear()
 	var ind_specs := {
 		"entry": ["Entry.png", 64, 64, 6.0, true],
-		"hammer": ["Hammer.png", 64, 64, 7.0, true],
+		"hammer": ["Hammer.png", 32, 64, 7.0, true],
 		"screen1": ["Screen1.png", 32, 32, 6.0, true],
 		"screen2": ["Screen2.png", 42, 42, 5.5, true],
 		"transporter": ["Transporter.png", 32, 32, 10.0, true],
@@ -2043,24 +2068,38 @@ static func _build_surface_materials() -> void:
 		out_mat.set_shader_parameter("ground_roughness_tex", gnd_rgh)
 	if gnd_ao != null:
 		out_mat.set_shader_parameter("ground_ao_tex", gnd_ao)
-	out_mat.set_shader_parameter("world_uv_scale", 0.24)
-	out_mat.set_shader_parameter("ground_tint", Color("#d6be9c"))
+	out_mat.set_shader_parameter("world_uv_scale", 0.58)
+	out_mat.set_shader_parameter("normal_strength", 1.65)
+	out_mat.set_shader_parameter("ground_tint", Color("#dee6cd"))
 	_mat_outskirts_ground = out_mat
 
-	# Swaying Outskirts Grass / Foreground Weed Materials
-	var grass_mat := ShaderMaterial.new()
-	grass_mat.shader = FOLIAGE_SWAY_SHADER
-	grass_mat.set_shader_parameter("base_color", Color("#2e3018"))
-	grass_mat.set_shader_parameter("tip_color", Color("#735f2c"))
-	grass_mat.set_shader_parameter("sway_amount", 0.11)
-	_mat_foliage_sway = grass_mat
+	# Swaying Outskirts Grass / Foreground Weed Materials (alpha-cutout wispy grass textures)
+	_outskirts_grass_mats.clear()
+	_outskirts_grass_dark_mats.clear()
+	for gi in range(4):
+		var gtex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "grass_tuft_%d.png" % gi)
+		var gmat := ShaderMaterial.new()
+		gmat.shader = FOLIAGE_SWAY_SHADER
+		if gtex != null:
+			gmat.set_shader_parameter("grass_tex", gtex)
+		gmat.set_shader_parameter("base_color", Color("#2a2d18"))
+		gmat.set_shader_parameter("tip_color", Color("#877136"))
+		gmat.set_shader_parameter("sway_amount", 0.085)
+		gmat.set_shader_parameter("alpha_cut", 0.42)
+		_outskirts_grass_mats.append(gmat)
 
-	var grass_fg_mat := ShaderMaterial.new()
-	grass_fg_mat.shader = FOLIAGE_SWAY_SHADER
-	grass_fg_mat.set_shader_parameter("base_color", Color("#12120c"))
-	grass_fg_mat.set_shader_parameter("tip_color", Color("#2e2614"))
-	grass_fg_mat.set_shader_parameter("sway_amount", 0.13)
-	_mat_foliage_dark = grass_fg_mat
+		var gfg := ShaderMaterial.new()
+		gfg.shader = FOLIAGE_SWAY_SHADER
+		if gtex != null:
+			gfg.set_shader_parameter("grass_tex", gtex)
+		gfg.set_shader_parameter("base_color", Color("#14140e"))
+		gfg.set_shader_parameter("tip_color", Color("#473a1f"))
+		gfg.set_shader_parameter("sway_amount", 0.105)
+		gfg.set_shader_parameter("alpha_cut", 0.42)
+		_outskirts_grass_dark_mats.append(gfg)
+
+	_mat_foliage_sway = _outskirts_grass_mats[0]
+	_mat_foliage_dark = _outskirts_grass_dark_mats[0]
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")
 	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)

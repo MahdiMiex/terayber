@@ -94,7 +94,7 @@ func _update_ai(delta: float) -> void:
 		_state_timer -= delta
 		if _state_timer <= 0.0:
 			_hide_telegraph()
-			state = AIState.CHASE
+			state = AIState.CHASE if _is_target_within_aggro_leash(3.0, MAX_AGGRO_DISTANCE) else AIState.PATROL
 		return
 
 	velocity.y = (target_hover_y - global_position.y) * 4.0
@@ -103,7 +103,7 @@ func _update_ai(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 		_state_timer -= delta
 		if _state_timer <= 0.0:
-			state = AIState.CHASE
+			state = AIState.CHASE if _is_target_within_aggro_leash(3.0, MAX_AGGRO_DISTANCE) else AIState.PATROL
 		return
 
 	var safe_npc := _should_yield_for_npc_safe_zone()
@@ -118,7 +118,7 @@ func _update_ai(delta: float) -> void:
 			_fire_laser_burst()
 		return
 
-	var has_player := _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position)
+	var has_player := _is_target_within_aggro_leash(3.0, MAX_AGGRO_DISTANCE)
 	if has_player:
 		var dx := _player_ref.global_position.x - global_position.x
 		var adx := absf(dx)
@@ -134,6 +134,10 @@ func _update_ai(delta: float) -> void:
 				state = AIState.CHASE
 				velocity.x = move_toward(velocity.x, float(_facing_dir) * move_speed, 8.0 * delta)
 			return
+
+	if state == AIState.CHASE or absf(global_position.x - _spawn_x) > 4.2:
+		_retreat_to_patrol_leash(delta)
+		return
 
 	state = AIState.PATROL
 	var near_patrol_npc := _get_blocking_named_npc(global_position + Vector3(float(_patrol_dir) * 0.6, 0.0, 0.0), NPC_SAFE_CHASE_RADIUS + 0.3)

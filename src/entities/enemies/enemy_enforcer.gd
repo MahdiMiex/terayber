@@ -131,7 +131,7 @@ func _update_ai(delta: float) -> void:
 		_state_timer -= delta
 		if _state_timer <= 0.0:
 			_hide_telegraph()
-			state = AIState.CHASE
+			state = AIState.CHASE if _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE) else AIState.PATROL
 		return
 
 	if state == AIState.RECOVER:
@@ -139,7 +139,7 @@ func _update_ai(delta: float) -> void:
 		velocity.z = 0.0
 		_state_timer -= delta
 		if _state_timer <= 0.0:
-			state = AIState.CHASE
+			state = AIState.CHASE if _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE) else AIState.PATROL
 		return
 
 	var safe_npc := _should_yield_for_npc_safe_zone()
@@ -155,7 +155,7 @@ func _update_ai(delta: float) -> void:
 			_execute_strike()
 		return
 
-	var has_player := _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position)
+	var has_player := _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE)
 	var dist_x := 999.0
 	var dist_y := 999.0
 	if has_player:
@@ -181,6 +181,8 @@ func _update_ai(delta: float) -> void:
 			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
 			velocity.x = move_toward(velocity.x, float(dir_x) * spd, 18.0 * delta)
 			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
+	elif state == AIState.CHASE or absf(global_position.x - _spawn_x) > 4.0:
+		_retreat_to_patrol_leash(delta)
 	else:
 		state = AIState.PATROL
 		var near_patrol_npc := _get_blocking_named_npc(global_position + Vector3(float(_patrol_dir) * 0.6, 0.0, 0.0), NPC_SAFE_CHASE_RADIUS + 0.3)

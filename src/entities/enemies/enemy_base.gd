@@ -24,11 +24,14 @@ enum AIState {
 
 const NPC_SAFE_CHASE_RADIUS: float = 5.5
 const NPC_SAFE_SPAWN_RADIUS: float = 6.0
+const MAX_AGGRO_DELTA_Y: float = 4.5
+const MAX_AGGRO_DISTANCE: float = 22.0
 
 var health: HealthComponent
 var state: int = AIState.PATROL
 var _facing_dir: int = -1
 var _spawn_x: float = 0.0
+var _spawn_y: float = 0.0
 var _patrol_dir: int = 1
 var _state_timer: float = 0.0
 var _hurt_timer: float = 0.0
@@ -53,6 +56,7 @@ func _ready() -> void:
 	collision_mask = 1  # Terrain
 	add_to_group("enemies")
 	_spawn_x = global_position.x
+	_spawn_y = global_position.y
 
 	_setup_collision()
 	_setup_visuals()
@@ -109,6 +113,7 @@ func _configure_sprite_for_frames(
 		return
 	_sprite.sprite_frames = sf
 	_sprite.pixel_size = px_sz
+	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.position = Vector3(0.0, frame_h * px_sz * 0.5, 0.0)
 	if sf != null and sf.has_animation("idle"):
 		_sprite.play("idle")
@@ -245,6 +250,21 @@ func _is_same_world_layer(a: Vector3, b: Vector3) -> bool:
 		return false
 	if a_int:
 		return (a.y <= -28.0) == (b.y <= -28.0)
+	return true
+
+
+func _is_target_within_aggro_leash(max_dy: float = MAX_AGGRO_DELTA_Y, max_dist: float = MAX_AGGRO_DISTANCE) -> bool:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		return false
+	if not _is_same_world_layer(global_position, _player_ref.global_position):
+		return false
+	if absf(global_position.y - _player_ref.global_position.y) > max_dy:
+		return false
+	if global_position.distance_to(_player_ref.global_position) > max_dist:
+		return false
+	var home_leash := max_dist if state == AIState.CHASE else (max_dist - 3.0)
+	if absf(global_position.x - _spawn_x) > home_leash:
+		return false
 	return true
 
 

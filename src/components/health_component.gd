@@ -54,6 +54,14 @@ func set_flash_sprite(sprite: SpriteBase3D) -> void:
 		_base_modulate = flash_target.modulate
 
 
+func trigger_subtle_flash(flash_strength: float = 0.25, duration: float = 0.07) -> void:
+	if flash_target == null or not is_instance_valid(flash_target):
+		return
+	if flash_target.material_override is ShaderMaterial:
+		(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", flash_strength)
+	_flash_timer = maxf(_flash_timer, duration)
+
+
 func take_damage(amount: float, source: Node3D = null) -> bool:
 	if is_dead or invulnerable_timer > 0.0 or amount <= 0.0:
 		return false

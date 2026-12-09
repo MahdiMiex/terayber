@@ -466,40 +466,58 @@ func _build_district_1_rooftop() -> void:
 	_spawn_gooseneck_cage_lamp("SafehouseStairGooseneckLamp", Vector3(9.68, 5.85, -2.38), -1.0, Color("#ffb057"))
 
 
-func _spawn_sway_grass_tuft(prefix: String, pos: Vector3, width: float, height: float, dark_fg: bool, parent: Node = null) -> void:
+func _spawn_sway_grass_tuft(prefix: String, pos: Vector3, width: float, height: float, dark_fg: bool, variant_idx: int = 0, tilt_deg: float = 0.0, flip_x: bool = false, parent: Node = null) -> void:
 	var host := parent if parent != null else _backdrop_root
-	var mat := PixelArtFactory.get_foliage_sway_material(dark_fg)
+	var mat := PixelArtFactory.get_outskirts_grass_material(variant_idx, dark_fg)
 	var qm := QuadMesh.new()
 	qm.size = Vector2(width, height)
-	for ang_idx in range(2):
-		var mi := MeshInstance3D.new()
-		mi.name = "%s_%d" % [prefix, ang_idx]
-		mi.mesh = qm
-		mi.material_override = mat
-		mi.position = pos + Vector3(0.0, height * 0.48, 0.0)
-		mi.rotation_degrees.y = -18.0 if ang_idx == 0 else 22.0
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		host.add_child(mi)
+	var mi := MeshInstance3D.new()
+	mi.name = prefix
+	mi.mesh = qm
+	mi.material_override = mat
+	mi.position = pos + Vector3(0.0, height * 0.46, 0.0)
+	mi.rotation_degrees = Vector3(0.0, float(((variant_idx * 17) % 25) - 12), tilt_deg)
+	if flip_x:
+		mi.scale.x = -1.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(mi)
 
 
-func _spawn_pine_tree_3d(prefix: String, pos: Vector3, tree_h: float, foliage_mat: Material, trunk_mat: Material, parent: Node) -> void:
-	var trunk_h := tree_h * 0.24
-	var trunk := _create_cylinder(prefix + "_Trunk", 0.16, trunk_h, pos + Vector3(0.0, trunk_h * 0.5, 0.0), Vector3.ZERO, trunk_mat, parent)
-	trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for tier in range(3):
-		var frac := float(tier) / 3.0
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.04
-		cone.bottom_radius = tree_h * (0.28 - frac * 0.065)
-		cone.height = tree_h * 0.36
-		cone.radial_segments = 7
-		var cm := MeshInstance3D.new()
-		cm.name = "%s_Crown_%d" % [prefix, tier]
-		cm.mesh = cone
-		cm.material_override = foliage_mat
-		cm.position = pos + Vector3(0.0, trunk_h + tree_h * (0.16 + frac * 0.22), 0.0)
-		cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(cm)
+func _make_outskirts_pine_materials(tint: Color) -> Array[StandardMaterial3D]:
+	var out: Array[StandardMaterial3D] = []
+	for i in range(4):
+		var mat := StandardMaterial3D.new()
+		var tex := PixelArtFactory.get_outskirts_pine_texture(i)
+		if tex != null:
+			mat.albedo_texture = tex
+		mat.albedo_color = tint
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.45
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mat.roughness = 0.94
+		mat.metallic = 0.0
+		mat.backlight_enabled = true
+		mat.backlight = tint.lightened(0.22) * 0.52
+		out.append(mat)
+	return out
+
+
+func _spawn_pine_tree_3d(prefix: String, pos: Vector3, tree_h: float, mat_pool: Array[StandardMaterial3D], variant_idx: int, tilt_deg: float, flip_x: bool, parent: Node) -> void:
+	if mat_pool.is_empty():
+		return
+	var qm := QuadMesh.new()
+	qm.size = Vector2(tree_h * 0.67, tree_h)
+	var card := MeshInstance3D.new()
+	card.name = prefix
+	card.mesh = qm
+	card.material_override = mat_pool[posmod(variant_idx, mat_pool.size())]
+	card.position = pos + Vector3(0.0, tree_h * 0.48, 0.0)
+	card.rotation_degrees = Vector3(0.0, float(((variant_idx * 11) % 16) - 8), tilt_deg)
+	if flip_x:
+		card.scale.x = -1.0
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(card)
 
 
 func _build_biome_1_outskirts() -> void:
@@ -535,15 +553,27 @@ func _build_biome_1_outskirts() -> void:
 	for lx in [-70.0, -53.0, -38.0]:
 		_spawn_industrial_streetlamp(Vector3(lx, 0.08, -2.20), Color("#ffb057"))
 
-	# Roadside tall swaying weeds along north highway shoulder & fence line
-	var g_idx := 0
-	var gx := -84.0
-	while gx < -31.5:
-		_spawn_sway_grass_tuft("OutGrassN_%d" % g_idx, Vector3(gx, 0.0, -2.75 - float(g_idx % 3) * 0.48), 1.45 + float(g_idx % 3) * 0.25, 0.78 + float(g_idx % 4) * 0.16, false, _backdrop_root)
-		if g_idx % 2 == 0:
-			_spawn_sway_grass_tuft("OutGrassMid_%d" % g_idx, Vector3(gx + 0.9, -0.02, -4.6 - float(g_idx % 4) * 0.9), 1.85, 0.96, false, _backdrop_root)
-		gx += 1.65
-		g_idx += 1
+	# Sparse natural clusters of swaying weeds along north highway shoulder & fence line (no uniform fence wall)
+	var shoulder_clusters := [
+		[-81.8, 0.92, 0.56, 0, -3.5, false],
+		[-80.6, 0.78, 0.46, 2, 4.0, true],
+		[-76.8, 0.96, 0.62, 1, -2.0, false],
+		[-72.4, 0.84, 0.50, 3, 3.0, true],
+		[-67.6, 1.02, 0.64, 0, -4.0, true],
+		[-64.2, 0.86, 0.52, 2, 2.5, false],
+		[-59.2, 0.98, 0.58, 1, -3.0, true],
+		[-55.4, 0.80, 0.48, 3, 3.5, false],
+		[-51.4, 1.04, 0.66, 0, -2.5, false],
+		[-46.2, 0.88, 0.52, 2, 4.0, true],
+		[-40.4, 0.94, 0.60, 1, -3.0, false],
+		[-37.2, 0.82, 0.48, 3, 2.0, true],
+	]
+	for gi in range(shoulder_clusters.size()):
+		var sc: Array = shoulder_clusters[gi]
+		var gx := float(sc[0])
+		_spawn_sway_grass_tuft("OutGrassN_%d" % gi, Vector3(gx, 0.0, -2.58 - float(gi % 3) * 0.34), float(sc[1]), float(sc[2]), false, int(sc[3]), float(sc[4]), bool(sc[5]), _backdrop_root)
+		if gi % 2 == 0:
+			_spawn_sway_grass_tuft("OutGrassMid_%d" % gi, Vector3(gx + 1.15, -0.02, -4.4 - float(gi % 4) * 0.75), float(sc[1]) * 1.15, float(sc[2]) * 1.25, false, (int(sc[3]) + 1) % 4, -float(sc[4]), not bool(sc[5]), _backdrop_root)
 
 	# Parked Retro Desert Camper/Trailer & Crackling Roadside Campfire (X = -52.5 .. -46.5)
 	var trailer := Node3D.new()
@@ -617,16 +647,10 @@ func _build_biome_1_outskirts() -> void:
 	_spawn_enforcer(Vector3(-62.0, 0.0, -0.3), "pistol_gunner")
 	_spawn_enforcer(Vector3(-74.0, 0.0, -0.3), "bat_brawler")
 
-	# Silhouetted 3D Conifer Pine Tree Rows & Golden-Hour Horizon Hills (Layers 3-5, X: -116..-36, Z: -10..-86)
-	var pine_near_mat := StandardMaterial3D.new()
-	pine_near_mat.albedo_color = Color("#241b13")
-	pine_near_mat.roughness = 0.92
-	var pine_mid_mat := StandardMaterial3D.new()
-	pine_mid_mat.albedo_color = Color("#3b2819")
-	pine_mid_mat.roughness = 0.94
-	var pine_far_mat := StandardMaterial3D.new()
-	pine_far_mat.albedo_color = Color("#6b3f22")
-	pine_far_mat.roughness = 0.96
+	# Organic Silhouetted Conifer Pine Rows & Golden-Hour Horizon Hills (Layers 3-5, X: -116..-36, Z: -10..-86)
+	var pine_near_mats := _make_outskirts_pine_materials(Color("#2e2117"))
+	var pine_mid_mats := _make_outskirts_pine_materials(Color("#472e1d"))
+	var pine_far_mats := _make_outskirts_pine_materials(Color("#784526"))
 	var ridge_far_mat := StandardMaterial3D.new()
 	ridge_far_mat.albedo_color = Color("#57311a")
 	ridge_far_mat.roughness = 0.95
@@ -636,12 +660,19 @@ func _build_biome_1_outskirts() -> void:
 
 	var p_idx := 0
 	var px_tree := -112.0
-	while px_tree < -35.0:
-		_spawn_pine_tree_3d("OutPineNear_%d" % p_idx, Vector3(px_tree, -0.25, -8.5 - float(p_idx % 3) * 1.4), 5.6 + float(p_idx % 4) * 1.15, pine_near_mat, pole_mat, _backdrop_root)
-		_spawn_pine_tree_3d("OutPineMid_%d" % p_idx, Vector3(px_tree + 1.8, -0.30, -21.5 - float((p_idx * 3) % 4) * 2.2), 7.8 + float(p_idx % 3) * 1.6, pine_mid_mat, pole_mat, _backdrop_root)
+	while px_tree < -35.5:
+		var near_h := 5.8 + float((p_idx * 3) % 5) * 0.85
+		var near_tilt := float(((p_idx * 7) % 7) - 3) * 1.1
+		_spawn_pine_tree_3d("OutPineNear_%d" % p_idx, Vector3(px_tree, -0.25, -8.8 - float(p_idx % 3) * 1.5), near_h, pine_near_mats, p_idx, near_tilt, (p_idx % 2 == 1), _backdrop_root)
+
+		var mid_h := 8.2 + float((p_idx * 5) % 4) * 1.35
+		var mid_tilt := float(((p_idx * 11) % 7) - 3) * 0.9
+		_spawn_pine_tree_3d("OutPineMid_%d" % p_idx, Vector3(px_tree + 1.9, -0.30, -21.0 - float((p_idx * 3) % 4) * 2.3), mid_h, pine_mid_mats, p_idx + 2, mid_tilt, (p_idx % 3 == 0), _backdrop_root)
+
 		if p_idx % 2 == 0:
-			_spawn_pine_tree_3d("OutPineFar_%d" % p_idx, Vector3(px_tree - 1.2, -0.35, -35.0 - float((p_idx * 5) % 4) * 3.1), 10.2 + float(p_idx % 3) * 2.1, pine_far_mat, pole_mat, _backdrop_root)
-		px_tree += 4.2 + float(p_idx % 3) * 0.9
+			var far_h := 10.6 + float((p_idx * 3) % 4) * 1.75
+			_spawn_pine_tree_3d("OutPineFar_%d" % p_idx, Vector3(px_tree - 1.3, -0.35, -34.5 - float((p_idx * 5) % 4) * 3.0), far_h, pine_far_mats, p_idx + 1, 0.0, (p_idx % 4 == 0), _backdrop_root)
+		px_tree += 4.5 + float(p_idx % 3) * 1.1
 		p_idx += 1
 
 	# Low-poly 3D Sunset Mountain Ridges spanning western horizon (Z = -56..-86, NO 2D wallpaper!)
@@ -1326,7 +1357,6 @@ func _spawn_bunker_industrial_props() -> void:
 		_world_root.add_child(sp)
 
 	var anim_layout := [
-		{"key": "hammer",      "x": 48.2,  "px": 0.048, "y": UNDERGROUND_Y + 0.0, "z": -1.72},
 		{"key": "screen1",     "x": 72.5,  "px": 0.044, "y": UNDERGROUND_Y + 1.0, "z": -1.96},
 		{"key": "transporter", "x": 96.0,  "px": 0.046, "y": UNDERGROUND_Y + 0.0, "z": -1.70},
 		{"key": "screen2",     "x": 126.5, "px": 0.046, "y": UNDERGROUND_Y + 0.9, "z": -1.94},
@@ -2105,13 +2135,24 @@ func _build_parallax_megacity() -> void:
 
 
 func _build_foreground_curb_silhouettes() -> void:
-	# Outskirts roadside grass wisps only; city bottom edge stays completely clear (no blurry horizontal foreground bar)
-	var fg_gx := -82.0
-	var fg_gi := 0
-	while fg_gx < -30.5:
-		_spawn_sway_grass_tuft("FG_OutGrass_%d" % fg_gi, Vector3(fg_gx, -0.02, 3.05 + float(fg_gi % 3) * 0.28), 1.35 + float(fg_gi % 3) * 0.22, 0.62 + float(fg_gi % 4) * 0.08, true, _backdrop_root)
-		fg_gx += 1.45
-		fg_gi += 1
+	# Sparse, varied wispy Outskirts grass clusters with wide open gaps (never a solid saw-tooth fence); city stays clear
+	var fg_clusters := [
+		[-81.2, 0.88, 0.46, 0, -4.0, false, 3.05],
+		[-80.3, 0.72, 0.38, 2, 3.5, true, 3.22],
+		[-75.5, 0.92, 0.54, 1, -2.5, false, 3.12],
+		[-68.6, 0.80, 0.42, 3, 4.0, true, 3.18],
+		[-67.8, 0.96, 0.56, 0, -3.0, false, 2.98],
+		[-62.4, 0.84, 0.44, 2, 2.5, false, 3.15],
+		[-56.8, 1.02, 0.58, 1, -3.5, true, 3.08],
+		[-52.0, 0.76, 0.40, 3, 3.0, false, 3.24],
+		[-46.4, 0.90, 0.52, 0, -2.5, true, 3.10],
+		[-45.6, 0.74, 0.38, 2, 4.5, false, 3.26],
+		[-39.8, 0.86, 0.48, 1, -3.5, false, 3.14],
+		[-33.6, 0.78, 0.42, 3, 2.5, true, 3.20],
+	]
+	for fi in range(fg_clusters.size()):
+		var fc: Array = fg_clusters[fi]
+		_spawn_sway_grass_tuft("FG_OutGrass_%d" % fi, Vector3(float(fc[0]), -0.02, float(fc[6])), float(fc[1]), float(fc[2]), true, int(fc[3]), float(fc[4]), bool(fc[5]), _backdrop_root)
 
 
 func _spawn_clinic_door_canopy(pos: Vector3) -> void:

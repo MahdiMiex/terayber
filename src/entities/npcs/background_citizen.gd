@@ -46,6 +46,7 @@ func setup_bg_citizen(
 	var px_sz := PixelArtFactory.get_sprite_pixel_size(_sprite.sprite_frames)
 	var spr_h := PixelArtFactory.get_sprite_frame_height(_sprite.sprite_frames)
 	_sprite.pixel_size = px_sz
+	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
 	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 	_sprite.flip_h = bool(opts.get("flip_h", _patrol_dir < 0.0))
