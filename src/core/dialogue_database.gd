@@ -1,8 +1,8 @@
 class_name DialogueDatabase
 extends RefCounted
 
-## Central branching dialogue, shop, cyberware, and side-quest database
-## for Fixer Kael, Vendor Sora, Dr. Mara, Old Vance, and Ambient Citizens.
+## Dynamic context-aware dialogue, Act 1 story progression, shops, cyberware,
+## and side-quest database for Fixer Kael, Dr. Mara, Sora, Old Vance, and Ambient Citizens.
 
 
 static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dictionary = {}) -> Dictionary:
@@ -20,28 +20,84 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 
 
 static func execute_action(npc_id: String, action: String, opts: Dictionary = {}) -> Dictionary:
+	var qm := _qm()
 	match action:
 		"close":
 			return {"close": true}
 
-		# --- FIXER KAEL ACTIONS ---
-		"accept_quest":
-			GameState.advance_quest(GameState.QuestStage.RECOVER_POWER_CELL)
-			GameState.unlock_lore("lore_kael_brief")
-			return {"close": true}
-		"complete_kael_quest":
-			GameState.add_loot(15, 1, 0, 1)
-			GameState.advance_quest(GameState.QuestStage.COMPLETED)
-			GameState.push_notification("BLACKOUT PROTOCOL COMPLETE (+15 SCRAP, +1 CHIP, +1 STIM)")
-			return {"close": false, "follow_up": _get_kael_node("root")}
+		# --- FIXER KAEL (ACT 1 QUEST 1) ---
+		"complete_act1_01":
+			if qm != null and qm.has_method("complete_kael_reconnect"):
+				qm.call("complete_kael_reconnect")
+			return {"close": false, "follow_up": _get_kael_node("act1_01_briefed")}
 
-		# --- SORA SHOP ACTIONS ---
+		# --- DR. MARA (ACT 1 QUEST 3 + CYBERWARE) ---
+		"mara_complete_decode":
+			if qm != null and qm.has_method("complete_mara_decode"):
+				qm.call("complete_mara_decode")
+			return {"close": false, "follow_up": _get_mara_node("decode_done")}
+		"heal_mara":
+			if GameState.hp < GameState.max_hp:
+				GameState.set_hp(GameState.hp + 35.0)
+				GameState.push_notification("DR. MARA PATCHED VITALS (+35 HP)")
+			else:
+				GameState.push_notification("VITALS ALREADY AT FULL")
+			return {"close": false, "follow_up": _get_mara_node("root")}
+		"buy_mara_plating":
+			var p_scrap := _mara_scrap_cost(16)
+			if not GameState.mara_plating_installed and GameState.scrap >= p_scrap and GameState.data_chips >= 1:
+				GameState.scrap -= p_scrap
+				GameState.data_chips -= 1
+				GameState.mara_plating_installed = true
+				GameState.max_hp += 30.0
+				GameState.set_hp(GameState.hp + 30.0)
+				GameState.inventory_changed.emit()
+				GameState.upgrade_unlocked.emit("mara_plating")
+				GameState.push_notification("CYBERWARE INSTALLED: SUBDERMAL PLATING (+30 MAX HP)")
+			return {"close": false, "follow_up": _get_mara_node("cyberware")}
+		"buy_mara_reflex":
+			var r_scrap := _mara_scrap_cost(18)
+			if not GameState.mara_reflex_installed and GameState.scrap >= r_scrap and GameState.data_chips >= 1:
+				GameState.scrap -= r_scrap
+				GameState.data_chips -= 1
+				GameState.mara_reflex_installed = true
+				GameState.inventory_changed.emit()
+				GameState.upgrade_unlocked.emit("mara_reflex")
+				GameState.push_notification("CYBERWARE INSTALLED: KERENZIKOV REFLEXES (-25% DODGE CD)")
+			return {"close": false, "follow_up": _get_mara_node("cyberware")}
+		"buy_mara_parry":
+			var y_scrap := _mara_scrap_cost(16)
+			if not GameState.mara_parry_installed and GameState.scrap >= y_scrap and GameState.data_chips >= 1:
+				GameState.scrap -= y_scrap
+				GameState.data_chips -= 1
+				GameState.mara_parry_installed = true
+				GameState.inventory_changed.emit()
+				GameState.upgrade_unlocked.emit("mara_parry")
+				GameState.push_notification("CYBERWARE INSTALLED: SYNAPTIC PARRY AMP (+35% WINDOW)")
+			return {"close": false, "follow_up": _get_mara_node("cyberware")}
+
+		# --- SORA SHOP & SIDE QUEST ---
+		"accept_sora_relays":
+			if qm != null and qm.has_method("start_sora_quest"):
+				qm.call("start_sora_quest")
+			return {"close": false, "follow_up": _get_sora_node("relay_brief")}
+		"complete_sora_relays":
+			if qm != null and qm.has_method("complete_sora_quest"):
+				qm.call("complete_sora_quest")
+			return {"close": false, "follow_up": _get_sora_node("relay_complete")}
 		"buy_stim":
-			if GameState.scrap >= 8:
+			if GameState.scrap >= 8 and GameState.med_stims < GameState.max_med_stims:
 				GameState.scrap -= 8
 				GameState.med_stims += 1
 				GameState.inventory_changed.emit()
 				GameState.push_notification("PURCHASED MED-STIM (+1)")
+			return {"close": false, "follow_up": _get_sora_node("shop_gear")}
+		"buy_stim_credits":
+			if GameState.credits >= 60 and GameState.med_stims < GameState.max_med_stims:
+				GameState.credits -= 60
+				GameState.med_stims += 1
+				GameState.inventory_changed.emit()
+				GameState.push_notification("PURCHASED MED-STIM (+1 FOR 60 CREDITS)")
 			return {"close": false, "follow_up": _get_sora_node("shop_gear")}
 		"buy_ram":
 			if GameState.sora_ram_level < 2 and GameState.scrap >= 18 and GameState.data_chips >= 1:
@@ -77,58 +133,15 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 			_buy_palette("hair", "acid_emerald", 10, "Acid Emerald Hair")
 			return {"close": false, "follow_up": _get_sora_node("shop_palettes")}
 
-		# --- DR. MARA CYBERWARE ACTIONS ---
-		"heal_mara":
-			if GameState.hp < GameState.max_hp:
-				GameState.set_hp(GameState.hp + 30.0)
-				GameState.push_notification("DR. MARA PATCHED VITALS (+30 HP)")
-			else:
-				GameState.push_notification("VITALS ALREADY AT FULL")
-			return {"close": false, "follow_up": _get_mara_node("root")}
-		"buy_mara_plating":
-			if not GameState.mara_plating_installed and GameState.scrap >= 16 and GameState.data_chips >= 1:
-				GameState.scrap -= 16
-				GameState.data_chips -= 1
-				GameState.mara_plating_installed = true
-				GameState.max_hp += 30.0
-				GameState.set_hp(GameState.hp + 30.0)
-				GameState.inventory_changed.emit()
-				GameState.upgrade_unlocked.emit("mara_plating")
-				GameState.push_notification("CYBERWARE INSTALLED: SUBDERMAL PLATING (+30 MAX HP)")
-			return {"close": false, "follow_up": _get_mara_node("cyberware")}
-		"buy_mara_reflex":
-			if not GameState.mara_reflex_installed and GameState.scrap >= 18 and GameState.data_chips >= 1:
-				GameState.scrap -= 18
-				GameState.data_chips -= 1
-				GameState.mara_reflex_installed = true
-				GameState.inventory_changed.emit()
-				GameState.upgrade_unlocked.emit("mara_reflex")
-				GameState.push_notification("CYBERWARE INSTALLED: KERENZIKOV REFLEXES (-25% DODGE CD)")
-			return {"close": false, "follow_up": _get_mara_node("cyberware")}
-		"buy_mara_parry":
-			if not GameState.mara_parry_installed and GameState.scrap >= 16 and GameState.data_chips >= 1:
-				GameState.scrap -= 16
-				GameState.data_chips -= 1
-				GameState.mara_parry_installed = true
-				GameState.inventory_changed.emit()
-				GameState.upgrade_unlocked.emit("mara_parry")
-				GameState.push_notification("CYBERWARE INSTALLED: SYNAPTIC PARRY AMP (+35% WINDOW)")
-			return {"close": false, "follow_up": _get_mara_node("cyberware")}
-
-		# --- OLD VANCE ACTIONS ---
+		# --- OLD VANCE (OUTSKIRTS SIDE QUEST) ---
 		"accept_vance_quest":
-			if GameState.vance_core_recovered:
-				GameState.advance_vance_quest(GameState.VanceQuestStage.RETURN_CORE)
-			else:
-				GameState.advance_vance_quest(GameState.VanceQuestStage.SEARCH_CORE)
-			GameState.unlock_lore("lore_yard")
+			if qm != null and qm.has_method("start_vance_quest"):
+				qm.call("start_vance_quest")
 			return {"close": true}
 		"complete_vance_quest":
-			if GameState.vance_core_recovered and GameState.vance_quest_stage < GameState.VanceQuestStage.COMPLETED:
-				GameState.add_loot(25, 2, 0, 1)
-				GameState.advance_vance_quest(GameState.VanceQuestStage.COMPLETED)
-				GameState.push_notification("VANCE QUEST COMPLETE (+25 SCRAP, +2 CHIPS, +1 STIM)")
-			return {"close": false, "follow_up": _get_vance_node("root")}
+			if qm != null and qm.has_method("complete_vance_quest"):
+				qm.call("complete_vance_quest")
+			return {"close": false, "follow_up": _get_vance_node("quest_done")}
 		"vance_exchange_cell":
 			if GameState.scrap >= 25:
 				GameState.scrap -= 25
@@ -143,6 +156,20 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 					GameState.unlock_lore("lore_market")
 				return {"close": false, "follow_up": get_node_payload(npc_id, next_id, opts)}
 	return {"close": true}
+
+
+static func _qm() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("QuestManager")
+
+
+static func _mara_scrap_cost(base_scrap: int) -> int:
+	var qm := _qm()
+	if qm != null and bool(qm.get("ripperdoc_discount_unlocked")):
+		return maxi(8, int(round(float(base_scrap) * 0.65)))
+	return base_scrap
 
 
 static func _buy_palette(cat: String, pid: String, cost: int, label_name: String) -> void:
@@ -168,89 +195,225 @@ static func _get_kael_node(node_id: String) -> Dictionary:
 		"faction_tag": "SECTOR ZERO UNDERGROUND // CONTRACT BROKER",
 		"voice_pitch": 0.88
 	}
+	var qm := _qm()
+	var active_main := str(qm.call("get_active_main_quest_id")) if qm != null else "act1_01_reconnect"
+	var act1_done := bool(qm.get("act1_completed")) if qm != null else false
 
-	if node_id == "lore_intel":
+	match node_id:
+		"act1_01_pitch":
+			return _merge(header, {
+				"text": "Syndicate troops clamped Sector Zero under Protocol Blackout — zero power on the grid, Metro bulkheads locked tight. My scanner caught a crashed Syndicate relay deep in the Underground Bunker (X=22 Sewer Hatch, Y=-6.0). Pull its Encrypted Relay Core.",
+				"options": [
+					{"label": "I'll descend into the Bunker and extract the Relay Core.", "action": "complete_act1_01"},
+					{"label": "Any tactical advice before I drop in?", "action": "goto:combat_tips"}
+				]
+			})
+		"act1_01_briefed":
+			return _merge(header, {
+				"text": "Good — take these +25 Scrap and +100 Credits up front. Drop down the Sewer Hatch just east at X=22 into the Underground Bunker, clear or bypass the Syndicate guards, and jack the glowing Encrypted Relay Core terminal.",
+				"options": [
+					{"label": "Who can decode the Relay Core once I get it?", "action": "goto:contacts"},
+					{"label": "On my way down now.", "action": "close"}
+				]
+			})
+		"combat_tips":
+			return _merge(header, {
+				"text": "Watch Syndicate telegraphs in the dark. Yellow flash? Hit [RMB / K] right before impact to Parry and stagger them. Red bolt? Unblockable — hit [Shift / L] to Dodge through and charge your Sidearm ([F]).",
+				"options": [
+					{"label": "Back.", "action": "goto:root"}
+				]
+			})
+		"contacts":
+			return _merge(header, {
+				"text": "East in Night Market Strip (X=60), Dr. Mara runs a back-alley clinic — her diagnostic rig can crack Syndicate ciphers. Sora's stall sits right nearby at X=64.2, and Old Vance scavenges by the Outskirts camper west of your roof (X=-47.5).",
+				"options": [
+					{"label": "Got it, Kael.", "action": "close"}
+				]
+			})
+
+	if active_main == "act1_01_reconnect":
 		return _merge(header, {
-			"text": "SpireCorp sealed the Alley Gate at X=38.5 with red-band laser gantries and patrolling enforcers. Override the gate terminal with [Q] using 2 RAM, or shove the heavy dumpster under the balcony and drop over the maintenance catwalk.",
+			"text": "Rain's thick enough to mask our comms, runner — barely. Syndicate locked down Sector Zero under 'Protocol Blackout.' You're the only operative left off their grid.",
 			"options": [
-				{"label": "I'll breach the gate and grab the Power Cell.", "action": "accept_quest"},
-				{"label": "Tell me about Sector Zero and SpireCorp.", "action": "goto:sector_lore"},
-				{"label": "Hold on, let me prepare.", "action": "close"}
+				{"label": "What's happening in Sector Zero?", "action": "goto:act1_01_pitch"},
+				{"label": "Give me the Bunker contract now (+25 Scrap, +100 Credits).", "action": "complete_act1_01"},
+				{"label": "Combat & hacking tips?", "action": "goto:combat_tips"}
 			]
 		})
-	elif node_id == "sector_lore":
+	elif active_main == "act1_02_bunker_core":
 		return _merge(header, {
-			"text": "SpireCorp cut power to the outer blocks to starve out independent runners. Beyond Neon Rain Alley lies the Night Market Strip, the Cargo Yard underpass, and the Transit Overpass — where the Sector Warden locks down Metro Line 04.",
+			"text": "The crashed Syndicate relay is down in the Underground Industrial Bunker — drop through the Sewer Hatch just east at X=22 (Y=-6.0). Watch the heavy patrol down there and pull the Encrypted Relay Core.",
 			"options": [
-				{"label": "Got it. Start Blackout Protocol.", "action": "accept_quest"},
-				{"label": "Back.", "action": "goto:root"}
+				{"label": "Combat & Parry refresher.", "action": "goto:combat_tips"},
+				{"label": "Who else operates in Sector Zero?", "action": "goto:contacts"},
+				{"label": "Heading underground.", "action": "close"}
 			]
 		})
-	elif node_id == "combat_tips":
+	elif active_main == "act1_03_mara_decode":
 		return _merge(header, {
-			"text": "Watch their telegraphs in the rain. Yellow flash? Hit [RMB / K] right before impact to Parry and stagger them. Red bolt? Unblockable — hit [Shift / L] to Dodge through and charge your Sidearm ([F]).",
+			"text": "You actually pulled the Relay Core intact! Climb out into Night Market Strip and take it straight to Dr. Mara inside her Clinic (X=60) — she's the only doc left who can crack Syndicate encryption.",
 			"options": [
-				{"label": "Clear. Heading east.", "action": "close"}
+				{"label": "Heading to Dr. Mara's Clinic.", "action": "close"}
 			]
 		})
-	elif node_id == "contacts":
+	elif active_main == "act1_04_safehouse_power":
 		return _merge(header, {
-			"text": "East in Night Market Strip (X=48..128), talk to Sora — she sells RAM overclock cells, barrel rifling, and rare synth palettes. Look for Dr. Mara's clinic too; build the Ripperdoc Rig on your rooftop and she'll relocate straight to you.",
+			"text": "Mara sent over the Power Generator schematics on the encrypted channel. Climb back up to your Rooftop Safehouse (X=-20.5), fire up the Generator, and bring your Tactical Workbench online before hitting T-Mart.",
 			"options": [
-				{"label": "Good intel, Kael.", "action": "close"}
+				{"label": "Heading back up to the Safehouse.", "action": "close"}
+			]
+		})
+	elif active_main == "act1_05_tmart_breach":
+		var has_key := bool(qm.call("has_metro_keycard_item")) if qm != null else false
+		if has_key:
+			return _merge(header, {
+				"text": "You took out the T-Mart Warden and grabbed the Metro Override Keycard! Slam it into the METRO Station Terminal right outside T-Mart (X ≈ +145) to break the quarantine grid.",
+				"options": [
+					{"label": "Unlocking the Metro now.", "action": "close"}
+				]
+			})
+		return _merge(header, {
+			"text": "T-Mart Mall (X=144.2 in Cargo Yard) is crawling with Syndicate enforcers and a heavy Warden holding the Metro Override Keycard. Upgrade at your Safehouse Workbench and Sora's stall before breaching.",
+			"options": [
+				{"label": "Any advice on Sector Zero contacts?", "action": "goto:contacts"},
+				{"label": "Time to breach T-Mart.", "action": "close"}
+			]
+		})
+	else:
+		var status := "Protocol Blackout is history — you cracked T-Mart and brought the Sector Transit System back online." if act1_done else "Sector Zero's grid is humming again."
+		if GameState.boss_defeated:
+			status += " Even the Plaza Sector Juggernaut fell to you. District 07 transit rails are prepping for the next push."
+		else:
+			status += " Keep your blades sharp — the Sector Juggernaut still prowls Metro Plaza (X=182), and Metro terminals can call fresh bounty waves."
+		return _merge(header, {
+			"text": status,
+			"options": [
+				{"label": "Review Sector Zero contacts.", "action": "goto:contacts"},
+				{"label": "Stay sharp, Kael.", "action": "close"}
 			]
 		})
 
-	match GameState.quest_stage:
-		GameState.QuestStage.TALK_TO_KAEL:
+
+static func _get_mara_node(node_id: String) -> Dictionary:
+	var relocated: bool = bool(GameState.stations.get("ripperdoc_rig", false))
+	var qm := _qm()
+	var active_main := str(qm.call("get_active_main_quest_id")) if qm != null else ""
+	var has_core := bool(qm.get("has_relay_core")) if qm != null else false
+	var core_decoded := bool(qm.get("relay_core_decoded")) if qm != null else false
+	var act1_done := bool(qm.get("act1_completed")) if qm != null else false
+
+	var header := {
+		"speaker_id": "mara",
+		"speaker_name": "DR. MARA // RIPPERDOC",
+		"faction_tag": "ROOFTOP SAFEHOUSE CLINIC" if relocated else "NIGHT MARKET BACK-ALLEY CLINIC",
+		"voice_pitch": 1.04
+	}
+
+	match node_id:
+		"decode_step1":
 			return _merge(header, {
-				"text": "Rain's thick enough to mask our signals, kid, but your Rooftop Safehouse is still running on fumes. There's a Mk.IV Power Cell locked just past the Alley Security Gate (X=46) — and bigger SpireCorp stashes further east.",
+				"text": "[1/3] Easy — slot that Bunker Relay Core into my diagnostic cradle. Handshake's dirty... bypassing two Syndicate ICE layers... there. File header reads: 'PROJECT LAZARUS // SECTOR ZERO BIO-CONTAINMENT.'",
 				"options": [
-					{"label": "I'll get the Power Cell and light up the rooftop.", "action": "accept_quest"},
-					{"label": "What's waiting past the Security Gate?", "action": "goto:lore_intel"},
-					{"label": "Tell me about Sector Zero.", "action": "goto:sector_lore"}
+					{"label": "Continue decryption ->", "action": "goto:decode_step2"}
 				]
 			})
-		GameState.QuestStage.RECOVER_POWER_CELL:
+		"decode_step2":
 			return _merge(header, {
-				"text": "Security Gate sits at the end of this alley (X=38.5). Burn 2 RAM with [Q] to crack it, or climb the dumpster onto the balcony catwalks. Grab that Power Cell and haul it back up to the roof.",
+				"text": "[2/3] Damn. Protocol Blackout wasn't meant to stop riots — Syndicate sealed the Metro to isolate Sector Zero as a live bio-neural test farm. Only one physical Metro Override Keycard remains in the district, locked inside T-Mart Mall (X=144.2) with a Syndicate Warden.",
 				"options": [
-					{"label": "Any combat tips for SpireCorp units?", "action": "goto:combat_tips"},
-					{"label": "On my way.", "action": "close"}
+					{"label": "How do I prep for T-Mart? ->", "action": "mara_complete_decode"}
 				]
 			})
-		GameState.QuestStage.ACTIVATE_GENERATOR:
+		"decode_done":
 			return _merge(header, {
-				"text": "You got the Power Cell! Climb back up the stairs to your Rooftop Safehouse (X=-20.5) and wire it into the Power Generator pad. You can customize your gear at the Wardrobe while you're up there.",
+				"text": "[3/3] I've uploaded clean Safehouse Power Generator schematics to your Wingman PDA. Head back to your Rooftop Safehouse (X=-20.5), fire up the Generator with that Power Cell, and power your Tactical Workbench before you storm T-Mart.",
 				"options": [
-					{"label": "Heading up to the rooftop now.", "action": "close"}
+					{"label": "Browse combat cyberware while I'm here.", "action": "goto:cyberware"},
+					{"label": "Got it, Doc. Heading to the Safehouse.", "action": "close"}
 				]
 			})
-		GameState.QuestStage.REPORT_TO_KAEL:
+		"cyberware":
+			var p_done := GameState.mara_plating_installed
+			var r_done := GameState.mara_reflex_installed
+			var y_done := GameState.mara_parry_installed
+			var p_cost := _mara_scrap_cost(16)
+			var r_cost := _mara_scrap_cost(18)
+			var y_cost := _mara_scrap_cost(16)
+			var disc_tag := " [SORA DISCOUNT ACTIVE]" if (qm != null and bool(qm.get("ripperdoc_discount_unlocked"))) else ""
 			return _merge(header, {
-				"text": "Saw your rooftop work-lamps kick on through the downpour. Sector Zero finally has an active staging hub again. Take this Scrap, Data Chip, and Med-Stim from my reserve.",
+				"text": "SURGICAL BAY%s — Scrap: %d  |  Data Chips: %d. Each implant splices cleanly into your neural spine." % [disc_tag, GameState.scrap, GameState.data_chips],
 				"options": [
-					{"label": "Take reward (+15 Scrap, +1 Data Chip, +1 Med-Stim)", "action": "complete_kael_quest"},
-					{"label": "Who else operates further east?", "action": "goto:contacts"}
+					{"label": "[INSTALLED] Subdermal Plating" if p_done else "[INSTALL] Subdermal Plating (+30 Max HP) — %d Scrap, 1 Chip" % p_cost, "action": "buy_mara_plating", "disabled": p_done or GameState.scrap < p_cost or GameState.data_chips < 1},
+					{"label": "[INSTALLED] Kerenzikov Reflexes" if r_done else "[INSTALL] Kerenzikov Reflexes (-25% Dodge Cooldown) — %d Scrap, 1 Chip" % r_cost, "action": "buy_mara_reflex", "disabled": r_done or GameState.scrap < r_cost or GameState.data_chips < 1},
+					{"label": "[INSTALLED] Synaptic Parry Amp" if y_done else "[INSTALL] Synaptic Parry Amp (+35% Parry Window) — %d Scrap, 1 Chip" % y_cost, "action": "buy_mara_parry", "disabled": y_done or GameState.scrap < y_cost or GameState.data_chips < 1},
+					{"label": "Back", "action": "goto:root"}
 				]
 			})
-		_:
-			var built_count := 0
-			for k in GameState.stations.keys():
-				if bool(GameState.stations[k]):
-					built_count += 1
-			var status_line := "Your Rooftop Hub has %d/4 stations online." % built_count
-			if GameState.boss_defeated:
-				status_line += " Word spread fast that you dropped the Sector Warden at the Overpass. Use any Metro Transit terminal to intercept fresh bounty waves."
-			else:
-				status_line += " If you're pushing all the way to the Transit Overpass (X=142), gear up at Sora's stall and Dr. Mara's clinic first — the Sector Warden doesn't fight alone."
+		"lore":
 			return _merge(header, {
-				"text": status_line,
+				"text": "Project Lazarus runs Syndicate Wardens on overclocked kinetic frames — standing toe-to-toe gets you flattened. Parry yellow swings, dodge red shockwaves, and unload your charged Sidearm.",
 				"options": [
-					{"label": "Tell me about contacts in Night Market & Cargo Yard.", "action": "goto:contacts"},
-					{"label": "Keep watch, Kael.", "action": "close"}
+					{"label": "Show me your cyberware implants.", "action": "goto:cyberware"},
+					{"label": "Back.", "action": "goto:root"}
 				]
 			})
+
+	if active_main == "act1_03_mara_decode" and has_core and not core_decoded:
+		return _merge(header, {
+			"text": "Wait — that hum in your pack isn't junk scrap. Is that an intact Syndicate Bunker Relay Core? Put it on the diagnostic tray right now.",
+			"options": [
+				{"label": "[HAND OVER RELAY CORE] Decode Syndicate Project Lazarus files", "action": "goto:decode_step1"},
+				{"label": "Patch my vitals first (+35 HP)", "action": "heal_mara"},
+				{"label": "Give me a moment.", "action": "close"}
+			]
+		})
+	elif active_main == "act1_04_safehouse_power":
+		return _merge(header, {
+			"text": "You have my Power Generator schematics and a live Power Cell. Get back up to your Rooftop Safehouse (X=-20.5) and ignite the grid so your Workbench comes online.",
+			"options": [
+				{"label": "[CYBERWARE] Browse Combat Implants", "action": "goto:cyberware"},
+				{"label": "Patch my vitals (+35 HP)", "action": "heal_mara"},
+				{"label": "On my way up.", "action": "close"}
+			]
+		})
+	elif active_main == "act1_05_tmart_breach":
+		var msg := "Project Lazarus intel points straight into T-Mart Mall (X=144.2). That Syndicate Boss won't hand over the Metro Override Keycard easily — check your vitals and chrome first."
+		if relocated:
+			msg = "Your Rooftop Ripperdoc Rig runs cleaner than half the SpireCorp labs downtown. Keep sharp inside T-Mart Mall — watch the Warden's shockwave ring."
+		return _merge(header, {
+			"text": msg,
+			"options": [
+				{"label": "[CYBERWARE] Browse Combat Implants", "action": "goto:cyberware"},
+				{"label": "Patch my vitals (+35 HP)", "action": "heal_mara"},
+				{"label": "Tactical advice on Project Lazarus Wardens", "action": "goto:lore"},
+				{"label": "Thanks, Doc.", "action": "close"}
+			]
+		})
+	elif act1_done:
+		var done_msg := "You broke the quarantine and linked the Metro grid. Project Lazarus is exposed — when District 07 opens up, my surgical tools travel with you."
+		if relocated:
+			done_msg = "Having a full Ripperdoc Rig right on your Rooftop Safehouse changes everything. Quarantine is broken and your vitals look battle-ready for District 07."
+		return _merge(header, {
+			"text": done_msg,
+			"options": [
+				{"label": "[CYBERWARE] Browse Combat Implants", "action": "goto:cyberware"},
+				{"label": "Patch my vitals (+35 HP)", "action": "heal_mara"},
+				{"label": "See you around, Doc.", "action": "close"}
+			]
+		})
+	else:
+		var intro := "Keep your head low — Market Clinic is cramped, but my diagnostic cradle and surgical tools still hum. Build a Ripperdoc Rig on your Rooftop Safehouse and I'll relocate upstairs."
+		if relocated:
+			intro = "Your Rooftop Ripperdoc Rig runs cleaner than SpireCorp downtown. Ready for combat chrome?"
+		return _merge(header, {
+			"text": intro,
+			"options": [
+				{"label": "[CYBERWARE] Browse Combat Implants", "action": "goto:cyberware"},
+				{"label": "Patch my vitals (+35 HP)", "action": "heal_mara"},
+				{"label": "Ask about Syndicate combat chrome", "action": "goto:lore"},
+				{"label": "Thanks, Doc.", "action": "close"}
+			]
+		})
 
 
 static func _get_sora_node(node_id: String) -> Dictionary:
@@ -260,11 +423,31 @@ static func _get_sora_node(node_id: String) -> Dictionary:
 		"faction_tag": "NIGHT MARKET VENDOR // SYNTH & HARDWARE",
 		"voice_pitch": 1.18
 	}
+	var qm := _qm()
+	var relay_status := str(qm.call("get_quest_status", "side_sora_relays")) if qm != null else "available"
+	var relay_count := int(qm.call("get_relay_disabled_count")) if qm != null else 0
+	var act1_done := bool(qm.get("act1_completed")) if qm != null else false
 
 	match node_id:
+		"relay_brief":
+			return _merge(header, {
+				"text": "Syndicate mounted 2 Surveillance Relays tracking everyone on the strip — one near the Night Market Arcade (X=95) and another in Cargo Bay (X=140). Burn 1 RAM with [Q] to fry both relays and I'll pay 3 Data Chips, 75 Credits, and get you a Ripperdoc Rig discount.",
+				"options": [
+					{"label": "Browse your hardware stock first.", "action": "goto:shop_gear"},
+					{"label": "I'll shut those relays down.", "action": "close"}
+				]
+			})
+		"relay_complete":
+			return _merge(header, {
+				"text": "Both Syndicate Surveillance Relays just went dark on my scanner! Here's +3 Data Chips and +75 Credits — plus I called in a favor cutting your Safehouse Ripperdoc Rig assembly down to 10 Scrap (0 Chips) and discounting Dr. Mara's implants!",
+				"options": [
+					{"label": "[SHOP] Browse Stock & Palettes", "action": "goto:shop_gear"},
+					{"label": "Pleasure doing business, Sora.", "action": "close"}
+				]
+			})
 		"rumors":
 			return _merge(header, {
-				"text": "Word from the noodle counter: SpireCorp doubled patrols in the Cargo Yard underpass east of here. Old Vance knows the catwalks, and Dr. Mara's still looking for a proper Rooftop Rig if you've got the Scrap.",
+				"text": "Word from the noodle counter: Syndicate patrols doubled near Cargo Bay and T-Mart Mall. Old Vance is out west by the Outskirts camper hauling salvage if you want extra Scrap and Credits.",
 				"options": [
 					{"label": "Show me what you're selling.", "action": "goto:shop_gear"},
 					{"label": "Back.", "action": "goto:root"}
@@ -273,10 +456,12 @@ static func _get_sora_node(node_id: String) -> Dictionary:
 		"shop_gear":
 			var ram_lbl := "[MAXED] Overclock RAM Cell (2/2)" if GameState.sora_ram_level >= 2 else "[BUY] Overclock RAM Cell (+1 Max RAM) — 18 Scrap, 1 Chip"
 			var gun_lbl := "[OWNED] High-Caliber Sidearm Rifling" if GameState.sora_weapon_upgraded else "[BUY] High-Caliber Rifling (+15 Gun / +5 Melee) — 20 Scrap, 1 Chip"
+			var stim_full := GameState.med_stims >= GameState.max_med_stims
 			return _merge(header, {
-				"text": "CREDIT CHECK — Scrap: %d  |  Data Chips: %d  |  Med-Stims: %d. Pick hardware or check my custom synth palettes." % [GameState.scrap, GameState.data_chips, GameState.med_stims],
+				"text": "STOCK CHECK — Scrap: %d  |  Credits: %d  |  Chips: %d  |  Stims: %d/%d." % [GameState.scrap, GameState.credits, GameState.data_chips, GameState.med_stims, GameState.max_med_stims],
 				"options": [
-					{"label": "[BUY] Field Med-Stim (+45 HP heal) — 8 Scrap", "action": "buy_stim", "disabled": GameState.scrap < 8},
+					{"label": "[STIMS FULL]" if stim_full else "[BUY] Field Med-Stim (+45 HP) — 8 Scrap", "action": "buy_stim", "disabled": stim_full or GameState.scrap < 8},
+					{"label": "[STIMS FULL]" if stim_full else "[BUY] Field Med-Stim (+45 HP) — 60 Credits", "action": "buy_stim_credits", "disabled": stim_full or GameState.credits < 60},
 					{"label": ram_lbl, "action": "buy_ram", "disabled": GameState.sora_ram_level >= 2 or GameState.scrap < 18 or GameState.data_chips < 1},
 					{"label": gun_lbl, "action": "buy_rifling", "disabled": GameState.sora_weapon_upgraded or GameState.scrap < 20 or GameState.data_chips < 1},
 					{"label": "Exclusive Jacket & Hair Palettes ->", "action": "goto:shop_palettes"},
@@ -298,131 +483,110 @@ static func _get_sora_node(node_id: String) -> Dictionary:
 					{"label": "Back to Gear", "action": "goto:shop_gear"}
 				]
 			})
-		_:
-			return _merge(header, {
-				"text": "Warm broth and cold steel, runner. Night Market Strip stays lit even when SpireCorp chokes the grid. Need Med-Stims, weapon rifling, RAM cells, or exclusive street palettes?",
-				"options": [
-					{"label": "[SHOP] Browse Stock & Palettes", "action": "goto:shop_gear"},
-					{"label": "Any rumors from the Market Strip?", "action": "goto:rumors"},
-					{"label": "See you around, Sora.", "action": "close"}
-				]
-			})
 
+	var options: Array = [
+		{"label": "[SHOP] Browse Stock & Palettes", "action": "goto:shop_gear"}
+	]
+	var greeting := "Warm broth and cold steel, runner. Night Market Strip stays lit even when Syndicate chokes the grid."
+	if relay_status == "completed":
+		greeting = "With those Syndicate Surveillance Relays blind, my back-alley supply lines are wide open."
+		if act1_done:
+			greeting += " Heard the Metro is rolling again — check back anytime for stims and synth dyes."
+	elif relay_count >= 2:
+		greeting = "You jammed both Syndicate Surveillance Relays? My scanner went quiet — ready for your payout?"
+		options.insert(0, {"label": "[TURN IN] Signal Jammer (2/2 Relays) (+3 Chips, +75 Credits, Ripperdoc Discount)", "action": "complete_sora_relays"})
+	elif relay_status == "active":
+		greeting = "Syndicate Surveillance Relays jammed: %d/2. Look near the Night Market Arcade (X=95) and Cargo Bay (X=140) and fry them with [Q]." % relay_count
+	else:
+		greeting = "Syndicate mounted 2 Surveillance Relays watching Market & Cargo Bay. Interested in jamming them for Data Chips and a Ripperdoc Rig deal?"
+		options.insert(0, {"label": "[SIDE QUEST] Signal Jammer: Disable 2x Surveillance Relays", "action": "accept_sora_relays"})
 
-static func _get_mara_node(node_id: String) -> Dictionary:
-	var relocated: bool = bool(GameState.stations.get("ripperdoc_rig", false))
-	var header := {
-		"speaker_id": "mara",
-		"speaker_name": "DR. MARA // RIPPERDOC",
-		"faction_tag": "ROOFTOP SAFEHOUSE CLINIC" if relocated else "NIGHT MARKET BACK-ALLEY CLINIC",
-		"voice_pitch": 1.04
-	}
-
-	match node_id:
-		"cyberware":
-			var p_done := GameState.mara_plating_installed
-			var r_done := GameState.mara_reflex_installed
-			var y_done := GameState.mara_parry_installed
-			return _merge(header, {
-				"text": "SURGICAL BAY — Scrap: %d  |  Data Chips: %d. Each implant splices cleanly into your neural spine." % [GameState.scrap, GameState.data_chips],
-				"options": [
-					{"label": "[INSTALLED] Subdermal Plating" if p_done else "[INSTALL] Subdermal Plating (+30 Max HP) — 16 Scrap, 1 Chip", "action": "buy_mara_plating", "disabled": p_done or GameState.scrap < 16 or GameState.data_chips < 1},
-					{"label": "[INSTALLED] Kerenzikov Reflexes" if r_done else "[INSTALL] Kerenzikov Reflexes (-25% Dodge Cooldown) — 18 Scrap, 1 Chip", "action": "buy_mara_reflex", "disabled": r_done or GameState.scrap < 18 or GameState.data_chips < 1},
-					{"label": "[INSTALLED] Synaptic Parry Amp" if y_done else "[INSTALL] Synaptic Parry Amp (+35% Parry Window) — 16 Scrap, 1 Chip", "action": "buy_mara_parry", "disabled": y_done or GameState.scrap < 16 or GameState.data_chips < 1},
-					{"label": "Back", "action": "goto:root"}
-				]
-			})
-		"lore":
-			return _merge(header, {
-				"text": "Used to calibrate SpireCorp riot squads before I walked out. Their heavy Wardens run overclocked kinetic plating — you won't win a slugfest standing still. Tune your parry reflexes and dodge their red shockwaves.",
-				"options": [
-					{"label": "Show me your cyberware implants.", "action": "goto:cyberware"},
-					{"label": "Back.", "action": "goto:root"}
-				]
-			})
-		_:
-			var intro := ""
-			if relocated:
-				intro = "Your Rooftop Ripperdoc Rig runs cleaner than half the SpireCorp labs downtown. Neural splice (+25 HP, +1 RAM) is holding steady. Ready for heavier combat chrome?"
-			else:
-				intro = "Keep your head low — Market Clinic is cramped, but my surgical tools still hum. Build the Ripperdoc Rig up on your Rooftop Safehouse and I'll move upstairs permanently."
-			return _merge(header, {
-				"text": intro,
-				"options": [
-					{"label": "[CYBERWARE] Browse Combat Implants", "action": "goto:cyberware"},
-					{"label": "Patch my vitals (+30 HP)", "action": "heal_mara"},
-					{"label": "Ask about SpireCorp combat chrome", "action": "goto:lore"},
-					{"label": "Thanks, Doc.", "action": "close"}
-				]
-			})
+	options.append({"label": "Any rumors from the Market Strip?", "action": "goto:rumors"})
+	options.append({"label": "See you around, Sora.", "action": "close"})
+	return _merge(header, {
+		"text": greeting,
+		"options": options
+	})
 
 
 static func _get_vance_node(node_id: String) -> Dictionary:
 	var header := {
 		"speaker_id": "vance",
 		"speaker_name": "OLD VANCE // SCAVENGER",
-		"faction_tag": "INDUSTRIAL UNDERPASS // SALVAGE CREW",
+		"faction_tag": "OUTSKIRTS HIGHWAY // SALVAGE RIG",
 		"voice_pitch": 0.78
 	}
+	var qm := _qm()
+	var v_status := str(qm.call("get_quest_status", "side_vance_salvage")) if qm != null else "available"
+	var parts := int(qm.call("get_salvage_count")) if qm != null else 0
+	var metro_on := bool(qm.call("is_metro_unlocked")) if qm != null else false
 
-	if node_id == "boss_tips":
+	if node_id == "quest_done":
 		return _merge(header, {
-			"text": "Past the Cargo Yard sits the Transit Overpass & Boss Plaza (X=165..195). The Sector Warden packs thick obsidian armor and calls hover-drones mid-fight. Hack drones with [Q], parry his yellow slams, and save charged Sidearm blasts for when he's stunned.",
+			"text": "That's all 3 Salvage Parts! Take +35 Scrap, +150 Credits, and my spare Sunset Drifter jacket dye chip — tailored for the Dust-Bowl sun. Check your Safehouse Wardrobe or Wingman PDA to wear it!",
 			"options": [
-				{"label": "Good to know. Back.", "action": "goto:root"}
+				{"label": "Thanks, Vance.", "action": "close"}
+			]
+		})
+	elif node_id == "hints":
+		return _merge(header, {
+			"text": "Look for glowing orange turbine housings scattered out here: one near the eastern highway gantry (X=-36), one behind my camper trailer (X=-53), and one further west past the billboard (X=-64). Watch out for Syndicate outriders on the asphalt.",
+			"options": [
+				{"label": "Got it. Back.", "action": "goto:root"}
 			]
 		})
 
-	match GameState.vance_quest_stage:
-		GameState.VanceQuestStage.NOT_STARTED:
-			var already_has := GameState.vance_core_recovered
-			return _merge(header, {
-				"text": "Careful under this overpass, runner. Enforcers locked down the Cargo Yard with laser gantries, and a Lost Power Core fell near the eastern container stack (X=158). Haul it back to me and I'll pay heavy Scrap — or take the upper catwalks if you don't want to hack the gate.",
-				"options": [
-					{"label": "Hand over the Lost Power Core right now!" if already_has else "I'll recover the Lost Power Core from the Cargo Yard.", "action": "complete_vance_quest" if already_has else "accept_vance_quest"},
-					{"label": "What's ahead past the Cargo Yard?", "action": "goto:boss_tips"},
-					{"label": "Stay out of sight, Vance.", "action": "close"}
-				]
-			})
-		GameState.VanceQuestStage.SEARCH_CORE:
-			return _merge(header, {
-				"text": "That Lost Power Core is tucked by the eastern shipping containers around X=158. Climb the cargo stack at X=135.7 to take the high steel catwalk above the laser gantry, or burn RAM with [Q].",
-				"options": [
-					{"label": "Tell me about the Boss at the Overpass.", "action": "goto:boss_tips"},
-					{"label": "Heading deeper into the yard.", "action": "close"}
-				]
-			})
-		GameState.VanceQuestStage.RETURN_CORE:
-			return _merge(header, {
-				"text": "Ha! Still humming with fusion charge! Hand over that Lost Power Core and take your salvage cut — plus I can refine spare Scrap into standard Power Cells whenever you need 'em.",
-				"options": [
-					{"label": "Turn in Power Core (+25 Scrap, +2 Chips, +1 Stim)", "action": "complete_vance_quest"},
-					{"label": "Any advice for the Sector Warden ahead?", "action": "goto:boss_tips"}
-				]
-			})
-		_:
-			return _merge(header, {
-				"text": "Core's stabilized. If you ever run short on Fusion Power Cells for your Safehouse, I'll trade 1 Cell for 25 Scrap. Metro terminal right behind me links back to the Market and Safehouse too.",
-				"options": [
-					{"label": "[EXCHANGE] Trade 25 Scrap -> 1 Power Cell", "action": "vance_exchange_cell", "disabled": GameState.scrap < 25},
-					{"label": "Review Boss Plaza tactics", "action": "goto:boss_tips"},
-					{"label": "Catch you later, Vance.", "action": "close"}
-				]
-			})
+	if v_status == "completed":
+		var txt := "Rig's purring nicely thanks to those salvage housings. Need spare Fusion Power Cells for your Safehouse? I can refine 25 Scrap into 1 Power Cell."
+		if metro_on:
+			txt += " Outskirts Metro shelter down at X=-70 is live again too — beats hoofing it through the rain."
+		return _merge(header, {
+			"text": txt,
+			"options": [
+				{"label": "[EXCHANGE] Trade 25 Scrap -> 1 Power Cell", "action": "vance_exchange_cell", "disabled": GameState.scrap < 25},
+				{"label": "Take it easy, Vance.", "action": "close"}
+			]
+		})
+	elif parts >= 3:
+		return _merge(header, {
+			"text": "Well look at that — you hauled back all 3 Salvage Parts in one piece! Hand 'em over and collect your cut plus a unique Sunset Drifter jacket tint.",
+			"options": [
+				{"label": "[TURN IN] Deliver 3x Salvage Parts (+35 Scrap, +150 Credits, Sunset Drifter Jacket)", "action": "complete_vance_quest"},
+				{"label": "Hang on a second.", "action": "close"}
+			]
+		})
+	elif v_status == "active":
+		return _merge(header, {
+			"text": "You've got %d/3 Salvage Parts so far. Check near the highway gantry (X=-36), behind my camper (X=-53), and by the west billboard (X=-64)." % parts,
+			"options": [
+				{"label": "Remind me where to check.", "action": "goto:hints"},
+				{"label": "Still hunting.", "action": "close"}
+			]
+		})
+	else:
+		return _merge(header, {
+			"text": "Good to see a friendly face past the smog wall. Syndicate raiders drove me off my salvage run — 3x Salvage Parts are still scattered between this camper and the highway overpass. Haul 'em back and I'll pay Scrap, Credits, and my Sunset Drifter jacket tint.",
+			"options": [
+				{"label": "[SIDE QUEST] I'll recover the 3x Salvage Parts.", "action": "accept_vance_quest"},
+				{"label": "Where exactly did they drop?", "action": "goto:hints"},
+				{"label": "Maybe later, Vance.", "action": "close"}
+			]
+		})
 
 
 static func _get_citizen_node(opts: Dictionary) -> Dictionary:
 	var cname := str(opts.get("npc_name", "Street Citizen"))
 	var speaker_id := str(opts.get("speaker_id", "citizen"))
-	var lines: Array[String] = [
-		str(opts.get("talk_line", "Rain never stops in Sector Zero. Keep your visor dry and watch the alleys.")),
-	]
+	var line := str(opts.get("talk_line", "Rain never stops in Sector Zero. Keep your visor dry and watch the alleys."))
+	var qm := _qm()
+	if qm != null and bool(qm.get("act1_completed")):
+		line = "Heard the Metro trains are rolling again! Someone finally broke the Syndicate quarantine at T-Mart."
 	return {
 		"speaker_id": speaker_id,
 		"speaker_name": cname.to_upper(),
 		"faction_tag": "SECTOR ZERO RESIDENT",
 		"voice_pitch": 1.0,
-		"text": lines[0],
+		"text": line,
 		"options": [
 			{"label": "Stay safe out here.", "action": "close"}
 		]

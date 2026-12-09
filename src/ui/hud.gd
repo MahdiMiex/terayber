@@ -22,6 +22,7 @@ var _sidearm_pips: Array[ColorRect] = []
 var _sidearm_label: Label
 
 var _scrap_lbl: Label
+var _credits_lbl: Label
 var _chips_lbl: Label
 var _cells_lbl: Label
 var _stims_lbl: Label
@@ -93,6 +94,9 @@ func _connect_signals() -> void:
 		GameState.boss_status_changed.connect(_on_boss_status_changed)
 	if not GameState.god_mode_changed.is_connected(_on_god_mode_changed):
 		GameState.god_mode_changed.connect(_on_god_mode_changed)
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _on_quests_changed):
+		qm.connect("quests_changed", _on_quests_changed)
 
 
 func bind_player(player: Player3D) -> void:
@@ -333,11 +337,25 @@ func _build_ui() -> void:
 	cam_tag.add_theme_color_override("font_color", Color("#e8a848"))
 	obj_hbox.add_child(cam_tag)
 
-	var pda_tag := Label.new()
-	pda_tag.text = "[TAB] PDA"
-	pda_tag.add_theme_font_size_override("font_size", 11)
-	pda_tag.add_theme_color_override("font_color", Color("#4ecdc4"))
-	obj_hbox.add_child(pda_tag)
+	var pda_btn := Button.new()
+	pda_btn.name = "HUDPdaButton"
+	pda_btn.text = "[TAB] PDA"
+	pda_btn.focus_mode = Control.FOCUS_NONE
+	pda_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	pda_btn.add_theme_font_size_override("font_size", 11)
+	pda_btn.add_theme_color_override("font_color", Color("#4ecdc4"))
+	var pbtn_n := StyleBoxFlat.new()
+	pbtn_n.bg_color = Color(0.06, 0.10, 0.15, 0.90)
+	pbtn_n.border_color = Color("#2e5866")
+	pbtn_n.set_border_width_all(1)
+	pbtn_n.set_content_margin_all(3)
+	pda_btn.add_theme_stylebox_override("normal", pbtn_n)
+	var pbtn_h := pbtn_n.duplicate() as StyleBoxFlat
+	pbtn_h.border_color = Color("#4ecdc4")
+	pda_btn.add_theme_stylebox_override("hover", pbtn_h)
+	pda_btn.add_theme_stylebox_override("pressed", pbtn_h)
+	pda_btn.pressed.connect(_open_pda_from_hud)
+	obj_hbox.add_child(pda_btn)
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -569,6 +587,7 @@ func _build_ui() -> void:
 	res_row.add_theme_constant_override("separation", 8)
 	vitals_vbox.add_child(res_row)
 	_scrap_lbl = _add_res_counter(res_row, "scrap", "10", Color("#e8a848"))
+	_credits_lbl = _add_res_counter(res_row, "credits", "0", Color("#ffd86b"))
 	_chips_lbl = _add_res_counter(res_row, "data_chips", "0", Color("#4ecdc4"))
 	_cells_lbl = _add_res_counter(res_row, "power_cells", "0", Color("#d4fffb"))
 	_stims_lbl = _add_res_counter(res_row, "med_stims", "1", Color("#e04a5d"))
@@ -834,12 +853,26 @@ func _refresh_stats() -> void:
 func _refresh_inventory() -> void:
 	if _scrap_lbl != null:
 		_scrap_lbl.text = str(GameState.scrap)
+	if _credits_lbl != null:
+		_credits_lbl.text = str(GameState.credits)
 	if _chips_lbl != null:
 		_chips_lbl.text = str(GameState.data_chips)
 	if _cells_lbl != null:
 		_cells_lbl.text = str(GameState.power_cells)
 	if _stims_lbl != null:
 		_stims_lbl.text = str(GameState.med_stims)
+
+
+func _on_quests_changed() -> void:
+	_on_quest_updated(GameState.quest_stage, GameState.get_objective_text())
+
+
+func _open_pda_from_hud() -> void:
+	if get_tree() == null:
+		return
+	var pda := get_tree().get_first_node_in_group("wingman_pda")
+	if pda != null and not GameState.is_ui_open() and pda.has_method("open_pda"):
+		pda.call("open_pda", 0)
 
 
 func _on_quest_updated(_stage: int, objective_text: String) -> void:

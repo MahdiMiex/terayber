@@ -1,19 +1,19 @@
 class_name WingmanPDAUI
 extends CanvasLayer
 
-## "Wingman" handheld pixel-art overlay toggled by Tab:
-## 6 Tabs: OBJECTIVES, LORE LOGS, INVENTORY, UPGRADES, CUSTOMIZE, CONTROLS + CRT scanlines.
+## "Wingman" handheld pixel-art overlay toggled by Tab or HUD PDA button:
+## 6 Tabs: QUESTS, INTEL / LORE, INVENTORY, UPGRADES, CUSTOMIZE, CONTROLS + CRT scanlines.
 
 enum PDATab {
-	OBJECTIVES = 0,
-	LORE_LOGS = 1,
+	QUESTS = 0,
+	INTEL_LORE = 1,
 	INVENTORY = 2,
 	UPGRADES = 3,
 	CUSTOMIZE = 4,
 	CONTROLS = 5
 }
 
-var _current_tab: int = PDATab.OBJECTIVES
+var _current_tab: int = PDATab.QUESTS
 var _tab_buttons: Array[Button] = []
 var _content_vbox: VBoxContainer
 var _dim: ColorRect
@@ -23,6 +23,7 @@ var _panel: PanelContainer
 func _ready() -> void:
 	layer = 24
 	visible = false
+	add_to_group("wingman_pda")
 	PixelArtFactory.ensure_initialized()
 	_build_ui()
 	GameState.inventory_changed.connect(_refresh)
@@ -32,6 +33,9 @@ func _ready() -> void:
 	GameState.vance_quest_updated.connect(func(_s: int) -> void: _refresh())
 	GameState.lore_unlocked.connect(func(_id: String) -> void: _refresh())
 	GameState.station_built.connect(func(_id: String) -> void: _refresh())
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed"):
+		qm.connect("quests_changed", _refresh)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -117,7 +121,7 @@ func _build_ui() -> void:
 	vbox.add_child(tabs_hbox)
 
 	_tab_buttons.clear()
-	var tab_names := ["OBJECTIVES", "LORE", "INVENTORY", "UPGRADES", "CUSTOMIZE", "CONTROLS"]
+	var tab_names := ["QUESTS", "INTEL / LORE", "INVENTORY", "UPGRADES", "CUSTOMIZE", "CONTROLS"]
 	for i in range(tab_names.size()):
 		var tbtn := Button.new()
 		tbtn.text = tab_names[i]
@@ -156,10 +160,10 @@ func _sync_customize_preview_layout() -> void:
 			_panel.anchor_right = 0.98
 			_panel.anchor_bottom = 0.95
 		else:
-			_panel.anchor_left = 0.18
-			_panel.anchor_top = 0.10
-			_panel.anchor_right = 0.82
-			_panel.anchor_bottom = 0.90
+			_panel.anchor_left = 0.14
+			_panel.anchor_top = 0.08
+			_panel.anchor_right = 0.86
+			_panel.anchor_bottom = 0.92
 
 
 func _refresh() -> void:
@@ -173,33 +177,70 @@ func _refresh() -> void:
 		_content_vbox.remove_child(c)
 		c.queue_free()
 
-	match _current_tab:
-		PDATab.OBJECTIVES:
-			_add_section("ACTIVE CONTRACT: BLACKOUT PROTOCOL", GameState.get_objective_text(), Color("#e8a848"))
-			var steps_text := ""
-			steps_text += ("[%s] 1. Meet Fixer Kael in Neon Rain Alley (X=12.5)\n" % ("X" if GameState.quest_stage >= 1 else " "))
-			steps_text += ("[%s] 2. Breach Security Gate & retrieve Power Cell (X=46 or Cargo Yard)\n" % ("X" if GameState.quest_stage >= 2 else " "))
-			steps_text += ("[%s] 3. Build Power Generator on the Rooftop Safehouse (X=-20.5)\n" % ("X" if GameState.quest_stage >= 3 else " "))
-			steps_text += ("[%s] 4. Report back to Kael\n" % ("X" if GameState.quest_stage >= 4 else " "))
-			steps_text += ("[%s] 5. Side Quest: Recover Old Vance's Lost Power Core (Cargo Yard)\n" % ("X" if GameState.vance_quest_stage >= 3 else " "))
-			steps_text += ("[%s] 6. Defeat Sector Warden in Transit Boss Plaza (X=182)" % ("X" if GameState.boss_defeated else " "))
-			_add_section("SECTOR ZERO MISSION LOG", steps_text, Color("#d4e1ef"))
+	var qm := get_node_or_null("/root/QuestManager")
 
-		PDATab.LORE_LOGS:
+	match _current_tab:
+		PDATab.QUESTS:
+			_add_section("CURRENT MISSION OBJECTIVE", GameState.get_objective_text(), Color("#e8a848"))
+
+			if qm != null:
+				var main_text := ""
+				for qid in qm.MAIN_QUEST_ORDER:
+					var spec: Dictionary = qm.QUEST_SPECS[qid]
+					var st := str(qm.call("get_quest_status", qid))
+					var tag := "[DONE]" if st == "completed" else ("[ACTIVE]" if st == "active" else "[LOCKED]")
+					var line := "%s %s — %s" % [tag, str(spec["title"]), str(qm.call("get_quest_step_text", qid)) if st != "locked" else str(spec["summary"])]
+					main_text += line + ("\n   Reward: %s\n" % str(spec["reward_text"]))
+				_add_section("ACT 1 CAMPAIGN // PROTOCOL BLACKOUT", main_text.strip_edges(), Color("#d4e1ef"))
+
+				var side_text := ""
+				for sid in qm.SIDE_QUEST_ORDER:
+					var sspec: Dictionary = qm.QUEST_SPECS[sid]
+					var sst := str(qm.call("get_quest_status", sid))
+					var stag := "[DONE]" if sst == "completed" else ("[ACTIVE]" if sst == "active" else "[AVAILABLE]")
+					side_text += "%s %s (%s)\n   %s\n   Reward: %s\n" % [
+						stag, str(sspec["title"]), str(sspec["giver"]),
+						str(qm.call("get_quest_step_text", sid)), str(sspec["reward_text"])
+					]
+				_add_section("OPTIONAL SIDE CONTRACTS", side_text.strip_edges(), Color("#9fd8e8"))
+
+		PDATab.INTEL_LORE:
+			var total_lore := GameState.LORE_DATABASE.size()
 			if GameState.unlocked_lore.is_empty():
-				_add_section("NO LORE COLLECTED", "Speak with Fixer Kael, Sora, Dr. Mara, Old Vance, or scan Lore Terminals.", Color("#9ab0c7"))
+				_add_section("INTEL ARCHIVE (0 / %d)" % total_lore, "Speak with Fixer Kael, Dr. Mara, Sora, Old Vance, or scan world terminals to decrypt Syndicate intel.", Color("#9ab0c7"))
 			else:
+				_add_section("DECRYPTED INTEL (%d / %d)" % [GameState.unlocked_lore.size(), total_lore], "Syndicate Protocol Blackout, Project Lazarus dossiers, and Sector Zero field logs.", Color("#4ecdc4"))
 				for lid in GameState.unlocked_lore:
 					var entry: Dictionary = GameState.LORE_DATABASE.get(lid, {})
 					_add_section(str(entry.get("title", lid)), str(entry.get("body", "")), Color("#d4e1ef"))
 
 		PDATab.INVENTORY:
-			var inv_text := "Scrap Metal: %d\nData Chips: %d\nFusion Power Cells: %d\nField Med-Stims: %d\nLost Power Core (Vance): %s\n\nVitals: %d / %d HP   |   RAM: %.1f / %d" % [
-				GameState.scrap, GameState.data_chips, GameState.power_cells, GameState.med_stims,
-				"RECOVERED" if GameState.vance_core_recovered else "NOT FOUND",
+			var has_core := qm != null and bool(qm.get("has_relay_core"))
+			var core_decoded := qm != null and bool(qm.get("relay_core_decoded"))
+			var has_key := qm != null and bool(qm.get("has_metro_keycard"))
+			var gen_schem := qm != null and bool(qm.get("generator_schematics_unlocked"))
+			var parts_ct := int(qm.call("get_salvage_count")) if qm != null else 0
+			var relays_ct := int(qm.call("get_relay_disabled_count")) if qm != null else 0
+
+			var inv_text := (
+				"Scrap Metal: %d\nCredits: %d\nData Chips: %d\nFusion Power Cells: %d\nField Med-Stims: %d / %d\n\n"
+				+ "MISSION HARDWARE:\n"
+				+ " - Encrypted Relay Core: %s\n"
+				+ " - Safehouse Generator Schematics: %s\n"
+				+ " - Metro Override Keycard: %s\n"
+				+ " - Outskirts Salvage Parts (Vance): %d / 3\n"
+				+ " - Surveillance Relays Jammed (Sora): %d / 2\n\n"
+				+ "Vitals: %d / %d HP   |   RAM: %.1f / %d"
+			) % [
+				GameState.scrap, GameState.credits, GameState.data_chips, GameState.power_cells,
+				GameState.med_stims, GameState.max_med_stims,
+				"DECODED" if core_decoded else ("CARRYING" if has_core else "NOT EXTRACTED"),
+				"UNLOCKED" if gen_schem else "LOCKED",
+				"ACQUIRED" if has_key else "LOCKED IN T-MART",
+				parts_ct, relays_ct,
 				int(GameState.hp), int(GameState.max_hp), GameState.ram, GameState.max_ram
 			]
-			_add_section("CARGO & VITALS", inv_text, Color("#e2edf7"))
+			_add_section("CARGO, KEY ITEMS & VITALS", inv_text, Color("#e2edf7"))
 
 			var stim_btn := Button.new()
 			stim_btn.text = "INJECT MED-STIM (+45 HP)"
@@ -210,7 +251,12 @@ func _refresh() -> void:
 
 		PDATab.UPGRADES:
 			var upg := ""
+			upg += "Workbench Sidearm Calibration: Tier %d / 3 (+%d DMG)\n" % [GameState.sidearm_upgrade_level, GameState.sidearm_upgrade_level * 12]
+			upg += "Workbench Mono-Blade Impact: Tier %d / 3 (+%d DMG)\n" % [GameState.melee_upgrade_level, GameState.melee_upgrade_level * 6]
+			upg += "Workbench RAM Bus Expansion: Tier %d / 2 (+%d Max RAM)\n" % [GameState.workbench_ram_level, GameState.workbench_ram_level]
 			upg += "Mono-Blade & Sidearm Mk.II: %s\n" % ("ONLINE (+10 Melee / +15 Sidearm)" if GameState.weapon_mk2_unlocked else "LOCKED (Workbench)")
+			upg += "Ripperdoc Bio-Weave Frame: Tier %d / 2 (+%d Max HP)\n" % [GameState.ripperdoc_hp_level, GameState.ripperdoc_hp_level * 25]
+			upg += "Ripperdoc Stim Bandolier: Tier %d / 2 (Cap %d)\n" % [GameState.ripperdoc_stim_cap_level, GameState.max_med_stims]
 			upg += "Sora High-Caliber Rifling: %s\n" % ("ONLINE (+5 Melee / +15 Sidearm)" if GameState.sora_weapon_upgraded else "LOCKED (Sora's Shop)")
 			upg += "Overclock RAM Cells (Sora): %d / 2\n" % GameState.sora_ram_level
 			upg += "Ripperdoc Neural Splice: %s\n" % ("ONLINE (+25 HP, +1 RAM)" if GameState.ripperdoc_upgrade_unlocked else "LOCKED (Ripperdoc Rig)")
@@ -237,8 +283,9 @@ func _refresh() -> void:
 				+ "Shift / L           : Dodge Red Unblockable Attacks (+35% Sidearm)\n"
 				+ "F / Middle Click    : Fire Charged Sidearm / Point-Blank Finisher\n"
 				+ "E                   : Interact / Talk / Shop / Wardrobe / Metro / Push (E+A/D)\n"
-				+ "Q                   : Hack Gate, Searchlight, or Drone (RAM)\n"
+				+ "Q                   : Hack Gate, Relay, Searchlight, or Drone (RAM)\n"
 				+ "V                   : Cycle Camera Framing (Close / Cinematic / Wide)\n"
+				+ "F4                  : Toggle God Mode\n"
 				+ "Tab                 : Toggle Wingman PDA"
 			)
 			_add_section("FIELD CONTROLS", ctrl, Color("#dbe8f5"))

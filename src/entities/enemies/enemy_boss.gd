@@ -274,13 +274,15 @@ func _on_died() -> void:
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
 	if boss_variant == "cyber_enforcer":
-		GameState.add_loot(scrap_drop, 4, 1, 2, global_position)
+		_drop_loot_pickups(scrap_drop, 180, 4, 1, 2)
+		if get_parent() != null:
+			LootPickup.spawn_drop(get_parent(), global_position, LootPickup.PickupKind.METRO_KEYCARD, 1, "metro_override_keycard", global_position.y)
 		GameState.mark_boss2_defeated()
 		GameState.boss_status_changed.emit(false, 0.0, max_hp, boss_title)
-		GameState.push_notification("CHROME WARDEN DEFEATED! (+55 SCRAP, +4 CHIPS, +1 POWER CELL, +2 STIMS)")
+		GameState.push_notification("SYNDICATE BOSS DEFEATED! CLAIMED METRO OVERRIDE KEYCARD!")
 	else:
-		GameState.add_loot(scrap_drop, 3, 1, 1, global_position)
+		_drop_loot_pickups(scrap_drop, 150, 3, 1, 1)
 		GameState.mark_boss_defeated()
 		GameState.boss_status_changed.emit(false, 0.0, max_hp, boss_title)
-		GameState.push_notification("SECTOR JUGGERNAUT DEFEATED! (+45 SCRAP, +3 CHIPS, +1 POWER CELL)")
+		GameState.push_notification("SECTOR JUGGERNAUT DEFEATED! (+45 SCRAP, +150 CREDITS, +3 CHIPS, +1 POWER CELL)")
 	_fade_out_on_death(0.32)

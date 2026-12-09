@@ -1,11 +1,14 @@
 class_name MetroUI
 extends CanvasLayer
 
-## Metro Fast-Travel & Bounty Wave Terminal modal.
-## Lets the player travel between unlocked districts and deploy replayable bounty waves.
+## Sleek Retro-Pixel Sector Transit Map & Bounty Wave Dispatch UI.
+## Displays Act 1 Metro fast-travel stations (Outskirts Highway, Rooftop Safehouse,
+## Sector 04 Night Market, Cargo Yard // T-Mart, Metro Plaza) plus locked Act 2 & Act 3
+## expansion destinations backed by ZoneManager & QuestManager.
 
 var _stops_vbox: VBoxContainer
 var _status_label: Label
+var _map_canvas: Control
 
 
 func _ready() -> void:
@@ -13,6 +16,9 @@ func _ready() -> void:
 	visible = false
 	_build_ui()
 	GameState.district_unlocked.connect(func(_id: String) -> void: _refresh())
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed"):
+		qm.connect("quests_changed", _refresh)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -40,23 +46,22 @@ func _build_ui() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.03, 0.05, 0.66)
+	dim.color = Color(0.02, 0.03, 0.05, 0.68)
 	root.add_child(dim)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
-
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(640, 430)
+	panel.anchor_left = 0.12
+	panel.anchor_top = 0.07
+	panel.anchor_right = 0.88
+	panel.anchor_bottom = 0.93
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.043, 0.063, 0.094, 0.94)
+	style.bg_color = Color(0.043, 0.063, 0.094, 0.95)
 	style.border_color = Color("#4ecdc4")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(0)
 	style.set_content_margin_all(18)
 	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
+	root.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -66,7 +71,7 @@ func _build_ui() -> void:
 	vbox.add_child(top)
 
 	var title := Label.new()
-	title.text = "SECTOR ZERO // METRO FAST-TRAVEL & BOUNTY DISPATCH"
+	title.text = "SECTOR TRANSIT SYSTEM // METRO LINE 04 ROUTE MAP"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color("#4ecdc4"))
@@ -83,32 +88,107 @@ func _build_ui() -> void:
 	_status_label.add_theme_color_override("font_color", Color("#e8a848"))
 	vbox.add_child(_status_label)
 
+	# Retro-pixel schematic transit map header strip
+	var map_frame := PanelContainer.new()
+	map_frame.custom_minimum_size = Vector2(0, 108)
+	var mstyle := StyleBoxFlat.new()
+	mstyle.bg_color = Color(0.025, 0.038, 0.060, 0.96)
+	mstyle.border_color = Color("#244052")
+	mstyle.set_border_width_all(2)
+	mstyle.set_corner_radius_all(0)
+	mstyle.set_content_margin_all(8)
+	map_frame.add_theme_stylebox_override("panel", mstyle)
+	vbox.add_child(map_frame)
+
+	_map_canvas = Control.new()
+	_map_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_map_canvas.draw.connect(_draw_transit_map)
+	map_frame.add_child(_map_canvas)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+
 	_stops_vbox = VBoxContainer.new()
-	_stops_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stops_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stops_vbox.add_theme_constant_override("separation", 8)
-	vbox.add_child(_stops_vbox)
+	scroll.add_child(_stops_vbox)
+
+
+func _draw_transit_map() -> void:
+	if _map_canvas == null:
+		return
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm == null:
+		return
+	var sz := _map_canvas.size
+	if sz.x < 40.0 or sz.y < 30.0:
+		return
+
+	var stop_ids: Array = zm.METRO_MAP_STOPS
+	var pts: Array[Vector2] = []
+	for sid in stop_ids:
+		var zspec: Dictionary = zm.ZONES.get(sid, {})
+		var mx := float(zspec.get("map_x", 0.5))
+		var my := float(zspec.get("map_y", 0.5))
+		pts.append(Vector2(mx * sz.x, my * sz.y))
+
+	for i in range(pts.size() - 1):
+		var next_id := str(stop_ids[i + 1])
+		var next_spec: Dictionary = zm.ZONES.get(next_id, {})
+		var active_line := bool(next_spec.get("implemented", false))
+		var line_col := Color("#4ecdc4") if active_line else Color("#5e472b")
+		_map_canvas.draw_line(pts[i], pts[i + 1], line_col, 3.0 if active_line else 2.0)
+
+	var font := ThemeDB.fallback_font
+	for i in range(stop_ids.size()):
+		var sid := str(stop_ids[i])
+		var zspec: Dictionary = zm.ZONES.get(sid, {})
+		var p := pts[i]
+		var impl := bool(zspec.get("implemented", false))
+		var is_here := (sid == GameState.current_district_id)
+		var dot_col := Color("#ffe066") if is_here else (Color("#4ecdc4") if impl else Color("#6e7885"))
+		_map_canvas.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color("#081018"))
+		_map_canvas.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), dot_col)
+		if font != null:
+			var label := str(zspec.get("short", sid)).to_upper()
+			var y_off := -12.0 if (i % 2 == 0) else 18.0
+			_map_canvas.draw_string(font, p + Vector2(-34.0, y_off), label, HORIZONTAL_ALIGNMENT_LEFT, 140, 10, dot_col)
 
 
 func _refresh() -> void:
 	if _stops_vbox == null:
 		return
 
+	var zm := get_node_or_null("/root/ZoneManager")
+	var qm := get_node_or_null("/root/QuestManager")
+	var metro_on := qm != null and bool(qm.call("is_metro_unlocked"))
 	var cur_spec: Dictionary = GameState.DISTRICTS.get(GameState.current_district_id, {})
 	if _status_label != null:
-		_status_label.text = "CURRENT LOCATION: %s   |   BOUNTY WAVES CLEARED: %d" % [
-			str(cur_spec.get("short", "Unknown")).to_upper(), GameState.bounty_wave_count
+		_status_label.text = "LOCATION: %s   |   TRANSIT GRID: %s   |   BOUNTY WAVES: %d" % [
+			str(cur_spec.get("short", "Unknown")).to_upper(),
+			"ONLINE" if metro_on else "LOCKED",
+			GameState.bounty_wave_count
 		]
+
+	if _map_canvas != null:
+		_map_canvas.queue_redraw()
 
 	for c in _stops_vbox.get_children():
 		_stops_vbox.remove_child(c)
 		c.queue_free()
 
-	for did in GameState.METRO_STOPS:
-		var spec: Dictionary = GameState.DISTRICTS[did]
-		var unlocked := GameState.unlocked_districts.has(did)
-		var is_here := (did == GameState.current_district_id)
+	var stop_list: Array = zm.METRO_MAP_STOPS if zm != null else GameState.METRO_STOPS
+	for raw_did in stop_list:
+		var did := str(raw_did)
+		var spec: Dictionary = zm.ZONES.get(did, GameState.DISTRICTS.get(did, {})) if zm != null else GameState.DISTRICTS.get(did, {})
+		if spec.is_empty():
+			continue
+		var is_impl := bool(spec.get("implemented", true))
+		var unlocked := is_impl and metro_on and GameState.unlocked_districts.has(did)
+		var is_here: bool = (did == GameState.current_district_id)
 
-		var row := _make_row(unlocked and not is_here)
+		var row := _make_row(unlocked and not is_here, not is_impl)
 		_stops_vbox.add_child(row)
 
 		var hbox := HBoxContainer.new()
@@ -122,7 +202,8 @@ func _refresh() -> void:
 		var n := Label.new()
 		n.text = str(spec["title"])
 		n.add_theme_font_size_override("font_size", 13)
-		n.add_theme_color_override("font_color", Color("#eaf4ff") if unlocked else Color("#6a798c"))
+		var title_col := Color("#eaf4ff") if unlocked else (Color("#e8a848") if not is_impl else Color("#6a798c"))
+		n.add_theme_color_override("font_color", title_col)
 		info.add_child(n)
 
 		var d := Label.new()
@@ -132,16 +213,22 @@ func _refresh() -> void:
 		info.add_child(d)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(138, 34)
+		btn.custom_minimum_size = Vector2(150, 34)
 		btn.focus_mode = Control.FOCUS_NONE
-		if is_here:
-			btn.text = "HERE"
+		if not is_impl:
+			btn.text = str(spec.get("lock_tag", "NEXT UPDATE"))
+			btn.disabled = true
+		elif is_here:
+			btn.text = "CURRENT STOP"
 			btn.disabled = true
 		elif unlocked:
 			btn.text = "FAST TRAVEL"
 			btn.pressed.connect(func() -> void:
 				close_metro()
-				GameState.request_fast_travel(did)
+				if zm != null and zm.has_method("travel_to_zone"):
+					zm.call("travel_to_zone", did)
+				else:
+					GameState.request_fast_travel(did)
 			)
 		else:
 			btn.text = "LOCKED"
@@ -149,7 +236,7 @@ func _refresh() -> void:
 		hbox.add_child(btn)
 
 	# Bounty Wave trigger row
-	var wave_row := _make_row(true)
+	var wave_row := _make_row(true, false)
 	_stops_vbox.add_child(wave_row)
 	var wh := HBoxContainer.new()
 	wh.add_theme_constant_override("separation", 12)
@@ -164,13 +251,13 @@ func _refresh() -> void:
 	wn.add_theme_color_override("font_color", Color("#ffae52"))
 	wi.add_child(wn)
 	var wd := Label.new()
-	wd.text = "Deploys fresh SpireCorp Enforcers & Drones in Cargo Yard & Boss Plaza for Scrap/Chips."
+	wd.text = "Deploys fresh Syndicate Enforcers & Drones in Cargo Yard & Metro Plaza for Scrap, Credits & Chips."
 	wd.add_theme_font_size_override("font_size", 11)
 	wd.add_theme_color_override("font_color", Color("#9ab0c7"))
 	wi.add_child(wd)
 
 	var wbtn := Button.new()
-	wbtn.custom_minimum_size = Vector2(138, 34)
+	wbtn.custom_minimum_size = Vector2(150, 34)
 	wbtn.focus_mode = Control.FOCUS_NONE
 	wbtn.text = "DEPLOY WAVE"
 	wbtn.pressed.connect(func() -> void:
@@ -180,11 +267,11 @@ func _refresh() -> void:
 	wh.add_child(wbtn)
 
 
-func _make_row(active: bool) -> PanelContainer:
+func _make_row(active: bool, upcoming_act: bool) -> PanelContainer:
 	var p := PanelContainer.new()
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.06, 0.09, 0.13, 0.90)
-	s.border_color = Color("#34506b") if active else Color("#24303d")
+	s.bg_color = Color(0.06, 0.08, 0.11, 0.90) if not upcoming_act else Color(0.075, 0.06, 0.045, 0.85)
+	s.border_color = Color("#34506b") if active else (Color("#694c2c") if upcoming_act else Color("#24303d"))
 	s.set_border_width_all(2)
 	s.set_corner_radius_all(0)
 	s.set_content_margin_all(10)

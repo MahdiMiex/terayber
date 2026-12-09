@@ -1,11 +1,12 @@
 extends Node
 
-## Persistent save & user-settings manager (character customization + camera framing).
+## Persistent save & user-settings manager (customization, camera framing, Act 1 quests,
+## inventory/upgrades, Safehouse builds, and ZoneManager state).
 ## Writes cleanly to user://sector_zero_save.json and reloads automatically on startup.
 
 const SAVE_PATH: String = "user://sector_zero_save.json"
 const DEFAULT_DATA: Dictionary = {
-	"version": 4,
+	"version": 5,
 	"palette_v4_migrated": true,
 	"player_archetype": "vex",
 	"jacket_preset": "weathered_olive",
@@ -14,7 +15,10 @@ const DEFAULT_DATA: Dictionary = {
 	"glow_preset": "cyan",
 	"companion_drone_enabled": false,
 	"unlocked_palettes": [],
-	"camera_zoom_preset": 1
+	"camera_zoom_preset": 1,
+	"campaign_state": {},
+	"quest_state": {},
+	"zone_state": {}
 }
 
 var _data: Dictionary = DEFAULT_DATA.duplicate(true)
@@ -64,7 +68,7 @@ func load_data() -> bool:
 				_data["hair_preset"] = DEFAULT_DATA["hair_preset"]
 				_data["trim_preset"] = DEFAULT_DATA["trim_preset"]
 		_data["palette_v4_migrated"] = true
-		_data["version"] = 4
+		_data["version"] = 5
 		migrated_now = true
 
 	_apply_to_game_state()
@@ -98,6 +102,7 @@ func save_settings() -> bool:
 func _sync_from_game_state() -> void:
 	if GameState == null:
 		return
+	_data["version"] = 5
 	_data["player_archetype"] = GameState.player_archetype
 	_data["jacket_preset"] = GameState.jacket_preset
 	_data["hair_preset"] = GameState.hair_preset
@@ -106,6 +111,20 @@ func _sync_from_game_state() -> void:
 	_data["companion_drone_enabled"] = GameState.companion_drone_enabled
 	_data["unlocked_palettes"] = GameState.unlocked_palettes.duplicate()
 	_data["camera_zoom_preset"] = GameState.camera_zoom_preset
+	if GameState.has_method("export_campaign_state"):
+		_data["campaign_state"] = GameState.call("export_campaign_state")
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("export_save_data"):
+		_data["quest_state"] = qm.call("export_save_data")
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and zm.has_method("export_save_data"):
+		_data["zone_state"] = zm.call("export_save_data")
+
+
+func reset_campaign_save() -> bool:
+	if GameState != null:
+		GameState.reset_state()
+	return save_data()
 
 
 func _apply_to_game_state() -> void:

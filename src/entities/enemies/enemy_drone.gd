@@ -230,7 +230,8 @@ func _on_died() -> void:
 	collision_layer = 0
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
-	GameState.add_loot(scrap_drop, 0, 0, 0, global_position)
+	var floor_est := -5.5 if global_position.y < -1.5 else 0.0
+	_drop_loot_pickups(scrap_drop, 25, 1, 0, 0, floor_est)
 	if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("explode"):
 		_sprite.play("explode")
 		_sprite.animation_finished.connect(queue_free, CONNECT_ONE_SHOT)

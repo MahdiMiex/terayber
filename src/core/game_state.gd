@@ -101,12 +101,13 @@ const JACKET_PRESETS: Dictionary = {
 	"crimson_runner": {"name": "Crimson Runner", "primary": Color("#e83852"), "secondary": Color("#8f182a"), "default": true},
 	"teal_synth": {"name": "Teal Synth", "primary": Color("#42e3d4"), "secondary": Color("#1a7b82"), "default": true},
 	"hologram_gold": {"name": "Hologram Gold", "primary": Color("#ffe978"), "secondary": Color("#c47c18"), "default": false},
-	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false}
+	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false},
+	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false}
 }
 
 const JACKET_ORDER: Array[String] = [
 	"weathered_olive", "weathered_charcoal", "drifter_leather", "noir_black", "tactical_olive",
-	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth"
+	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter"
 ]
 
 const HAIR_PRESETS: Dictionary = {
@@ -173,28 +174,28 @@ const GLOW_ORDER: Array[String] = ["cyan", "amber", "magenta", "emerald"]
 const STATION_SPECS: Dictionary = {
 	"power_generator": {
 		"name": "Power Generator",
-		"desc": "Restores rooftop power grid, ignites warm work lights, and powers hub rigs.",
+		"desc": "Restores Safehouse roof lights/monitors and powers Tactical Workbench upgrades.",
 		"scrap": 10,
 		"data_chips": 0,
 		"power_cells": 1
 	},
 	"workbench": {
 		"name": "Tactical Workbench",
-		"desc": "Unlocks crafting Weapon Upgrade Mk.II (+DMG) and field Med-Stims.",
+		"desc": "Unlocks Sidearm DMG, Melee Impact, Max RAM, Weapon Mk.II, and Med-Stim crafting.",
 		"scrap": 15,
 		"data_chips": 0,
 		"power_cells": 0
 	},
 	"ripperdoc_rig": {
 		"name": "Ripperdoc Rig",
-		"desc": "Relocates Dr. Mara to the rooftop and installs +25 Max HP & +1 RAM segment.",
+		"desc": "Relocates Dr. Mara to Safehouse, boosts Max HP & Med-Stim capacity, and enables free Medbay heal.",
 		"scrap": 20,
 		"data_chips": 2,
 		"power_cells": 0
 	},
 	"defense_turret": {
 		"name": "Floodlight Turret",
-		"desc": "Illuminates the rooftop perimeter approach with a high-beam sentry lamp.",
+		"desc": "Spawns an active automated rooftop defense floodlight & perimeter deterrent.",
 		"scrap": 15,
 		"data_chips": 1,
 		"power_cells": 0
@@ -203,8 +204,28 @@ const STATION_SPECS: Dictionary = {
 
 const LORE_DATABASE: Dictionary = {
 	"lore_kael_brief": {
-		"title": "FIXER BRIEF // BLACKOUT PROTOCOL",
-		"body": "Sector Zero's rooftop substation died after SpireCorp rerouted transit power. Fixer Kael tracked a pristine Mk.IV Power Cell locked beyond the Alley Security Gate — with heavier SpireCorp stockpiles further east in the Industrial Cargo Yard."
+		"title": "FIXER BRIEF // PROTOCOL BLACKOUT",
+		"body": "Syndicate troops clamped Sector Zero under Protocol Blackout, cutting district power and sealing the Metro line. Kael intercepted a crashed Syndicate relay deep inside the Underground Bunker (X=22, Y=-6.0) carrying encrypted transit telemetry."
+	},
+	"lore_bunker_relay": {
+		"title": "BUNKER TELEMETRY // CRASHED RELAY",
+		"body": "EXTRACTED LOG: Syndicate Blackout routing packets refer to an executive bio-containment directive labeled PROJECT LAZARUS. Raw cipher tables require Dr. Mara's Night Market Clinic diagnostic rig to decrypt."
+	},
+	"lore_project_lazarus": {
+		"title": "PROJECT LAZARUS // SYNDICATE DOSSIER",
+		"body": "DECODED BY DR. MARA: Protocol Blackout isn't a riot lockdown — Syndicate bio-engineers sealed Sector Zero to harvest neural test subjects inside quarantined blocks. A single Metro Override Keycard inside T-Mart Mall commands the entire District 04 transit switch."
+	},
+	"lore_act1_complete": {
+		"title": "TRANSIT MANIFEST // QUARANTINE BROKEN",
+		"body": "METRO LINE 04 ONLINE: With the Syndicate Warden defeated in T-Mart Mall and the Override Keycard synced, Sector Zero's transit grid is back online — opening fast travel across Sector Zero and routes toward District 07 and the Syndicate Spire."
+	},
+	"lore_vance_salvage": {
+		"title": "HIGHWAY LOG // VANCE'S SALVAGE RIG",
+		"body": "OLD VANCE: Syndicate convoy haulers dropped high-grade turbine housings between the Dust-Bowl overpass and my camper. Put them to work patching highway rigs — and earned a Sunset Drifter jacket dye."
+	},
+	"lore_sora_relays": {
+		"title": "SIGNAL JAMMER // NIGHT MARKET WIRE",
+		"body": "SORA: Jamming those two Syndicate Surveillance Relays in Night Market and Cargo Bay blinded SpireCorp's street scanners — freeing up contraband Data Chips and cutting Ripperdoc Rig assembly costs."
 	},
 	"lore_lockdown": {
 		"title": "TRANSIT LOCKDOWN BULLETIN // 04:12",
@@ -228,14 +249,16 @@ const LORE_DATABASE: Dictionary = {
 	},
 	"lore_tmart": {
 		"title": "SECURITY MEMO // T-MART ATRIUM",
-		"body": "INTERNAL: T-Mart electronics department was sealed after a Cyber-Enforcer MK.IV unit went rogue on the mezzanine. Broken CRT walls still draw residual grid current."
+		"body": "INTERNAL: T-Mart electronics department was sealed after a Syndicate Cyber-Enforcer Warden locked the Metro Override Keycard inside the mezzanine vault."
 	}
 }
 
 var scrap: int = 10
+var credits: int = 0
 var data_chips: int = 0
 var power_cells: int = 0
 var med_stims: int = 1
+var max_med_stims: int = 3
 
 var max_hp: float = 100.0
 var hp: float = 100.0
@@ -246,6 +269,11 @@ var sidearm_energy: float = 0.0
 
 var weapon_mk2_unlocked: bool = false
 var ripperdoc_upgrade_unlocked: bool = false
+var sidearm_upgrade_level: int = 0
+var melee_upgrade_level: int = 0
+var workbench_ram_level: int = 0
+var ripperdoc_hp_level: int = 0
+var ripperdoc_stim_cap_level: int = 0
 var sora_ram_level: int = 0
 var sora_weapon_upgraded: bool = false
 var mara_plating_installed: bool = false
@@ -315,9 +343,11 @@ func _process(delta: float) -> void:
 func reset_state() -> void:
 	Engine.time_scale = 1.0
 	scrap = 10
+	credits = 0
 	data_chips = 0
 	power_cells = 0
 	med_stims = 1
+	max_med_stims = 3
 	max_hp = 100.0
 	hp = 100.0
 	max_ram = 3
@@ -326,6 +356,11 @@ func reset_state() -> void:
 	sidearm_energy = 0.0
 	weapon_mk2_unlocked = false
 	ripperdoc_upgrade_unlocked = false
+	sidearm_upgrade_level = 0
+	melee_upgrade_level = 0
+	workbench_ram_level = 0
+	ripperdoc_hp_level = 0
+	ripperdoc_stim_cap_level = 0
 	sora_ram_level = 0
 	sora_weapon_upgraded = false
 	mara_plating_installed = false
@@ -358,12 +393,51 @@ func reset_state() -> void:
 	god_mode = false
 	portal_transitioning = false
 	_modal_grace_timer = 0.0
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("reset_quests"):
+		qm.call("reset_quests", false)
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and zm.has_method("reset_zones"):
+		zm.call("reset_zones")
 	inventory_changed.emit()
 	stats_changed.emit()
 	god_mode_changed.emit(false)
 	quest_updated.emit(quest_stage, get_objective_text())
 	vance_quest_updated.emit(vance_quest_stage)
 	combat_tutorial_changed.emit("", false)
+
+
+func export_campaign_state() -> Dictionary:
+	return {
+		"scrap": scrap,
+		"credits": credits,
+		"data_chips": data_chips,
+		"power_cells": power_cells,
+		"med_stims": med_stims,
+		"max_med_stims": max_med_stims,
+		"max_hp": max_hp,
+		"hp": hp,
+		"max_ram": max_ram,
+		"weapon_mk2_unlocked": weapon_mk2_unlocked,
+		"ripperdoc_upgrade_unlocked": ripperdoc_upgrade_unlocked,
+		"sidearm_upgrade_level": sidearm_upgrade_level,
+		"melee_upgrade_level": melee_upgrade_level,
+		"workbench_ram_level": workbench_ram_level,
+		"ripperdoc_hp_level": ripperdoc_hp_level,
+		"ripperdoc_stim_cap_level": ripperdoc_stim_cap_level,
+		"sora_ram_level": sora_ram_level,
+		"sora_weapon_upgraded": sora_weapon_upgraded,
+		"mara_plating_installed": mara_plating_installed,
+		"mara_reflex_installed": mara_reflex_installed,
+		"mara_parry_installed": mara_parry_installed,
+		"boss_defeated": boss_defeated,
+		"boss2_defeated": boss2_defeated,
+		"bounty_wave_count": bounty_wave_count,
+		"current_district_id": current_district_id,
+		"unlocked_districts": unlocked_districts.duplicate(),
+		"unlocked_lore": unlocked_lore.duplicate(),
+		"stations": stations.duplicate(true)
+	}
 
 
 func apply_saved_profile(data: Dictionary) -> void:
@@ -391,8 +465,70 @@ func apply_saved_profile(data: Dictionary) -> void:
 	companion_drone_enabled = bool(data.get("companion_drone_enabled", false))
 	camera_zoom_preset = clampi(int(data.get("camera_zoom_preset", 1)), 0, ZOOM_PRESET_NAMES.size() - 1)
 
+	var camp: Variant = data.get("campaign_state", {})
+	if camp is Dictionary and not (camp as Dictionary).is_empty():
+		var c := camp as Dictionary
+		scrap = int(c.get("scrap", 10))
+		credits = int(c.get("credits", 0))
+		data_chips = int(c.get("data_chips", 0))
+		power_cells = int(c.get("power_cells", 0))
+		max_med_stims = maxi(3, int(c.get("max_med_stims", 3)))
+		med_stims = clampi(int(c.get("med_stims", 1)), 0, max_med_stims)
+		max_hp = maxf(100.0, float(c.get("max_hp", 100.0)))
+		hp = clampf(float(c.get("hp", max_hp)), 1.0, max_hp)
+		max_ram = maxi(3, int(c.get("max_ram", 3)))
+		ram = float(max_ram)
+		weapon_mk2_unlocked = bool(c.get("weapon_mk2_unlocked", false))
+		ripperdoc_upgrade_unlocked = bool(c.get("ripperdoc_upgrade_unlocked", false))
+		sidearm_upgrade_level = clampi(int(c.get("sidearm_upgrade_level", 0)), 0, 3)
+		melee_upgrade_level = clampi(int(c.get("melee_upgrade_level", 0)), 0, 3)
+		workbench_ram_level = clampi(int(c.get("workbench_ram_level", 0)), 0, 2)
+		ripperdoc_hp_level = clampi(int(c.get("ripperdoc_hp_level", 0)), 0, 2)
+		ripperdoc_stim_cap_level = clampi(int(c.get("ripperdoc_stim_cap_level", 0)), 0, 2)
+		sora_ram_level = clampi(int(c.get("sora_ram_level", 0)), 0, 2)
+		sora_weapon_upgraded = bool(c.get("sora_weapon_upgraded", false))
+		mara_plating_installed = bool(c.get("mara_plating_installed", false))
+		mara_reflex_installed = bool(c.get("mara_reflex_installed", false))
+		mara_parry_installed = bool(c.get("mara_parry_installed", false))
+		boss_defeated = bool(c.get("boss_defeated", false))
+		boss2_defeated = bool(c.get("boss2_defeated", false))
+		bounty_wave_count = int(c.get("bounty_wave_count", 0))
+		current_district_id = str(c.get("current_district_id", "safehouse"))
+
+		var ud_raw: Variant = c.get("unlocked_districts", ["safehouse", "alley"])
+		if ud_raw is Array:
+			unlocked_districts.clear()
+			for d in ud_raw:
+				unlocked_districts.append(str(d))
+		if unlocked_districts.is_empty():
+			unlocked_districts = ["safehouse", "alley"]
+
+		var ul_raw: Variant = c.get("unlocked_lore", [])
+		unlocked_lore.clear()
+		if ul_raw is Array:
+			for lid in ul_raw:
+				unlocked_lore.append(str(lid))
+
+		var st_raw: Variant = c.get("stations", {})
+		if st_raw is Dictionary:
+			for sid in stations.keys():
+				stations[sid] = bool((st_raw as Dictionary).get(sid, false))
+
+	var q_raw: Variant = data.get("quest_state", {})
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("import_save_data") and q_raw is Dictionary and not (q_raw as Dictionary).is_empty():
+		qm.call("import_save_data", q_raw)
+
+	var z_raw: Variant = data.get("zone_state", {})
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and zm.has_method("import_save_data") and z_raw is Dictionary and not (z_raw as Dictionary).is_empty():
+		zm.call("import_save_data", z_raw)
+
 	customization_changed.emit()
 	camera_preset_changed.emit(camera_zoom_preset)
+	inventory_changed.emit()
+	stats_changed.emit()
+	quest_updated.emit(quest_stage, get_objective_text())
 
 
 func is_palette_unlocked(category: String, preset_id: String) -> bool:
@@ -537,6 +673,10 @@ func update_player_district(world_pos: Vector3) -> void:
 
 
 func request_fast_travel(district_id: String) -> void:
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and zm.has_method("travel_to_zone"):
+		zm.call("travel_to_zone", district_id)
+		return
 	if unlocked_districts.has(district_id):
 		fast_travel_requested.emit(district_id)
 
@@ -594,14 +734,22 @@ func toggle_god_mode() -> bool:
 
 
 func set_interior_active(active: bool, interior_id: String = "") -> void:
+	var prev_id := current_interior_id
 	in_interior = active
 	current_interior_id = interior_id if active else ""
+	if not active and prev_id == "tmart":
+		var qm := get_node_or_null("/root/QuestManager")
+		if qm != null and qm.has_method("ensure_tmart_keycard_collected_if_boss_dead"):
+			qm.call("ensure_tmart_keycard_collected_if_boss_dead")
 
 
 func mark_boss2_defeated() -> void:
 	if not boss2_defeated:
 		boss2_defeated = true
-		quest_updated.emit(quest_stage, get_objective_text())
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("on_tmart_boss_defeated"):
+		qm.call("on_tmart_boss_defeated")
+	quest_updated.emit(quest_stage, get_objective_text())
 
 
 func is_underground_pos(world_pos: Vector3) -> bool:
@@ -655,11 +803,13 @@ func spawn_floating_text(world_pos: Vector3, text: String, color: Color = Color.
 	floating_text_requested.emit(world_pos, text, color)
 
 
-func add_loot(p_scrap: int, p_chips: int = 0, p_cells: int = 0, p_stims: int = 0, world_pos: Vector3 = Vector3.INF) -> void:
+func add_loot(p_scrap: int, p_chips: int = 0, p_cells: int = 0, p_stims: int = 0, world_pos: Vector3 = Vector3.INF, p_credits: int = 0) -> void:
 	scrap += p_scrap
+	credits += p_credits
 	data_chips += p_chips
 	power_cells += p_cells
-	med_stims += p_stims
+	if p_stims > 0:
+		med_stims = mini(max_med_stims, med_stims + p_stims)
 	inventory_changed.emit()
 
 	if world_pos != Vector3.INF:
@@ -667,11 +817,17 @@ func add_loot(p_scrap: int, p_chips: int = 0, p_cells: int = 0, p_stims: int = 0
 		if p_scrap > 0:
 			spawn_floating_text(world_pos + Vector3(0, 1.2 + offset_y, 0), "+%d SCRAP" % p_scrap, Color("#e8a848"))
 			offset_y += 0.35
+		if p_credits > 0:
+			spawn_floating_text(world_pos + Vector3(0, 1.2 + offset_y, 0), "+%d CREDITS" % p_credits, Color("#ffd86b"))
+			offset_y += 0.35
 		if p_chips > 0:
 			spawn_floating_text(world_pos + Vector3(0, 1.2 + offset_y, 0), "+%d DATA CHIP" % p_chips, Color("#4ecdc4"))
 			offset_y += 0.35
 		if p_cells > 0:
 			spawn_floating_text(world_pos + Vector3(0, 1.2 + offset_y, 0), "+%d POWER CELL" % p_cells, Color("#d4fffb"))
+			offset_y += 0.35
+		if p_stims > 0:
+			spawn_floating_text(world_pos + Vector3(0, 1.2 + offset_y, 0), "+%d MED-STIM" % p_stims, Color("#ff5c6c"))
 
 	if p_cells > 0 and quest_stage == QuestStage.RECOVER_POWER_CELL:
 		advance_quest(QuestStage.ACTIVATE_GENERATOR)
@@ -721,16 +877,44 @@ func use_med_stim() -> bool:
 	return true
 
 
+func is_safehouse_powered() -> bool:
+	return bool(stations.get("power_generator", false))
+
+
+func get_station_cost(station_id: String) -> Dictionary:
+	var spec: Dictionary = STATION_SPECS.get(station_id, {})
+	if spec.is_empty():
+		return {}
+	var cost := {
+		"scrap": int(spec.get("scrap", 0)),
+		"data_chips": int(spec.get("data_chips", 0)),
+		"power_cells": int(spec.get("power_cells", 0))
+	}
+	if station_id == "ripperdoc_rig":
+		var qm := get_node_or_null("/root/QuestManager")
+		if qm != null and bool(qm.get("ripperdoc_discount_unlocked")):
+			cost["scrap"] = 10
+			cost["data_chips"] = 0
+	return cost
+
+
 func can_build_station(station_id: String) -> bool:
 	if stations.get(station_id, true):
 		return false
 	if not STATION_SPECS.has(station_id):
 		return false
-	var spec: Dictionary = STATION_SPECS[station_id]
+	var qm := get_node_or_null("/root/QuestManager")
+	if station_id == "power_generator":
+		if qm != null and qm.has_method("are_generator_schematics_unlocked") and not bool(qm.call("are_generator_schematics_unlocked")):
+			return false
+	elif station_id == "workbench":
+		if not is_safehouse_powered():
+			return false
+	var cost := get_station_cost(station_id)
 	return (
-		scrap >= int(spec["scrap"])
-		and data_chips >= int(spec["data_chips"])
-		and power_cells >= int(spec["power_cells"])
+		scrap >= int(cost["scrap"])
+		and data_chips >= int(cost["data_chips"])
+		and power_cells >= int(cost["power_cells"])
 	)
 
 
@@ -738,31 +922,41 @@ func build_station(station_id: String) -> bool:
 	if not can_build_station(station_id):
 		return false
 	var spec: Dictionary = STATION_SPECS[station_id]
-	scrap -= int(spec["scrap"])
-	data_chips -= int(spec["data_chips"])
-	power_cells -= int(spec["power_cells"])
+	var cost := get_station_cost(station_id)
+	scrap -= int(cost["scrap"])
+	data_chips -= int(cost["data_chips"])
+	power_cells -= int(cost["power_cells"])
 	stations[station_id] = true
 
 	if station_id == "ripperdoc_rig" and not ripperdoc_upgrade_unlocked:
 		ripperdoc_upgrade_unlocked = true
 		max_hp += 25.0
-		hp = minf(max_hp, hp + 25.0)
+		hp = max_hp
 		max_ram += 1
 		ram = float(max_ram)
+		max_med_stims += 2
+		med_stims = mini(max_med_stims, med_stims + 1)
 		upgrade_unlocked.emit("ripperdoc_cyberware")
 		stats_changed.emit()
 
 	if station_id == "power_generator" and quest_stage <= QuestStage.ACTIVATE_GENERATOR:
 		advance_quest(QuestStage.REPORT_TO_KAEL)
 
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("on_station_built"):
+		qm.call("on_station_built", station_id)
+
 	inventory_changed.emit()
 	station_built.emit(station_id)
 	push_notification("BUILT: %s" % str(spec["name"]).to_upper())
+	var sm := get_node_or_null("/root/SaveManager")
+	if sm != null and sm.has_method("save_data"):
+		sm.call("save_data")
 	return true
 
 
 func can_craft_weapon_mk2() -> bool:
-	return stations.get("workbench", false) and not weapon_mk2_unlocked and scrap >= 12 and data_chips >= 1
+	return is_safehouse_powered() and stations.get("workbench", false) and not weapon_mk2_unlocked and scrap >= 12 and data_chips >= 1
 
 
 func craft_weapon_mk2() -> bool:
@@ -774,21 +968,175 @@ func craft_weapon_mk2() -> bool:
 	inventory_changed.emit()
 	upgrade_unlocked.emit("weapon_mk2")
 	push_notification("CRAFTED: MONO-BLADE & SIDEARM MK.II (+DMG)")
+	_save_progress()
 	return true
 
 
 func can_craft_med_stim() -> bool:
-	return stations.get("workbench", false) and scrap >= 6
+	return is_safehouse_powered() and stations.get("workbench", false) and scrap >= 6 and med_stims < max_med_stims
 
 
 func craft_med_stim() -> bool:
 	if not can_craft_med_stim():
 		return false
 	scrap -= 6
-	med_stims += 1
+	med_stims = mini(max_med_stims, med_stims + 1)
 	inventory_changed.emit()
 	push_notification("CRAFTED: MED-STIM (+1)")
+	_save_progress()
 	return true
+
+
+func get_sidearm_upgrade_cost() -> Dictionary:
+	var lv := sidearm_upgrade_level
+	return {"scrap": 12 + lv * 8, "chips": 1 if lv < 2 else 2}
+
+
+func can_upgrade_sidearm() -> bool:
+	if not is_safehouse_powered() or not stations.get("workbench", false) or sidearm_upgrade_level >= 3:
+		return false
+	var c := get_sidearm_upgrade_cost()
+	return scrap >= int(c["scrap"]) and data_chips >= int(c["chips"])
+
+
+func upgrade_sidearm() -> bool:
+	if not can_upgrade_sidearm():
+		return false
+	var c := get_sidearm_upgrade_cost()
+	scrap -= int(c["scrap"])
+	data_chips -= int(c["chips"])
+	sidearm_upgrade_level += 1
+	inventory_changed.emit()
+	upgrade_unlocked.emit("sidearm_tier_%d" % sidearm_upgrade_level)
+	push_notification("WORKBENCH: SIDEARM CALIBRATION MK.%d (+12 DMG)" % sidearm_upgrade_level)
+	_save_progress()
+	return true
+
+
+func get_melee_upgrade_cost() -> Dictionary:
+	var lv := melee_upgrade_level
+	return {"scrap": 12 + lv * 8, "chips": 1 if lv < 2 else 2}
+
+
+func can_upgrade_melee() -> bool:
+	if not is_safehouse_powered() or not stations.get("workbench", false) or melee_upgrade_level >= 3:
+		return false
+	var c := get_melee_upgrade_cost()
+	return scrap >= int(c["scrap"]) and data_chips >= int(c["chips"])
+
+
+func upgrade_melee() -> bool:
+	if not can_upgrade_melee():
+		return false
+	var c := get_melee_upgrade_cost()
+	scrap -= int(c["scrap"])
+	data_chips -= int(c["chips"])
+	melee_upgrade_level += 1
+	inventory_changed.emit()
+	upgrade_unlocked.emit("melee_tier_%d" % melee_upgrade_level)
+	push_notification("WORKBENCH: MONO-BLADE IMPACT MK.%d (+6 DMG & IMPACT)" % melee_upgrade_level)
+	_save_progress()
+	return true
+
+
+func get_workbench_ram_cost() -> Dictionary:
+	var lv := workbench_ram_level
+	return {"scrap": 16 + lv * 8, "chips": 1 + lv}
+
+
+func can_upgrade_workbench_ram() -> bool:
+	if not is_safehouse_powered() or not stations.get("workbench", false) or workbench_ram_level >= 2:
+		return false
+	var c := get_workbench_ram_cost()
+	return scrap >= int(c["scrap"]) and data_chips >= int(c["chips"])
+
+
+func upgrade_workbench_ram() -> bool:
+	if not can_upgrade_workbench_ram():
+		return false
+	var c := get_workbench_ram_cost()
+	scrap -= int(c["scrap"])
+	data_chips -= int(c["chips"])
+	workbench_ram_level += 1
+	max_ram += 1
+	ram = float(max_ram)
+	inventory_changed.emit()
+	stats_changed.emit()
+	upgrade_unlocked.emit("workbench_ram_%d" % workbench_ram_level)
+	push_notification("WORKBENCH: RAM BUS EXPANDED (+1 MAX RAM)")
+	_save_progress()
+	return true
+
+
+func get_ripperdoc_hp_cost() -> Dictionary:
+	var lv := ripperdoc_hp_level
+	return {"scrap": 16 + lv * 8, "chips": 1 + lv}
+
+
+func can_upgrade_ripperdoc_hp() -> bool:
+	if not stations.get("ripperdoc_rig", false) or ripperdoc_hp_level >= 2:
+		return false
+	var c := get_ripperdoc_hp_cost()
+	return scrap >= int(c["scrap"]) and data_chips >= int(c["chips"])
+
+
+func upgrade_ripperdoc_hp() -> bool:
+	if not can_upgrade_ripperdoc_hp():
+		return false
+	var c := get_ripperdoc_hp_cost()
+	scrap -= int(c["scrap"])
+	data_chips -= int(c["chips"])
+	ripperdoc_hp_level += 1
+	max_hp += 25.0
+	hp = max_hp
+	inventory_changed.emit()
+	stats_changed.emit()
+	upgrade_unlocked.emit("ripperdoc_hp_%d" % ripperdoc_hp_level)
+	push_notification("RIPPERDOC RIG: BIO-WEAVE INSTALLED (+25 MAX HP)")
+	_save_progress()
+	return true
+
+
+func get_stim_cap_cost() -> Dictionary:
+	var lv := ripperdoc_stim_cap_level
+	return {"scrap": 14 + lv * 6, "chips": 1}
+
+
+func can_upgrade_stim_capacity() -> bool:
+	if not stations.get("ripperdoc_rig", false) or ripperdoc_stim_cap_level >= 2:
+		return false
+	var c := get_stim_cap_cost()
+	return scrap >= int(c["scrap"]) and data_chips >= int(c["chips"])
+
+
+func upgrade_stim_capacity() -> bool:
+	if not can_upgrade_stim_capacity():
+		return false
+	var c := get_stim_cap_cost()
+	scrap -= int(c["scrap"])
+	data_chips -= int(c["chips"])
+	ripperdoc_stim_cap_level += 1
+	max_med_stims += 1
+	med_stims = mini(max_med_stims, med_stims + 1)
+	inventory_changed.emit()
+	upgrade_unlocked.emit("stim_cap_%d" % ripperdoc_stim_cap_level)
+	push_notification("RIPPERDOC RIG: STIM BANDOLIER (+1 CAPACITY & +1 STIM)")
+	_save_progress()
+	return true
+
+
+func safehouse_heal_vitals() -> bool:
+	if not stations.get("ripperdoc_rig", false) or hp >= max_hp:
+		return false
+	set_hp(max_hp)
+	push_notification("SAFEHOUSE MEDBAY: VITALS RESTORED TO FULL")
+	return true
+
+
+func _save_progress() -> void:
+	var sm := get_node_or_null("/root/SaveManager")
+	if sm != null and sm.has_method("save_data"):
+		sm.call("save_data")
 
 
 func advance_quest(new_stage: int) -> void:
@@ -836,6 +1184,9 @@ func push_notification(text: String) -> void:
 
 
 func get_objective_text() -> String:
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("get_hud_objective_text"):
+		return str(qm.call("get_hud_objective_text"))
 	match quest_stage:
 		QuestStage.TALK_TO_KAEL:
 			return "OBJECTIVE: Speak with Fixer Kael in Neon Rain Alley (X=12.5)"

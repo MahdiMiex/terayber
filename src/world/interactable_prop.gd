@@ -23,17 +23,22 @@ enum PropKind {
 	METRO_TERMINAL = 6,
 	VANCE_POWER_CORE = 7,
 	DOOR_PORTAL = 8,
-	JUNCTION_BOX = 9
+	JUNCTION_BOX = 9,
+	RELAY_CORE_TERMINAL = 10,
+	SURVEILLANCE_RELAY = 11,
+	SALVAGE_PART = 12
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
 @export var prop_title: String = "Cargo Crate"
 @export var scrap_reward: int = 12
+@export var credits_reward: int = 0
 @export var chip_reward: int = 0
 @export var cell_reward: int = 0
 @export var stim_reward: int = 0
 @export var lore_id: String = ""
 @export var metro_station_id: String = ""
+@export var quest_item_id: String = ""
 @export var min_push_x: float = 12.0
 @export var max_push_x: float = 21.6
 
@@ -52,6 +57,9 @@ var _gate_light: OmniLight3D
 var _spotlight: SpotLight3D
 var _searchlight_pivot: Node3D
 var _sweep_time: float = 0.0
+var _quest_marker: Sprite3D
+var _marker_base_y: float = 1.9
+var _salvage_visual: Node3D
 
 
 func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> void:
@@ -59,22 +67,31 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 	position = world_pos
 	prop_title = str(opts.get("title", prop_title))
 	scrap_reward = int(opts.get("scrap", scrap_reward))
+	credits_reward = int(opts.get("credits", credits_reward))
 	chip_reward = int(opts.get("chips", chip_reward))
 	cell_reward = int(opts.get("cells", cell_reward))
 	stim_reward = int(opts.get("stims", stim_reward))
 	lore_id = str(opts.get("lore_id", lore_id))
 	metro_station_id = str(opts.get("station_id", metro_station_id))
+	quest_item_id = str(opts.get("quest_item_id", quest_item_id))
 	min_push_x = float(opts.get("min_x", min_push_x))
 	max_push_x = float(opts.get("max_x", max_push_x))
 	portal_target = opts.get("target_pos", Vector3.ZERO)
 	portal_enter_interior = bool(opts.get("enter_interior", false))
 
-	if prop_kind == PropKind.HACKABLE_GATE or prop_kind == PropKind.SEARCHLIGHT or prop_kind == PropKind.JUNCTION_BOX:
+	if prop_kind in [PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY]:
 		add_to_group("hackables")
 	else:
 		add_to_group("interactables")
+	if prop_kind == PropKind.SALVAGE_PART:
+		add_to_group("salvage_parts")
 
 	_build_prop_visuals(opts)
+	_build_prop_quest_marker()
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _refresh_prop_quest_state):
+		qm.connect("quests_changed", _refresh_prop_quest_state)
+	_refresh_prop_quest_state()
 
 
 func _build_prop_visuals(opts: Dictionary) -> void:
@@ -453,8 +470,157 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_gate_light.position = Vector3(0.0, 1.15, 0.45)
 			add_child(_gate_light)
 
+		PropKind.RELAY_CORE_TERMINAL:
+			_marker_base_y = 2.25
+			var base_tex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-3.png")
+			if base_tex != null:
+				var rsp := Sprite3D.new()
+				rsp.texture = base_tex
+				rsp.pixel_size = 0.036
+				rsp.shaded = true
+				rsp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				rsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				rsp.position = Vector3(0.0, 0.54, 0.0)
+				add_child(rsp)
+			_box(Vector3(1.15, 1.55, 0.42), Vector3(0.0, 0.78, -0.24), PixelArtFactory.get_metal_material(), self)
+			_led_mat.albedo_color = Color("#74fff3")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#3cf2ff")
+			_led_mat.emission_energy_multiplier = 2.0
+			var core_cyl := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.20
+			cm.bottom_radius = 0.22
+			cm.height = 0.72
+			core_cyl.mesh = cm
+			core_cyl.material_override = _led_mat
+			core_cyl.position = Vector3(0.0, 1.18, 0.05)
+			add_child(core_cyl)
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#4ecdc4")
+			_gate_light.light_energy = 1.65
+			_gate_light.omni_range = 5.4
+			_gate_light.light_volumetric_fog_energy = 0.25
+			_gate_light.position = Vector3(0.0, 1.25, 0.55)
+			add_child(_gate_light)
+
+		PropKind.SURVEILLANCE_RELAY:
+			_marker_base_y = 2.55
+			hackable = HackableComponent.new()
+			hackable.ram_cost = int(opts.get("ram_cost", 1))
+			hackable.action_label = "JAM SURVEILLANCE RELAY"
+			hackable.one_shot = true
+			add_child(hackable)
+			hackable.hacked.connect(_on_surveillance_relay_hacked)
+
+			_box(Vector3(0.68, 1.15, 0.34), Vector3(0.0, 0.58, -0.10), PixelArtFactory.get_metal_material(), self)
+			_box(Vector3(0.12, 1.95, 0.12), Vector3(0.0, 1.45, -0.12), PixelArtFactory.get_crate_material(), self)
+			_led_mat.albedo_color = Color("#ff475c")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff3548")
+			_led_mat.emission_energy_multiplier = 1.7
+			var beacon := _box(Vector3(0.32, 0.20, 0.18), Vector3(0.0, 2.22, -0.05), _led_mat, self)
+			beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ff475c")
+			_gate_light.light_energy = 1.25
+			_gate_light.omni_range = 4.2
+			_gate_light.light_volumetric_fog_energy = 0.0
+			_gate_light.position = Vector3(0.0, 2.2, 0.45)
+			add_child(_gate_light)
+
+		PropKind.SALVAGE_PART:
+			_marker_base_y = 1.45
+			_salvage_visual = Node3D.new()
+			add_child(_salvage_visual)
+			var hull := _box(Vector3(0.56, 0.32, 0.42), Vector3(0.0, 0.22, 0.0), PixelArtFactory.get_crate_material(), _salvage_visual)
+			hull.rotation_degrees.y = 18.0
+			_led_mat.albedo_color = Color("#ff9f47")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff882e")
+			_led_mat.emission_energy_multiplier = 1.75
+			var band := _box(Vector3(0.34, 0.14, 0.44), Vector3(0.0, 0.28, 0.0), _led_mat, _salvage_visual)
+			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ff9f47")
+			_gate_light.light_energy = 1.25
+			_gate_light.omni_range = 3.8
+			_gate_light.light_volumetric_fog_energy = 0.0
+			_gate_light.position = Vector3(0.0, 0.55, 0.25)
+			add_child(_gate_light)
+
+
+func _build_prop_quest_marker() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if prop_kind not in [
+		PropKind.RELAY_CORE_TERMINAL,
+		PropKind.SURVEILLANCE_RELAY,
+		PropKind.SALVAGE_PART,
+		PropKind.METRO_TERMINAL,
+		PropKind.DOOR_PORTAL
+	]:
+		return
+	_quest_marker = Sprite3D.new()
+	_quest_marker.name = "PropQuestMarker"
+	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective")
+	_quest_marker.pixel_size = 0.026
+	_quest_marker.shaded = false
+	_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_quest_marker.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_quest_marker.position = Vector3(0.0, _marker_base_y, 0.2)
+	_quest_marker.visible = false
+	add_child(_quest_marker)
+
+
+func _refresh_prop_quest_state() -> void:
+	var qm := get_node_or_null("/root/QuestManager")
+	if prop_kind == PropKind.METRO_TERMINAL and _led_mat != null:
+		var m_on := qm != null and bool(qm.call("is_metro_unlocked"))
+		_led_mat.albedo_color = Color("#4ecdc4") if m_on else Color("#e04553")
+		_led_mat.emission = Color("#4ecdc4") if m_on else Color("#e04553")
+
+	if prop_kind == PropKind.RELAY_CORE_TERMINAL and qm != null and bool(qm.get("has_relay_core")):
+		is_consumed = true
+		if _led_mat != null:
+			_led_mat.albedo_color = Color("#2c3440")
+			_led_mat.emission_enabled = false
+		if _gate_light != null:
+			_gate_light.light_energy = 0.2
+
+	if prop_kind == PropKind.SURVEILLANCE_RELAY and qm != null:
+		var disabled_list: Array = qm.get("surveillance_relays_disabled")
+		if disabled_list.has(quest_item_id) and hackable != null and not hackable.is_hacked:
+			hackable.is_hacked = true
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#4ecdc4")
+				_led_mat.emission = Color("#4ecdc4")
+			if _gate_light != null:
+				_gate_light.light_color = Color("#4ecdc4")
+				_gate_light.light_energy = 0.55
+
+	if prop_kind == PropKind.SALVAGE_PART and qm != null:
+		var collected_list: Array = qm.get("salvage_parts_collected")
+		if collected_list.has(quest_item_id):
+			is_consumed = true
+			visible = false
+
+	if _quest_marker == null or qm == null or not qm.has_method("is_prop_quest_target"):
+		return
+	var extra_id := quest_item_id
+	if prop_kind == PropKind.DOOR_PORTAL:
+		if portal_target.y <= -28.0:
+			extra_id = "tmart"
+		elif portal_target.y <= -18.0:
+			extra_id = "clinic"
+	_quest_marker.visible = bool(qm.call("is_prop_quest_target", prop_kind, extra_id)) and not is_consumed
+
 
 func _physics_process(delta: float) -> void:
+	_sweep_time += delta
+	if _quest_marker != null and _quest_marker.visible:
+		_quest_marker.position.y = _marker_base_y + sin(_sweep_time * 3.8) * 0.08
+
 	if prop_kind == PropKind.PUSH_CRATE and _crate_body != null:
 		if not _crate_body.is_on_floor():
 			_crate_body.velocity.y -= 24.0 * delta
@@ -465,8 +631,17 @@ func _physics_process(delta: float) -> void:
 		_crate_body.global_position.x = clampf(_crate_body.global_position.x, min_push_x, max_push_x)
 
 	elif prop_kind == PropKind.SEARCHLIGHT and _searchlight_pivot != null and (hackable == null or not hackable.is_hacked):
-		_sweep_time += delta
 		_searchlight_pivot.rotation_degrees.z = sin(_sweep_time * 1.2) * 26.0
+
+	elif prop_kind == PropKind.SALVAGE_PART and not is_consumed:
+		if _salvage_visual != null:
+			_salvage_visual.rotation.y += delta * 1.6
+			_salvage_visual.position.y = sin(_sweep_time * 4.0) * 0.06
+		if get_tree() != null and not GameState.is_ui_open():
+			var pl := get_tree().get_first_node_in_group("player") as Node3D
+			if pl != null and is_instance_valid(pl) and absf(pl.global_position.y - global_position.y) <= 2.2:
+				if pl.global_position.distance_to(global_position) <= 1.65:
+					_collect_salvage_part()
 
 
 func push_step(dir_x: float, _delta: float) -> void:
@@ -498,14 +673,30 @@ func get_prompt_text() -> String:
 		PropKind.WARDROBE_LOCKER:
 			return "[E] WARDROBE / MIRROR"
 		PropKind.METRO_TERMINAL:
-			return "[E] METRO TRANSIT"
+			var qm := get_node_or_null("/root/QuestManager")
+			if qm != null and not bool(qm.call("is_metro_unlocked")):
+				if bool(qm.call("has_metro_keycard_item")):
+					return "[E] OVERRIDE METRO TERMINAL (USE KEYCARD)"
+				return "[LOCKED — REQUIRES METRO OVERRIDE KEYCARD]"
+			return "[E] METRO TRANSIT TERMINAL"
 		PropKind.VANCE_POWER_CORE:
 			if is_consumed:
 				return ""
 			return "[E] RECOVER LOST POWER CORE"
+		PropKind.RELAY_CORE_TERMINAL:
+			if is_consumed:
+				return ""
+			var qm := get_node_or_null("/root/QuestManager")
+			if qm != null and qm.has_method("is_quest_active") and bool(qm.call("is_quest_active", "act1_01_reconnect")):
+				return "[E] ENCRYPTED RELAY CORE [MEET KAEL FIRST]"
+			return "[E] EXTRACT ENCRYPTED RELAY CORE"
+		PropKind.SALVAGE_PART:
+			if is_consumed:
+				return ""
+			return "[E] RECOVER SALVAGE PART"
 		PropKind.DOOR_PORTAL:
 			return "[E] %s" % prop_title.to_upper()
-		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX:
+		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY:
 			return ""
 	return ""
 
@@ -528,7 +719,20 @@ func interact(actor: Node3D) -> void:
 			if is_consumed:
 				return
 			is_consumed = true
-			GameState.add_loot(scrap_reward, chip_reward, cell_reward, stim_reward, global_position)
+			var drop_host := get_parent()
+			if drop_host != null:
+				if scrap_reward > 0:
+					LootPickup.spawn_drop(drop_host, global_position, LootPickup.PickupKind.SCRAP, scrap_reward, "", global_position.y)
+				if credits_reward > 0:
+					LootPickup.spawn_drop(drop_host, global_position, LootPickup.PickupKind.CREDITS, credits_reward, "", global_position.y)
+				if chip_reward > 0:
+					LootPickup.spawn_drop(drop_host, global_position, LootPickup.PickupKind.DATA_CHIP, chip_reward, "", global_position.y)
+				if cell_reward > 0:
+					LootPickup.spawn_drop(drop_host, global_position, LootPickup.PickupKind.POWER_CELL, cell_reward, "", global_position.y)
+				if stim_reward > 0:
+					LootPickup.spawn_drop(drop_host, global_position, LootPickup.PickupKind.MED_STIM, stim_reward, "", global_position.y)
+			else:
+				GameState.add_loot(scrap_reward, chip_reward, cell_reward, stim_reward, global_position, credits_reward)
 			if _led_mat != null:
 				_led_mat.albedo_color = Color("#343c47")
 				_led_mat.emission_enabled = false
@@ -537,7 +741,35 @@ func interact(actor: Node3D) -> void:
 			wardrobe_requested.emit()
 
 		PropKind.METRO_TERMINAL:
-			metro_requested.emit(metro_station_id)
+			var qm := get_node_or_null("/root/QuestManager")
+			if qm != null and not bool(qm.call("is_metro_unlocked")):
+				if bool(qm.call("has_metro_keycard_item")):
+					qm.call("unlock_metro_with_keycard")
+					metro_requested.emit(metro_station_id)
+				else:
+					GameState.push_notification("LOCKED — REQUIRES METRO OVERRIDE KEYCARD (T-MART MALL BOSS)")
+			else:
+				metro_requested.emit(metro_station_id)
+
+		PropKind.RELAY_CORE_TERMINAL:
+			if is_consumed:
+				return
+			var qm := get_node_or_null("/root/QuestManager")
+			if qm != null and qm.has_method("is_quest_active") and bool(qm.call("is_quest_active", "act1_01_reconnect")):
+				GameState.push_notification("ENCRYPTED — Speak with Fixer Kael in Neon Alley (X=+12.5) first!")
+				return
+			is_consumed = true
+			if qm != null and qm.has_method("extract_bunker_relay_core"):
+				qm.call("extract_bunker_relay_core", global_position)
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#2c3440")
+				_led_mat.emission_enabled = false
+			if _gate_light != null:
+				_gate_light.light_energy = 0.2
+			_refresh_prop_quest_state()
+
+		PropKind.SALVAGE_PART:
+			_collect_salvage_part()
 
 		PropKind.VANCE_POWER_CORE:
 			if is_consumed:
@@ -567,6 +799,30 @@ func remote_disable() -> void:
 		_on_gate_hacked(self)
 	elif prop_kind == PropKind.SEARCHLIGHT:
 		_on_searchlight_hacked(self)
+
+
+func _collect_salvage_part() -> void:
+	if is_consumed:
+		return
+	is_consumed = true
+	visible = false
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("collect_salvage_part"):
+		qm.call("collect_salvage_part", quest_item_id, global_position)
+	_refresh_prop_quest_state()
+
+
+func _on_surveillance_relay_hacked(_by: Node3D) -> void:
+	if _led_mat != null:
+		_led_mat.albedo_color = Color("#4ecdc4")
+		_led_mat.emission = Color("#4ecdc4")
+	if _gate_light != null:
+		_gate_light.light_color = Color("#4ecdc4")
+		_gate_light.light_energy = 0.55
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("disable_surveillance_relay"):
+		qm.call("disable_surveillance_relay", quest_item_id, global_position)
+	_refresh_prop_quest_state()
 
 
 func _on_junction_hacked(_by: Node3D) -> void:

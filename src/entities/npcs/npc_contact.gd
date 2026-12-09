@@ -26,6 +26,9 @@ var _patrol_speed: float = 1.15
 var _pause_timer: float = 0.0
 var _variant_idx: int = 0
 var _rim_color: Color = Color("#ffd6a3")
+var _quest_marker: Sprite3D
+var _marker_base_y: float = 2.25
+var _marker_time: float = 0.0
 
 
 func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3, opts: Dictionary = {}) -> void:
@@ -121,8 +124,55 @@ func _build_visuals(opts: Dictionary) -> void:
 	_rim_light.shadow_enabled = false
 	add_child(_rim_light)
 
+	if not is_ambient_citizen:
+		_build_quest_marker(spr_h * px_sz)
+		var qm := get_node_or_null("/root/QuestManager")
+		if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _refresh_quest_marker):
+			qm.connect("quests_changed", _refresh_quest_marker)
+		_refresh_quest_marker()
+
+
+func _build_quest_marker(sprite_height_m: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_marker_base_y = maxf(1.85, sprite_height_m + 0.42)
+	_quest_marker = Sprite3D.new()
+	_quest_marker.name = "NPCQuestMarker"
+	_quest_marker.pixel_size = 0.028
+	_quest_marker.shaded = false
+	_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_quest_marker.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_quest_marker.position = Vector3(0.0, _marker_base_y, 0.14)
+	_quest_marker.visible = false
+	add_child(_quest_marker)
+
+
+func _refresh_quest_marker() -> void:
+	if _quest_marker == null:
+		return
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm == null or not qm.has_method("get_npc_marker"):
+		_quest_marker.visible = false
+		return
+	var marker_kind := str(qm.call("get_npc_marker", npc_id))
+	if marker_kind == "available":
+		_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_available")
+		_quest_marker.visible = true
+	elif marker_kind == "turnin":
+		_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_turnin")
+		_quest_marker.visible = true
+	elif marker_kind == "objective":
+		_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective")
+		_quest_marker.visible = true
+	else:
+		_quest_marker.visible = false
+
 
 func _process(delta: float) -> void:
+	_marker_time += delta
+	if _quest_marker != null and _quest_marker.visible:
+		_quest_marker.position.y = _marker_base_y + sin(_marker_time * 3.6) * 0.07
+
 	if not is_ambient_citizen or _patrol_radius <= 0.1 or GameState.is_ui_open():
 		if _sprite != null and _sprite.animation != "idle":
 			_sprite.play("idle")

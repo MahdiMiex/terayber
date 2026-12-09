@@ -110,11 +110,12 @@ func try_attack(facing_dir: int) -> bool:
 	_attack_anim_timer = 0.25
 	_combo_reset_timer = COMBO_RESET_TIME
 
-	var dmg := COMBO_DAMAGES[combo_step]
+	var dmg := COMBO_DAMAGES[combo_step] + float(GameState.melee_upgrade_level) * 6.0
 	if GameState.weapon_mk2_unlocked:
 		dmg += 10.0
 	if GameState.sora_weapon_upgraded:
 		dmg += 5.0
+	var kb_mult := 1.0 + float(GameState.melee_upgrade_level) * 0.18
 	var current_step := combo_step
 	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
 
@@ -135,7 +136,7 @@ func try_attack(facing_dir: int) -> bool:
 			continue
 
 		if enemy.has_method("receive_player_hit"):
-			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.5 if current_step == 2 else 2.6), 1.5, 0.0))
+			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.5 if current_step == 2 else 2.6) * kb_mult, 1.5, 0.0))
 			hit_any = true
 			GameState.add_sidearm_energy(20.0)
 			var is_crit: bool = current_step == 2 or (int(enemy.get("state")) == EnemyBase.AIState.STUNNED)
@@ -178,7 +179,7 @@ func try_parry(facing_dir: int) -> bool:
 
 func _execute_parry_counter(enemy: Node3D, _facing_dir: int) -> void:
 	_parry_active_timer = 0.0
-	var counter_dmg := PARRY_COUNTER_DAMAGE + (10.0 if GameState.weapon_mk2_unlocked else 0.0) + (5.0 if GameState.sora_weapon_upgraded else 0.0)
+	var counter_dmg := PARRY_COUNTER_DAMAGE + float(GameState.melee_upgrade_level) * 6.0 + (10.0 if GameState.weapon_mk2_unlocked else 0.0) + (5.0 if GameState.sora_weapon_upgraded else 0.0)
 	if enemy.has_method("apply_parry_counter"):
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
@@ -242,7 +243,7 @@ func try_shoot(facing_dir: int) -> bool:
 	if best_enemy != null:
 		end_pos = best_enemy.global_position + Vector3(0.0, 1.0, 0.05)
 		var is_finisher := best_dist <= SIDEARM_POINT_BLANK_RANGE
-		var dmg := SIDEARM_FINISHER_DAMAGE if is_finisher else SIDEARM_DAMAGE
+		var dmg := (SIDEARM_FINISHER_DAMAGE if is_finisher else SIDEARM_DAMAGE) + float(GameState.sidearm_upgrade_level) * 12.0
 		if GameState.weapon_mk2_unlocked:
 			dmg += 15.0
 		if GameState.sora_weapon_upgraded:

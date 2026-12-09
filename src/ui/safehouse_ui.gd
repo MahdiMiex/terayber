@@ -1,8 +1,9 @@
 class_name SafehouseUI
 extends CanvasLayer
 
-## Rooftop Safehouse construction & workbench crafting modal.
-## Allows building the 4 rooftop stations and crafting Weapon Mk.II / Med-Stims.
+## Rooftop Safehouse Construction & Crafting Hub modal.
+## Wires all 4 stations plus functional Workbench (+Sidearm DMG, +Melee Impact,
+## +Max RAM, Weapon Mk.II, Med-Stims) and Ripperdoc Rig (+Max HP, +Stim Capacity, Clean Heal).
 
 var _res_label: Label
 var _stations_vbox: VBoxContainer
@@ -15,8 +16,12 @@ func _ready() -> void:
 	visible = false
 	_build_ui()
 	GameState.inventory_changed.connect(_refresh)
+	GameState.stats_changed.connect(_refresh)
 	GameState.station_built.connect(func(_id: String) -> void: _refresh())
 	GameState.upgrade_unlocked.connect(func(_id: String) -> void: _refresh())
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed"):
+		qm.connect("quests_changed", _refresh)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -48,23 +53,22 @@ func _build_ui() -> void:
 	backdrop.color = Color(0.02, 0.03, 0.05, 0.65)
 	root.add_child(backdrop)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
-
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(720, 480)
+	panel.anchor_left = 0.14
+	panel.anchor_top = 0.08
+	panel.anchor_right = 0.86
+	panel.anchor_bottom = 0.92
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.043, 0.063, 0.094, 0.94)
+	style.bg_color = Color(0.043, 0.063, 0.094, 0.95)
 	style.border_color = Color("#e8a848")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(0)
 	style.set_content_margin_all(18)
 	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
+	root.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 10)
 	panel.add_child(vbox)
 
 	var header_hbox := HBoxContainer.new()
@@ -108,7 +112,7 @@ func _build_ui() -> void:
 	inner.add_child(_stations_vbox)
 
 	var cr_title := Label.new()
-	cr_title.text = "WORKBENCH FABRICATION"
+	cr_title.text = "WORKBENCH & RIPPERDOC UPGRADES"
 	cr_title.add_theme_font_size_override("font_size", 13)
 	cr_title.add_theme_color_override("font_color", Color("#8ab0d1"))
 	inner.add_child(cr_title)
@@ -121,8 +125,9 @@ func _build_ui() -> void:
 func _refresh() -> void:
 	if _res_label == null:
 		return
-	_res_label.text = "RESOURCES:   SCRAP: %d   |   DATA CHIPS: %d   |   POWER CELLS: %d   |   MED-STIMS: %d" % [
-		GameState.scrap, GameState.data_chips, GameState.power_cells, GameState.med_stims
+	_res_label.text = "SCRAP: %d   |   CREDITS: %d   |   CHIPS: %d   |   CELLS: %d   |   STIMS: %d/%d" % [
+		GameState.scrap, GameState.credits, GameState.data_chips, GameState.power_cells,
+		GameState.med_stims, GameState.max_med_stims
 	]
 
 	for c in _stations_vbox.get_children():
@@ -132,8 +137,15 @@ func _refresh() -> void:
 		_craft_vbox.remove_child(c)
 		c.queue_free()
 
+	var qm := get_node_or_null("/root/QuestManager")
+	var gen_schematics := true
+	if qm != null and qm.has_method("are_generator_schematics_unlocked"):
+		gen_schematics = bool(qm.call("are_generator_schematics_unlocked"))
+	var has_ripper_disc := qm != null and bool(qm.get("ripperdoc_discount_unlocked"))
+
 	for sid in ["power_generator", "workbench", "ripperdoc_rig", "defense_turret"]:
 		var spec: Dictionary = GameState.STATION_SPECS[sid]
+		var cost: Dictionary = GameState.get_station_cost(sid)
 		var is_built: bool = GameState.stations.get(sid, false)
 		var can_build: bool = GameState.can_build_station(sid)
 
@@ -149,7 +161,10 @@ func _refresh() -> void:
 		hbox.add_child(info)
 
 		var name_lbl := Label.new()
-		name_lbl.text = str(spec["name"])
+		var title_suffix := ""
+		if sid == "ripperdoc_rig" and has_ripper_disc and not is_built:
+			title_suffix = " [SORA 50% DISCOUNT]"
+		name_lbl.text = str(spec["name"]) + title_suffix
 		name_lbl.add_theme_font_size_override("font_size", 14)
 		name_lbl.add_theme_color_override("font_color", Color("#ffae52") if is_built else Color("#e4eef7"))
 		info.add_child(name_lbl)
@@ -163,19 +178,25 @@ func _refresh() -> void:
 
 		var cost_lbl := Label.new()
 		cost_lbl.text = "Cost: %d Scrap%s%s" % [
-			int(spec["scrap"]),
-			(", %d Chips" % int(spec["data_chips"])) if int(spec["data_chips"]) > 0 else "",
-			(", %d Power Cell" % int(spec["power_cells"])) if int(spec["power_cells"]) > 0 else ""
+			int(cost["scrap"]),
+			(", %d Chips" % int(cost["data_chips"])) if int(cost["data_chips"]) > 0 else "",
+			(", %d Power Cell" % int(cost["power_cells"])) if int(cost["power_cells"]) > 0 else ""
 		]
 		cost_lbl.add_theme_font_size_override("font_size", 11)
 		cost_lbl.add_theme_color_override("font_color", Color("#6dd8ce"))
 		info.add_child(cost_lbl)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(120, 38)
+		btn.custom_minimum_size = Vector2(150, 38)
 		btn.focus_mode = Control.FOCUS_NONE
 		if is_built:
 			btn.text = "ONLINE"
+			btn.disabled = true
+		elif sid == "power_generator" and not gen_schematics:
+			btn.text = "NEED SCHEMATICS"
+			btn.disabled = true
+		elif sid == "workbench" and not GameState.is_safehouse_powered():
+			btn.text = "NEED POWER"
 			btn.disabled = true
 		else:
 			btn.text = "BUILD"
@@ -183,28 +204,94 @@ func _refresh() -> void:
 			btn.pressed.connect(func() -> void: GameState.build_station(sid))
 		hbox.add_child(btn)
 
-	# Workbench crafting items
-	var wb_built: bool = GameState.stations.get("workbench", false)
+	# --- TACTICAL WORKBENCH UPGRADES ---
+	var powered := GameState.is_safehouse_powered()
+	var wb_built := bool(GameState.stations.get("workbench", false))
+	var wb_ready := powered and wb_built
+
+	var side_cost := GameState.get_sidearm_upgrade_cost()
+	_add_craft_row(
+		"Sidearm Calibration (%d/3)" % GameState.sidearm_upgrade_level,
+		"+12 Charged Sidearm & Finisher DMG per tier.",
+		"MAXED" if GameState.sidearm_upgrade_level >= 3 else ("Cost: %d Scrap, %d Chips" % [int(side_cost["scrap"]), int(side_cost["chips"])]),
+		"MAXED" if GameState.sidearm_upgrade_level >= 3 else ("UPGRADE" if wb_ready else ("NEED POWER" if not powered else "NEED BENCH")),
+		GameState.can_upgrade_sidearm(),
+		func() -> void: GameState.upgrade_sidearm()
+	)
+
+	var mel_cost := GameState.get_melee_upgrade_cost()
+	_add_craft_row(
+		"Mono-Blade Impact (%d/3)" % GameState.melee_upgrade_level,
+		"+6 Melee & Parry Counter DMG +18% Knockback per tier.",
+		"MAXED" if GameState.melee_upgrade_level >= 3 else ("Cost: %d Scrap, %d Chips" % [int(mel_cost["scrap"]), int(mel_cost["chips"])]),
+		"MAXED" if GameState.melee_upgrade_level >= 3 else ("UPGRADE" if wb_ready else ("NEED POWER" if not powered else "NEED BENCH")),
+		GameState.can_upgrade_melee(),
+		func() -> void: GameState.upgrade_melee()
+	)
+
+	var ram_cost := GameState.get_workbench_ram_cost()
+	_add_craft_row(
+		"RAM Bus Expansion (%d/2)" % GameState.workbench_ram_level,
+		"+1 Max RAM Capacity & full RAM recharge per tier.",
+		"MAXED" if GameState.workbench_ram_level >= 2 else ("Cost: %d Scrap, %d Chips" % [int(ram_cost["scrap"]), int(ram_cost["chips"])]),
+		"MAXED" if GameState.workbench_ram_level >= 2 else ("UPGRADE" if wb_ready else ("NEED POWER" if not powered else "NEED BENCH")),
+		GameState.can_upgrade_workbench_ram(),
+		func() -> void: GameState.upgrade_workbench_ram()
+	)
+
 	_add_craft_row(
 		"Mono-Blade & Sidearm Mk.II",
-		"+10 Melee Combo DMG, +15 Charged Sidearm DMG. Requires Tactical Workbench.",
+		"+10 Melee Combo DMG, +15 Charged Sidearm DMG. Requires Powered Workbench.",
 		"Cost: 12 Scrap, 1 Data Chip",
-		"OWNED" if GameState.weapon_mk2_unlocked else ("CRAFT" if wb_built else "NEED BENCH"),
+		"OWNED" if GameState.weapon_mk2_unlocked else ("CRAFT" if wb_ready else ("NEED POWER" if not powered else "NEED BENCH")),
 		GameState.can_craft_weapon_mk2(),
 		func() -> void: GameState.craft_weapon_mk2()
 	)
+
 	_add_craft_row(
 		"Field Med-Stim",
-		"Restores +45 HP immediately when used. Requires Tactical Workbench.",
+		"Craft +1 Med-Stim (Carry %d/%d)." % [GameState.med_stims, GameState.max_med_stims],
 		"Cost: 6 Scrap",
-		"CRAFT (+1)" if wb_built else "NEED BENCH",
+		"CRAFT (+1)" if wb_ready else ("NEED POWER" if not powered else "NEED BENCH"),
 		GameState.can_craft_med_stim(),
 		func() -> void: GameState.craft_med_stim()
 	)
+
+	# --- RIPPERDOC RIG MEDBAY ---
+	var rig_built := bool(GameState.stations.get("ripperdoc_rig", false))
 	_add_craft_row(
-		"Use Med-Stim",
-		"Inject stored Med-Stim to heal +45 HP (%d/%d)." % [int(GameState.hp), int(GameState.max_hp)],
-		"Available: %d" % GameState.med_stims,
+		"Ripperdoc Medbay Heal",
+		"Cleanly restores vitals to full (%d/%d HP) at Safehouse." % [int(GameState.hp), int(GameState.max_hp)],
+		"Free with Ripperdoc Rig" if rig_built else "Requires Ripperdoc Rig",
+		"HEAL FULL" if rig_built else "NEED RIG",
+		rig_built and GameState.hp < GameState.max_hp,
+		func() -> void: GameState.safehouse_heal_vitals()
+	)
+
+	var hp_cost := GameState.get_ripperdoc_hp_cost()
+	_add_craft_row(
+		"Bio-Weave Frame (%d/2)" % GameState.ripperdoc_hp_level,
+		"+25 Max HP & full surgical restore per tier.",
+		"MAXED" if GameState.ripperdoc_hp_level >= 2 else ("Cost: %d Scrap, %d Chips" % [int(hp_cost["scrap"]), int(hp_cost["chips"])]),
+		"MAXED" if GameState.ripperdoc_hp_level >= 2 else ("INSTALL" if rig_built else "NEED RIG"),
+		GameState.can_upgrade_ripperdoc_hp(),
+		func() -> void: GameState.upgrade_ripperdoc_hp()
+	)
+
+	var cap_cost := GameState.get_stim_cap_cost()
+	_add_craft_row(
+		"Med-Stim Bandolier (%d/2)" % GameState.ripperdoc_stim_cap_level,
+		"+1 Med-Stim Carry Capacity & +1 free Med-Stim.",
+		"MAXED" if GameState.ripperdoc_stim_cap_level >= 2 else ("Cost: %d Scrap, %d Chip" % [int(cap_cost["scrap"]), int(cap_cost["chips"])]),
+		"MAXED" if GameState.ripperdoc_stim_cap_level >= 2 else ("INSTALL" if rig_built else "NEED RIG"),
+		GameState.can_upgrade_stim_capacity(),
+		func() -> void: GameState.upgrade_stim_capacity()
+	)
+
+	_add_craft_row(
+		"Inject Field Med-Stim",
+		"Consume 1 Med-Stim to restore +45 HP (%d/%d)." % [int(GameState.hp), int(GameState.max_hp)],
+		"Available: %d/%d" % [GameState.med_stims, GameState.max_med_stims],
 		"INJECT (+45 HP)",
 		GameState.med_stims > 0 and GameState.hp < GameState.max_hp,
 		func() -> void: GameState.use_med_stim()
@@ -242,7 +329,7 @@ func _add_craft_row(title: String, desc: String, cost: String, btn_text: String,
 	info.add_child(c)
 
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(130, 36)
+	btn.custom_minimum_size = Vector2(142, 36)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.text = btn_text
 	btn.disabled = not enabled

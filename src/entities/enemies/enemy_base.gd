@@ -431,6 +431,24 @@ func _spawn_shockwave_ring(center_pos: Vector3, max_radius: float, col: Color) -
 	tw.chain().tween_callback(ring.queue_free)
 
 
+func _drop_loot_pickups(p_scrap: int, p_credits: int, p_chips: int = 0, p_cells: int = 0, p_stims: int = 0, floor_y_override: float = NAN) -> void:
+	var host := get_parent()
+	if host == null:
+		GameState.add_loot(p_scrap, p_chips, p_cells, p_stims, global_position, p_credits)
+		return
+	var fy := global_position.y if is_nan(floor_y_override) else floor_y_override
+	if p_scrap > 0:
+		LootPickup.spawn_drop(host, global_position, LootPickup.PickupKind.SCRAP, p_scrap, "", fy)
+	if p_credits > 0:
+		LootPickup.spawn_drop(host, global_position, LootPickup.PickupKind.CREDITS, p_credits, "", fy)
+	if p_chips > 0:
+		LootPickup.spawn_drop(host, global_position, LootPickup.PickupKind.DATA_CHIP, p_chips, "", fy)
+	if p_cells > 0:
+		LootPickup.spawn_drop(host, global_position, LootPickup.PickupKind.POWER_CELL, p_cells, "", fy)
+	if p_stims > 0:
+		LootPickup.spawn_drop(host, global_position, LootPickup.PickupKind.MED_STIM, p_stims, "", fy)
+
+
 func _on_died() -> void:
 	state = AIState.DEAD
 	_hide_telegraph()
@@ -438,7 +456,9 @@ func _on_died() -> void:
 	collision_layer = 0
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
-	GameState.add_loot(scrap_drop, 0, 0, 0, global_position)
+	var drop_credits := maxi(10, scrap_drop * 2)
+	var drop_chips := 1 if (scrap_drop >= 14) else 0
+	_drop_loot_pickups(scrap_drop, drop_credits, drop_chips, 0, 0)
 	_fade_out_on_death()
 
 

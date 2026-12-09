@@ -38,6 +38,9 @@ var _backdrop_root: Node3D
 
 var _rooftop_pilot_lights: Array[OmniLight3D] = []
 var _rooftop_bulb_mats: Array[StandardMaterial3D] = []
+var _rooftop_monitor_mats: Array[StandardMaterial3D] = []
+var _rooftop_monitor_lights: Array[OmniLight3D] = []
+var _metro_lock_bars: Array[StandardMaterial3D] = []
 var _fire_lights: Array[OmniLight3D] = []
 var _emergency_lights: Array[OmniLight3D] = []
 var _beacon_mats: Array[StandardMaterial3D] = []
@@ -68,6 +71,9 @@ func build_district() -> Vector3:
 
 	_rooftop_pilot_lights.clear()
 	_rooftop_bulb_mats.clear()
+	_rooftop_monitor_mats.clear()
+	_rooftop_monitor_lights.clear()
+	_metro_lock_bars.clear()
 	_fire_lights.clear()
 	_emergency_lights.clear()
 	_beacon_mats.clear()
@@ -120,8 +126,55 @@ func build_district() -> Vector3:
 		GameState.station_built.connect(_on_station_built)
 	if not GameState.bounty_wave_requested.is_connected(_spawn_bounty_wave):
 		GameState.bounty_wave_requested.connect(_spawn_bounty_wave)
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _sync_metro_lock_bars):
+		qm.connect("quests_changed", _sync_metro_lock_bars)
+
+	_register_zone_spawn_markers()
+	if GameState.stations.get("power_generator", false):
+		_on_station_built("power_generator")
+	_sync_metro_lock_bars()
 
 	return Vector3(-12.0, 4.05, -0.3)
+
+
+func _register_zone_spawn_markers() -> void:
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm == null:
+		return
+	if zm.has_method("clear_spawn_markers"):
+		zm.call("clear_spawn_markers")
+	var markers := {
+		"outskirts": Vector3(-68.0, 0.05, -0.3),
+		"safehouse": Vector3(0.4, 4.05, -0.3),
+		"alley": Vector3(11.0, 0.05, -0.3),
+		"market": Vector3(78.2, 0.05, 0.1),
+		"cargo": Vector3(144.8, 0.05, 0.1),
+		"plaza": Vector3(188.5, 0.05, 0.1),
+		"tmart": Vector3(131.0, -35.95, -0.3)
+	}
+	var spawn_root := Node3D.new()
+	spawn_root.name = "ZoneSpawns"
+	_world_root.add_child(spawn_root)
+	for zid in markers.keys():
+		var m := Marker3D.new()
+		m.name = "spawn_" + str(zid)
+		m.position = markers[zid] as Vector3
+		m.set_meta("zone_id", zid)
+		m.add_to_group("zone_spawn_markers")
+		spawn_root.add_child(m)
+		if zm.has_method("register_spawn_marker"):
+			zm.call("register_spawn_marker", zid, m.position)
+
+
+func _sync_metro_lock_bars() -> void:
+	var qm := get_node_or_null("/root/QuestManager")
+	var unlocked := qm != null and bool(qm.call("is_metro_unlocked"))
+	var col := Color("#4ecdc4") if unlocked else Color("#e04553")
+	for mat in _metro_lock_bars:
+		mat.albedo_color = col
+		mat.emission = col
+		mat.emission_energy_multiplier = 1.45 if unlocked else 1.15
 
 
 func _process(delta: float) -> void:
@@ -212,6 +265,14 @@ func _on_station_built(station_id: String) -> void:
 			bmat.albedo_color = Color("#ffd596")
 			bmat.emission = Color("#ffb057")
 			bmat.emission_energy_multiplier = 1.5
+		for mmat in _rooftop_monitor_mats:
+			mmat.albedo_color = Color("#6beee3")
+			mmat.emission = Color("#4ecdc4")
+			mmat.emission_energy_multiplier = 1.85
+		for ml in _rooftop_monitor_lights:
+			if is_instance_valid(ml):
+				ml.light_color = Color("#58f0e0")
+				ml.light_energy = 1.45
 
 
 func _build_depth_corridor_and_road() -> void:
@@ -626,20 +687,30 @@ func _build_biome_1_outskirts() -> void:
 	_spawn_weathered_sign("Sign_OutMetro", "OUTSKIRTS METRO", Vector3(-70.0, 2.88, -1.02), Vector2(2.6, 0.44), Color("#ff9f47"), Color("#16100c"))
 	_spawn_metro_terminal("outskirts", Vector3(-70.0, 0.0, -1.35))
 
-	# NPC Drifter Silas, Outskirts Lore Terminal & Loot Crates
-	_spawn_npc("drifter", "Silas", "Highway Drifter", Vector3(-47.0, 0.0, -1.25), {
-		"ambient": true, "archetype": "scavenger_vance", "patrol_radius": 0.0, "flip_h": true,
+	# Old Vance (Outskirts Salvage Quest) + Drifter Silas + Lore Terminal + 3x Salvage Parts + Crates
+	_spawn_npc("vance", "Old Vance", "Outskirts Scavenger", Vector3(-47.5, 0.0, -1.15), {"flip_h": false, "archetype": "scavenger_vance"})
+	_spawn_npc("drifter", "Silas", "Highway Drifter", Vector3(-67.5, 0.0, -1.25), {
+		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 0.0, "flip_h": true,
 		"bubble_text": "Sun still sets gold past the smog perimeter.",
-		"talk_line": "That western camper's all I need out here. SpireCorp outriders patrol the highway west of the gantry — keep your parry ready."
+		"talk_line": "Metro shelter's dead until someone overrides the grid downtown. Old Vance camps by the trailer east of here."
+	})
+	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-35.8, 0.0, -0.85), {
+		"title": "Overpass Salvage Part", "quest_item_id": "vance_part_overpass"
+	})
+	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-53.2, 0.0, -1.05), {
+		"title": "Camper Salvage Part", "quest_item_id": "vance_part_camper"
+	})
+	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-64.5, 0.0, -0.95), {
+		"title": "Highway Salvage Part", "quest_item_id": "vance_part_highway"
 	})
 	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(-58.5, 0.0, -1.25), {
 		"title": "Dust-Bowl Perimeter Log", "lore_id": "lore_outskirts"
 	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(-41.8, 0.0, -1.10), {
-		"title": "Highway Breakdown Trunk", "scrap": 16, "chips": 1, "stims": 1
+		"title": "Highway Breakdown Trunk", "scrap": 16, "credits": 45, "chips": 1, "stims": 1
 	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(-76.2, 0.0, -1.10), {
-		"title": "Outskirts Ditch Cache", "scrap": 20, "chips": 2, "cells": 1
+		"title": "Outskirts Ditch Cache", "scrap": 20, "credits": 60, "chips": 2, "cells": 1
 	})
 
 	# Distinct Enemy Archetypes patrolling the Golden-Hour Highway
@@ -1140,12 +1211,15 @@ func _build_district_3_night_market() -> void:
 		"talk_line": "Past the lantern courtyard lies Old Vance's Cargo Yard underpass. Watch for SpireCorp enforcers."
 	})
 
-	# Market Metro Terminal + Expanded Strip Loot & Border Skirmishes (kept well outside safe zones!)
+	# Market Metro Terminal + Syndicate Surveillance Relay #1 (Sora Quest) + Expanded Strip Loot
 	_spawn_metro_terminal("market", Vector3(79.6, 0.0, -1.35))
+	_spawn_prop(InteractableProp.PropKind.SURVEILLANCE_RELAY, Vector3(95.2, 0.0, -1.45), {
+		"title": "Market Surveillance Relay", "quest_item_id": "market_relay", "ram_cost": 1
+	})
 	_spawn_enforcer(Vector3(81.8, 0.0, -0.3), "skater_dasher")
 	_spawn_drone(Vector3(82.5, 2.5, -0.3))
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(122.4, 0.0, -0.75), {
-		"title": "East Market Stash", "scrap": 18, "chips": 1, "stims": 1
+		"title": "East Market Stash", "scrap": 18, "credits": 40, "chips": 1, "stims": 1
 	})
 	_spawn_enforcer(Vector3(124.5, 0.0, -0.3), "pistol_gunner")
 	_spawn_drone(Vector3(125.5, 2.5, -0.3))
@@ -1224,14 +1298,23 @@ func _build_district_4_cargo_yard() -> void:
 		_world_root.add_child(em)
 		_emergency_lights.append(em)
 
-	# Old Vance + Cargo Yard Metro Terminal + Ambient Patrol Sentry
-	_spawn_npc("vance", "Old Vance", "Underpass Scavenger", Vector3(131.5, 0.0, -1.05), {"flip_h": false, "archetype": "scavenger_vance"})
+	# Cargo Yard Scavenger & Metro Terminals (X=133.8 & X=145.6 right outside T-Mart!) + Ambient Patrol Sentry
+	_spawn_npc("citizen_c2", "Scrap Jack", "Yard Scavenger", Vector3(131.5, 0.0, -1.05), {
+		"ambient": true, "variant": 1, "archetype": "street_punk", "patrol_radius": 0.0, "flip_h": false,
+		"bubble_text": "Old Vance hauled camp west to the Outskirts highway.",
+		"talk_line": "Old Vance packed his salvage rig west past your rooftop to the Outskirts camper. T-Mart Mall's locked down just ahead at X=144."
+	})
 	_spawn_npc("citizen_c1", "Cargo Guard", "Yard Watch", Vector3(136.8, 0.0, -1.60), {
 		"ambient": true, "variant": 2, "archetype": "armored_guard", "patrol_radius": 0.0, "flip_h": true,
 		"bubble_text": "Overhead catwalk bypasses the laser gate.",
 		"talk_line": "That gantry ahead fries anyone without clearance — climb the west cargo stack or override the sewer relay."
 	})
 	_spawn_metro_terminal("cargo", Vector3(133.8, 0.0, -1.35))
+	_spawn_metro_terminal("cargo_tmart", Vector3(145.6, 0.0, -0.82))
+	_spawn_weathered_sign("Sign_CargoMetro", "METRO TRANSIT", Vector3(145.6, 2.65, -0.96), Vector2(1.75, 0.34), Color("#4ecdc4"), Color("#0a151c"))
+	_spawn_prop(InteractableProp.PropKind.SURVEILLANCE_RELAY, Vector3(139.8, 0.0, -1.45), {
+		"title": "Cargo Surveillance Relay", "quest_item_id": "cargo_relay", "ram_cost": 1
+	})
 
 	# Climbable Stacked Shipping Containers (Y = +3.2 & Y = +5.8) with grounded steel ladder stanchions
 	# West Container (X = 136.4 .. 141.6, top Y = 3.2)
@@ -1310,16 +1393,18 @@ func _build_district_4_cargo_yard() -> void:
 	_cargo_gate = _spawn_prop(InteractableProp.PropKind.HACKABLE_GATE, Vector3(142.5, 0.0, 0.0), {"ram_cost": 2})
 	_cargo_searchlight = _spawn_prop(InteractableProp.PropKind.SEARCHLIGHT, Vector3(152.0, 5.1, -0.8), {"ram_cost": 1})
 
-	# Patrolling Distinct Archetypes & Drones (well outside Vance's 6.0m safe zone) + Lost Power Core + Vault
-	_spawn_enforcer(Vector3(145.8, 0.0, -0.3), "heavy_trooper")
-	_spawn_drone(Vector3(149.0, 2.5, -0.3))
+	# Patrolling Distinct Archetypes & Drones (kept clear of T-Mart door & Metro Terminal) + Cargo Caches
+	_spawn_enforcer(Vector3(148.6, 0.0, -0.3), "heavy_trooper")
+	_spawn_drone(Vector3(150.2, 2.5, -0.3))
 	_spawn_enforcer(Vector3(155.5, 0.0, -0.3), "cyber_rifler")
 	_spawn_drone(Vector3(159.5, 2.6, -0.3))
 	_spawn_enforcer(Vector3(163.0, 0.0, -0.3), "blade_dasher")
 
-	_spawn_prop(InteractableProp.PropKind.VANCE_POWER_CORE, Vector3(158.2, 0.0, -0.55), {"title": "Lost Power Core"})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(158.2, 0.0, -0.55), {
+		"title": "Cargo Reactor Vault", "scrap": 22, "credits": 55, "chips": 1, "cells": 1
+	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(161.4, 0.0, -0.70), {
-		"title": "Cargo Fusion Vault", "scrap": 18, "chips": 1, "stims": 1
+		"title": "Cargo Fusion Vault", "scrap": 18, "credits": 45, "chips": 1, "stims": 1
 	})
 
 
@@ -1487,18 +1572,21 @@ func _build_underground_sewers() -> void:
 	for dx in [29.0, 44.0, 60.0, 77.0, 96.0, 115.0, 134.0, 147.0, 160.0]:
 		_spawn_sewer_drip(Vector3(dx, -1.95, -1.15))
 
-	# Subterranean Loot Caches
+	# Subterranean Loot Caches & Encrypted Relay Core Terminal (Act 1 Quest 2)
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(36.5, UNDERGROUND_Y, -1.05), {
-		"title": "Bunker Maintenance Cache", "scrap": 18, "chips": 1, "cells": 1
+		"title": "Bunker Maintenance Cache", "scrap": 18, "credits": 35, "chips": 1, "cells": 1
+	})
+	_spawn_prop(InteractableProp.PropKind.RELAY_CORE_TERMINAL, Vector3(61.5, UNDERGROUND_Y, -1.15), {
+		"title": "Encrypted Relay Core"
 	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(78.5, UNDERGROUND_Y, -1.05), {
-		"title": "Sub-Metro Supply Locker", "scrap": 20, "chips": 2, "stims": 1
+		"title": "Sub-Metro Supply Locker", "scrap": 20, "credits": 45, "chips": 2, "stims": 1
 	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(143.5, UNDERGROUND_Y, -1.05), {
-		"title": "Culvert Reserve Vault", "scrap": 16, "chips": 1, "cells": 1
+		"title": "Culvert Reserve Vault", "scrap": 16, "credits": 40, "chips": 1, "cells": 1
 	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(163.0, UNDERGROUND_Y, -1.05), {
-		"title": "East Reactor Crate", "scrap": 24, "chips": 2, "cells": 1
+		"title": "East Reactor Crate", "scrap": 24, "credits": 55, "chips": 2, "cells": 1
 	})
 
 	# Hackable Underground Relay Junction Box ([Q] HACK)
@@ -1509,6 +1597,7 @@ func _build_underground_sewers() -> void:
 	junction.junction_hacked.connect(_on_underground_junction_hacked)
 
 	# Heavy Bunker Patrols (kept well clear of X=22, 68, 152 ladder landings)
+	_spawn_enforcer(Vector3(38.5, UNDERGROUND_Y, -0.3), "bat_brawler")
 	_spawn_enforcer(Vector3(56.0, UNDERGROUND_Y, -0.3), "heavy_trooper")
 	_spawn_drone(Vector3(88.0, UNDERGROUND_Y + 1.7, -0.3))
 	_spawn_enforcer(Vector3(114.0, UNDERGROUND_Y, -0.3), "cyber_rifler")
@@ -1891,6 +1980,7 @@ func _build_district_5_boss_plaza() -> void:
 	var gate_glow_mat := _make_emissive_mat(Color("#4ecdc4"), Color("#4ecdc4"), 1.25)
 	_create_visual_box("MetroHeaderStrip", Vector3(5.2, 0.22, 0.24), Vector3(190.5, 3.55, -2.28), gate_glow_mat)
 	var gate_red_mat := _make_emissive_mat(Color("#e04553"), Color("#e04553"), 1.15)
+	_metro_lock_bars.append(gate_red_mat)
 	_create_visual_box("MetroLockBar", Vector3(4.6, 0.16, 0.20), Vector3(190.5, 2.25, -2.28), gate_red_mat)
 	_spawn_weathered_sign("Sign_Metro", "METRO", Vector3(190.5, 4.15, -2.34), Vector2(2.6, 0.76), Color("#4ecdc4"), Color("#0a151c"), "Z")
 	_spawn_projecting_blade_sign("Sign_MetroBlade", ["CYBER_A", "NIGHT_A"], "METRO", Vector3(186.2, 5.10, -2.32), Color("#4ecdc4"), Color("#08141a"))
@@ -2836,6 +2926,9 @@ func _spawn_rooftop_monitor_desk(pos: Vector3) -> void:
 	var amber_scr := PixelArtFactory.create_recessed_window_interior_material(true, Color("#b8793b"), 2.1)
 	_create_visual_box("DeskSubBezel", Vector3(0.40, 0.30, 0.05), Vector3(0.32, 0.96, -0.05), PixelArtFactory.get_metal_material(), desk)
 	_create_visual_box("DeskSubMonitor", Vector3(0.34, 0.24, 0.02), Vector3(0.32, 0.96, -0.022), amber_scr, desk)
+	var status_mat := _make_emissive_mat(Color("#44505c"), Color("#2c3844"), 0.25)
+	_rooftop_monitor_mats.append(status_mat)
+	_create_visual_box("DeskPowerStrip", Vector3(1.10, 0.06, 0.04), Vector3(0.0, 0.80, 0.27), status_mat, desk)
 	var desk_lamp := OmniLight3D.new()
 	desk_lamp.light_color = Color("#ffaa4c")
 	desk_lamp.light_energy = 0.75
@@ -2843,6 +2936,7 @@ func _spawn_rooftop_monitor_desk(pos: Vector3) -> void:
 	desk_lamp.light_volumetric_fog_energy = 0.0
 	desk_lamp.position = Vector3(0.0, 1.35, 0.35)
 	desk.add_child(desk_lamp)
+	_rooftop_monitor_lights.append(desk_lamp)
 
 
 func _spawn_receding_alley_gap(gap_name: String, x_start: float, x_end: float, front_z: float, _back_z: float, has_car: bool) -> void:

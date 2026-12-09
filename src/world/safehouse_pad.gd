@@ -13,6 +13,11 @@ var _pad_mat: StandardMaterial3D
 var _unbuilt_root: Node3D
 var _built_root: Node3D
 var _spawned_npc_callback: Callable
+var _quest_marker: Sprite3D
+var _turret_spot: SpotLight3D
+var _turret_sprite: AnimatedSprite3D
+var _turret_sweep_time: float = 0.0
+var _turret_fire_cd: float = 0.0
 
 
 func setup_pad(p_station_id: String, world_pos: Vector3, npc_spawn_cb: Callable = Callable()) -> void:
@@ -21,9 +26,14 @@ func setup_pad(p_station_id: String, world_pos: Vector3, npc_spawn_cb: Callable 
 	_spawned_npc_callback = npc_spawn_cb
 	add_to_group("interactables")
 	_build_pad_base()
+	_build_quest_marker()
 
 	if not GameState.station_built.is_connected(_on_station_built):
 		GameState.station_built.connect(_on_station_built)
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _refresh_quest_marker):
+		qm.connect("quests_changed", _refresh_quest_marker)
+	_refresh_quest_marker()
 
 	if GameState.stations.get(station_id, false):
 		_spawn_station_model()
@@ -110,6 +120,11 @@ func get_prompt_text() -> String:
 	var sname := str(spec.get("name", station_id)).to_upper()
 	if GameState.stations.get(station_id, false):
 		return "[E] %s" % sname
+	var qm := get_node_or_null("/root/QuestManager")
+	if station_id == "power_generator" and qm != null and qm.has_method("are_generator_schematics_unlocked") and not bool(qm.call("are_generator_schematics_unlocked")):
+		return "[E] %s [NEED MARA SCHEMATICS]" % sname
+	if station_id == "workbench" and not GameState.is_safehouse_powered():
+		return "[E] %s [NEED POWER GENERATOR]" % sname
 	return "[E] BUILD %s" % sname
 
 
@@ -235,26 +250,124 @@ func _spawn_station_model() -> void:
 
 			var turret_frames := PixelArtFactory.get_prop_frames("turret")
 			if turret_frames != null:
-				var tur := AnimatedSprite3D.new()
-				tur.sprite_frames = turret_frames
-				tur.play("idle")
-				tur.pixel_size = 0.044
-				tur.shaded = true
-				tur.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-				tur.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-				tur.position = Vector3(0.15, 1.15, -0.10)
-				_built_root.add_child(tur)
+				_turret_sprite = AnimatedSprite3D.new()
+				_turret_sprite.sprite_frames = turret_frames
+				_turret_sprite.play("idle")
+				_turret_sprite.pixel_size = 0.044
+				_turret_sprite.shaded = true
+				_turret_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				_turret_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				_turret_sprite.position = Vector3(0.15, 1.15, -0.10)
+				_built_root.add_child(_turret_sprite)
 
-			var spot := SpotLight3D.new()
-			spot.light_color = Color("#c8e7ff")
-			spot.light_energy = 3.8
-			spot.light_volumetric_fog_energy = 1.6
-			spot.spot_range = 17.0
-			spot.spot_angle = 36.0
-			spot.shadow_enabled = true
-			spot.position = Vector3(0.68, 1.42, 0.0)
-			spot.rotation_degrees = Vector3(-16.0, -90.0, 0.0)
-			_built_root.add_child(spot)
+			_turret_spot = SpotLight3D.new()
+			_turret_spot.light_color = Color("#c8e7ff")
+			_turret_spot.light_energy = 4.2
+			_turret_spot.light_volumetric_fog_energy = 1.6
+			_turret_spot.spot_range = 18.0
+			_turret_spot.spot_angle = 38.0
+			_turret_spot.shadow_enabled = true
+			_turret_spot.position = Vector3(0.68, 1.42, 0.0)
+			_turret_spot.rotation_degrees = Vector3(-16.0, -90.0, 0.0)
+			_built_root.add_child(_turret_spot)
+
+
+func _build_quest_marker() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_quest_marker = Sprite3D.new()
+	_quest_marker.name = "PadQuestMarker"
+	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective")
+	_quest_marker.pixel_size = 0.028
+	_quest_marker.shaded = false
+	_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_quest_marker.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_quest_marker.position = Vector3(0.0, 1.95, 0.1)
+	_quest_marker.visible = false
+	add_child(_quest_marker)
+
+
+func _refresh_quest_marker() -> void:
+	if _quest_marker == null:
+		return
+	var qm := get_node_or_null("/root/QuestManager")
+	var show_it := false
+	if qm != null and qm.has_method("is_station_quest_target"):
+		show_it = bool(qm.call("is_station_quest_target", station_id)) and not GameState.stations.get(station_id, false)
+	_quest_marker.visible = show_it
+
+
+func _process(delta: float) -> void:
+	_turret_sweep_time += delta
+	if _quest_marker != null and _quest_marker.visible:
+		_quest_marker.position.y = 1.95 + sin(_turret_sweep_time * 3.8) * 0.08
+
+	if station_id != "defense_turret" or not GameState.stations.get("defense_turret", false):
+		return
+	if GameState.is_ui_open():
+		return
+
+	if _turret_spot != null:
+		_turret_spot.rotation_degrees.y = -90.0 + sin(_turret_sweep_time * 1.15) * 18.0
+
+	if _turret_fire_cd > 0.0:
+		_turret_fire_cd = maxf(0.0, _turret_fire_cd - delta)
+		return
+
+	if get_tree() == null:
+		return
+	var best_enemy: Node3D = null
+	var best_d := 16.5
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var en := node as Node3D
+		if en == null or not is_instance_valid(en):
+			continue
+		if en.has_method("is_alive") and not bool(en.call("is_alive")):
+			continue
+		if en.global_position.y < -1.5:
+			continue
+		var dx := en.global_position.x - global_position.x
+		if dx < -4.0 or dx > 16.5:
+			continue
+		var d := global_position.distance_to(en.global_position)
+		if d < best_d:
+			best_d = d
+			best_enemy = en
+
+	if best_enemy != null:
+		_turret_fire_cd = 1.65
+		if _turret_sprite != null:
+			_turret_sprite.flip_h = best_enemy.global_position.x < global_position.x
+		if best_enemy.has_method("receive_player_hit"):
+			var kb_dir := 1.0 if best_enemy.global_position.x >= global_position.x else -1.0
+			best_enemy.call("receive_player_hit", 14.0, global_position, Vector3(kb_dir * 4.5, 1.4, 0.0))
+			GameState.spawn_floating_text(best_enemy.global_position + Vector3(0.0, 2.0, 0.0), "TURRET -14", Color("#74e8ff"))
+		_spawn_turret_tracer(global_position + Vector3(0.68, 1.42, 0.0), best_enemy.global_position + Vector3(0.0, 1.0, 0.0))
+
+
+func _spawn_turret_tracer(start_p: Vector3, end_p: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+		return
+	var tracer := MeshInstance3D.new()
+	var dist := maxf(0.1, start_p.distance_to(end_p))
+	var box := BoxMesh.new()
+	box.size = Vector3(dist, 0.05, 0.05)
+	tracer.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("#b8f9ff")
+	mat.emission_enabled = true
+	mat.emission = Color("#4ecdc4")
+	mat.emission_energy_multiplier = 2.0
+	tracer.material_override = mat
+	get_tree().current_scene.add_child(tracer)
+	tracer.global_position = (start_p + end_p) * 0.5
+	tracer.look_at(end_p, Vector3.UP)
+	tracer.rotate_object_local(Vector3.UP, PI * 0.5)
+	get_tree().create_timer(0.10, true, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(tracer):
+			tracer.queue_free()
+	)
 
 
 func _make_prop_sprite(tex: Texture2D, px_sz: float, pos: Vector3) -> Sprite3D:
