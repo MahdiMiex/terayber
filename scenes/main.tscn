@@ -188,6 +188,9 @@ func _on_fast_travel_requested(district_id: String) -> void:
 func _on_portal_requested(target_pos: Vector3, enter_interior: bool) -> void:
 	if GameState.portal_transitioning or GameState.is_ui_open():
 		return
+	if not GameState.active_tutorial_kind.is_empty():
+		GameState.complete_combat_tutorial(GameState.active_tutorial_kind)
+	Engine.time_scale = 1.0
 	GameState.portal_transitioning = true
 	var interior_id := \"tmart\" if (enter_interior and target_pos.y <= -28.0) else (\"clinic\" if enter_interior else \"\")
 	var banner := (\"ABANDONED T-MART MALL\" if interior_id == \"tmart\" else \"DR. MARA'S CLINIC\") if enter_interior else (\"CARGO YARD ACCESS\" if target_pos.x >= 120.0 else \"NIGHT MARKET STRIP\")

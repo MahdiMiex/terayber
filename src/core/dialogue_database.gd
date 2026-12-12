@@ -250,10 +250,12 @@ static func _get_kael_node(node_id: String) -> Dictionary:
 			]
 		})
 	elif active_main == "act1_03_mara_decode":
+		var mara_on_roof := bool(GameState.stations.get("ripperdoc_rig", false))
+		var mara_dest := "straight back up to Dr. Mara at your Rooftop Safehouse (X=-7)" if mara_on_roof else "straight to Dr. Mara inside her Clinic (X=60)"
 		return _merge(header, {
-			"text": "You actually pulled the Relay Core intact! Climb out into Night Market Strip and take it straight to Dr. Mara inside her Clinic (X=60) — she's the only doc left who can crack Syndicate encryption.",
+			"text": "You actually pulled the Relay Core intact! Take it %s — she's the only doc left who can crack Syndicate encryption." % mara_dest,
 			"options": [
-				{"label": "Heading to Dr. Mara's Clinic.", "action": "close"}
+				{"label": "Heading to Dr. Mara now." if mara_on_roof else "Heading to Dr. Mara's Clinic.", "action": "close"}
 			]
 		})
 	elif active_main == "act1_04_safehouse_power":
@@ -325,11 +327,12 @@ static func _get_mara_node(node_id: String) -> Dictionary:
 				]
 			})
 		"decode_done":
+			var gen_guide := "Your Power Generator pad is right here on the Rooftop Safehouse (X=-20.5) — fire it up with that Power Cell and power your Tactical Workbench before you storm T-Mart." if relocated else "Head back to your Rooftop Safehouse (X=-20.5), fire up the Generator with that Power Cell, and power your Tactical Workbench before you storm T-Mart."
 			return _merge(header, {
-				"text": "[3/3] I've uploaded clean Safehouse Power Generator schematics to your Wingman PDA. Head back to your Rooftop Safehouse (X=-20.5), fire up the Generator with that Power Cell, and power your Tactical Workbench before you storm T-Mart.",
+				"text": "[3/3] I've uploaded clean Safehouse Power Generator schematics to your Wingman PDA. " + gen_guide,
 				"options": [
 					{"label": "Browse combat cyberware while I'm here.", "action": "goto:cyberware"},
-					{"label": "Got it, Doc. Heading to the Safehouse.", "action": "close"}
+					{"label": "Got it, Doc. Firing up the Generator.", "action": "close"}
 				]
 			})
 		"cyberware":
@@ -358,7 +361,7 @@ static func _get_mara_node(node_id: String) -> Dictionary:
 				]
 			})
 
-	if active_main == "act1_03_mara_decode" and has_core and not core_decoded:
+	if (active_main == "act1_03_mara_decode" or has_core) and has_core and not core_decoded:
 		return _merge(header, {
 			"text": "Wait — that hum in your pack isn't junk scrap. Is that an intact Syndicate Bunker Relay Core? Put it on the diagnostic tray right now.",
 			"options": [
@@ -368,12 +371,13 @@ static func _get_mara_node(node_id: String) -> Dictionary:
 			]
 		})
 	elif active_main == "act1_04_safehouse_power":
+		var pwr_msg := "You have my Power Generator schematics and a live Power Cell. Fire up the Generator right over at X=-20.5 on this rooftop so your Workbench comes online." if relocated else "You have my Power Generator schematics and a live Power Cell. Get back up to your Rooftop Safehouse (X=-20.5) and ignite the grid so your Workbench comes online."
 		return _merge(header, {
-			"text": "You have my Power Generator schematics and a live Power Cell. Get back up to your Rooftop Safehouse (X=-20.5) and ignite the grid so your Workbench comes online.",
+			"text": pwr_msg,
 			"options": [
 				{"label": "[CYBERWARE] Browse Combat Implants", "action": "goto:cyberware"},
 				{"label": "Patch my vitals (+35 HP)", "action": "heal_mara"},
-				{"label": "On my way up.", "action": "close"}
+				{"label": "On it.", "action": "close"}
 			]
 		})
 	elif active_main == "act1_05_tmart_breach":

@@ -674,11 +674,14 @@ func get_prompt_text() -> String:
 			return "[E] WARDROBE / MIRROR"
 		PropKind.METRO_TERMINAL:
 			var qm := get_node_or_null("/root/QuestManager")
+			var is_safehouse := (metro_station_id == "safehouse")
 			if qm != null and not bool(qm.call("is_metro_unlocked")):
 				if bool(qm.call("has_metro_keycard_item")):
-					return "[E] OVERRIDE METRO TERMINAL (USE KEYCARD)"
-				return "[LOCKED — REQUIRES METRO OVERRIDE KEYCARD]"
-			return "[E] METRO TRANSIT TERMINAL"
+					return "[E] OVERRIDE %s (USE KEYCARD)" % ("SAFEHOUSE TRANSIT" if is_safehouse else "METRO TERMINAL")
+				if is_safehouse:
+					return "[E] SAFEHOUSE TRANSIT [LOCKED — METRO KEYCARD]"
+				return "[E] METRO TRANSIT [LOCKED — METRO KEYCARD]"
+			return "[E] SAFEHOUSE TRANSIT TERMINAL" if is_safehouse else "[E] METRO TRANSIT TERMINAL"
 		PropKind.VANCE_POWER_CORE:
 			if is_consumed:
 				return ""
@@ -747,7 +750,8 @@ func interact(actor: Node3D) -> void:
 					qm.call("unlock_metro_with_keycard")
 					metro_requested.emit(metro_station_id)
 				else:
-					GameState.push_notification("LOCKED — REQUIRES METRO OVERRIDE KEYCARD (T-MART MALL BOSS)")
+					var prefix := "SAFEHOUSE TRANSIT LOCKED" if metro_station_id == "safehouse" else "LOCKED"
+					GameState.push_notification("%s — REQUIRES METRO OVERRIDE KEYCARD (T-MART MALL BOSS)" % prefix)
 			else:
 				metro_requested.emit(metro_station_id)
 

@@ -22,6 +22,7 @@ var _current_offset: Vector3 = BASE_OFFSET
 var _current_pitch_deg: float = BASE_PITCH_DEG
 var _current_lookahead_x: float = 0.0
 var _shake_trauma: float = 0.0
+var _shake_kick: Vector2 = Vector2.ZERO
 var _menu_time: float = 0.0
 var _sprint_hold_timer: float = 0.0
 var _rain_particles: GPUParticles3D
@@ -133,8 +134,12 @@ func _setup_rain_and_splashes() -> void:
 	add_child(_splash_particles)
 
 
-func add_shake(amount: float) -> void:
-	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.45)
+func add_shake(amount: float, dir: Vector2 = Vector2.ZERO) -> void:
+	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.48)
+	if dir.length_squared() > 0.0001:
+		_shake_kick += dir.normalized() * clampf(amount * 0.62, 0.035, 0.20)
+		if _shake_kick.length() > 0.24:
+			_shake_kick = _shake_kick.normalized() * 0.24
 
 
 func snap_to_target() -> void:
@@ -209,10 +214,11 @@ func _process(delta: float) -> void:
 		lerpf(global_position.z, desired_pos.z, blend_xz)
 	)
 
-	if _shake_trauma > 0.0:
-		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.6)
-		var mag := _shake_trauma * 0.32
-		camera.position = Vector3(randf_range(-mag, mag), randf_range(-mag, mag), 0.0)
+	if _shake_trauma > 0.0 or _shake_kick.length_squared() > 0.00001:
+		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.8)
+		_shake_kick = _shake_kick.lerp(Vector2.ZERO, 1.0 - exp(-26.0 * delta))
+		var mag := _shake_trauma * 0.28
+		camera.position = Vector3(_shake_kick.x + randf_range(-mag, mag), _shake_kick.y + randf_range(-mag, mag), 0.0)
 	else:
 		camera.position = Vector3.ZERO
 

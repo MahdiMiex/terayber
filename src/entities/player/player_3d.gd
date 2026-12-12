@@ -41,7 +41,8 @@ var _jump_buffer_timer: float = 0.0
 var _hurt_timer: float = 0.0
 var _was_on_floor: bool = true
 var _was_moving: bool = false
-var _afterimage_timer: float = 0.0
+var _was_dodging: bool = false
+var _dodge_ghosts_spawned: int = 0
 var _drone_time: float = 0.0
 var _spawn_pos: Vector3 = Vector3(-12.0, 4.05, -0.3)
 var _climbing_ladder: Ladder3D = null
@@ -326,8 +327,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("dodge"):
 		var mx := int(signf(Input.get_axis("move_left", "move_right")))
 		if combat.try_dodge(mx if mx != 0 else _facing_dir):
-			_afterimage_timer = 0.0
-			_spawn_dust_puff(global_position, 6)
+			_dodge_ghosts_spawned = 0
+			_was_dodging = true
+			if is_on_floor():
+				velocity.y = 2.05
+			_spawn_dodge_spray(global_position, combat.get_dodge_dir(), true)
 	elif event.is_action_pressed("shoot"):
 		combat.try_shoot(_facing_dir)
 	elif event.is_action_pressed("interact"):
@@ -395,35 +399,50 @@ func _physics_process(delta: float) -> void:
 			return
 
 	if combat.is_dodging():
-		velocity.x = float(combat.get_dodge_dir()) * DODGE_SPEED
+		var dodge_t := combat.get_dodge_progress()
+		var speed_curve := 13.6 * (1.0 - 0.58 * dodge_t * dodge_t)
+		velocity.x = float(combat.get_dodge_dir()) * speed_curve
 		velocity.z = 0.0
 		_facing_dir = combat.get_dodge_dir()
-		_afterimage_timer -= delta
-		if _afterimage_timer <= 0.0:
-			_afterimage_timer = 0.085
+		var dive_arc := sin(clampf(dodge_t, 0.0, 1.0) * PI)
+		if _sprite != null:
+			_sprite.rotation_degrees.z = -26.0 * float(_facing_dir) * dive_arc
+			_sprite.scale = Vector3(1.0 + 0.20 * dive_arc, 1.0 - 0.16 * dive_arc, 1.0)
+		var ghost_marks := [0.10, 0.34, 0.60]
+		while _dodge_ghosts_spawned < ghost_marks.size() and dodge_t >= float(ghost_marks[_dodge_ghosts_spawned]):
 			_spawn_dodge_afterimage()
+			_dodge_ghosts_spawned += 1
+		_was_dodging = true
 	else:
-		var moving_now := absf(move_x) > 0.05
-		if moving_now:
-			var new_dir := 1 if move_x > 0.0 else -1
-			if is_on_floor() and (not _was_moving or new_dir != _facing_dir):
-				_spawn_dust_puff(global_position, 4)
-			_facing_dir = new_dir
-			var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-			var speed := MOVE_SPEED
-			if Input.is_action_pressed("interact") and _is_near_push_crate():
-				speed = 3.6
-				_nearest_interactable.call("push_step", signf(move_x), delta)
-			velocity.x = move_toward(velocity.x, move_x * speed, accel * delta)
+		if _was_dodging:
+			_was_dodging = false
+			_spawn_dodge_spray(global_position, _facing_dir, false)
+			if _sprite != null:
+				_sprite.scale = Vector3(1.16, 0.85, 1.0)
+		if combat.is_lunging():
+			combat.tick_lunge(delta)
 		else:
-			var decel := GROUND_DECEL if is_on_floor() else AIR_DECEL
-			velocity.x = move_toward(velocity.x, 0.0, decel * delta)
-		_was_moving = moving_now
+			var moving_now := absf(move_x) > 0.05
+			if moving_now:
+				var new_dir := 1 if move_x > 0.0 else -1
+				if is_on_floor() and (not _was_moving or new_dir != _facing_dir):
+					_spawn_dust_puff(global_position, 4)
+				_facing_dir = new_dir
+				var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
+				var speed := MOVE_SPEED
+				if Input.is_action_pressed("interact") and _is_near_push_crate():
+					speed = 3.6
+					_nearest_interactable.call("push_step", signf(move_x), delta)
+				velocity.x = move_toward(velocity.x, move_x * speed, accel * delta)
+			else:
+				var decel := GROUND_DECEL if is_on_floor() else AIR_DECEL
+				velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+			_was_moving = moving_now
 
-		if absf(move_z) > 0.05:
-			velocity.z = move_toward(velocity.z, move_z * DEPTH_SPEED, GROUND_ACCEL * delta)
-		else:
-			velocity.z = move_toward(velocity.z, 0.0, GROUND_DECEL * delta)
+			if absf(move_z) > 0.05:
+				velocity.z = move_toward(velocity.z, move_z * DEPTH_SPEED, GROUND_ACCEL * delta)
+			else:
+				velocity.z = move_toward(velocity.z, 0.0, GROUND_DECEL * delta)
 
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not combat.is_dodging():
 		velocity.y = sqrt(2.0 * GRAVITY_UP * JUMP_HEIGHT)
@@ -504,6 +523,7 @@ func _scan_nearby_prompts() -> void:
 	var best_inter_dist := INF
 	var inter_prompt := ""
 
+	var qm := get_node_or_null("/root/QuestManager")
 	for node in get_tree().get_nodes_in_group("interactables"):
 		var prop := node as Node3D
 		if prop == null or not is_instance_valid(prop):
@@ -513,13 +533,17 @@ func _scan_nearby_prompts() -> void:
 			p_pos = prop.call("get_interaction_world_pos")
 		var d := Vector2(p_pos.x - global_position.x, p_pos.y - global_position.y).length()
 		var dz := absf(p_pos.z - global_position.z)
-		if d <= INTERACT_RANGE and dz <= 1.85 and d < best_inter_dist:
+		var score_d := d
+		if prop is NPCContact and qm != null and qm.has_method("get_npc_marker"):
+			if str(qm.call("get_npc_marker", (prop as NPCContact).npc_id)) == "turnin":
+				score_d -= 0.65
+		if d <= INTERACT_RANGE and dz <= 1.85 and score_d < best_inter_dist:
 			var text := ""
 			if prop.has_method("get_prompt_text"):
 				text = str(prop.call("get_prompt_text"))
 			if not text.is_empty():
 				best_inter = prop
-				best_inter_dist = d
+				best_inter_dist = score_d
 				inter_prompt = text
 
 	var best_hack: Node3D = null
@@ -556,7 +580,10 @@ func _update_animation(delta: float) -> void:
 		return
 
 	_sprite.flip_h = _facing_dir < 0
-	_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+	if combat == null or not combat.is_dodging():
+		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+		var target_tilt := (-10.0 * float(_facing_dir)) if (combat != null and (combat.is_lunging() or combat.is_attacking())) else 0.0
+		_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-20.0 * delta))
 
 	var target_anim := "idle"
 	if _hurt_timer > 0.0:
@@ -600,8 +627,17 @@ func _update_animation(delta: float) -> void:
 	_sync_sprite_shader_texture()
 
 
+func _get_vfx_host() -> Node:
+	if get_tree() == null:
+		return null
+	if get_tree().current_scene != null:
+		return get_tree().current_scene
+	return get_parent() if get_parent() != null else get_tree().root
+
+
 func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
-	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
 	var dust := GPUParticles3D.new()
 	dust.one_shot = true
@@ -622,13 +658,42 @@ func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
 	dust.process_material = proc
 	dust.draw_pass_1 = _dust_mesh
 	dust.material_override = _dust_mat
-	get_tree().current_scene.add_child(dust)
+	scene_root.add_child(dust)
 	dust.global_position = world_pos + Vector3(0.0, 0.06, 0.05)
 	get_tree().create_timer(0.45, true, false, true).timeout.connect(dust.queue_free)
 
 
+func _spawn_dodge_spray(world_pos: Vector3, dir: int, takeoff: bool) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+	var is_wet := (not GameState.in_interior) and world_pos.y >= -1.5 and world_pos.x >= -30.5
+	var spray := GPUParticles3D.new()
+	spray.one_shot = true
+	spray.amount = 10 if takeoff else 8
+	spray.lifetime = 0.34
+	spray.explosiveness = 0.94
+	spray.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(-float(dir) * 0.75 if takeoff else float(dir) * 0.45, 0.75, 0.15)
+	proc.spread = 58.0
+	proc.initial_velocity_min = 1.6
+	proc.initial_velocity_max = 3.4
+	proc.gravity = Vector3(0.0, -7.5, 0.0)
+	proc.scale_min = 0.45
+	proc.scale_max = 1.05
+	spray.process_material = proc
+	spray.draw_pass_1 = _dust_mesh
+	var tint := Color(0.66, 0.84, 0.98, 0.46) if is_wet else Color(0.72, 0.76, 0.82, 0.38)
+	spray.material_override = VfxFactory.get_soft_smoke_material(tint)
+	scene_root.add_child(spray)
+	spray.global_position = world_pos + Vector3(0.0, 0.06, 0.05)
+	get_tree().create_timer(0.5, true, false, true).timeout.connect(spray.queue_free)
+
+
 func _spawn_dodge_afterimage() -> void:
-	if DisplayServer.get_name() == "headless" or _sprite == null or get_tree() == null or get_tree().current_scene == null:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or _sprite == null or scene_root == null:
 		return
 	var sf := _sprite.sprite_frames
 	if sf == null:
@@ -641,15 +706,17 @@ func _spawn_dodge_afterimage() -> void:
 	ghost.texture = tex
 	ghost.pixel_size = PixelArtFactory.get_player_pixel_size(_active_archetype)
 	ghost.flip_h = _sprite.flip_h
+	ghost.rotation_degrees = _sprite.rotation_degrees
+	ghost.scale = _sprite.scale
 	ghost.shaded = false
 	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	var glow_col := GameState.get_active_glow_color(false)
-	ghost.modulate = Color(glow_col.r, glow_col.g, glow_col.b, 0.45)
-	get_tree().current_scene.add_child(ghost)
-	ghost.global_position = _sprite.global_position - Vector3(0.0, 0.0, 0.04)
+	var glow_col := GameState.get_active_glow_color(false).lerp(Color("#d2e6f5"), 0.42)
+	ghost.modulate = Color(glow_col.r, glow_col.g, glow_col.b, 0.34)
+	scene_root.add_child(ghost)
+	ghost.global_position = _sprite.global_position - Vector3(float(_facing_dir) * 0.08, 0.0, 0.05)
 
 	var tw := ghost.create_tween()
-	tw.tween_property(ghost, "modulate:a", 0.0, 0.26)
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
 	tw.finished.connect(ghost.queue_free)
 
 
@@ -803,6 +870,11 @@ func _process_ladder_climb(delta: float) -> void:
 
 func get_facing_dir() -> int:
 	return _facing_dir
+
+
+func set_facing_dir(dir: int) -> void:
+	if dir != 0:
+		_facing_dir = 1 if dir > 0 else -1
 
 
 func _on_player_died() -> void:

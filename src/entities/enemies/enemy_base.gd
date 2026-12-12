@@ -41,6 +41,11 @@ var _pending_damage: float = 16.0
 var _pending_unblockable: bool = false
 var _knockback_scale: float = 1.0
 var _stun_spin: float = 0.0
+var _telegraph_y: float = 2.25
+var _telegraph_pulse: float = 0.0
+var _recoil_tilt: float = 0.0
+var _attack_is_heavy: bool = false
+var _stagger_label_cooldown: float = 0.0
 
 var _sprite: AnimatedSprite3D
 var _sprite_mat: ShaderMaterial
@@ -92,11 +97,11 @@ func _setup_visuals() -> void:
 
 	_telegraph_sprite = Sprite3D.new()
 	_telegraph_sprite.name = "TelegraphIcon"
-	_telegraph_sprite.pixel_size = 0.03125
+	_telegraph_sprite.pixel_size = 0.038
 	_telegraph_sprite.shaded = false
 	_telegraph_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_telegraph_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_telegraph_sprite.position = Vector3(0.0, 2.25, 0.12)
+	_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.14)
 	_telegraph_sprite.visible = false
 	add_child(_telegraph_sprite)
 
@@ -146,27 +151,51 @@ func is_in_parry_window() -> bool:
 	return state == AIState.TELEGRAPH_YELLOW
 
 
-func receive_player_hit(damage: float, _from_pos: Vector3, knockback: Vector3) -> void:
+func hold_for_parry_lunge(sec: float) -> void:
+	if state == AIState.TELEGRAPH_YELLOW:
+		_state_timer = maxf(_state_timer, sec)
+
+
+func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) -> void:
 	if not is_alive():
 		return
 	var mult := 1.45 if state == AIState.STUNNED else 1.0
 	health.take_damage(damage * mult)
-	_hurt_timer = 0.18
+	_hurt_timer = 0.22
+	var kdir := 1.0 if (knockback.x > 0.05 or (absf(knockback.x) <= 0.05 and global_position.x >= from_pos.x)) else -1.0
+	_recoil_tilt = -16.0 * kdir
+	if _sprite != null:
+		_sprite.scale = Vector3(1.13, 0.89, 1.0)
 	velocity.x = knockback.x * _knockback_scale
 	velocity.y = maxf(velocity.y, knockback.y * _knockback_scale)
 
 
-func apply_parry_counter(damage: float, stun_duration: float, _from_pos: Vector3) -> void:
+func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3) -> void:
 	if not is_alive():
 		return
 	health.take_damage(damage)
 	if not is_alive():
 		return
-	state = AIState.STUNNED
-	_state_timer = stun_duration
+	var kdir := 1.0 if global_position.x >= from_pos.x else -1.0
+	_recoil_tilt = -24.0 * kdir
+	if _sprite != null:
+		_sprite.scale = Vector3(0.86, 1.16, 1.0)
+	velocity.x = kdir * 3.8 * _knockback_scale
 	_slow_timer = 1.8 # 50% speed penalty after recovering from parry stagger
-	health.apply_stun(stun_duration)
+	trigger_stagger_window(stun_duration)
+
+
+func trigger_stagger_window(duration: float, callout_text: String = "") -> void:
+	if not is_alive():
+		return
+	state = AIState.STUNNED
+	_state_timer = maxf(_state_timer if state == AIState.STUNNED else 0.0, duration)
+	_hurt_timer = maxf(_hurt_timer, 0.22)
+	health.apply_stun(duration)
 	_show_telegraph(PixelArtFactory.get_icon_stun_stars())
+	if not callout_text.is_empty() and _stagger_label_cooldown <= 0.0:
+		_stagger_label_cooldown = 0.8
+		GameState.spawn_floating_text(global_position + Vector3(0.0, _telegraph_y + 0.35, 0.0), callout_text, Color("#ffe24a"))
 
 
 func _physics_process(delta: float) -> void:
@@ -181,6 +210,8 @@ func _physics_process(delta: float) -> void:
 		_slow_timer = maxf(0.0, _slow_timer - delta)
 	if _attack_anim_timer > 0.0:
 		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
+	if _stagger_label_cooldown > 0.0:
+		_stagger_label_cooldown = maxf(0.0, _stagger_label_cooldown - delta)
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		var players := get_tree().get_nodes_in_group("player")
@@ -203,27 +234,63 @@ func _apply_gravity_and_move(delta: float) -> void:
 	global_position.z = clampf(global_position.z, -1.65, 0.90)
 
 
+func _get_target_animation() -> String:
+	if state == AIState.STUNNED:
+		return "stunned"
+	if _hurt_timer > 0.0:
+		return "hurt"
+	if _attack_anim_timer > 0.0:
+		if _attack_is_heavy and _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("attack_heavy"):
+			return "attack_heavy"
+		return "attack"
+	if Vector2(velocity.x, velocity.z).length() > 0.35:
+		return "walk"
+	return "idle"
+
+
 func _update_sprite_visuals(delta: float) -> void:
 	if _sprite != null:
 		_sprite.flip_h = _facing_dir < 0
+		_recoil_tilt = lerpf(_recoil_tilt, 0.0, 1.0 - exp(-16.0 * delta))
+		_sprite.rotation_degrees.z = _recoil_tilt
+		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+		if state != AIState.DEAD and _sprite.sprite_frames != null:
+			var target_anim := _get_target_animation()
+			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
+				_sprite.play(target_anim)
 
-	if state == AIState.STUNNED and _telegraph_sprite != null and _telegraph_sprite.visible:
-		_stun_spin += delta * 7.5
-		_telegraph_sprite.position.x = sin(_stun_spin) * 0.20
-		_telegraph_sprite.position.y = 2.25 + cos(_stun_spin * 2.0) * 0.05
+	if _telegraph_sprite != null and _telegraph_sprite.visible:
+		if state == AIState.STUNNED:
+			_stun_spin += delta * 7.5
+			_telegraph_sprite.scale = Vector3.ONE
+			_telegraph_sprite.modulate = Color.WHITE
+			_telegraph_sprite.position.x = sin(_stun_spin) * 0.22
+			_telegraph_sprite.position.y = _telegraph_y + cos(_stun_spin * 2.0) * 0.06
+		elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+			_telegraph_pulse += delta * 18.0
+			var pulse := 1.08 + sin(_telegraph_pulse) * 0.20
+			_telegraph_sprite.scale = Vector3(pulse, pulse, 1.0)
+			_telegraph_sprite.position.x = 0.0
+			_telegraph_sprite.position.y = _telegraph_y + sin(_telegraph_pulse * 0.5) * 0.06
+			_telegraph_sprite.modulate = Color(1.32, 1.24, 0.92, 1.0) if state == AIState.TELEGRAPH_YELLOW else Color(1.42, 0.88, 0.90, 1.0)
 
 
 func _show_telegraph(tex: ImageTexture) -> void:
 	if _telegraph_sprite == null:
 		return
 	_telegraph_sprite.texture = tex
-	_telegraph_sprite.position = Vector3(0.0, 2.25, 0.12)
+	_telegraph_pulse = 0.0
+	_telegraph_sprite.scale = Vector3.ONE
+	_telegraph_sprite.modulate = Color.WHITE
+	_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.14)
 	_telegraph_sprite.visible = true
 
 
 func _hide_telegraph() -> void:
 	if _telegraph_sprite != null:
 		_telegraph_sprite.visible = false
+		_telegraph_sprite.scale = Vector3.ONE
+		_telegraph_sprite.modulate = Color.WHITE
 
 
 func _on_stun_changed(is_stunned: bool) -> void:
@@ -311,6 +378,14 @@ func _retreat_to_patrol_leash(delta: float, avoid_npc: Node3D = null) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 
 
+func _get_vfx_host() -> Node:
+	if get_tree() == null:
+		return null
+	if get_tree().current_scene != null:
+		return get_tree().current_scene
+	return get_parent() if get_parent() != null else get_tree().root
+
+
 func _spawn_enemy_projectile(
 	start_pos: Vector3,
 	vel: Vector3,
@@ -319,11 +394,12 @@ func _spawn_enemy_projectile(
 	tex_key: String,
 	tint: Color = Color("#ffbe5c")
 ) -> void:
-	if get_tree() == null or get_tree().current_scene == null:
+	var scene_root := _get_vfx_host()
+	if scene_root == null:
 		return
 	var proj := Node3D.new()
 	proj.name = "EnemyProjectile"
-	get_tree().current_scene.add_child(proj)
+	scene_root.add_child(proj)
 	proj.global_position = start_pos
 
 	if DisplayServer.get_name() != "headless":
@@ -401,8 +477,49 @@ func _clear_active_projectiles() -> void:
 	_active_projectiles.clear()
 
 
+func _spawn_heavy_slam_fx(center_pos: Vector3, max_radius: float, col: Color) -> void:
+	_spawn_shockwave_ring(center_pos, max_radius, col)
+	_spawn_shockwave_ring(center_pos, max_radius * 0.56, Color("#ffcf7a"))
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+
+	var dust := GPUParticles3D.new()
+	dust.one_shot = true
+	dust.amount = 18
+	dust.lifetime = 0.45
+	dust.explosiveness = 0.94
+	dust.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	proc.emission_ring_axis = Vector3.UP
+	proc.emission_ring_height = 0.12
+	proc.emission_ring_radius = 0.85
+	proc.emission_ring_inner_radius = 0.35
+	proc.direction = Vector3(0.0, 0.45, 0.0)
+	proc.spread = 85.0
+	proc.initial_velocity_min = 2.6
+	proc.initial_velocity_max = 5.4
+	proc.gravity = Vector3(0.0, -4.5, 0.0)
+	proc.scale_min = 0.75
+	proc.scale_max = 1.65
+	dust.process_material = proc
+	var dm := VfxFactory.create_foot_dust_quad()
+	dust.draw_pass_1 = dm
+	dust.material_override = VfxFactory.get_soft_smoke_material(Color(0.75, 0.78, 0.82, 0.46))
+	scene_root.add_child(dust)
+	dust.global_position = center_pos + Vector3(0.0, 0.08, 0.0)
+	get_tree().create_timer(0.7, true, false, true).timeout.connect(dust.queue_free)
+
+	if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(center_pos) <= 10.0:
+		var rig := _player_ref.get("camera_rig") as Node3D
+		if rig != null and rig.has_method("add_shake"):
+			rig.call("add_shake", 0.20, Vector2(0.0, -0.4))
+
+
 func _spawn_shockwave_ring(center_pos: Vector3, max_radius: float, col: Color) -> void:
-	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -420,7 +537,7 @@ func _spawn_shockwave_ring(center_pos: Vector3, max_radius: float, col: Color) -
 	mat.emission_energy_multiplier = 1.6
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_tree().current_scene.add_child(ring)
+	scene_root.add_child(ring)
 	ring.global_position = center_pos + Vector3(0.0, 0.12, 0.0)
 	ring.scale = Vector3(0.3, 0.35, 0.3)
 

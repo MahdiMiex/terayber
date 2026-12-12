@@ -145,6 +145,7 @@ func _draw_transit_map() -> void:
 		var sid := str(stop_ids[i])
 		var zspec: Dictionary = zm.ZONES.get(sid, {})
 		var p := pts[i]
+		p.y = clampf(p.y, 22.0, sz.y - 22.0)
 		var impl := bool(zspec.get("implemented", false))
 		var is_here := (sid == GameState.current_district_id)
 		var dot_col := Color("#ffe066") if is_here else (Color("#4ecdc4") if impl else Color("#6e7885"))
@@ -152,8 +153,14 @@ func _draw_transit_map() -> void:
 		_map_canvas.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), dot_col)
 		if font != null:
 			var label := str(zspec.get("short", sid)).to_upper()
-			var y_off := -12.0 if (i % 2 == 0) else 18.0
-			_map_canvas.draw_string(font, p + Vector2(-34.0, y_off), label, HORIZONTAL_ALIGNMENT_LEFT, 140, 10, dot_col)
+			var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+			var lx := clampf(p.x - lw * 0.5, 8.0, maxf(8.0, sz.x - lw - 8.0))
+			var y_off := -12.0 if (i % 2 == 0) else 19.0
+			if p.y + y_off < 14.0:
+				y_off = 19.0
+			elif p.y + y_off > sz.y - 4.0:
+				y_off = -12.0
+			_map_canvas.draw_string(font, Vector2(lx, p.y + y_off), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, dot_col)
 
 
 func _refresh() -> void:

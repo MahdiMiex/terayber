@@ -239,7 +239,7 @@ func _spawn_station_model() -> void:
 			_built_root.add_child(light)
 
 			if _spawned_npc_callback.is_valid():
-				_spawned_npc_callback.call(global_position + Vector3(0.85, 0.0, 0.0))
+				_spawned_npc_callback.call(global_position + Vector3(1.55, 0.0, 0.0))
 
 		"defense_turret":
 			var crate := PixelArtFactory.load_model_instance("loot_crate")

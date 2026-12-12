@@ -1841,30 +1841,73 @@ static func _build_animated_prop_frames() -> void:
 
 static func _build_telegraph_icons() -> void:
 	var ov_y := try_load_override_texture("icon_yellow_bolt")
-	_icon_yellow_bolt = ov_y if ov_y != null else _make_bolt_icon(Color("#ffe24a"), Color("#ff9f1c"))
+	_icon_yellow_bolt = ov_y if ov_y != null else _make_bolt_icon(Color("#ffe24a"), Color("#f58d12"), Color("#fff8b8"))
 	var ov_r := try_load_override_texture("icon_red_bolt")
-	_icon_red_bolt = ov_r if ov_r != null else _make_bolt_icon(Color("#ff3b4e"), Color("#8c0c1c"))
+	_icon_red_bolt = ov_r if ov_r != null else _make_bolt_icon(Color("#ff354e"), Color("#990b1d"), Color("#ffb5be"))
 	var ov_s := try_load_override_texture("icon_stun_stars")
 	_icon_stun_stars = ov_s if ov_s != null else _make_stun_icon()
 
 
-static func _make_bolt_icon(core: Color, edge: Color) -> ImageTexture:
-	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+static func _make_bolt_icon(core: Color, edge: Color, hot_core: Color = Color.WHITE) -> ImageTexture:
+	# Crisp 36x24 pixel-art 3-bolt cluster (Batman: Arkham / Replaced style combat telegraph)
+	var w := 36
+	var h := 24
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var coords := [
-		Vector2i(13, 2), Vector2i(14, 2), Vector2i(11, 4), Vector2i(12, 4), Vector2i(13, 4),
-		Vector2i(9, 6), Vector2i(10, 6), Vector2i(11, 6), Vector2i(12, 6),
-		Vector2i(7, 8), Vector2i(8, 8), Vector2i(9, 8), Vector2i(10, 8), Vector2i(11, 8),
-		Vector2i(6, 10), Vector2i(7, 10), Vector2i(8, 10), Vector2i(9, 10), Vector2i(10, 10), Vector2i(11, 10), Vector2i(12, 10), Vector2i(13, 10), Vector2i(14, 10), Vector2i(15, 10),
-		Vector2i(11, 12), Vector2i(12, 12), Vector2i(13, 12), Vector2i(14, 12), Vector2i(15, 12),
-		Vector2i(10, 14), Vector2i(11, 14), Vector2i(12, 14), Vector2i(13, 14),
-		Vector2i(9, 16), Vector2i(10, 16), Vector2i(11, 16),
-		Vector2i(8, 18), Vector2i(9, 18), Vector2i(7, 20)
+	var outline := Color("#080c14")
+
+	# 3 jagged lightning bolts: left small (-10, +2), center main (0, 0), right small (+10, +2)
+	var bolts: Array[Array] = [
+		# Left bolt (tilted slightly left)
+		[
+			Vector2i(7, 4), Vector2i(8, 4),
+			Vector2i(6, 6), Vector2i(7, 6),
+			Vector2i(5, 8), Vector2i(6, 8),
+			Vector2i(4, 10), Vector2i(5, 10), Vector2i(6, 10), Vector2i(7, 10), Vector2i(8, 10),
+			Vector2i(7, 12), Vector2i(8, 12),
+			Vector2i(6, 14), Vector2i(7, 14),
+			Vector2i(5, 16), Vector2i(6, 16),
+			Vector2i(4, 18)
+		],
+		# Center hero bolt
+		[
+			Vector2i(19, 1), Vector2i(20, 1),
+			Vector2i(18, 3), Vector2i(19, 3), Vector2i(20, 3),
+			Vector2i(16, 5), Vector2i(17, 5), Vector2i(18, 5), Vector2i(19, 5),
+			Vector2i(15, 7), Vector2i(16, 7), Vector2i(17, 7), Vector2i(18, 7),
+			Vector2i(14, 9), Vector2i(15, 9), Vector2i(16, 9), Vector2i(17, 9), Vector2i(18, 9), Vector2i(19, 9), Vector2i(20, 9), Vector2i(21, 9),
+			Vector2i(17, 11), Vector2i(18, 11), Vector2i(19, 11), Vector2i(20, 11),
+			Vector2i(16, 13), Vector2i(17, 13), Vector2i(18, 13), Vector2i(19, 13),
+			Vector2i(15, 15), Vector2i(16, 15), Vector2i(17, 15),
+			Vector2i(14, 17), Vector2i(15, 17),
+			Vector2i(13, 19), Vector2i(14, 19),
+			Vector2i(12, 21)
+		],
+		# Right bolt (tilted slightly right)
+		[
+			Vector2i(28, 4), Vector2i(29, 4),
+			Vector2i(27, 6), Vector2i(28, 6),
+			Vector2i(26, 8), Vector2i(27, 8),
+			Vector2i(25, 10), Vector2i(26, 10), Vector2i(27, 10), Vector2i(28, 10), Vector2i(29, 10),
+			Vector2i(28, 12), Vector2i(29, 12),
+			Vector2i(27, 14), Vector2i(28, 14),
+			Vector2i(26, 16), Vector2i(27, 16),
+			Vector2i(25, 18)
+		]
 	]
-	for p in coords:
-		_rect(img, 0, p.x - 1, p.y - 1, p.x + 1, p.y + 1, edge, 24, 24)
-	for p in coords:
-		_rect(img, 0, p.x, p.y, p.x, p.y + 1, core, 24, 24)
+
+	for bolt in bolts:
+		for p in bolt:
+			_rect(img, 0, p.x - 1, p.y - 1, p.x + 2, p.y + 2, outline, w, h)
+	for bolt in bolts:
+		for p in bolt:
+			_rect(img, 0, p.x - 1, p.y - 1, p.x + 1, p.y + 1, edge, w, h)
+	for bolt in bolts:
+		for p in bolt:
+			_rect(img, 0, p.x, p.y, p.x, p.y + 1, core, w, h)
+	# Bright center filament along hero bolt
+	for p in bolts[1]:
+		_px(img, 0, p.x, p.y, hot_core, w, h)
 	return ImageTexture.create_from_image(img)
 
 

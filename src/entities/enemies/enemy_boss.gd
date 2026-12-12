@@ -47,13 +47,12 @@ func _ready() -> void:
 		_configure_sprite_for_frames(sf, px_sz, fh, 0.78, 0.36, rim_col)
 
 	if _telegraph_sprite != null:
-		_telegraph_sprite.position = Vector3(0.0, 2.95, 0.14)
+		_telegraph_y = 2.95
+		_telegraph_sprite.pixel_size = 0.044
+		_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.14)
 
 	if health != null:
 		health.damaged.connect(_on_boss_damaged)
-
-	if boss_variant == "juggernaut":
-		GameState.boss_status_changed.emit(true, max_hp, max_hp, boss_title)
 
 
 func _update_ai(delta: float) -> void:
@@ -64,8 +63,10 @@ func _update_ai(delta: float) -> void:
 			GameState.boss_status_changed.emit(true, health.current_hp, health.max_hp, boss_title)
 		elif dx_arena > 28.0 and _arena_engaged:
 			_arena_engaged = false
+			GameState.boss_status_changed.emit(false, health.current_hp, health.max_hp, boss_title)
 	elif _arena_engaged:
 		_arena_engaged = false
+		GameState.boss_status_changed.emit(false, health.current_hp, health.max_hp, boss_title)
 
 	if state == AIState.STUNNED:
 		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
@@ -170,6 +171,7 @@ func _start_attack_telegraph() -> void:
 
 func _execute_strike() -> void:
 	_hide_telegraph()
+	_attack_is_heavy = _pending_unblockable
 	_attack_anim_timer = 0.45
 	if GameState.is_player_invulnerable():
 		state = AIState.PATROL
@@ -192,14 +194,19 @@ func _execute_strike() -> void:
 			_state_timer = 0.95
 			return
 		elif _pending_move_kind == "shockwave":
-			_spawn_shockwave_ring(global_position, 4.4, Color("#ff4764"))
+			_spawn_heavy_slam_fx(global_position, 4.4, Color("#ff4764"))
+			var slam_outcome := "MISS"
 			if _player_ref != null and is_instance_valid(_player_ref):
 				var d_xz := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
 				var dy := absf(_player_ref.global_position.y - global_position.y)
 				if d_xz <= 4.3 and dy <= 1.25:
 					var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
 					if combat_comp != null:
-						combat_comp.receive_enemy_attack(self, _pending_damage, true)
+						slam_outcome = combat_comp.receive_enemy_attack(self, _pending_damage, true)
+			if slam_outcome == "EVADED" or slam_outcome == "MISS":
+				if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 8.0:
+					trigger_stagger_window(1.55, "STAGGERED! 1.5s")
+					return
 			state = AIState.RECOVER
 			_state_timer = 0.90
 			return
@@ -211,13 +218,27 @@ func _execute_strike() -> void:
 	# Boss 1 (Heavy Juggernaut): bull charge + shockwave slam vs cleave
 	if _pending_move_kind == "charge_slam":
 		velocity.x = float(_facing_dir) * 12.5
-		_spawn_shockwave_ring(global_position + Vector3(float(_facing_dir) * 1.4, 0.0, 0.0), 3.4, Color("#ff6842"))
-		_try_melee_hit(4.4)
+		_spawn_heavy_slam_fx(global_position + Vector3(float(_facing_dir) * 1.4, 0.0, 0.0), 3.6, Color("#ff6842"))
+		var hit_res := _try_melee_hit(4.4)
+		if hit_res == "EVADED" or hit_res == "MISS":
+			if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 8.5:
+				trigger_stagger_window(1.55, "STAGGERED! 1.5s")
 	else:
 		_try_melee_hit(attack_range + 0.65)
 
 
-func _try_melee_hit(reach_x: float) -> void:
+func on_heavy_attack_dodged() -> void:
+	if not is_alive():
+		return
+	trigger_stagger_window(1.55, "STAGGERED! 1.5s")
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+		if combat_comp != null:
+			combat_comp.trigger_boss_stagger_feedback(global_position)
+
+
+func _try_melee_hit(reach_x: float) -> String:
+	var outcome := "MISS"
 	if _player_ref != null and is_instance_valid(_player_ref):
 		var dx := absf(_player_ref.global_position.x - global_position.x)
 		var dy := absf(_player_ref.global_position.y - global_position.y)
@@ -225,11 +246,12 @@ func _try_melee_hit(reach_x: float) -> void:
 		if dx <= reach_x and dy <= 1.85 and dz <= 1.55:
 			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
 			if combat_comp != null:
-				var outcome := combat_comp.receive_enemy_attack(self, _pending_damage, _pending_unblockable)
-				if outcome == "PARRIED":
-					return
+				outcome = combat_comp.receive_enemy_attack(self, _pending_damage, _pending_unblockable)
+				if outcome == "PARRIED" or outcome == "EVADED":
+					return outcome
 	state = AIState.RECOVER
 	_state_timer = 0.80
+	return outcome
 
 
 func _on_boss_damaged(_amt: float, _src: Node3D) -> void:

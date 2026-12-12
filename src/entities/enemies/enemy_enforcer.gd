@@ -216,6 +216,7 @@ func _start_attack_telegraph() -> void:
 
 func _execute_strike() -> void:
 	_hide_telegraph()
+	_attack_is_heavy = _pending_unblockable
 	_attack_anim_timer = 0.35
 	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
 		state = AIState.PATROL
@@ -243,7 +244,7 @@ func _execute_strike() -> void:
 			)
 	else:
 		if bool(_cfg.get("shockwave", false)) and _pending_unblockable:
-			_spawn_shockwave_ring(global_position, 2.8, Color("#ff6842"))
+			_spawn_heavy_slam_fx(global_position, 2.8, Color("#ff6842"))
 		if _player_ref != null and is_instance_valid(_player_ref):
 			var dx := absf(_player_ref.global_position.x - global_position.x)
 			var dy := absf(_player_ref.global_position.y - global_position.y)

@@ -189,7 +189,10 @@ func _refresh() -> void:
 					var spec: Dictionary = qm.QUEST_SPECS[qid]
 					var st := str(qm.call("get_quest_status", qid))
 					var tag := "[DONE]" if st == "completed" else ("[ACTIVE]" if st == "active" else "[LOCKED]")
-					var line := "%s %s — %s" % [tag, str(spec["title"]), str(qm.call("get_quest_step_text", qid)) if st != "locked" else str(spec["summary"])]
+					var desc_txt := str(qm.call("get_quest_step_text", qid)) if st != "locked" else str(spec["summary"])
+					if st == "locked" and qid == "act1_03_mara_decode" and qm.has_method("is_mara_relocated") and bool(qm.call("is_mara_relocated")):
+						desc_txt = "Bring the Encrypted Relay Core to Dr. Mara at your Rooftop Safehouse (X=-7) to decrypt the Syndicate archive."
+					var line := "%s %s — %s" % [tag, str(spec["title"]), desc_txt]
 					main_text += line + ("\n   Reward: %s\n" % str(spec["reward_text"]))
 				_add_section("ACT 1 CAMPAIGN // PROTOCOL BLACKOUT", main_text.strip_edges(), Color("#d4e1ef"))
 

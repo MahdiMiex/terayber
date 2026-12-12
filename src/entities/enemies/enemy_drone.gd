@@ -37,7 +37,8 @@ func _ready() -> void:
 	add_child(_shadow_ray)
 
 	if _telegraph_sprite != null:
-		_telegraph_sprite.position = Vector3(0.0, 1.35, 0.12)
+		_telegraph_y = 1.35
+		_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.12)
 
 	add_to_group("hackables")
 	hackable = HackableComponent.new()
@@ -198,10 +199,20 @@ func _spawn_laser_beam(start_p: Vector3, end_p: Vector3) -> void:
 	get_tree().create_timer(0.12, true, false, true).timeout.connect(beam.queue_free)
 
 
+func _get_target_animation() -> String:
+	if state == AIState.STUNNED:
+		return "stunned"
+	if _hurt_timer > 0.0:
+		return "hurt"
+	if state == AIState.TELEGRAPH_RED:
+		return "attack"
+	if absf(velocity.x) > 0.35 and _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
+		return "walk"
+	return "idle"
+
+
 func _update_sprite_visuals(delta: float) -> void:
 	super._update_sprite_visuals(delta)
-	if _telegraph_sprite != null:
-		_telegraph_sprite.position.y = 1.35
 	if _sprite == null or state == AIState.DEAD:
 		return
 	if _contact_shadow != null and _shadow_ray != null:
@@ -213,15 +224,6 @@ func _update_sprite_visuals(delta: float) -> void:
 			_contact_shadow.visible = false
 	# CraftPix city_enemies/5 drone faces right (+X) by default
 	_sprite.flip_h = _facing_dir < 0
-	var target_anim := "idle"
-	if state == AIState.STUNNED:
-		target_anim = "stunned"
-	elif _hurt_timer > 0.0:
-		target_anim = "hurt"
-	elif state == AIState.TELEGRAPH_RED:
-		target_anim = "attack"
-	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
-		_sprite.play(target_anim)
 
 
 func _on_died() -> void:

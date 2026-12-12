@@ -12,20 +12,25 @@ const COMBO_DAMAGES: Array[float] = [18.0, 22.0, 32.0]
 const COMBO_RESET_TIME: float = 0.70
 const ATTACK_COOLDOWN: float = 0.28
 const MELEE_RANGE_X: float = 2.35
-const MELEE_RANGE_Y: float = 1.60
-const MELEE_RANGE_Z: float = 1.45
+const MELEE_RANGE_Y: float = 1.65
+const MELEE_RANGE_Z: float = 1.55
+const MAGNETIC_LUNGE_RANGE: float = 4.50
+const LUNGE_STOP_DISTANCE: float = 1.18
 
 const PARRY_WINDOW: float = 0.34
 const PARRY_COOLDOWN: float = 0.42
-const PARRY_COUNTER_RANGE: float = 2.85
+const PARRY_COUNTER_RANGE: float = 4.50
 const PARRY_COUNTER_DAMAGE: float = 28.0
 const PARRY_STUN_DURATION: float = 2.30
 
-const DODGE_DURATION: float = 0.34
-const DODGE_IFRAMES: float = 0.32
+const DODGE_DURATION: float = 0.36
+const DODGE_IFRAMES: float = 0.28
 const DODGE_COOLDOWN: float = 0.45
 
-const SIDEARM_RANGE: float = 14.0
+const HIT_STOP_NORMAL: float = 0.045
+const HIT_STOP_HEAVY: float = 0.075
+
+const SIDEARM_RANGE: float = 18.0
 const SIDEARM_POINT_BLANK_RANGE: float = 2.65
 const SIDEARM_DAMAGE: float = 55.0
 const SIDEARM_FINISHER_DAMAGE: float = 90.0
@@ -47,26 +52,53 @@ var _dodge_iframes_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
 var _dodge_dir: int = 1
 
+var _lunge_timer: float = 0.0
+var _lunge_target: Node3D = null
+var _lunge_dir: int = 1
+var _pending_melee_active: bool = false
+var _pending_melee_step: int = 0
+var _pending_melee_dmg: float = 0.0
+var _pending_melee_kb_mult: float = 1.0
+var _pending_parry_target: Node3D = null
+
 var _shoot_anim_timer: float = 0.0
 var _hit_stop_active: bool = false
+var _hit_stop_token: int = 0
+var _hit_stop_end_usec: int = 0
+var _active_muzzle_vfx: Array[Dictionary] = []
+var _last_wall_usec: int = 0
 
-var _spark_mesh: BoxMesh
+var _spark_mesh: QuadMesh
 var _spark_mat: StandardMaterial3D
 
 
 func _ready() -> void:
-	_spark_mesh = BoxMesh.new()
-	_spark_mesh.size = Vector3(0.08, 0.08, 0.08)
+	_spark_mesh = QuadMesh.new()
+	_spark_mesh.size = Vector2(0.06, 0.16)
+	_spark_mat = VfxFactory.get_soft_spark_material()
+	_last_wall_usec = Time.get_ticks_usec()
 
-	_spark_mat = StandardMaterial3D.new()
-	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_spark_mat.albedo_color = Color("#ffcf6b")
-	_spark_mat.emission_enabled = true
-	_spark_mat.emission = Color("#ffae52")
-	_spark_mat.emission_energy_multiplier = 1.8
+
+func _exit_tree() -> void:
+	if _hit_stop_active:
+		_end_hit_stop()
+	for fx in _active_muzzle_vfx:
+		var node := fx.get("node") as Node
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	_active_muzzle_vfx.clear()
 
 
 func _process(delta: float) -> void:
+	var now_usec := Time.get_ticks_usec()
+	var unscaled_dt := clampf(float(now_usec - _last_wall_usec) / 1000000.0, 0.0, 0.05) if _last_wall_usec > 0 else delta
+	_last_wall_usec = now_usec
+
+	if _hit_stop_active and now_usec >= _hit_stop_end_usec:
+		_end_hit_stop()
+
+	_update_muzzle_vfx(unscaled_dt)
+
 	if _combo_reset_timer > 0.0:
 		_combo_reset_timer = maxf(0.0, _combo_reset_timer - delta)
 		if _combo_reset_timer <= 0.0:
@@ -86,6 +118,20 @@ func is_dodging() -> bool:
 	return _dodge_timer > 0.0
 
 
+func is_dodge_invulnerable() -> bool:
+	return _dodge_iframes_timer > 0.0
+
+
+func get_dodge_progress() -> float:
+	if _dodge_timer <= 0.0:
+		return 1.0
+	return clampf(1.0 - (_dodge_timer / DODGE_DURATION), 0.0, 1.0)
+
+
+func is_lunging() -> bool:
+	return _lunge_timer > 0.0
+
+
 func is_parrying() -> bool:
 	return _parry_active_timer > 0.0
 
@@ -102,12 +148,86 @@ func get_dodge_dir() -> int:
 	return _dodge_dir
 
 
+func _find_magnetic_target(facing_dir: int, max_range: float, require_parry_window: bool) -> Node3D:
+	if player == null or get_tree() == null:
+		return null
+	var best: Node3D = null
+	var best_dist := INF
+	for enemy_node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := enemy_node as Node3D
+		if enemy == null or not is_instance_valid(enemy):
+			continue
+		if enemy.has_method("is_alive") and not bool(enemy.call("is_alive")):
+			continue
+		if require_parry_window:
+			if not (enemy.has_method("is_in_parry_window") and bool(enemy.call("is_in_parry_window"))):
+				continue
+
+		var delta_pos := enemy.global_position - player.global_position
+		if absf(delta_pos.y) > MELEE_RANGE_Y + 0.25 or absf(delta_pos.z) > MELEE_RANGE_Z + 0.15:
+			continue
+		if not require_parry_window and (delta_pos.x * float(facing_dir)) < -0.65:
+			continue
+		var d_x := absf(delta_pos.x)
+		if d_x <= max_range and d_x < best_dist:
+			best_dist = d_x
+			best = enemy
+	return best
+
+
+func tick_lunge(delta: float) -> void:
+	if _lunge_timer <= 0.0 or player == null:
+		return
+	_lunge_timer = maxf(0.0, _lunge_timer - delta)
+
+	var target := _lunge_target
+	if target == null or not is_instance_valid(target) or (target.has_method("is_alive") and not bool(target.call("is_alive"))):
+		_finish_pending_lunge()
+		return
+
+	var dx := target.global_position.x - player.global_position.x
+	var dir := 1 if dx >= 0.0 else -1
+	_lunge_dir = dir
+	if player.has_method("set_facing_dir"):
+		player.call("set_facing_dir", dir)
+
+	var desired_x := target.global_position.x - float(dir) * LUNGE_STOP_DISTANCE
+	var gap := desired_x - player.global_position.x
+	var spd := clampf(absf(gap) / maxf(delta, 0.014), 14.0, 38.0)
+	player.velocity.x = signf(gap) * spd if absf(gap) > 0.08 else 0.0
+	var dz := target.global_position.z - player.global_position.z
+	player.velocity.z = clampf(dz * 14.0, -5.0, 5.0)
+
+	var dist_x := absf(dx)
+	var stop_thresh := 1.48 if _pending_parry_target != null else (MELEE_RANGE_X * 0.88)
+	if dist_x <= stop_thresh or _lunge_timer <= 0.0:
+		_finish_pending_lunge()
+
+
+func _finish_pending_lunge() -> void:
+	_lunge_timer = 0.0
+	var target := _lunge_target
+	_lunge_target = null
+	if player != null:
+		player.velocity.x = float(_lunge_dir) * 2.2
+		player.velocity.z = 0.0
+	if _pending_parry_target != null:
+		var p_target := _pending_parry_target
+		_pending_parry_target = null
+		if p_target != null and is_instance_valid(p_target) and p_target.has_method("is_alive") and bool(p_target.call("is_alive")):
+			_execute_parry_counter(p_target, _lunge_dir)
+		return
+	if _pending_melee_active:
+		_pending_melee_active = false
+		_resolve_melee_hits(_lunge_dir, _pending_melee_step, _pending_melee_dmg, _pending_melee_kb_mult, target)
+
+
 func try_attack(facing_dir: int) -> bool:
 	if _attack_cooldown_timer > 0.0 or _dodge_timer > 0.0 or player == null:
 		return false
 
 	_attack_cooldown_timer = ATTACK_COOLDOWN
-	_attack_anim_timer = 0.25
+	_attack_anim_timer = 0.26
 	_combo_reset_timer = COMBO_RESET_TIME
 
 	var dmg := COMBO_DAMAGES[combo_step] + float(GameState.melee_upgrade_level) * 6.0
@@ -119,37 +239,67 @@ func try_attack(facing_dir: int) -> bool:
 	var current_step := combo_step
 	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
 
-	player.velocity.x = float(facing_dir) * (4.2 if current_step < 2 else 5.8)
+	var target := _find_magnetic_target(facing_dir, MAGNETIC_LUNGE_RANGE, false)
+	if target != null:
+		var gap_x := absf(target.global_position.x - player.global_position.x)
+		var lunge_dir := 1 if target.global_position.x >= player.global_position.x else -1
+		if player.has_method("set_facing_dir"):
+			player.call("set_facing_dir", lunge_dir)
+		if gap_x > 1.45:
+			# Smooth fast Arkham/Replaced magnetic lunge closing gap up to 4.5m
+			_lunge_target = target
+			_lunge_dir = lunge_dir
+			_lunge_timer = clampf(gap_x / 36.0, 0.045, 0.11)
+			_pending_melee_active = true
+			_pending_melee_step = current_step
+			_pending_melee_dmg = dmg
+			_pending_melee_kb_mult = kb_mult
+			_pending_parry_target = null
+			player.velocity.x = float(lunge_dir) * 26.0
+			action_triggered.emit("attack")
+			return true
+		facing_dir = lunge_dir
 
+	player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
+	_resolve_melee_hits(facing_dir, current_step, dmg, kb_mult, target)
+	action_triggered.emit("attack")
+	return true
+
+
+func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult: float, locked_target: Node3D = null) -> void:
+	if player == null or get_tree() == null:
+		return
 	var hit_any := false
+	var heavy_hit := (current_step == 2)
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := enemy_node as Node3D
 		if enemy == null or not is_instance_valid(enemy):
 			continue
-		if enemy.has_method("is_alive") and not enemy.call("is_alive"):
+		if enemy.has_method("is_alive") and not bool(enemy.call("is_alive")):
 			continue
 
 		var delta_pos := enemy.global_position - player.global_position
-		if (delta_pos.x * float(facing_dir)) < -0.45:
+		if enemy != locked_target and (delta_pos.x * float(facing_dir)) < -0.50:
 			continue
-		if absf(delta_pos.x) > MELEE_RANGE_X or absf(delta_pos.y) > MELEE_RANGE_Y or absf(delta_pos.z) > MELEE_RANGE_Z:
+		var reach_x := MELEE_RANGE_X + (0.45 if enemy == locked_target else 0.0)
+		if absf(delta_pos.x) > reach_x or absf(delta_pos.y) > MELEE_RANGE_Y or absf(delta_pos.z) > MELEE_RANGE_Z:
 			continue
 
 		if enemy.has_method("receive_player_hit"):
-			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.5 if current_step == 2 else 2.6) * kb_mult, 1.5, 0.0))
+			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.8 if current_step == 2 else 2.8) * kb_mult, 1.5, 0.0))
 			hit_any = true
 			GameState.add_sidearm_energy(20.0)
-			var is_crit: bool = current_step == 2 or (int(enemy.get("state")) == EnemyBase.AIState.STUNNED)
-			var col := Color("#e8a848") if is_crit else Color.WHITE
+			var is_stunned := int(enemy.get("state")) == EnemyBase.AIState.STUNNED
+			var is_crit: bool = current_step == 2 or is_stunned
+			if is_stunned:
+				heavy_hit = true
+			var col := Color("#ffbe4f") if is_crit else Color.WHITE
 			GameState.spawn_floating_text(enemy.global_position + Vector3(0, 1.85, 0), "-%d" % int(round(dmg)), col)
-			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.0, 0.1), Color("#ffae52"))
+			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.05, 0.12), Color("#ff9f3b"), facing_dir)
 
 	if hit_any:
-		_trigger_hit_stop(0.045 if current_step == 2 else 0.025)
-		_trigger_shake(0.11 if current_step < 2 else 0.20)
-
-	action_triggered.emit("attack")
-	return true
+		_trigger_hit_stop(HIT_STOP_HEAVY if heavy_hit else HIT_STOP_NORMAL)
+		_trigger_shake(0.20 if heavy_hit else 0.12, Vector2(float(facing_dir), 0.18))
 
 
 func try_parry(facing_dir: int) -> bool:
@@ -164,29 +314,37 @@ func try_parry(facing_dir: int) -> bool:
 	_parry_cooldown_timer = PARRY_COOLDOWN
 	action_triggered.emit("parry")
 
-	for enemy_node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := enemy_node as Node3D
-		if enemy == null or not is_instance_valid(enemy):
-			continue
-		if enemy.has_method("is_in_parry_window") and enemy.call("is_in_parry_window"):
-			var dist_xy := Vector2(enemy.global_position.x - player.global_position.x, enemy.global_position.y - player.global_position.y).length()
-			var dist_z := absf(enemy.global_position.z - player.global_position.z)
-			if dist_xy <= PARRY_COUNTER_RANGE and dist_z <= 1.5:
-				_execute_parry_counter(enemy, facing_dir)
-				return true
+	var enemy := _find_magnetic_target(facing_dir, PARRY_COUNTER_RANGE, true)
+	if enemy != null:
+		var dir_to := 1 if enemy.global_position.x >= player.global_position.x else -1
+		if player.has_method("set_facing_dir"):
+			player.call("set_facing_dir", dir_to)
+		var gap_x := absf(enemy.global_position.x - player.global_position.x)
+		if gap_x > 1.55:
+			if enemy.has_method("hold_for_parry_lunge"):
+				enemy.call("hold_for_parry_lunge", 0.14)
+			_lunge_target = enemy
+			_lunge_dir = dir_to
+			_lunge_timer = clampf(gap_x / 42.0, 0.035, 0.085)
+			_pending_melee_active = false
+			_pending_parry_target = enemy
+			player.velocity.x = float(dir_to) * 32.0
+			return true
+		_execute_parry_counter(enemy, dir_to)
+		return true
 	return true
 
 
-func _execute_parry_counter(enemy: Node3D, _facing_dir: int) -> void:
+func _execute_parry_counter(enemy: Node3D, facing_dir: int) -> void:
 	_parry_active_timer = 0.0
 	var counter_dmg := PARRY_COUNTER_DAMAGE + float(GameState.melee_upgrade_level) * 6.0 + (10.0 if GameState.weapon_mk2_unlocked else 0.0) + (5.0 if GameState.sora_weapon_upgraded else 0.0)
 	if enemy.has_method("apply_parry_counter"):
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
-	_trigger_hit_stop(0.045)
-	_trigger_shake(0.22)
-	_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.1, 0.15), Color("#ffe24a"))
-	GameState.spawn_floating_text(enemy.global_position + Vector3(0, 2.0, 0), "COUNTER -%d" % int(round(counter_dmg)), Color("#e8a848"))
+	_trigger_hit_stop(HIT_STOP_HEAVY)
+	_trigger_shake(0.24, Vector2(float(facing_dir), 0.25))
+	_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.15, 0.15), Color("#ffcf4a"), facing_dir, 16)
+	GameState.spawn_floating_text(enemy.global_position + Vector3(0, 2.0, 0), "COUNTER -%d" % int(round(counter_dmg)), Color("#ffe24a"))
 	combat_callout.emit("PARRY COUNTER!", enemy.global_position + Vector3(0, 2.3, 0), Color("#ffe24a"))
 
 
@@ -196,6 +354,10 @@ func try_dodge(move_dir: int) -> bool:
 	if GameState.active_tutorial_kind == "dodge":
 		GameState.complete_combat_tutorial("dodge")
 
+	_lunge_timer = 0.0
+	_lunge_target = null
+	_pending_melee_active = false
+	_pending_parry_target = null
 	_dodge_dir = move_dir if move_dir != 0 else 1
 	_dodge_timer = DODGE_DURATION
 	_dodge_iframes_timer = DODGE_IFRAMES
@@ -237,11 +399,11 @@ func try_shoot(facing_dir: int) -> bool:
 	_shoot_anim_timer = 0.24
 	action_triggered.emit("shoot")
 
-	var muzzle := player.global_position + Vector3(float(facing_dir) * 0.55, 1.25, 0.08)
+	var muzzle := player.global_position + Vector3(float(facing_dir) * 0.58, 1.24, 0.10)
 	var end_pos := muzzle + Vector3(float(facing_dir) * SIDEARM_RANGE, 0.0, 0.0)
 
 	if best_enemy != null:
-		end_pos = best_enemy.global_position + Vector3(0.0, 1.0, 0.05)
+		end_pos = best_enemy.global_position + Vector3(0.0, 1.02, 0.08)
 		var is_finisher := best_dist <= SIDEARM_POINT_BLANK_RANGE
 		var dmg := (SIDEARM_FINISHER_DAMAGE if is_finisher else SIDEARM_DAMAGE) + float(GameState.sidearm_upgrade_level) * 12.0
 		if GameState.weapon_mk2_unlocked:
@@ -249,34 +411,38 @@ func try_shoot(facing_dir: int) -> bool:
 		if GameState.sora_weapon_upgraded:
 			dmg += 15.0
 		if best_enemy.has_method("receive_player_hit"):
-			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.0, 2.0, 0.0))
+			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.5, 2.1, 0.0))
 		var glow_col := GameState.get_active_glow_color(false)
-		_spawn_impact_sparks(end_pos, glow_col)
-		_trigger_hit_stop(0.045)
-		_trigger_shake(0.24)
-		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), glow_col)
+		_spawn_impact_sparks(end_pos, Color("#ffae52"), facing_dir, 16)
+		_trigger_hit_stop(HIT_STOP_HEAVY if is_finisher else HIT_STOP_NORMAL)
+		_trigger_shake(0.26 if is_finisher else 0.18, Vector2(-float(facing_dir), 0.15))
+		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), Color("#ffcf7a"))
 		if is_finisher:
 			combat_callout.emit("POINT-BLANK FINISHER!", best_enemy.global_position + Vector3(0, 2.3, 0), glow_col)
 		else:
-			combat_callout.emit("CHARGED SHOT!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#e8a848"))
+			combat_callout.emit("CHARGED SHOT!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#ffcf7a"))
 	else:
-		_trigger_shake(0.12)
+		_trigger_shake(0.14, Vector2(-float(facing_dir), 0.10))
 
 	_spawn_muzzle_fx(muzzle, end_pos, facing_dir)
 	return true
 
 
 func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool) -> String:
-	if GameState.is_player_invulnerable():
+	if GameState.is_ui_open() or GameState.player_invulnerable:
 		return "IGNORED"
 	if _dodge_iframes_timer > 0.0:
 		if is_unblockable:
 			GameState.add_sidearm_energy(35.0)
 			GameState.spawn_floating_text(player.global_position + Vector3(0, 2.0, 0), "DODGE +35%", Color("#4ecdc4"))
 			combat_callout.emit("DODGE +35% CHARGE", player.global_position + Vector3(0, 2.2, 0), Color("#4ecdc4"))
+			if attacker != null and is_instance_valid(attacker) and attacker.has_method("on_heavy_attack_dodged"):
+				attacker.call("on_heavy_attack_dodged")
 		else:
 			combat_callout.emit("EVADED", player.global_position + Vector3(0, 2.2, 0), Color("#9fd8e8"))
 		return "EVADED"
+	if GameState.is_player_invulnerable():
+		return "IGNORED"
 
 	if not is_unblockable and _parry_active_timer > 0.0:
 		var facing := 1 if (attacker.global_position.x >= player.global_position.x) else -1
@@ -290,96 +456,213 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 
 	if health_component != null:
 		if health_component.take_damage(damage, attacker):
-			_trigger_shake(0.20)
-			_spawn_impact_sparks(player.global_position + Vector3(0, 1.0, 0.1), Color("#ff4256"))
+			var hit_dir := 1.0 if (attacker == null or player.global_position.x >= attacker.global_position.x) else -1.0
+			_trigger_shake(0.20, Vector2(hit_dir, 0.20))
+			_spawn_impact_sparks(player.global_position + Vector3(0, 1.0, 0.1), Color("#ff4256"), int(hit_dir))
 			GameState.spawn_floating_text(player.global_position + Vector3(0, 1.9, 0), "-%d" % int(round(damage)), Color("#ff4d5e"))
 			return "HIT"
 	return "IGNORED"
 
 
+func trigger_boss_stagger_feedback(world_pos: Vector3) -> void:
+	_trigger_hit_stop(HIT_STOP_HEAVY)
+	_trigger_shake(0.24, Vector2(0.0, -0.35))
+	_spawn_impact_sparks(world_pos + Vector3(0.0, 1.1, 0.15), Color("#ffcf7a"), 1, 14)
+
+
 func _trigger_hit_stop(duration: float) -> void:
-	if _hit_stop_active or get_tree() == null:
+	if get_tree() == null or duration <= 0.0:
 		return
+	var dur := clampf(duration, 0.015, 0.12)
+	var now_usec := Time.get_ticks_usec()
+	var target_end := now_usec + int(round(dur * 1000000.0))
+	_hit_stop_end_usec = maxi(_hit_stop_end_usec, target_end)
+	_hit_stop_token += 1
+	var my_token := _hit_stop_token
 	_hit_stop_active = true
 	Engine.time_scale = 0.08
-	get_tree().create_timer(duration, true, false, true).timeout.connect(_end_hit_stop)
+	get_tree().create_timer(dur, true, false, true).timeout.connect(func() -> void:
+		if _hit_stop_token == my_token:
+			_end_hit_stop()
+	)
 
 
 func _end_hit_stop() -> void:
 	# Only restore 1.0 if a slow-mo combat tutorial isn't currently active
+	_hit_stop_active = false
+	_hit_stop_end_usec = 0
 	if GameState.active_tutorial_kind.is_empty():
 		Engine.time_scale = 1.0
 	else:
 		Engine.time_scale = 0.2
-	_hit_stop_active = false
 
 
-func _trigger_shake(strength: float) -> void:
+func _trigger_shake(strength: float, dir: Vector2 = Vector2.ZERO) -> void:
 	if camera_rig != null and camera_rig.has_method("add_shake"):
-		camera_rig.call("add_shake", strength)
+		camera_rig.call("add_shake", strength, dir)
 
 
-func _spawn_impact_sparks(world_pos: Vector3, tint: Color) -> void:
-	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+func _get_vfx_host() -> Node:
+	if get_tree() == null:
+		return null
+	if get_tree().current_scene != null:
+		return get_tree().current_scene
+	if player != null and player.get_parent() != null:
+		return player.get_parent()
+	return get_tree().root
+
+
+func _spawn_impact_sparks(world_pos: Vector3, tint: Color, dir_x: int = 1, amount_ct: int = 12) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
 
 	var particles := GPUParticles3D.new()
 	particles.one_shot = true
-	particles.amount = 12
-	particles.lifetime = 0.30
+	particles.amount = amount_ct
+	particles.lifetime = 0.32
 	particles.explosiveness = 0.96
 	particles.emitting = true
 	particles.draw_pass_1 = _spark_mesh
 
 	var mat := _spark_mat.duplicate() as StandardMaterial3D
-	mat.albedo_color = tint
+	mat.albedo_color = tint.lightened(0.20)
 	mat.emission = tint
+	mat.emission_energy_multiplier = 2.6
 	particles.material_override = mat
 
 	var proc := ParticleProcessMaterial.new()
-	proc.direction = Vector3(0.0, 0.5, 0.2)
-	proc.spread = 180.0
-	proc.initial_velocity_min = 2.5
-	proc.initial_velocity_max = 5.5
-	proc.gravity = Vector3(0.0, -10.0, 0.0)
+	proc.particle_flag_align_y = true
+	proc.direction = Vector3(float(dir_x) * 0.65, 0.55, 0.15)
+	proc.spread = 115.0
+	proc.initial_velocity_min = 3.2
+	proc.initial_velocity_max = 7.4
+	proc.gravity = Vector3(0.0, -12.0, 0.0)
+	proc.scale_min = 0.55
+	proc.scale_max = 1.25
 	particles.process_material = proc
 
-	get_tree().current_scene.add_child(particles)
+	scene_root.add_child(particles)
 	particles.global_position = world_pos
-	get_tree().create_timer(0.5, true, false, true).timeout.connect(particles.queue_free)
+	get_tree().create_timer(0.55, true, false, true).timeout.connect(particles.queue_free)
+
+
+func _update_muzzle_vfx(unscaled_dt: float) -> void:
+	if _active_muzzle_vfx.is_empty():
+		return
+	var i := _active_muzzle_vfx.size() - 1
+	while i >= 0:
+		var fx: Dictionary = _active_muzzle_vfx[i]
+		var node := fx.get("node") as Node
+		fx["age"] = float(fx["age"]) + unscaled_dt
+		var age := float(fx["age"])
+		var life := float(fx["life"])
+		if node == null or not is_instance_valid(node) or age >= life:
+			if node != null and is_instance_valid(node):
+				node.queue_free()
+			_active_muzzle_vfx.remove_at(i)
+			i -= 1
+			continue
+
+		var t := clampf(age / life, 0.0, 1.0)
+		var kind := str(fx.get("kind", ""))
+		if kind == "light" and node is OmniLight3D:
+			var l := node as OmniLight3D
+			l.light_energy = lerpf(float(fx["start_energy"]), 0.0, t * t)
+		elif kind == "burst" and node is MeshInstance3D:
+			var b := node as MeshInstance3D
+			b.scale = Vector3(1.0 + 0.45 * t, maxf(0.35, 1.0 - 0.60 * t), 1.0)
+			var mat := b.material_override as StandardMaterial3D
+			if mat != null:
+				mat.albedo_color.a = 1.0 - t
+		elif kind == "streak" and node is MeshInstance3D:
+			var s := node as MeshInstance3D
+			var fade_t := clampf((age - 0.03) / maxf(0.01, life - 0.03), 0.0, 1.0)
+			s.scale.y = lerpf(1.0, 0.14, fade_t)
+			var mat := s.material_override as StandardMaterial3D
+			if mat != null:
+				mat.albedo_color.a = float(fx["start_alpha"]) * (1.0 - fade_t)
+		i -= 1
 
 
 func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1) -> void:
-	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
 
-	var scene_root := get_tree().current_scene
-	var glow_col := GameState.get_active_glow_color(false)
-	var glow_bright := GameState.get_active_glow_color(true)
+	# Dynamic warm orange muzzle-flash OmniLight3D (~0.06s, range 5.5m) lighting hero, walls & puddles
 	var flash := OmniLight3D.new()
-	flash.light_color = glow_bright
-	flash.light_energy = 3.0
-	flash.light_volumetric_fog_energy = 0.0
-	flash.omni_range = 6.0
+	flash.light_color = Color("#ff9636")
+	flash.light_energy = 5.4
+	flash.light_volumetric_fog_energy = 0.70
+	flash.omni_range = 5.5
+	flash.omni_attenuation = 1.05
+	flash.shadow_enabled = false
 	scene_root.add_child(flash)
-	flash.global_position = start_pos
+	flash.global_position = start_pos + Vector3(float(facing_dir) * 0.24, 0.04, 0.30)
+	_active_muzzle_vfx.append({"node": flash, "kind": "light", "age": 0.0, "life": 0.070, "start_energy": 5.4})
 
-	var tracer := MeshInstance3D.new()
-	var dist := maxf(0.1, start_pos.distance_to(end_pos))
-	var box := BoxMesh.new()
-	box.size = Vector3(dist, 0.06, 0.06)
-	tracer.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = glow_bright
-	mat.emission_enabled = true
-	mat.emission = glow_col
-	mat.emission_energy_multiplier = 2.2
-	tracer.material_override = mat
-	scene_root.add_child(tracer)
-	tracer.global_position = (start_pos + end_pos) * 0.5
-	tracer.look_at(end_pos, Vector3.UP)
-	tracer.rotate_object_local(Vector3.UP, PI * 0.5)
+	# Sharp muzzle star-burst flash at gun barrel
+	var burst := MeshInstance3D.new()
+	var b_quad := QuadMesh.new()
+	b_quad.size = Vector2(0.52, 0.28)
+	burst.mesh = b_quad
+	var b_mat := StandardMaterial3D.new()
+	b_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	b_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	b_mat.albedo_color = Color("#ffcf7a")
+	b_mat.emission_enabled = true
+	b_mat.emission = Color("#ff8c32")
+	b_mat.emission_energy_multiplier = 3.6
+	burst.material_override = b_mat
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_root.add_child(burst)
+	burst.global_position = start_pos + Vector3(float(facing_dir) * 0.16, 0.0, 0.04)
+	_active_muzzle_vfx.append({"node": burst, "kind": "burst", "age": 0.0, "life": 0.070})
+
+	# Full-lane Replaced-style glowing tracer streak (#ffcf7a core -> #ff6a2b outer trail)
+	var dist := maxf(0.5, start_pos.distance_to(end_pos))
+	var mid_pos := (start_pos + end_pos) * 0.5
+
+	var trail := MeshInstance3D.new()
+	var trail_box := BoxMesh.new()
+	trail_box.size = Vector3(dist, 0.12, 0.032)
+	trail.mesh = trail_box
+	var trail_mat := StandardMaterial3D.new()
+	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	trail_mat.albedo_color = Color(1.0, 0.415, 0.169, 0.94)
+	trail_mat.emission_enabled = true
+	trail_mat.emission = Color("#ff6a2b")
+	trail_mat.emission_energy_multiplier = 3.2
+	trail.material_override = trail_mat
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_root.add_child(trail)
+	trail.global_position = mid_pos
+	trail.look_at(end_pos, Vector3.UP)
+	trail.rotate_object_local(Vector3.UP, PI * 0.5)
+	_active_muzzle_vfx.append({"node": trail, "kind": "streak", "age": 0.0, "life": 0.135, "start_alpha": 0.94})
+
+	var core := MeshInstance3D.new()
+	var core_box := BoxMesh.new()
+	core_box.size = Vector3(dist, 0.046, 0.024)
+	core.mesh = core_box
+	var core_mat := StandardMaterial3D.new()
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	core_mat.albedo_color = Color(1.0, 0.812, 0.478, 1.0)
+	core_mat.emission_enabled = true
+	core_mat.emission = Color("#ffcf7a")
+	core_mat.emission_energy_multiplier = 4.8
+	core.material_override = core_mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_root.add_child(core)
+	core.global_position = mid_pos
+	core.look_at(end_pos, Vector3.UP)
+	core.rotate_object_local(Vector3.UP, PI * 0.5)
+	_active_muzzle_vfx.append({"node": core, "kind": "streak", "age": 0.0, "life": 0.110, "start_alpha": 1.0})
 
 	# Brass shell casing spark ejecting opposite facing direction
 	var casing := GPUParticles3D.new()
@@ -402,12 +685,6 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 	scene_root.add_child(casing)
 	casing.global_position = start_pos
 
-	get_tree().create_timer(0.08, true, false, true).timeout.connect(func() -> void:
-		if is_instance_valid(flash):
-			flash.queue_free()
-		if is_instance_valid(tracer):
-			tracer.queue_free()
-	)
 	get_tree().create_timer(0.65, true, false, true).timeout.connect(func() -> void:
 		if is_instance_valid(casing):
 			casing.queue_free()

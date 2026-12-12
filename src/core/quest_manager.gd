@@ -252,6 +252,11 @@ func get_relay_disabled_count() -> int:
 	return surveillance_relays_disabled.size()
 
 
+func is_mara_relocated() -> bool:
+	var gs := _gs()
+	return gs != null and bool(gs.stations.get("ripperdoc_rig", false))
+
+
 func get_quest_step_text(quest_id: String) -> String:
 	var spec: Dictionary = QUEST_SPECS.get(quest_id, {})
 	var steps: Array = spec.get("steps", [])
@@ -259,6 +264,8 @@ func get_quest_step_text(quest_id: String) -> String:
 		return ""
 	var idx := clampi(get_quest_step(quest_id), 0, steps.size() - 1)
 	var raw := str(steps[idx])
+	if quest_id == "act1_03_mara_decode" and idx == 0 and is_mara_relocated():
+		return "Bring Relay Core to Dr. Mara at Rooftop Safehouse (X=-7)"
 	if quest_id == "side_vance_salvage" and idx == 0:
 		return raw % mini(3, salvage_parts_collected.size())
 	if quest_id == "side_sora_relays" and idx == 0:
@@ -320,7 +327,7 @@ func is_prop_quest_target(prop_kind: int, extra_id: String = "") -> bool:
 			return is_quest_active("act1_05_tmart_breach") and has_metro_keycard and not metro_unlocked
 		InteractableProp.PropKind.DOOR_PORTAL:
 			if extra_id == "clinic":
-				return is_quest_active("act1_03_mara_decode") and has_relay_core
+				return is_quest_active("act1_03_mara_decode") and has_relay_core and not is_mara_relocated()
 			if extra_id == "tmart":
 				return is_quest_active("act1_05_tmart_breach") and not has_metro_keycard
 	return false
@@ -401,6 +408,9 @@ func on_station_built(station_id: String) -> void:
 			gs.push_notification("SAFEHOUSE POWER ONLINE — WORKBENCH UPGRADES UNLOCKED! (+50 CREDITS)")
 		_start_quest("act1_05_tmart_breach", 0)
 		_sync_legacy_game_state_stage()
+	elif station_id == "ripperdoc_rig":
+		# Dr. Mara relocates to the Rooftop Safehouse; refresh HUD/PDA objective text & clinic/NPC markers.
+		_notify_all(get_active_main_quest_id())
 	_persist()
 
 

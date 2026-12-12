@@ -186,6 +186,14 @@ func _refresh() -> void:
 		cost_lbl.add_theme_color_override("font_color", Color("#6dd8ce"))
 		info.add_child(cost_lbl)
 
+		if sid == "power_generator" and not is_built and not gen_schematics:
+			var hint_lbl := Label.new()
+			hint_lbl.text = "Complete 'Back-Alley Diagnostics' (Dr. Mara) to unlock schematics."
+			hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hint_lbl.add_theme_font_size_override("font_size", 11)
+			hint_lbl.add_theme_color_override("font_color", Color("#ffae52"))
+			info.add_child(hint_lbl)
+
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(150, 38)
 		btn.focus_mode = Control.FOCUS_NONE

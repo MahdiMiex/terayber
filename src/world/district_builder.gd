@@ -522,6 +522,7 @@ func _build_district_1_rooftop() -> void:
 
 	# Rooftop Metro Fast-Travel Lift Terminal
 	_spawn_metro_terminal("safehouse", Vector3(1.1, 4.0, -1.35))
+	_spawn_weathered_sign("Sign_SafehouseMetro", "SAFEHOUSE TRANSIT", Vector3(1.1, 6.56, -1.48), Vector2(1.90, 0.34), Color("#4ecdc4"), Color("#0a151c"))
 
 	# Clean wall-mounted industrial gooseneck cage lamp anchored flush on ShopBayA brick corner high above stair landing
 	_spawn_gooseneck_cage_lamp("SafehouseStairGooseneckLamp", Vector3(9.68, 5.85, -2.38), -1.0, Color("#ffb057"))
@@ -1177,7 +1178,7 @@ func _build_district_3_night_market() -> void:
 	# Named NPCs: Sora (Vendor at X=64.2) & Dr. Mara (inside Clinic until Ripperdoc Rig built!)
 	_spawn_npc("sora", "Sora", "Night Market Vendor", Vector3(64.2, 0.0, -1.15), {"flip_h": false, "archetype": "vendor_sora"})
 	if GameState.stations.get("ripperdoc_rig", false):
-		_relocate_mara_to_rooftop(Vector3(-7.6, 4.0, -0.45))
+		_relocate_mara_to_rooftop(Vector3(-6.95, 4.0, -0.45))
 
 	# Distinct Ambient Street Citizens across expanded Night Market (no adjacent duplicate archetypes)
 	_spawn_npc("citizen_m1", "Market Patron", "Market Local", Vector3(52.8, 0.0, -1.48), {
@@ -1712,7 +1713,16 @@ func _build_clinic_interior() -> void:
 		_create_visual_box("ClinicShelfR_%d" % int(sx), Vector3(0.08, 2.2, 0.55), Vector3(sx + 0.65, CLINIC_INTERIOR_Y + 1.1, -1.78), PixelArtFactory.get_metal_material())
 		for sy in [0.65, 1.35, 2.05]:
 			_create_visual_box("ClinicShelfBoard_%d_%d" % [int(sx), int(sy * 10)], Vector3(1.38, 0.06, 0.54), Vector3(sx, CLINIC_INTERIOR_Y + sy, -1.78), PixelArtFactory.get_crate_material())
-			_create_visual_box("ClinicCanister_%d_%d" % [int(sx), int(sy * 10)], Vector3(0.24, 0.28, 0.24), Vector3(sx - 0.25, CLINIC_INTERIOR_Y + sy + 0.17, -1.76), _make_emissive_mat(Color("#2a5458"), Color("#4ecdc4"), 0.55))
+			_create_visual_box("ClinicCanister_%d_%d" % [int(sx), int(sy * 10)], Vector3(0.24, 0.28, 0.24), Vector3(sx - 0.25, CLINIC_INTERIOR_Y + sy + 0.17, -1.76), _make_emissive_mat(Color("#2a5458"), Color("#3ea8a2"), 0.30))
+
+	for clx in [56.6, 63.6]:
+		var side_fill := OmniLight3D.new()
+		side_fill.light_color = Color("#ffcf94")
+		side_fill.light_energy = 0.85
+		side_fill.omni_range = 5.6
+		side_fill.light_volumetric_fog_energy = 0.0
+		side_fill.position = Vector3(clx, CLINIC_INTERIOR_Y + 2.6, -0.35)
+		_world_root.add_child(side_fill)
 
 	_create_visual_box("ClinicWorkbench", Vector3(2.2, 0.85, 0.72), Vector3(62.8, CLINIC_INTERIOR_Y + 0.425, -1.68), PixelArtFactory.get_crate_material())
 	_spawn_pack_sprite("ClinicCtrlBox", "ENVIRONMENT/props/control-box-1.png", Vector3(62.4, CLINIC_INTERIOR_Y + 1.25, -1.65), 0.028, true)
@@ -1751,10 +1761,11 @@ func _build_biome_4_tmart_interior() -> void:
 	_create_solid_block("TMartWallR", Vector3(1.2, 12.5, 6.8), Vector3(166.4, floor_y + 5.8, -0.3), dark_wall_mat)
 
 	var back_backdrop := StandardMaterial3D.new()
-	back_backdrop.albedo_color = Color("#0c1118")
-	back_backdrop.roughness = 0.88
+	back_backdrop.albedo_color = Color("#121a24")
+	back_backdrop.roughness = 0.84
+	var mall_wall_mat := PixelArtFactory.get_concrete_material()
 	_create_visual_box("TMartCavernBackdrop", Vector3(76.0, 22.0, 1.0), Vector3(144.0, floor_y + 6.5, -3.15), back_backdrop)
-	_create_visual_box("TMartBackFacade", Vector3(44.4, 11.2, 0.8), Vector3(144.0, floor_y + 5.6, -2.55), dark_wall_mat)
+	_create_visual_box("TMartBackFacade", Vector3(44.4, 11.2, 0.8), Vector3(144.0, floor_y + 5.6, -2.55), mall_wall_mat)
 
 	var tmart_bounds := StaticBody3D.new()
 	tmart_bounds.name = "TMartDepthBounds"
@@ -1769,22 +1780,22 @@ func _build_biome_4_tmart_interior() -> void:
 	for rx in [122.0, 127.0, 137.0, 149.0, 161.0]:
 		var span_w := 5.0
 		_create_solid_block("TMartRoofSlab_%d" % int(rx), Vector3(span_w, 0.55, 6.8), Vector3(rx + span_w * 0.5, roof_y, -0.3), dark_wall_mat)
-	for ix in range(124, 166, 6):
-		_create_visual_box("TMartRafterCol_%d" % ix, Vector3(0.42, 10.6, 0.42), Vector3(float(ix), floor_y + 5.3, -2.18), metal_mat)
+	for ix in [124, 130, 136, 144, 150, 156, 162]:
+		_create_visual_box("TMartRafterCol_%d" % ix, Vector3(0.42, 10.6, 0.42), Vector3(float(ix), floor_y + 5.3, -2.30), metal_mat)
 		_create_visual_box("TMartRafterBeam_%d" % ix, Vector3(0.32, 0.48, 5.4), Vector3(float(ix), floor_y + 9.4, -0.4), metal_mat)
 	_create_visual_box("TMartRidgeGirder", Vector3(44.4, 0.40, 0.40), Vector3(144.0, floor_y + 9.4, -1.6), metal_mat)
 
 	for sx_sky in [132.0, 144.0, 156.0]:
 		var sky_spot := SpotLight3D.new()
 		sky_spot.name = "TMartSkylightSpot_%d" % int(sx_sky)
-		sky_spot.light_color = Color("#84b8e6")
-		sky_spot.light_energy = 5.6
-		sky_spot.light_volumetric_fog_energy = 1.65
-		sky_spot.spot_range = 15.0
-		sky_spot.spot_angle = 34.0
-		sky_spot.spot_attenuation = 1.1
-		sky_spot.position = Vector3(sx_sky - 1.0, floor_y + 11.2, -0.5)
-		sky_spot.rotation_degrees = Vector3(-82.0, 0.0, 10.0)
+		sky_spot.light_color = Color("#94c8f2")
+		sky_spot.light_energy = 11.5
+		sky_spot.light_volumetric_fog_energy = 1.10
+		sky_spot.spot_range = 21.0
+		sky_spot.spot_angle = 44.0
+		sky_spot.spot_attenuation = 0.95
+		sky_spot.position = Vector3(sx_sky - 0.8, floor_y + 11.0, 0.2)
+		sky_spot.rotation_degrees = Vector3(-84.0, 0.0, 8.0)
 		_world_root.add_child(sky_spot)
 
 		var shaft_cyl := CylinderMesh.new()
@@ -1804,22 +1815,58 @@ func _build_biome_4_tmart_interior() -> void:
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_world_root.add_child(shaft)
 
-	for lx_warm in [126.5, 138.5, 150.5, 161.5]:
+	for lx_warm in [126.5, 134.5, 142.5, 150.5, 160.5]:
 		var em_warm := OmniLight3D.new()
-		em_warm.light_color = Color("#ff9d4a")
-		em_warm.light_energy = 1.35
-		em_warm.omni_range = 8.5
-		em_warm.light_volumetric_fog_energy = 0.18
-		em_warm.position = Vector3(lx_warm, floor_y + 3.1, -0.6)
+		em_warm.light_color = Color("#ffab5e")
+		em_warm.light_energy = 2.65
+		em_warm.omni_range = 11.5
+		em_warm.light_volumetric_fog_energy = 0.12
+		em_warm.position = Vector3(lx_warm, floor_y + 3.6, 0.25)
 		_world_root.add_child(em_warm)
 		if int(lx_warm) % 2 == 1:
 			_emergency_lights.append(em_warm)
+
+	# Dedicated architectural pools illuminating CRT TV wall, Mezzanine Deck & Boss Atrium
+	var crt_glow := OmniLight3D.new()
+	crt_glow.light_color = Color("#6be8e0")
+	crt_glow.light_energy = 2.4
+	crt_glow.omni_range = 10.0
+	crt_glow.light_volumetric_fog_energy = 0.0
+	crt_glow.position = Vector3(140.0, floor_y + 2.2, 0.35)
+	_world_root.add_child(crt_glow)
+
+	var mezz_lamp := OmniLight3D.new()
+	mezz_lamp.light_color = Color("#ffbf70")
+	mezz_lamp.light_energy = 2.5
+	mezz_lamp.omni_range = 11.0
+	mezz_lamp.light_volumetric_fog_energy = 0.0
+	mezz_lamp.position = Vector3(141.5, floor_y + 6.4, 0.20)
+	_world_root.add_child(mezz_lamp)
+
+	var boss_spot := SpotLight3D.new()
+	boss_spot.name = "TMartBossArenaSpot"
+	boss_spot.light_color = Color("#a8d8ff")
+	boss_spot.light_energy = 12.0
+	boss_spot.light_volumetric_fog_energy = 0.85
+	boss_spot.spot_range = 18.0
+	boss_spot.spot_angle = 48.0
+	boss_spot.position = Vector3(157.5, floor_y + 9.4, 0.85)
+	boss_spot.rotation_degrees = Vector3(-82.0, 0.0, 0.0)
+	_world_root.add_child(boss_spot)
+
+	var boss_fill := OmniLight3D.new()
+	boss_fill.light_color = Color("#ffae66")
+	boss_fill.light_energy = 2.35
+	boss_fill.omni_range = 11.5
+	boss_fill.light_volumetric_fog_energy = 0.0
+	boss_fill.position = Vector3(157.5, floor_y + 3.0, 0.95)
+	_world_root.add_child(boss_fill)
 
 	# 2nd-Story Playable Steel Mezzanine Deck (X = 133.5 .. 149.0, Y = floor_y + 3.6)
 	var mezz_top := floor_y + 3.6
 	_register_elevated_zone(Vector3(141.25, mezz_top, -1.05), Vector3(16.0, 2.2, 2.5))
 	_create_solid_block("TMartMezzanineDeck", Vector3(14.5, 0.24, 2.1), Vector3(141.75, mezz_top - 0.12, -1.05), PixelArtFactory.get_deck_grating_material())
-	_spawn_catwalk_columns("TMartMezzCol", [135.0, 141.5, 148.0], floor_y, mezz_top - 0.12, -1.88, -2.55)
+	_spawn_catwalk_columns("TMartMezzCol", [135.0, 148.0], floor_y, mezz_top - 0.12, -1.88, -2.55)
 	_spawn_chain_link_fence(Vector3(141.75, mezz_top, -1.96), 14.3, 0.92)
 	var mezz_landing := _create_pass_through_slab("TMartMezzLanding", Vector3(1.5, 0.24, 2.1), Vector3(133.6, mezz_top - 0.12, -1.05), PixelArtFactory.get_deck_grating_material())
 	_spawn_ladder_backing_frame("TMartMezzLadderFrame", 133.6, floor_y, mezz_top, -1.72, -2.55)
@@ -2486,6 +2533,8 @@ func _relocate_mara_to_rooftop(world_pos: Vector3) -> void:
 			sp.flip_h = false
 		_rooftop_mara_node = _market_mara_node
 		_market_mara_node = null
+		if _rooftop_mara_node.has_method("_refresh_quest_marker"):
+			_rooftop_mara_node.call("_refresh_quest_marker")
 		return
 	_rooftop_mara_node = _spawn_npc("mara", "Dr. Mara", "Rooftop Ripperdoc", world_pos, {"flip_h": false})
 
