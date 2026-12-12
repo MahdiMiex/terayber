@@ -440,7 +440,7 @@ func _build_district_1_rooftop() -> void:
 		{"kind": "door", "x": -2.2, "w": 1.45, "h": 2.30, "tint": Color("#e09848")},
 	], [], {"depth": 5.8, "skip_rooftop_props": true})
 	_spawn_receding_alley_gap("UnderRoofAlleyGap", -16.0, -10.0, -2.45, -17.0, false)
-	_spawn_cyber_car(Vector3(-19.5, 0.10, -2.65), Color("#1b222e"))
+	_spawn_cyber_car(Vector3(-13.2, 0.10, -3.75), Color("#1b222e"))
 	_spawn_burning_drum(Vector3(-5.5, 0.0, -1.95))
 	_spawn_parked_scooter("Scooter_UnderRoof", Vector3(-11.4, 0.0, -2.05), Color("#2f5866"), 1.0)
 
@@ -1261,7 +1261,7 @@ func _build_district_4_cargo_yard() -> void:
 	_spawn_receding_alley_gap("CargoYardGapE", 150.0, 165.0, -2.48, -20.0, true)
 	_spawn_hanging_lantern_wire("LanternSpan_CargoW", Vector3(133.8, 5.35, -7.8), 83.0, 1.25)
 	_spawn_hanging_lantern_wire("LanternSpan_CargoE", Vector3(161.0, 5.35, -7.8), -82.0, 1.25)
-	_spawn_cyber_car(Vector3(161.0, 0.10, -3.15), Color("#202830"))
+	_spawn_cyber_car(Vector3(161.5, 0.10, -3.55), Color("#202830"))
 	_spawn_pack_sprite("CargoArrow", "ENVIRONMENT/props/banner-arrow.png", Vector3(163.6, 3.6, -2.02), 0.036, false)
 	_spawn_clutter_prop("Clutter_FuseBox", Vector3(139.2, 0.0, -2.32))
 	_spawn_clutter_prop("Clutter_CoiledCable", Vector3(130.8, 0.0, -1.85))
@@ -1550,25 +1550,47 @@ func _build_underground_sewers() -> void:
 
 	_spawn_bunker_industrial_props()
 
-	# Steel-teal & muted amber bulkhead maintenance lights (letting ceiling grate shafts dominate mood)
+	# Steel-teal & muted amber bulkhead maintenance lights + industrial ceiling work-lights along corridor
 	var bulb_xs := [22.0, 32.0, 42.0, 56.0, 68.0, 82.0, 108.0, 118.0, 136.0, 152.0, 162.0]
 	for i in range(bulb_xs.size()):
 		var bx := float(bulb_xs[i])
 		var is_amber := (i % 3 == 0)
 		var l_col := Color("#b88246") if is_amber else Color("#3c8f92")
-		var b_mat := _make_emissive_mat(l_col, l_col, 0.85)
+		var b_mat := _make_emissive_mat(l_col, l_col, 0.90)
 		var cage := _create_visual_box("SewerBulkhead_%d" % i, Vector3(0.36, 0.14, 0.18), Vector3(bx, -2.65, -1.95), b_mat)
 		cage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		var l := OmniLight3D.new()
 		l.light_color = l_col
-		l.light_energy = 0.85
-		l.omni_range = 7.4
-		l.omni_attenuation = 1.25
+		l.light_energy = 1.25
+		l.omni_range = 9.0
+		l.omni_attenuation = 0.95
 		l.light_volumetric_fog_energy = 0.0
 		l.shadow_enabled = false
 		l.position = Vector3(bx, -2.75, -0.95)
 		_world_root.add_child(l)
+
+	var worklight_xs := [22.0, 30.0, 38.0, 46.0, 54.0, 62.0, 68.0, 76.0, 84.0, 92.0, 100.0, 108.0, 116.0, 124.0, 132.0, 140.0, 148.0, 152.0, 160.0]
+	var metal_fixture_mat := PixelArtFactory.get_metal_material()
+	for wi in range(worklight_xs.size()):
+		var wx := float(worklight_xs[wi])
+		var warm_tone := (wi % 2 == 0)
+		var w_col := Color("#d9a464") if warm_tone else Color("#58b8c4")
+		var housing := _create_visual_box("BunkerWorkLightHood_%d" % wi, Vector3(0.76, 0.10, 0.24), Vector3(wx, -1.44, -0.35), metal_fixture_mat)
+		housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var strip_mat := _make_emissive_mat(w_col.lightened(0.15), w_col, 0.95)
+		var strip := _create_visual_box("BunkerWorkLightLens_%d" % wi, Vector3(0.64, 0.04, 0.16), Vector3(wx, -1.50, -0.35), strip_mat)
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var wl := OmniLight3D.new()
+		wl.name = "BunkerWorkLight_%d" % wi
+		wl.light_color = w_col
+		wl.light_energy = 1.45
+		wl.omni_range = 9.5
+		wl.omni_attenuation = 0.85
+		wl.light_volumetric_fog_energy = 0.0
+		wl.shadow_enabled = false
+		wl.position = Vector3(wx, -1.85, -0.25)
+		_world_root.add_child(wl)
 
 	for dx in [29.0, 44.0, 60.0, 77.0, 96.0, 115.0, 134.0, 147.0, 160.0]:
 		_spawn_sewer_drip(Vector3(dx, -1.95, -1.15))
@@ -1577,7 +1599,7 @@ func _build_underground_sewers() -> void:
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(36.5, UNDERGROUND_Y, -1.05), {
 		"title": "Bunker Maintenance Cache", "scrap": 18, "credits": 35, "chips": 1, "cells": 1
 	})
-	_spawn_prop(InteractableProp.PropKind.RELAY_CORE_TERMINAL, Vector3(61.5, UNDERGROUND_Y, -1.15), {
+	_spawn_prop(InteractableProp.PropKind.RELAY_CORE_TERMINAL, Vector3(61.5, UNDERGROUND_Y, -0.92), {
 		"title": "Encrypted Relay Core"
 	})
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(78.5, UNDERGROUND_Y, -1.05), {
@@ -1599,7 +1621,7 @@ func _build_underground_sewers() -> void:
 
 	# Heavy Bunker Patrols (kept well clear of X=22, 68, 152 ladder landings)
 	_spawn_enforcer(Vector3(38.5, UNDERGROUND_Y, -0.3), "bat_brawler")
-	_spawn_enforcer(Vector3(56.0, UNDERGROUND_Y, -0.3), "heavy_trooper")
+	_spawn_enforcer(Vector3(56.0, UNDERGROUND_Y, -0.3), "blade_dasher")
 	_spawn_drone(Vector3(88.0, UNDERGROUND_Y + 1.7, -0.3))
 	_spawn_enforcer(Vector3(114.0, UNDERGROUND_Y, -0.3), "cyber_rifler")
 	_spawn_drone(Vector3(134.0, UNDERGROUND_Y + 1.7, -0.3))

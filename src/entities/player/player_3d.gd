@@ -532,12 +532,20 @@ func _scan_nearby_prompts() -> void:
 		if prop.has_method("get_interaction_world_pos"):
 			p_pos = prop.call("get_interaction_world_pos")
 		var d := Vector2(p_pos.x - global_position.x, p_pos.y - global_position.y).length()
+		var dy := absf(p_pos.y - global_position.y)
 		var dz := absf(p_pos.z - global_position.z)
+		var max_d := INTERACT_RANGE
+		var max_dz := 1.85
 		var score_d := d
+		if prop is InteractableProp and (prop as InteractableProp).prop_kind == InteractableProp.PropKind.RELAY_CORE_TERMINAL:
+			max_d = INTERACT_RANGE + 0.65
+			max_dz = 2.60
+			if qm != null and qm.has_method("is_quest_active") and bool(qm.call("is_quest_active", "act1_02_bunker_core")):
+				score_d -= 1.25
 		if prop is NPCContact and qm != null and qm.has_method("get_npc_marker"):
 			if str(qm.call("get_npc_marker", (prop as NPCContact).npc_id)) == "turnin":
 				score_d -= 0.65
-		if d <= INTERACT_RANGE and dz <= 1.85 and score_d < best_inter_dist:
+		if dy < 3.0 and d <= max_d and dz <= max_dz and score_d < best_inter_dist:
 			var text := ""
 			if prop.has_method("get_prompt_text"):
 				text = str(prop.call("get_prompt_text"))
@@ -555,8 +563,9 @@ func _scan_nearby_prompts() -> void:
 		if hnode == null or not is_instance_valid(hnode) or hnode == best_inter:
 			continue
 		var h_pos := hnode.global_position
+		var dy := absf(h_pos.y - global_position.y)
 		var d := Vector2(h_pos.x - global_position.x, h_pos.y - global_position.y).length()
-		if d <= HACK_RANGE and d < best_hack_dist:
+		if dy < 3.0 and d <= HACK_RANGE and d < best_hack_dist:
 			var htext := ""
 			if hnode.has_method("get_hack_prompt_text"):
 				htext = str(hnode.call("get_hack_prompt_text"))

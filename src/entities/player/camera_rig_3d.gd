@@ -27,6 +27,7 @@ var _menu_time: float = 0.0
 var _sprint_hold_timer: float = 0.0
 var _rain_particles: GPUParticles3D
 var _splash_particles: GPUParticles3D
+var _rain_active: bool = true
 
 
 func _ready() -> void:
@@ -132,6 +133,7 @@ func _setup_rain_and_splashes() -> void:
 	splash_mesh.material = splash_mat
 	_splash_particles.draw_pass_1 = splash_mesh
 	add_child(_splash_particles)
+	_update_rain_visibility()
 
 
 func add_shake(amount: float, dir: Vector2 = Vector2.ZERO) -> void:
@@ -287,24 +289,33 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 
 
 func should_emit_outdoor_rain() -> bool:
-	if GameState.is_modal_open("main_menu"):
-		return true
 	if GameState.in_interior:
 		return false
 	if target != null and (target.global_position.y < -1.5 or target.global_position.x < -30.5):
+		return false
+	if target == null and global_position.y < -2.5:
 		return false
 	return true
 
 
 func _update_rain_visibility() -> void:
 	var outdoor_rain := should_emit_outdoor_rain()
+	var transitioned := (outdoor_rain != _rain_active)
+	_rain_active = outdoor_rain
 
-	if _rain_particles != null and is_instance_valid(_rain_particles):
-		_rain_particles.emitting = outdoor_rain
-		_rain_particles.visible = outdoor_rain
-	if _splash_particles != null and is_instance_valid(_splash_particles):
-		_splash_particles.emitting = outdoor_rain
-		_splash_particles.visible = outdoor_rain
+	for emitter in [_rain_particles, _splash_particles]:
+		if emitter == null or not is_instance_valid(emitter):
+			continue
+		if outdoor_rain:
+			emitter.process_mode = Node.PROCESS_MODE_INHERIT
+			if transitioned:
+				emitter.restart()
+			emitter.emitting = true
+			emitter.visible = true
+		else:
+			emitter.emitting = false
+			emitter.visible = false
+			emitter.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _update_splash_height() -> void:

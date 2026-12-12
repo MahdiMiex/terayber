@@ -104,8 +104,10 @@ void fragment() {
 	final_albedo = mix(vec3(luma), final_albedo, saturation_mult) * modulate_tint.rgb;
 
 	if (hit_flash_amount > 0.001) {
-		final_albedo = mix(final_albedo, hit_flash_tint.rgb, hit_flash_amount);
-		final_emission += hit_flash_tint.rgb * (hit_flash_amount * 1.10);
+		float flash_mix = clamp(hit_flash_amount, 0.0, 0.42);
+		vec3 flash_color = clamp(hit_flash_tint.rgb, vec3(0.0), vec3(0.82, 0.52, 0.52));
+		final_albedo = mix(final_albedo, flash_color, flash_mix);
+		final_emission += flash_color * (flash_mix * 0.45);
 	}
 
 	// Subtle ambient shadow floor (~0.38 perceptual fill -> ~0.145 linear) keeps dark silhouettes readable without glowing

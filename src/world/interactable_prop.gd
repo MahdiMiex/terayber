@@ -471,7 +471,14 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			add_child(_gate_light)
 
 		PropKind.RELAY_CORE_TERMINAL:
-			_marker_base_y = 2.25
+			_marker_base_y = 3.05
+			var rack_metal := PixelArtFactory.get_metal_material()
+			var rack_trim := PixelArtFactory.get_crate_material()
+			# Tall armored Syndicate server-rack plinth & chassis (~2.58m tall)
+			_box(Vector3(1.38, 0.14, 0.72), Vector3(0.0, 0.07, -0.14), rack_metal, self)
+			_box(Vector3(1.24, 2.48, 0.48), Vector3(0.0, 1.32, -0.24), rack_metal, self)
+			_box(Vector3(1.36, 0.14, 0.60), Vector3(0.0, 2.58, -0.18), rack_trim, self)
+			_box(Vector3(0.08, 0.36, 0.08), Vector3(0.38, 2.80, -0.22), rack_metal, self)
 			var base_tex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-3.png")
 			if base_tex != null:
 				var rsp := Sprite3D.new()
@@ -480,28 +487,44 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 				rsp.shaded = true
 				rsp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 				rsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-				rsp.position = Vector3(0.0, 0.54, 0.0)
+				rsp.position = Vector3(0.0, 0.54, 0.04)
 				add_child(rsp)
-			_box(Vector3(1.15, 1.55, 0.42), Vector3(0.0, 0.78, -0.24), PixelArtFactory.get_metal_material(), self)
 			_led_mat.albedo_color = Color("#74fff3")
 			_led_mat.emission_enabled = true
 			_led_mat.emission = Color("#3cf2ff")
 			_led_mat.emission_energy_multiplier = 2.0
+			# Dual vertical cyan server-rack LED rails & framed core containment cylinder
+			for sx in [-0.50, 0.50]:
+				var rail := _box(Vector3(0.06, 2.18, 0.05), Vector3(sx, 1.34, 0.01), _led_mat, self)
+				rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_box(Vector3(0.62, 0.08, 0.34), Vector3(0.0, 0.94, 0.02), rack_trim, self)
+			_box(Vector3(0.62, 0.08, 0.34), Vector3(0.0, 1.90, 0.02), rack_trim, self)
 			var core_cyl := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
-			cm.top_radius = 0.20
-			cm.bottom_radius = 0.22
-			cm.height = 0.72
+			cm.top_radius = 0.22
+			cm.bottom_radius = 0.24
+			cm.height = 0.92
 			core_cyl.mesh = cm
 			core_cyl.material_override = _led_mat
-			core_cyl.position = Vector3(0.0, 1.18, 0.05)
+			core_cyl.position = Vector3(0.0, 1.42, 0.06)
 			add_child(core_cyl)
+			var mon_frames := PixelArtFactory.get_prop_frames("monitor_face")
+			if mon_frames != null:
+				var rmon := AnimatedSprite3D.new()
+				rmon.sprite_frames = mon_frames
+				rmon.play("idle")
+				rmon.pixel_size = 0.024
+				rmon.shaded = false
+				rmon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				rmon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				rmon.position = Vector3(0.0, 2.22, 0.04)
+				add_child(rmon)
 			_gate_light = OmniLight3D.new()
 			_gate_light.light_color = Color("#4ecdc4")
-			_gate_light.light_energy = 1.65
-			_gate_light.omni_range = 5.4
+			_gate_light.light_energy = 2.0
+			_gate_light.omni_range = 6.5
 			_gate_light.light_volumetric_fog_energy = 0.25
-			_gate_light.position = Vector3(0.0, 1.25, 0.55)
+			_gate_light.position = Vector3(0.0, 1.55, 0.65)
 			add_child(_gate_light)
 
 		PropKind.SURVEILLANCE_RELAY:
@@ -563,8 +586,9 @@ func _build_prop_quest_marker() -> void:
 		return
 	_quest_marker = Sprite3D.new()
 	_quest_marker.name = "PropQuestMarker"
-	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective")
-	_quest_marker.pixel_size = 0.026
+	var is_relay := (prop_kind == PropKind.RELAY_CORE_TERMINAL)
+	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective_gold" if is_relay else "quest_objective")
+	_quest_marker.pixel_size = 0.032 if is_relay else 0.026
 	_quest_marker.shaded = false
 	_quest_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_quest_marker.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -580,13 +604,21 @@ func _refresh_prop_quest_state() -> void:
 		_led_mat.albedo_color = Color("#4ecdc4") if m_on else Color("#e04553")
 		_led_mat.emission = Color("#4ecdc4") if m_on else Color("#e04553")
 
-	if prop_kind == PropKind.RELAY_CORE_TERMINAL and qm != null and bool(qm.get("has_relay_core")):
-		is_consumed = true
-		if _led_mat != null:
-			_led_mat.albedo_color = Color("#2c3440")
-			_led_mat.emission_enabled = false
-		if _gate_light != null:
-			_gate_light.light_energy = 0.2
+	if prop_kind == PropKind.RELAY_CORE_TERMINAL and qm != null:
+		if bool(qm.get("has_relay_core")):
+			is_consumed = true
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#2c3440")
+				_led_mat.emission_enabled = false
+			if _gate_light != null:
+				_gate_light.light_energy = 0.2
+		elif not is_consumed:
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#74fff3")
+				_led_mat.emission_enabled = true
+				_led_mat.emission = Color("#3cf2ff")
+			if _gate_light != null:
+				_gate_light.light_energy = 2.0
 
 	if prop_kind == PropKind.SURVEILLANCE_RELAY and qm != null:
 		var disabled_list: Array = qm.get("surveillance_relays_disabled")
@@ -619,7 +651,11 @@ func _refresh_prop_quest_state() -> void:
 func _physics_process(delta: float) -> void:
 	_sweep_time += delta
 	if _quest_marker != null and _quest_marker.visible:
-		_quest_marker.position.y = _marker_base_y + sin(_sweep_time * 3.8) * 0.08
+		_quest_marker.position.y = _marker_base_y + sin(_sweep_time * 3.8) * 0.09
+		if prop_kind == PropKind.RELAY_CORE_TERMINAL:
+			var pulse := 1.0 + 0.16 * sin(_sweep_time * 5.2)
+			_quest_marker.scale = Vector3(pulse, pulse, 1.0)
+			_quest_marker.modulate = Color(1.0 + 0.14 * sin(_sweep_time * 5.2), 0.96, 0.78, 1.0)
 
 	if prop_kind == PropKind.PUSH_CRATE and _crate_body != null:
 		if not _crate_body.is_on_floor():

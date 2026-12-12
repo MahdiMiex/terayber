@@ -115,13 +115,17 @@ func _ready() -> void:
 	super._ready()
 
 	if not _is_boss_unit and _sprite != null:
+		var rim_c := Color("#ffaa5c") if enemy_archetype == "heavy_trooper" else Color("#ffd8a6")
 		_configure_sprite_for_frames(
 			PixelArtFactory.get_enemy_frames(enemy_archetype),
 			PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
 			PixelArtFactory.get_enemy_sprite_height(enemy_archetype),
 			float(_cfg.get("shadow_rx", 0.42)),
-			float(_cfg.get("shadow_rz", 0.22))
+			float(_cfg.get("shadow_rz", 0.22)),
+			rim_c
 		)
+		if enemy_archetype == "heavy_trooper" and _sprite_mat != null:
+			_sprite_mat.set_shader_parameter("modulate_tint", Color(1.06, 0.88, 0.74, 1.0))
 
 
 func _update_ai(delta: float) -> void:

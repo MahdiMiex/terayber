@@ -57,9 +57,12 @@ func set_flash_sprite(sprite: SpriteBase3D) -> void:
 func trigger_subtle_flash(flash_strength: float = 0.25, duration: float = 0.07) -> void:
 	if flash_target == null or not is_instance_valid(flash_target):
 		return
+	var clamped_strength := clampf(flash_strength, 0.0, 0.42)
 	if flash_target.material_override is ShaderMaterial:
-		(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", flash_strength)
-	_flash_timer = maxf(_flash_timer, duration)
+		(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", clamped_strength)
+	else:
+		flash_target.modulate = Color(1.12, 0.78, 0.78, 1.0)
+	_flash_timer = maxf(_flash_timer, clampf(duration, 0.01, 0.08))
 
 
 func take_damage(amount: float, source: Node3D = null) -> bool:
@@ -73,10 +76,11 @@ func take_damage(amount: float, source: Node3D = null) -> bool:
 		GameState.set_hp(current_hp)
 
 	if flash_target != null and is_instance_valid(flash_target):
-		flash_target.modulate = Color(2.4, 0.65, 0.65, 1.0)
 		if flash_target.material_override is ShaderMaterial:
-			(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.85)
-		_flash_timer = 0.11
+			(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.38)
+		else:
+			flash_target.modulate = Color(1.15, 0.72, 0.72, 1.0)
+		_flash_timer = 0.08
 
 	damaged.emit(amount, source)
 

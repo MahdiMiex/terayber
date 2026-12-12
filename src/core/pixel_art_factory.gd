@@ -1660,17 +1660,17 @@ static func _build_enemy_and_boss_frames() -> void:
 	}, 48, 48, 84)
 	_enemy_meta_map["security_drone"] = {"pixel_size": 0.046, "frame_h": 48.0}
 
-	# 5. Heavy Trooper / Exo-Mech (Sci-Fi Antagonists #1 — 96x96 hulking armored trooper)
-	_enemy_frames_map["heavy_trooper"] = _build_craftpix_unit_frames(PACK_SCIFI_ANTAGONISTS + "1/", {
+	# 5. Heavy Trooper / Exo-Mech (Sci-Fi Antagonists #2 — 96x96 hulking armored trooper, avoiding pickup truck sprite #1)
+	_enemy_frames_map["heavy_trooper"] = _build_craftpix_unit_frames(PACK_SCIFI_ANTAGONISTS + "2/", {
 		"idle": ["Idle.png", 5.0, true],
 		"walk": ["Walk.png", 7.5, true],
-		"attack": ["Attack1.png", 10.0, false],
+		"attack": ["Attack2.png", 10.0, false],
 		"attack_heavy": ["Special.png", 11.0, false],
 		"hurt": ["Hurt.png", 7.0, false],
 		"stunned": ["Hurt.png", 4.0, true],
 		"death": ["Death.png", 8.5, false],
 	}, 96, 96, 144)
-	_enemy_meta_map["heavy_trooper"] = {"pixel_size": 0.032, "frame_h": 96.0}
+	_enemy_meta_map["heavy_trooper"] = {"pixel_size": 0.044, "frame_h": 96.0}
 
 	# 6. Cyber Rifler (Sci-Fi Antagonists #2 — 96x96 sci-fi rifleman)
 	_enemy_frames_map["cyber_rifler"] = _build_craftpix_unit_frames(PACK_SCIFI_ANTAGONISTS + "2/", {
@@ -1992,6 +1992,14 @@ static func _build_ui_icons() -> void:
 	_rect(qo_img, 0, 6, 3, 7, 8, Color("#0a141c"), 14, 14)
 	_rect(qo_img, 0, 6, 10, 7, 10, Color("#0a141c"), 14, 14)
 	_ui_icons["quest_objective"] = ImageTexture.create_from_image(qo_img)
+
+	var qg_img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
+	qg_img.fill(Color(0, 0, 0, 0))
+	_rect(qg_img, 0, 2, 1, 11, 12, Color("#1a1306"), 14, 14)
+	_rect(qg_img, 0, 3, 2, 10, 11, Color("#ffd447"), 14, 14)
+	_rect(qg_img, 0, 6, 3, 7, 8, Color("#1a1306"), 14, 14)
+	_rect(qg_img, 0, 6, 10, 7, 10, Color("#1a1306"), 14, 14)
+	_ui_icons["quest_objective_gold"] = ImageTexture.create_from_image(qg_img)
 
 	var hp_img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	hp_img.fill(Color(0, 0, 0, 0))

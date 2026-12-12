@@ -80,6 +80,12 @@ const DISTRICTS: Dictionary = {
 		"subtitle": "Metro Line 04 Bulkhead Perimeter",
 		"spawn": Vector3(188.5, 0.05, 0.1)
 	},
+	"bunker": {
+		"title": "UNDERGROUND INDUSTRIAL BUNKER",
+		"short": "Underground Bunker",
+		"subtitle": "Sub-Metro Maintenance Tunnels & Crashed Relay",
+		"spawn": Vector3(22.0, -5.5, -0.3)
+	},
 	"tmart": {
 		"title": "INTERIOR // ABANDONED T-MART MALL",
 		"short": "T-Mart Mall",
@@ -646,6 +652,10 @@ func _persist_customization() -> void:
 func get_district_for_pos(world_pos: Vector3) -> String:
 	if world_pos.y <= -28.0:
 		return "tmart"
+	if world_pos.y <= -15.0:
+		return "clinic"
+	if world_pos.y < -2.5:
+		return "bunker"
 	if world_pos.x < -28.0:
 		return "outskirts"
 	if world_pos.x < 8.0 and world_pos.y > 2.0:
