@@ -91,6 +91,36 @@ const DISTRICTS: Dictionary = {
 		"short": "T-Mart Mall",
 		"subtitle": "Collapsed Multi-Story Retail Atrium",
 		"spawn": Vector3(131.0, -35.95, -0.3)
+	},
+	"act2_district07": {
+		"title": "DISTRICT 07 // ELEVATED HIGHWAY & NEON SLUMS",
+		"short": "District 07",
+		"subtitle": "Elevated Metro Overpass, Neon Slums & Lazarus Substation",
+		"spawn": Vector3(-4.0, 0.05, -0.3)
+	},
+	"d07_platform": {
+		"title": "DISTRICT 07 // ELEVATED METRO PLATFORM",
+		"short": "D07 Metro Platform",
+		"subtitle": "Overpass Arrival Checkpoint & Broker Nyx",
+		"spawn": Vector3(-4.0, 0.05, -0.3)
+	},
+	"d07_slums": {
+		"title": "DISTRICT 07 // STACKED NEON SLUMS",
+		"short": "D07 Neon Slums",
+		"subtitle": "Corrugated Shacks, Noodle Stalls & Elevated Catwalk Tier",
+		"spawn": Vector3(44.0, 0.05, -0.3)
+	},
+	"d07_highway": {
+		"title": "DISTRICT 07 // COLLAPSED ELEVATED HIGHWAY",
+		"short": "D07 Collapsed Highway",
+		"subtitle": "Overpass Viaduct Pillars & Crashed Syndicate Convoy",
+		"spawn": Vector3(122.0, 0.05, -0.3)
+	},
+	"d07_substation": {
+		"title": "DISTRICT 07 // LAZARUS SUBSTATION",
+		"short": "Lazarus Substation",
+		"subtitle": "High-Voltage Transformers & Overpass Boss Arena",
+		"spawn": Vector3(204.0, 0.05, -0.3)
 	}
 }
 
@@ -108,12 +138,13 @@ const JACKET_PRESETS: Dictionary = {
 	"teal_synth": {"name": "Teal Synth", "primary": Color("#42e3d4"), "secondary": Color("#1a7b82"), "default": true},
 	"hologram_gold": {"name": "Hologram Gold", "primary": Color("#ffe978"), "secondary": Color("#c47c18"), "default": false},
 	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false},
-	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false}
+	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false},
+	"overpass_crimson": {"name": "Overpass Crimson", "primary": Color("#b8293d"), "secondary": Color("#5c121f"), "default": false}
 }
 
 const JACKET_ORDER: Array[String] = [
 	"weathered_olive", "weathered_charcoal", "drifter_leather", "noir_black", "tactical_olive",
-	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter"
+	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson"
 ]
 
 const HAIR_PRESETS: Dictionary = {
@@ -256,6 +287,26 @@ const LORE_DATABASE: Dictionary = {
 	"lore_tmart": {
 		"title": "SECURITY MEMO // T-MART ATRIUM",
 		"body": "INTERNAL: T-Mart electronics department was sealed after a Syndicate Cyber-Enforcer Warden locked the Metro Override Keycard inside the mezzanine vault."
+	},
+	"lore_d07_checkpoint": {
+		"title": "D07 TRANSIT LOG // OVERPASS CHECKPOINT",
+		"body": "METRO DISPATCH: District 07's elevated overpass was quarantined after a Syndicate bio-freight convoy slammed into the eastern viaduct piers during a substation brownout."
+	},
+	"lore_d07_nyx_signal": {
+		"title": "BROKER NYX BRIEF // ABOVE THE SMOG",
+		"body": "NYX: A Syndicate armored carrier tagged LAZARUS-07 went down past the Neon Slums on the Collapsed Highway (X=+162). Its encrypted blackbox holds the Spire routing ciphers — and Exo-Commander Varken locked down the Lazarus Substation right behind it."
+	},
+	"lore_d07_slums": {
+		"title": "SLUM WIRE // CATWALK BYPASS",
+		"body": "SCAVENGER NOTE: Syndicate laser gantries choke the lower slum alley, but maintenance stairs climb up to the Y=3.5 steel catwalk tier — where an unguarded Security Relay can kill the street barrier from above."
+	},
+	"lore_d07_convoy_blackbox": {
+		"title": "LAZARUS-07 BLACKBOX // ROUTING KEYS",
+		"body": "DECRYPTED FLIGHT RECORDER: Convoy Lazarus-07 was transferring live neural canisters toward the Syndicate Spire. Command authority defaulted to EXO-COMMANDER VARKEN at the District 07 Lazarus Substation (X=+215)."
+	},
+	"lore_act3_spire_dossier": {
+		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB — COMING NEXT",
+		"body": "SPIRE ACCESS CIPHER VERIFIED: With Exo-Commander Varken neutralized and the Lazarus Substation offline, the executive lift cipher to the Syndicate Spire & Bio-Lab is decoded. Act 3 awaits beyond the eastern bulkhead."
 	}
 }
 
@@ -291,6 +342,7 @@ var vance_quest_stage: int = VanceQuestStage.NOT_STARTED
 var vance_core_recovered: bool = false
 var boss_defeated: bool = false
 var boss2_defeated: bool = false
+var varken_defeated: bool = false
 var bounty_wave_count: int = 0
 
 var tutorial_parry_done: bool = false
@@ -377,6 +429,7 @@ func reset_state() -> void:
 	vance_core_recovered = false
 	boss_defeated = false
 	boss2_defeated = false
+	varken_defeated = false
 	bounty_wave_count = 0
 	tutorial_parry_done = false
 	tutorial_dodge_done = false
@@ -424,6 +477,9 @@ func export_campaign_state() -> Dictionary:
 		"max_hp": max_hp,
 		"hp": hp,
 		"max_ram": max_ram,
+		"ram": ram,
+		"sidearm_energy": sidearm_energy,
+		"god_mode": god_mode,
 		"weapon_mk2_unlocked": weapon_mk2_unlocked,
 		"ripperdoc_upgrade_unlocked": ripperdoc_upgrade_unlocked,
 		"sidearm_upgrade_level": sidearm_upgrade_level,
@@ -438,6 +494,7 @@ func export_campaign_state() -> Dictionary:
 		"mara_parry_installed": mara_parry_installed,
 		"boss_defeated": boss_defeated,
 		"boss2_defeated": boss2_defeated,
+		"varken_defeated": varken_defeated,
 		"bounty_wave_count": bounty_wave_count,
 		"current_district_id": current_district_id,
 		"unlocked_districts": unlocked_districts.duplicate(),
@@ -483,7 +540,9 @@ func apply_saved_profile(data: Dictionary) -> void:
 		max_hp = maxf(100.0, float(c.get("max_hp", 100.0)))
 		hp = clampf(float(c.get("hp", max_hp)), 1.0, max_hp)
 		max_ram = maxi(3, int(c.get("max_ram", 3)))
-		ram = float(max_ram)
+		ram = clampf(float(c.get("ram", float(max_ram))), 0.0, float(max_ram))
+		sidearm_energy = clampf(float(c.get("sidearm_energy", 0.0)), 0.0, 100.0)
+		god_mode = bool(c.get("god_mode", false))
 		weapon_mk2_unlocked = bool(c.get("weapon_mk2_unlocked", false))
 		ripperdoc_upgrade_unlocked = bool(c.get("ripperdoc_upgrade_unlocked", false))
 		sidearm_upgrade_level = clampi(int(c.get("sidearm_upgrade_level", 0)), 0, 3)
@@ -498,6 +557,7 @@ func apply_saved_profile(data: Dictionary) -> void:
 		mara_parry_installed = bool(c.get("mara_parry_installed", false))
 		boss_defeated = bool(c.get("boss_defeated", false))
 		boss2_defeated = bool(c.get("boss2_defeated", false))
+		varken_defeated = bool(c.get("varken_defeated", false))
 		bounty_wave_count = int(c.get("bounty_wave_count", 0))
 		current_district_id = str(c.get("current_district_id", "safehouse"))
 
@@ -534,6 +594,7 @@ func apply_saved_profile(data: Dictionary) -> void:
 	camera_preset_changed.emit(camera_zoom_preset)
 	inventory_changed.emit()
 	stats_changed.emit()
+	god_mode_changed.emit(god_mode)
 	quest_updated.emit(quest_stage, get_objective_text())
 
 
@@ -649,7 +710,26 @@ func _persist_customization() -> void:
 		get_node("/root/SaveManager").call("save_customization")
 
 
+func _is_in_district_07_scene() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("district_07.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("district_07.tscn")
+
+
 func get_district_for_pos(world_pos: Vector3) -> String:
+	if _is_in_district_07_scene():
+		if world_pos.x < 35.0:
+			return "d07_platform"
+		if world_pos.x < 115.0:
+			return "d07_slums"
+		if world_pos.x < 195.0:
+			return "d07_highway"
+		return "d07_substation"
 	if world_pos.y <= -28.0:
 		return "tmart"
 	if world_pos.y <= -15.0:
@@ -759,6 +839,15 @@ func mark_boss2_defeated() -> void:
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_method("on_tmart_boss_defeated"):
 		qm.call("on_tmart_boss_defeated")
+	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func mark_varken_defeated() -> void:
+	if not varken_defeated:
+		varken_defeated = true
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("on_varken_defeated"):
+		qm.call("on_varken_defeated")
 	quest_updated.emit(quest_stage, get_objective_text())
 
 

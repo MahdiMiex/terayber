@@ -15,6 +15,8 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_mara_node(node_id)
 		"vance":
 			return _get_vance_node(node_id)
+		"nyx":
+			return _get_nyx_node(node_id)
 		_:
 			return _get_citizen_node(opts)
 
@@ -148,6 +150,23 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 				GameState.add_loot(0, 0, 1, 0)
 				GameState.push_notification("EXCHANGED 25 SCRAP FOR 1 POWER CELL")
 			return {"close": false, "follow_up": _get_vance_node("root")}
+
+		# --- BROKER NYX (ACT 2 PROTOCOL LAZARUS) ---
+		"complete_act2_01":
+			if qm != null and qm.has_method("complete_nyx_slum_signal"):
+				qm.call("complete_nyx_slum_signal")
+			return {"close": false, "follow_up": _get_nyx_node("convoy_brief")}
+		"complete_act2_03":
+			if qm != null and qm.has_method("complete_act2_lazarus"):
+				qm.call("complete_act2_lazarus")
+			return {"close": false, "follow_up": _get_nyx_node("act2_done")}
+		"nyx_buy_stim":
+			if GameState.credits >= 65 and GameState.med_stims < GameState.max_med_stims:
+				GameState.credits -= 65
+				GameState.med_stims += 1
+				GameState.inventory_changed.emit()
+				GameState.push_notification("BROKER NYX SUPPLIED FIELD MED-STIM (+1)")
+			return {"close": false, "follow_up": _get_nyx_node("root")}
 
 		_:
 			if action.begins_with("goto:"):
@@ -574,6 +593,90 @@ static func _get_vance_node(node_id: String) -> Dictionary:
 				{"label": "[SIDE QUEST] I'll recover the 3x Salvage Parts.", "action": "accept_vance_quest"},
 				{"label": "Where exactly did they drop?", "action": "goto:hints"},
 				{"label": "Maybe later, Vance.", "action": "close"}
+			]
+		})
+
+
+static func _get_nyx_node(node_id: String) -> Dictionary:
+	var header := {
+		"speaker_id": "nyx",
+		"speaker_name": "BROKER NYX // D07 INFORMANT",
+		"faction_tag": "DISTRICT 07 OVERPASS // SIGNAL BROKER",
+		"voice_pitch": 0.96
+	}
+	var qm := _qm()
+	var q1_active := qm != null and bool(qm.call("is_quest_active", "act2_01_slum_signal"))
+	var q2_active := qm != null and bool(qm.call("is_quest_active", "act2_02_convoy_blackbox"))
+	var q3_active := qm != null and bool(qm.call("is_quest_active", "act2_03_lazarus_substation"))
+	var has_cipher := qm != null and bool(qm.get("has_spire_cipher"))
+	var act2_done := qm != null and bool(qm.get("act2_completed"))
+	var stim_full := GameState.med_stims >= GameState.max_med_stims
+
+	match node_id:
+		"convoy_brief":
+			return _merge(header, {
+				"text": "Here's +35 Scrap and +150 Credits to keep your blade tuned. Push east through the Stacked Neon Slums — you can climb the Y=3.5 steel catwalk tier to hack their Security Relay from above. Past the slums sits the Collapsed Highway and the wrecked armored convoy at X=+162. Pull its Blackbox.",
+				"options": [
+					{"label": "What's waiting past the convoy?", "action": "goto:varken_intel"},
+					{"label": "Moving out into the Neon Slums.", "action": "close"}
+				]
+			})
+		"varken_intel":
+			return _merge(header, {
+				"text": "Beyond the collapsed viaduct is the Lazarus Substation (X=+215). Syndicate's EXO-COMMANDER VARKEN locked himself inside with the Spire Access Cipher. Parry his yellow 3-bolt plasma salvos, dodge his red high-voltage shockwaves, and unload your charged sidearm when he staggers.",
+				"options": [
+					{"label": "Back.", "action": "goto:root"}
+				]
+			})
+		"act2_done":
+			return _merge(header, {
+				"text": "You actually dropped Exo-Commander Varken and pulled the Spire Access Cipher! Here's your full payout: +75 Scrap, +400 Credits, +3 Data Chips, and an Overpass Crimson jacket tint unlocked in your Wardrobe. I've uploaded the Act 3 Syndicate Spire & Bio-Lab dossier straight to your Wingman PDA.",
+				"options": [
+					{"label": "Next stop: the Syndicate Spire.", "action": "close"}
+				]
+			})
+
+	if q3_active and has_cipher and not act2_done:
+		return _merge(header, {
+			"text": "That crimson signal in your rig — you brought down Exo-Commander Varken and claimed the Spire Access Cipher! Sync it to my relay and collect your Act 2 payout.",
+			"options": [
+				{"label": "[TURN IN] Upload Spire Access Cipher (+75 Scrap, +400 Credits, +3 Chips, Overpass Crimson)", "action": "complete_act2_03"},
+				{"label": "Hold on a second.", "action": "close"}
+			]
+		})
+	elif q1_active or (not q2_active and not q3_active and not act2_done):
+		return _merge(header, {
+			"text": "Welcome above the smog, runner — District 07 hasn't seen a Sector 04 train in months. A Syndicate Lazarus armored convoy slammed into the eastern Collapsed Highway at X=+162. Pull its Blackbox before Varken's sweepers torch the wreck.",
+			"options": [
+				{"label": "[ACCEPT] I'll track down the Crashed Convoy Blackbox (+35 Scrap, +150 Credits).", "action": "complete_act2_01"},
+				{"label": "What kind of resistance is ahead?", "action": "goto:varken_intel"},
+				{"label": "Just getting my bearings.", "action": "close"}
+			]
+		})
+	elif q2_active:
+		return _merge(header, {
+			"text": "The wrecked armored carrier is east on the Collapsed Highway (X=+162). Use the Neon Slums elevated catwalk (Y=3.5) to flank patrols and hack the street barrier relay, then jack the glowing Convoy Blackbox.",
+			"options": [
+				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
+				{"label": "Intel on Exo-Commander Varken?", "action": "goto:varken_intel"},
+				{"label": "Heading east now.", "action": "close"}
+			]
+		})
+	elif q3_active:
+		return _merge(header, {
+			"text": "Those Convoy Blackbox routing keys confirmed it — EXO-COMMANDER VARKEN is holding the Spire Access Cipher inside the Lazarus Substation at X=+215. Bring him down and bring me that cipher.",
+			"options": [
+				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
+				{"label": "Tactical briefing on Varken.", "action": "goto:varken_intel"},
+				{"label": "Time to break the blackout.", "action": "close"}
+			]
+		})
+	else:
+		return _merge(header, {
+			"text": "District 07's overpass is ours and the Spire Access Cipher is decrypted in your PDA. Use the Metro Terminal behind me at X=-6 anytime to travel back to Sector 04, or gear up before Act 3's Syndicate Spire breach.",
+			"options": [
+				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
+				{"label": "Stay sharp, Nyx.", "action": "close"}
 			]
 		})
 

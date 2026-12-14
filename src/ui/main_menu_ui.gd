@@ -16,7 +16,12 @@ func _ready() -> void:
 	if not GameState.customization_changed.is_connected(_refresh_archetype_buttons):
 		GameState.customization_changed.connect(_refresh_archetype_buttons)
 	_refresh_archetype_buttons()
-	open_menu()
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and not str(zm.get("pending_spawn_zone_id")).is_empty():
+		visible = false
+		GameState.set_modal_open("main_menu", false)
+	else:
+		open_menu()
 
 
 func _on_game_started() -> void:

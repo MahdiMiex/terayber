@@ -147,7 +147,7 @@ func _draw_transit_map() -> void:
 		var p := pts[i]
 		p.y = clampf(p.y, 22.0, sz.y - 22.0)
 		var impl := bool(zspec.get("implemented", false))
-		var is_here := (sid == GameState.current_district_id)
+		var is_here := (sid == GameState.current_district_id) or (sid == "act2_district07" and GameState.current_district_id.begins_with("d07_"))
 		var dot_col := Color("#ffe066") if is_here else (Color("#4ecdc4") if impl else Color("#6e7885"))
 		_map_canvas.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color("#081018"))
 		_map_canvas.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), dot_col)
@@ -192,8 +192,13 @@ func _refresh() -> void:
 		if spec.is_empty():
 			continue
 		var is_impl := bool(spec.get("implemented", true))
-		var unlocked := is_impl and metro_on and GameState.unlocked_districts.has(did)
-		var is_here: bool = (did == GameState.current_district_id)
+		var act1_done := qm != null and (bool(qm.call("is_quest_completed", "act1_05_tmart_breach")) or bool(qm.get("act1_completed")))
+		var unlocked := false
+		if did == "act2_district07":
+			unlocked = is_impl and (metro_on or act1_done)
+		else:
+			unlocked = is_impl and metro_on and (GameState.unlocked_districts.has(did) or act1_done)
+		var is_here: bool = (did == GameState.current_district_id) or (did == "act2_district07" and GameState.current_district_id.begins_with("d07_"))
 
 		var row := _make_row(unlocked and not is_here, not is_impl)
 		_stops_vbox.add_child(row)

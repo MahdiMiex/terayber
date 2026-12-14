@@ -26,7 +26,8 @@ enum PropKind {
 	JUNCTION_BOX = 9,
 	RELAY_CORE_TERMINAL = 10,
 	SURVEILLANCE_RELAY = 11,
-	SALVAGE_PART = 12
+	SALVAGE_PART = 12,
+	CONVOY_BLACKBOX = 13
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
@@ -572,6 +573,51 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_gate_light.position = Vector3(0.0, 0.55, 0.25)
 			add_child(_gate_light)
 
+		PropKind.CONVOY_BLACKBOX:
+			_marker_base_y = 2.65
+			var rack_metal := PixelArtFactory.get_metal_material()
+			var rack_trim := PixelArtFactory.get_crate_material()
+			# Armored Syndicate flight-recorder blackbox pedestal salvaged from the crashed convoy
+			_box(Vector3(1.18, 0.16, 0.68), Vector3(0.0, 0.08, -0.08), rack_metal, self)
+			_box(Vector3(0.96, 1.48, 0.52), Vector3(0.0, 0.88, -0.10), rack_trim, self)
+			_box(Vector3(1.06, 0.12, 0.58), Vector3(0.0, 1.66, -0.08), rack_metal, self)
+			_box(Vector3(0.08, 0.45, 0.08), Vector3(0.36, 1.94, -0.14), rack_metal, self)
+			var bb_tex := PixelArtFactory.load_warped_texture("ENVIRONMENT/props/control-box-1.png")
+			if bb_tex != null:
+				var bbsp := Sprite3D.new()
+				bbsp.texture = bb_tex
+				bbsp.pixel_size = 0.034
+				bbsp.shaded = true
+				bbsp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+				bbsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				bbsp.position = Vector3(0.0, 0.52, 0.19)
+				add_child(bbsp)
+			_led_mat.albedo_color = Color("#ffae42")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff9d2e")
+			_led_mat.emission_energy_multiplier = 1.85
+			for sx in [-0.38, 0.38]:
+				var bar := _box(Vector3(0.06, 1.26, 0.05), Vector3(sx, 0.92, 0.18), _led_mat, self)
+				bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var bb_mon := PixelArtFactory.get_prop_frames("monitor_face")
+			if bb_mon != null:
+				var msp := AnimatedSprite3D.new()
+				msp.sprite_frames = bb_mon
+				msp.play("idle")
+				msp.pixel_size = 0.024
+				msp.shaded = false
+				msp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				msp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				msp.position = Vector3(0.0, 1.28, 0.19)
+				add_child(msp)
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ffae42")
+			_gate_light.light_energy = 1.9
+			_gate_light.omni_range = 6.2
+			_gate_light.light_volumetric_fog_energy = 0.25
+			_gate_light.position = Vector3(0.0, 1.35, 0.65)
+			add_child(_gate_light)
+
 
 func _build_prop_quest_marker() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -581,12 +627,13 @@ func _build_prop_quest_marker() -> void:
 		PropKind.SURVEILLANCE_RELAY,
 		PropKind.SALVAGE_PART,
 		PropKind.METRO_TERMINAL,
-		PropKind.DOOR_PORTAL
+		PropKind.DOOR_PORTAL,
+		PropKind.CONVOY_BLACKBOX
 	]:
 		return
 	_quest_marker = Sprite3D.new()
 	_quest_marker.name = "PropQuestMarker"
-	var is_relay := (prop_kind == PropKind.RELAY_CORE_TERMINAL)
+	var is_relay := (prop_kind == PropKind.RELAY_CORE_TERMINAL or prop_kind == PropKind.CONVOY_BLACKBOX)
 	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective_gold" if is_relay else "quest_objective")
 	_quest_marker.pixel_size = 0.032 if is_relay else 0.026
 	_quest_marker.shaded = false
@@ -636,6 +683,17 @@ func _refresh_prop_quest_state() -> void:
 		if collected_list.has(quest_item_id):
 			is_consumed = true
 			visible = false
+
+	if prop_kind == PropKind.CONVOY_BLACKBOX and qm != null:
+		if bool(qm.get("has_convoy_blackbox")):
+			is_consumed = true
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#4ecdc4")
+				_led_mat.emission = Color("#4ecdc4")
+				_led_mat.emission_energy_multiplier = 0.65
+			if _gate_light != null:
+				_gate_light.light_color = Color("#4ecdc4")
+				_gate_light.light_energy = 0.55
 
 	if _quest_marker == null or qm == null or not qm.has_method("is_prop_quest_target"):
 		return
@@ -733,6 +791,10 @@ func get_prompt_text() -> String:
 			if is_consumed:
 				return ""
 			return "[E] RECOVER SALVAGE PART"
+		PropKind.CONVOY_BLACKBOX:
+			if is_consumed:
+				return ""
+			return "[E] EXTRACT CONVOY BLACKBOX KEYS"
 		PropKind.DOOR_PORTAL:
 			return "[E] %s" % prop_title.to_upper()
 		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY:
@@ -742,6 +804,10 @@ func get_prompt_text() -> String:
 
 func get_hack_prompt_text() -> String:
 	if hackable != null and hackable.can_hack():
+		if get_tree() != null:
+			var pl := get_tree().get_first_node_in_group("player") as Node3D
+			if pl != null and absf(global_position.y - pl.global_position.y) >= 3.0:
+				return ""
 		return hackable.get_prompt()
 	return ""
 
@@ -789,6 +855,8 @@ func interact(actor: Node3D) -> void:
 					var prefix := "SAFEHOUSE TRANSIT LOCKED" if metro_station_id == "safehouse" else "LOCKED"
 					GameState.push_notification("%s — REQUIRES METRO OVERRIDE KEYCARD (T-MART MALL BOSS)" % prefix)
 			else:
+				if qm != null and qm.has_method("try_complete_act2_via_metro"):
+					qm.call("try_complete_act2_via_metro")
 				metro_requested.emit(metro_station_id)
 
 		PropKind.RELAY_CORE_TERMINAL:
@@ -810,6 +878,22 @@ func interact(actor: Node3D) -> void:
 
 		PropKind.SALVAGE_PART:
 			_collect_salvage_part()
+
+		PropKind.CONVOY_BLACKBOX:
+			if is_consumed:
+				return
+			is_consumed = true
+			var qm := get_node_or_null("/root/QuestManager")
+			if qm != null and qm.has_method("extract_convoy_blackbox"):
+				qm.call("extract_convoy_blackbox", global_position)
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#4ecdc4")
+				_led_mat.emission = Color("#4ecdc4")
+				_led_mat.emission_energy_multiplier = 0.65
+			if _gate_light != null:
+				_gate_light.light_color = Color("#4ecdc4")
+				_gate_light.light_energy = 0.55
+			_refresh_prop_quest_state()
 
 		PropKind.VANCE_POWER_CORE:
 			if is_consumed:
@@ -878,6 +962,8 @@ func _on_junction_hacked(_by: Node3D) -> void:
 
 func try_hack(actor: Node3D) -> bool:
 	if hackable == null:
+		return false
+	if actor != null and absf(global_position.y - actor.global_position.y) >= 3.0:
 		return false
 	return hackable.try_hack(actor)
 

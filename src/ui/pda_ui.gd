@@ -196,6 +196,15 @@ func _refresh() -> void:
 					main_text += line + ("\n   Reward: %s\n" % str(spec["reward_text"]))
 				_add_section("ACT 1 CAMPAIGN // PROTOCOL BLACKOUT", main_text.strip_edges(), Color("#d4e1ef"))
 
+				var act2_text := ""
+				for qid2 in qm.ACT2_QUEST_ORDER:
+					var spec2: Dictionary = qm.QUEST_SPECS[qid2]
+					var st2 := str(qm.call("get_quest_status", qid2))
+					var tag2 := "[DONE]" if st2 == "completed" else ("[ACTIVE]" if st2 == "active" else "[LOCKED]")
+					var desc2 := str(qm.call("get_quest_step_text", qid2)) if st2 != "locked" else str(spec2["summary"])
+					act2_text += "%s %s — %s\n   Reward: %s\n" % [tag2, str(spec2["title"]), desc2, str(spec2["reward_text"])]
+				_add_section("ACT 2 CAMPAIGN // PROTOCOL LAZARUS (DISTRICT 07)", act2_text.strip_edges(), Color("#ffcf87"))
+
 				var side_text := ""
 				for sid in qm.SIDE_QUEST_ORDER:
 					var sspec: Dictionary = qm.QUEST_SPECS[sid]
@@ -222,6 +231,8 @@ func _refresh() -> void:
 			var core_decoded := qm != null and bool(qm.get("relay_core_decoded"))
 			var has_key := qm != null and bool(qm.get("has_metro_keycard"))
 			var gen_schem := qm != null and bool(qm.get("generator_schematics_unlocked"))
+			var has_bb := qm != null and bool(qm.get("has_convoy_blackbox"))
+			var has_cipher := qm != null and bool(qm.get("has_spire_cipher"))
 			var parts_ct := int(qm.call("get_salvage_count")) if qm != null else 0
 			var relays_ct := int(qm.call("get_relay_disabled_count")) if qm != null else 0
 
@@ -231,6 +242,8 @@ func _refresh() -> void:
 				+ " - Encrypted Relay Core: %s\n"
 				+ " - Safehouse Generator Schematics: %s\n"
 				+ " - Metro Override Keycard: %s\n"
+				+ " - Convoy Blackbox Routing Keys (Act 2): %s\n"
+				+ " - Spire Access Cipher (Act 2): %s\n"
 				+ " - Outskirts Salvage Parts (Vance): %d / 3\n"
 				+ " - Surveillance Relays Jammed (Sora): %d / 2\n\n"
 				+ "Vitals: %d / %d HP   |   RAM: %.1f / %d"
@@ -240,6 +253,8 @@ func _refresh() -> void:
 				"DECODED" if core_decoded else ("CARRYING" if has_core else "NOT EXTRACTED"),
 				"UNLOCKED" if gen_schem else "LOCKED",
 				"ACQUIRED" if has_key else "LOCKED IN T-MART",
+				"EXTRACTED" if has_bb else "CONVOY WRECKAGE (D07)",
+				"ACQUIRED" if has_cipher else "LAZARUS SUBSTATION (D07)",
 				parts_ct, relays_ct,
 				int(GameState.hp), int(GameState.max_hp), GameState.ram, GameState.max_ram
 			]

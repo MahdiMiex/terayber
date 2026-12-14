@@ -11,7 +11,8 @@ enum PickupKind {
 	CREDITS,
 	MED_STIM,
 	SALVAGE_PART,
-	METRO_KEYCARD
+	METRO_KEYCARD,
+	SPIRE_CIPHER
 }
 
 const MAGNET_RADIUS: float = 4.4
@@ -65,7 +66,7 @@ func _build_visuals() -> void:
 	mat.albedo_color = col
 	mat.emission_enabled = true
 	mat.emission = col
-	mat.emission_energy_multiplier = 1.65 if pickup_kind in [PickupKind.POWER_CELL, PickupKind.METRO_KEYCARD] else 1.25
+	mat.emission_energy_multiplier = 1.65 if pickup_kind in [PickupKind.POWER_CELL, PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else 1.25
 	mat.roughness = 0.25
 	mat.metallic = 0.35
 
@@ -77,9 +78,9 @@ func _build_visuals() -> void:
 			cyl.bottom_radius = 0.11
 			cyl.height = 0.34
 			mi.mesh = cyl
-		PickupKind.DATA_CHIP, PickupKind.METRO_KEYCARD:
+		PickupKind.DATA_CHIP, PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER:
 			var card := BoxMesh.new()
-			card.size = Vector3(0.28, 0.20, 0.06) if pickup_kind == PickupKind.METRO_KEYCARD else Vector3(0.20, 0.20, 0.06)
+			card.size = Vector3(0.30, 0.22, 0.06) if pickup_kind in [PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else Vector3(0.20, 0.20, 0.06)
 			mi.mesh = card
 		PickupKind.CREDITS:
 			var coin := CylinderMesh.new()
@@ -101,7 +102,7 @@ func _build_visuals() -> void:
 
 	_light = OmniLight3D.new()
 	_light.light_color = col
-	_light.light_energy = 1.15 if pickup_kind in [PickupKind.METRO_KEYCARD, PickupKind.POWER_CELL, PickupKind.SALVAGE_PART] else 0.65
+	_light.light_energy = 1.15 if pickup_kind in [PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER, PickupKind.POWER_CELL, PickupKind.SALVAGE_PART] else 0.65
 	_light.omni_range = 2.6
 	_light.light_volumetric_fog_energy = 0.0
 	_light.shadow_enabled = false
@@ -124,6 +125,8 @@ func _get_color() -> Color:
 			return Color("#ff9447")
 		PickupKind.METRO_KEYCARD:
 			return Color("#74fff3")
+		PickupKind.SPIRE_CIPHER:
+			return Color("#ff4d6d")
 	return Color("#e8a848")
 
 
@@ -140,7 +143,7 @@ func _process(delta: float) -> void:
 		if get_tree() != null:
 			_player_ref = get_tree().get_first_node_in_group("player") as Node3D
 
-	var magnet_r := KEYCARD_MAGNET_RADIUS if pickup_kind == PickupKind.METRO_KEYCARD else MAGNET_RADIUS
+	var magnet_r := KEYCARD_MAGNET_RADIUS if pickup_kind in [PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else MAGNET_RADIUS
 	var attracted := false
 	if _age >= 0.14 and _player_ref != null and is_instance_valid(_player_ref):
 		var target_pos := _player_ref.global_position + Vector3(0.0, 0.85, 0.0)
@@ -152,7 +155,7 @@ func _process(delta: float) -> void:
 			if dist <= magnet_r:
 				attracted = true
 				var dir := (target_pos - global_position).normalized()
-				var pull_spd := 14.5 if pickup_kind == PickupKind.METRO_KEYCARD else 11.5
+				var pull_spd := 14.5 if pickup_kind in [PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else 11.5
 				global_position += dir * pull_spd * delta
 
 	if not attracted:
@@ -225,6 +228,9 @@ func _collect() -> void:
 		PickupKind.METRO_KEYCARD:
 			if qm != null and qm.has_method("collect_metro_keycard"):
 				qm.call("collect_metro_keycard", fx_pos)
+		PickupKind.SPIRE_CIPHER:
+			if qm != null and qm.has_method("collect_spire_cipher"):
+				qm.call("collect_spire_cipher", fx_pos)
 
 	_play_pickup_chime()
 	queue_free()
@@ -238,7 +244,7 @@ func _play_pickup_chime() -> void:
 	var ap := AudioStreamPlayer.new()
 	ap.stream = _chime_stream
 	ap.volume_db = -16.0
-	ap.pitch_scale = 1.25 if pickup_kind in [PickupKind.DATA_CHIP, PickupKind.POWER_CELL, PickupKind.METRO_KEYCARD] else 1.0
+	ap.pitch_scale = 1.25 if pickup_kind in [PickupKind.DATA_CHIP, PickupKind.POWER_CELL, PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else 1.0
 	get_tree().current_scene.add_child(ap)
 	ap.play()
 	ap.finished.connect(ap.queue_free)

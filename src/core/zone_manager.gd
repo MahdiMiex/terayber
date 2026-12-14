@@ -132,15 +132,14 @@ const ZONES: Dictionary = {
 	"act2_district07": {
 		"id": "act2_district07",
 		"act": 2,
-		"implemented": false,
+		"implemented": true,
 		"metro_stop": true,
-		"scene_path": "res://scenes/zones/act2_district07.tscn",
+		"scene_path": "res://scenes/district_07.tscn",
 		"spawn_marker": "spawn_act2_entry",
-		"default_spawn": Vector3(0.0, 0.05, -0.3),
+		"default_spawn": Vector3(-4.0, 0.05, -0.3),
 		"short": "District 07 [ACT 2]",
-		"title": "[ACT 2] DISTRICT 07: ELEVATED HIGHWAY & NEON SLUMS — NEXT UPDATE",
-		"subtitle": "Elevated Monorail Slums, Black-Market Yards & Syndicate Checkpoint",
-		"lock_tag": "NEXT UPDATE",
+		"title": "[ACT 2] DISTRICT 07: ELEVATED HIGHWAY & NEON SLUMS",
+		"subtitle": "Elevated Metro Platform, Stacked Neon Slums, Crashed Convoy & Lazarus Substation",
 		"map_x": 0.85,
 		"map_y": 0.40
 	},
@@ -153,15 +152,17 @@ const ZONES: Dictionary = {
 		"spawn_marker": "spawn_act3_entry",
 		"default_spawn": Vector3(0.0, 0.05, -0.3),
 		"short": "Syndicate Spire [ACT 3]",
-		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB",
+		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB — COMING NEXT",
 		"subtitle": "Project Lazarus Containment Tower & Executive Penthouse",
-		"lock_tag": "UPCOMING ACT",
+		"lock_tag": "COMING NEXT",
 		"map_x": 0.94,
 		"map_y": 0.24
 	}
 }
 
 var current_zone_id: String = "safehouse"
+var last_zone_id: String = "safehouse"
+var current_zone_scene: String = "res://scenes/main.tscn"
 var pending_spawn_zone_id: String = ""
 var _spawn_markers: Dictionary = {}
 var _transitioning: bool = false
@@ -177,6 +178,8 @@ func _ready() -> void:
 
 func reset_zones() -> void:
 	current_zone_id = "safehouse"
+	last_zone_id = "safehouse"
+	current_zone_scene = "res://scenes/main.tscn"
 	pending_spawn_zone_id = ""
 	_transitioning = false
 	if _fade_rect != null:
@@ -185,7 +188,9 @@ func reset_zones() -> void:
 
 func export_save_data() -> Dictionary:
 	return {
-		"current_zone_id": current_zone_id
+		"current_zone_id": current_zone_id,
+		"last_zone_id": last_zone_id,
+		"current_zone_scene": current_zone_scene
 	}
 
 
@@ -195,6 +200,12 @@ func import_save_data(data: Dictionary) -> void:
 	var zid := str(data.get("current_zone_id", "safehouse"))
 	if ZONES.has(zid):
 		current_zone_id = zid
+	var lzid := str(data.get("last_zone_id", current_zone_id))
+	if ZONES.has(lzid):
+		last_zone_id = lzid
+	var sc := str(data.get("current_zone_scene", str(ZONES.get(current_zone_id, {}).get("scene_path", "res://scenes/main.tscn"))))
+	if not sc.is_empty():
+		current_zone_scene = sc
 
 
 func register_spawn_marker(zone_id: String, world_pos: Vector3) -> void:
@@ -232,6 +243,10 @@ func can_travel_to_zone(zone_id: String) -> bool:
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_method("is_metro_unlocked") and not bool(qm.call("is_metro_unlocked")):
 		return false
+	if zone_id == "act2_district07":
+		if qm != null and qm.has_method("is_quest_completed"):
+			return bool(qm.call("is_quest_completed", "act1_05_tmart_breach")) or bool(qm.call("is_metro_unlocked"))
+		return true
 	var gs := get_node_or_null("/root/GameState")
 	if gs != null:
 		return gs.unlocked_districts.has(zone_id)
@@ -252,24 +267,26 @@ func travel_to_zone(zone_id: String, force_instant: bool = false) -> bool:
 
 	var gs := get_node_or_null("/root/GameState")
 	var sm := get_node_or_null("/root/SaveManager")
-	if sm != null and sm.has_method("save_data"):
-		sm.call("save_data")
-
 	var target_scene := str(spec.get("scene_path", "res://scenes/main.tscn"))
 	var current_scene_path := ""
 	if get_tree() != null and get_tree().current_scene != null:
 		current_scene_path = get_tree().current_scene.scene_file_path
 
+	last_zone_id = current_zone_id
+	current_zone_id = zone_id
+	current_zone_scene = target_scene
+	if sm != null and sm.has_method("save_data"):
+		sm.call("save_data")
+
 	zone_travel_started.emit(zone_id)
 	_play_train_cue()
 
-	if target_scene != current_scene_path and not current_scene_path.is_empty() and ResourceLoader.exists(target_scene):
+	if target_scene != current_scene_path and ResourceLoader.exists(target_scene):
 		pending_spawn_zone_id = zone_id
-		current_zone_id = zone_id
-		_transition_to_external_scene(target_scene)
+		_transition_to_external_scene(target_scene, force_instant)
 		return true
 
-	# Same-scene Act 1 zone transition
+	# Same-scene zone transition
 	var target_pos := get_spawn_position(zone_id)
 	if force_instant or DisplayServer.get_name() == "headless" or get_tree() == null:
 		_apply_local_teleport(zone_id, target_pos, gs)
@@ -303,26 +320,44 @@ func complete_pending_scene_spawn() -> void:
 	var zid := pending_spawn_zone_id
 	pending_spawn_zone_id = ""
 	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.portal_transitioning = false
+		if gs.has_method("set_modal_open"):
+			gs.call("set_modal_open", "main_menu", false)
+			gs.call("set_modal_open", "metro", false)
 	var target_pos := get_spawn_position(zid)
 	_apply_local_teleport(zid, target_pos, gs)
+	_transitioning = false
 	if _fade_rect != null:
-		var tw := create_tween()
-		tw.tween_property(_fade_rect, "color:a", 0.0, 0.22)
+		if DisplayServer.get_name() == "headless":
+			_fade_rect.color.a = 0.0
+		else:
+			var tw := create_tween()
+			tw.tween_property(_fade_rect, "color:a", 0.0, 0.22)
 	zone_travel_completed.emit(zid)
 
 
-func _transition_to_external_scene(scene_path: String) -> void:
+func _transition_to_external_scene(scene_path: String, force_instant: bool = false) -> void:
 	_transitioning = true
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.portal_transitioning = true
 	_ensure_fade_overlay()
-	if DisplayServer.get_name() == "headless":
-		get_tree().change_scene_to_file(scene_path)
+	if force_instant or DisplayServer.get_name() == "headless":
 		_transitioning = false
+		if gs != null:
+			gs.portal_transitioning = false
+		if _fade_rect != null:
+			_fade_rect.color.a = 0.0
+		get_tree().change_scene_to_file(scene_path)
 		return
 	var tw := create_tween()
 	tw.tween_property(_fade_rect, "color:a", 1.0, 0.20)
 	tw.tween_callback(func() -> void:
-		get_tree().change_scene_to_file(scene_path)
 		_transitioning = false
+		if gs != null:
+			gs.portal_transitioning = false
+		get_tree().change_scene_to_file(scene_path)
 	)
 
 

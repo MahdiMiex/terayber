@@ -1,0 +1,181 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://src/world/district_07_builder.gd" id="1_d07"]
+[ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
+[ext_resource type="Script" path="res://src/entities/player/camera_rig_3d.gd" id="3_camera"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://src/ui/dialogue_ui.gd" id="5_dialogue"]
+[ext_resource type="Script" path="res://src/ui/safehouse_ui.gd" id="6_safehouse"]
+[ext_resource type="Script" path="res://src/ui/pda_ui.gd" id="7_pda"]
+[ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="8_wardrobe"]
+[ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="9_metro"]
+[ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="10_sky_shader"]
+[ext_resource type="Script" path="res://src/ui/pause_menu_ui.gd" id="11_pause"]
+
+[sub_resource type="GDScript" id="GDScript_d07"]
+script/source = "extends Node3D
+
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var dir_light: DirectionalLight3D = $DirectionalLight3D
+@onready var district_builder: District07Builder = $District07Builder
+@onready var player: Player3D = $Player3D
+@onready var camera_rig: CameraRig3D = $CameraRig3D
+@onready var hud: GameHUD = $GameHUD
+@onready var dialogue_ui: DialogueUI = $DialogueUI
+@onready var safehouse_ui: SafehouseUI = $SafehouseUI
+@onready var pda_ui: WingmanPDAUI = $WingmanPDAUI
+@onready var wardrobe_ui: WardrobeUI = $WardrobeUI
+@onready var metro_ui: MetroUI = $MetroUI
+@onready var pause_menu_ui: PauseMenuUI = $PauseMenuUI
+
+
+func _ready() -> void:
+	PixelArtFactory.ensure_initialized()
+	GameState.set_interior_active(false)
+	GameState.set_modal_open(\"main_menu\", false)
+	GameState.set_modal_open(\"metro\", false)
+	GameState.portal_transitioning = false
+	GameState.onboarding_street_reached = true
+
+	var spawn_pos := district_builder.build_district()
+	player.add_to_group(\"player\")
+	player.set_spawn_position(spawn_pos)
+	player.set_camera_rig(camera_rig)
+	camera_rig.target = player
+	camera_rig.snap_to_target()
+	hud.bind_player(player)
+
+	district_builder.npc_dialogue_requested.connect(_on_npc_dialogue_requested)
+	district_builder.metro_requested.connect(_on_metro_requested)
+	if pause_menu_ui != null:
+		pause_menu_ui.debug_overlay_requested.connect(hud.toggle_debug_overlay)
+		pause_menu_ui.main_menu_requested.connect(_on_return_main_menu)
+
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null:
+		if not str(zm.get(\"pending_spawn_zone_id\")).is_empty() and zm.has_method(\"complete_pending_scene_spawn\"):
+			zm.call_deferred(\"complete_pending_scene_spawn\")
+		else:
+			zm.set(\"current_zone_id\", \"act2_district07\")
+			zm.set(\"current_zone_scene\", \"res://scenes/district_07.tscn\")
+			GameState.update_player_district(player.global_position)
+
+
+func _on_npc_dialogue_requested(npc: Node3D) -> void:
+	if not GameState.is_ui_open() and npc is NPCContact:
+		dialogue_ui.open_dialogue(npc as NPCContact)
+
+
+func _on_metro_requested(station_id: String) -> void:
+	if not GameState.is_ui_open() and metro_ui != null:
+		metro_ui.open_metro(station_id)
+
+
+func _on_return_main_menu() -> void:
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null:
+		zm.set(\"pending_spawn_zone_id\", \"\")
+	get_tree().change_scene_to_file(\"res://scenes/main.tscn\")
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_d07_sky"]
+shader = ExtResource("10_sky_shader")
+shader_parameter/horizon_color = Color(0.176471, 0.164706, 0.227451, 1)
+shader_parameter/mid_color = Color(0.109804, 0.137255, 0.203922, 1)
+shader_parameter/zenith_color = Color(0.054902, 0.0823529, 0.141176, 1)
+shader_parameter/smog_tint = Color(0.290196, 0.231373, 0.219608, 1)
+shader_parameter/searchlight_color = Color(0.85098, 0.643137, 0.407843, 1)
+shader_parameter/searchlight_strength = 0.28
+shader_parameter/sky_energy_multiplier = 0.98
+
+[sub_resource type="Sky" id="Sky_d07"]
+sky_material = SubResource("ShaderMaterial_d07_sky")
+
+[sub_resource type="Environment" id="Environment_d07"]
+background_mode = 2
+sky = SubResource("Sky_d07")
+ambient_light_source = 3
+ambient_light_color = Color(0.160784, 0.184314, 0.243137, 1)
+ambient_light_sky_contribution = 0.48
+ambient_light_energy = 0.62
+tonemap_mode = 3
+tonemap_exposure = 1.12
+ssr_enabled = true
+ssr_max_steps = 64
+ssr_fade_in = 0.06
+ssr_fade_out = 2.0
+ssr_depth_tolerance = 0.25
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 1.55
+ssil_enabled = true
+ssil_radius = 4.5
+ssil_intensity = 0.68
+glow_enabled = true
+glow_intensity = 0.24
+glow_bloom = 0.05
+glow_hdr_threshold = 1.25
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.113725, 0.141176, 0.188235, 1)
+fog_light_energy = 0.95
+fog_density = 0.009
+fog_sky_affect = 0.25
+fog_height = 9.0
+fog_height_density = 0.03
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0075
+volumetric_fog_albedo = Color(0.545098, 0.501961, 0.517647, 1)
+volumetric_fog_emission = Color(0, 0, 0, 1)
+volumetric_fog_emission_energy = 0.0
+volumetric_fog_anisotropy = 0.62
+volumetric_fog_length = 68.0
+volumetric_fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.05
+adjustment_saturation = 0.96
+
+[node name="District07" type="Node3D"]
+script = SubResource("GDScript_d07")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_d07")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.848048, -0.340719, 0.405865, 0, 0.766044, 0.642788, -0.529919, 0.545115, -0.649642, 24, 30, -22)
+light_color = Color(0.745098, 0.654902, 0.588235, 1)
+light_energy = 0.44
+light_volumetric_fog_energy = 0.0
+shadow_enabled = true
+shadow_bias = 0.05
+directional_shadow_max_distance = 90.0
+
+[node name="District07Builder" type="Node3D" parent="."]
+script = ExtResource("1_d07")
+
+[node name="Player3D" type="CharacterBody3D" parent="."]
+script = ExtResource("2_player")
+
+[node name="CameraRig3D" type="Node3D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="GameHUD" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
+
+[node name="DialogueUI" type="CanvasLayer" parent="."]
+script = ExtResource("5_dialogue")
+
+[node name="SafehouseUI" type="CanvasLayer" parent="."]
+script = ExtResource("6_safehouse")
+
+[node name="WingmanPDAUI" type="CanvasLayer" parent="."]
+script = ExtResource("7_pda")
+
+[node name="WardrobeUI" type="CanvasLayer" parent="."]
+script = ExtResource("8_wardrobe")
+
+[node name="MetroUI" type="CanvasLayer" parent="."]
+script = ExtResource("9_metro")
+
+[node name="PauseMenuUI" type="CanvasLayer" parent="."]
+script = ExtResource("11_pause")

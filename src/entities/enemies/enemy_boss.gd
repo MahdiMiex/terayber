@@ -1,9 +1,12 @@
 class_name EnemyBoss
 extends EnemyEnforcer
 
-## Distinct Multi-Phase Boss Roster using Free Bosses Sprite Sheet Pack:
+## Distinct Multi-Phase Boss Roster using Free Bosses & Sci-Fi Antagonists Sprite Sheet Packs:
 ## - "juggernaut" (Boss 1 — District 5 Overpass Plaza): ~2.5m hulking bruiser with heavy charge/slam + parryable cleave
 ## - "cyber_enforcer" (Boss 2 — T-Mart Mall Atrium): ~2.3m ranged laser-orb burst + radial floor shockwave warden
+## - "exo_commander" (Act 2 Climax — District 07 Lazarus Substation): EXO-COMMANDER VARKEN with yellow parryable 3-bolt salvo, exo-cleave & red high-voltage shockwave slam
+
+const MAX_BOSS_HIT_FLASH: float = 0.42
 
 @export var boss_variant: String = "juggernaut"
 @export var boss_title: String = "SECTOR JUGGERNAUT"
@@ -27,6 +30,14 @@ func _ready() -> void:
 		detect_range = 19.0
 		attack_range = 9.2
 		scrap_drop = 55
+	elif boss_variant == "exo_commander":
+		if boss_title == "SECTOR JUGGERNAUT" or boss_title.is_empty():
+			boss_title = "EXO-COMMANDER VARKEN"
+		max_hp = 360.0
+		move_speed = 3.45
+		detect_range = 22.0
+		attack_range = 10.2
+		scrap_drop = 70
 	else:
 		boss_variant = "juggernaut"
 		if boss_title.is_empty():
@@ -43,8 +54,12 @@ func _ready() -> void:
 		var sf := PixelArtFactory.get_boss_frames(boss_variant)
 		var px_sz := PixelArtFactory.get_boss_pixel_size(boss_variant)
 		var fh := PixelArtFactory.get_boss_sprite_height(boss_variant)
-		var rim_col := Color("#5ce8ff") if boss_variant == "cyber_enforcer" else Color("#ff7654")
+		var rim_col := Color("#5ce8ff") if boss_variant == "cyber_enforcer" else (Color("#ff4d6d") if boss_variant == "exo_commander" else Color("#ff7654"))
 		_configure_sprite_for_frames(sf, px_sz, fh, 0.78, 0.36, rim_col)
+		if boss_variant == "exo_commander" and _sprite_mat != null:
+			_sprite_mat.set_shader_parameter("modulate_tint", Color(1.04, 0.88, 0.90, 1.0))
+		if health != null:
+			health.set_flash_sprite(_sprite)
 
 	if _telegraph_sprite != null:
 		_telegraph_y = 2.95
@@ -125,6 +140,34 @@ func _update_ai(delta: float) -> void:
 
 func _start_attack_telegraph() -> void:
 	_attack_counter += 1
+	if boss_variant == "exo_commander":
+		var v_cycle := _attack_counter % 3
+		if v_cycle == 1:
+			_pending_move_kind = "varken_3bolt"
+			_pending_unblockable = false
+			_pending_damage = 17.0
+			state = AIState.TELEGRAPH_YELLOW
+			_state_timer = 0.50
+			_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
+			GameState.start_combat_tutorial("parry")
+		elif v_cycle == 2:
+			_pending_move_kind = "varken_shockwave"
+			_pending_unblockable = true
+			_pending_damage = 32.0
+			state = AIState.TELEGRAPH_RED
+			_state_timer = 0.66
+			_show_telegraph(PixelArtFactory.get_icon_red_bolt())
+			GameState.start_combat_tutorial("dodge")
+		else:
+			_pending_move_kind = "varken_dash_cleave"
+			_pending_unblockable = false
+			_pending_damage = 22.0
+			state = AIState.TELEGRAPH_YELLOW
+			_state_timer = 0.46
+			_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
+			GameState.start_combat_tutorial("parry")
+		return
+
 	if boss_variant == "cyber_enforcer":
 		var cycle := _attack_counter % 3
 		if cycle == 1:
@@ -176,6 +219,44 @@ func _execute_strike() -> void:
 	if GameState.is_player_invulnerable():
 		state = AIState.PATROL
 		return
+
+	if boss_variant == "exo_commander":
+		if _pending_move_kind == "varken_3bolt":
+			var p_dir := _facing_dir
+			for bi in range(3):
+				var delay := float(bi) * 0.13
+				var b_vel := Vector3(float(p_dir) * (12.4 + float(bi) * 0.9), 0.0, 0.0)
+				if bi == 0:
+					_spawn_enemy_projectile(global_position + Vector3(float(p_dir) * 0.85, 1.45, 0.0), b_vel, _pending_damage, false, "scifi_bolt", Color("#5ce8ff"))
+				elif get_tree() != null:
+					get_tree().create_timer(delay).timeout.connect(func() -> void:
+						if is_instance_valid(self) and is_alive() and not GameState.is_ui_open():
+							_spawn_enemy_projectile(global_position + Vector3(float(p_dir) * 0.85, 1.45, 0.0), b_vel, _pending_damage, false, "scifi_bolt", Color("#5ce8ff"))
+					)
+			state = AIState.RECOVER
+			_state_timer = 0.88
+			return
+		elif _pending_move_kind == "varken_shockwave":
+			_spawn_heavy_slam_fx(global_position, 4.9, Color("#4ef0ff"))
+			var v_slam_outcome := "MISS"
+			if _player_ref != null and is_instance_valid(_player_ref):
+				var d_xz := Vector2(_player_ref.global_position.x - global_position.x, _player_ref.global_position.z - global_position.z).length()
+				var dy := absf(_player_ref.global_position.y - global_position.y)
+				if d_xz <= 4.7 and dy <= 1.35:
+					var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+					if combat_comp != null:
+						v_slam_outcome = combat_comp.receive_enemy_attack(self, _pending_damage, true)
+			if v_slam_outcome == "EVADED" or v_slam_outcome == "MISS":
+				if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 8.5:
+					trigger_stagger_window(1.55, "STAGGERED! 1.5s")
+					return
+			state = AIState.RECOVER
+			_state_timer = 0.88
+			return
+		else:
+			velocity.x = float(_facing_dir) * 13.0
+			_try_melee_hit(3.8)
+			return
 
 	if boss_variant == "cyber_enforcer":
 		if _pending_move_kind == "laser_burst":
@@ -254,11 +335,53 @@ func _try_melee_hit(reach_x: float) -> String:
 	return outcome
 
 
+func _update_sprite_visuals(delta: float) -> void:
+	# Boss sheets (CraftPix Bosses 1/2/3 & SciFi Antagonists) store solid cream/red silhouette
+	# blobs inside Hurt.png Frame 1 — bypass "hurt"/"stunned" sheet swaps and rely cleanly on
+	# capped shader hit_flash_amount (<= 0.42) + recoil tilt + circling stun stars!
+	if _sprite != null:
+		_sprite.flip_h = _facing_dir < 0
+		_recoil_tilt = lerpf(_recoil_tilt, 0.0, 1.0 - exp(-16.0 * delta))
+		_sprite.rotation_degrees.z = _recoil_tilt
+		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+		if state != AIState.DEAD and _sprite.sprite_frames != null:
+			var target_anim := "idle"
+			if state == AIState.TELEGRAPH_RED and _sprite.sprite_frames.has_animation("attack_heavy"):
+				target_anim = "attack_heavy"
+			elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED or _attack_anim_timer > 0.0:
+				target_anim = "attack"
+			elif state != AIState.STUNNED and absf(velocity.x) > 0.35:
+				target_anim = "walk"
+			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
+				_sprite.play(target_anim)
+		if _sprite_mat != null:
+			var cur_flash: Variant = _sprite_mat.get_shader_parameter("hit_flash_amount")
+			if cur_flash is float and float(cur_flash) > MAX_BOSS_HIT_FLASH:
+				_sprite_mat.set_shader_parameter("hit_flash_amount", MAX_BOSS_HIT_FLASH)
+
+	if _telegraph_sprite != null and _telegraph_sprite.visible:
+		if state == AIState.STUNNED:
+			_stun_spin += delta * 7.5
+			_telegraph_sprite.scale = Vector3.ONE
+			_telegraph_sprite.modulate = Color.WHITE
+			_telegraph_sprite.position.x = sin(_stun_spin) * 0.22
+			_telegraph_sprite.position.y = _telegraph_y + cos(_stun_spin * 2.0) * 0.06
+		elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+			_telegraph_pulse += delta * 18.0
+			var pulse := 1.08 + sin(_telegraph_pulse) * 0.20
+			_telegraph_sprite.scale = Vector3(pulse, pulse, 1.0)
+			_telegraph_sprite.position.x = 0.0
+			_telegraph_sprite.position.y = _telegraph_y + sin(_telegraph_pulse * 0.5) * 0.06
+			_telegraph_sprite.modulate = Color(1.32, 1.24, 0.92, 1.0) if state == AIState.TELEGRAPH_YELLOW else Color(1.42, 0.88, 0.90, 1.0)
+
+
 func _on_boss_damaged(_amt: float, _src: Node3D) -> void:
 	if health == null:
 		return
+	if _sprite_mat != null:
+		_sprite_mat.set_shader_parameter("hit_flash_amount", minf(0.38, MAX_BOSS_HIT_FLASH))
 	GameState.boss_status_changed.emit(is_alive(), health.current_hp, health.max_hp, boss_title)
-	var threshold := 0.55 if boss_variant == "cyber_enforcer" else 0.60
+	var threshold := 0.50 if boss_variant == "exo_commander" else (0.55 if boss_variant == "cyber_enforcer" else 0.60)
 	if not _reinforcement_called and is_alive() and health.current_hp <= health.max_hp * threshold:
 		_reinforcement_called = true
 		_call_reinforcements()
@@ -266,6 +389,18 @@ func _on_boss_damaged(_amt: float, _src: Node3D) -> void:
 
 func _call_reinforcements() -> void:
 	if get_parent() == null:
+		return
+	if boss_variant == "exo_commander":
+		var v_drone := DRONE_SCRIPT.new()
+		v_drone.name = "VarkenSubstationDrone"
+		get_parent().add_child(v_drone)
+		v_drone.global_position = Vector3(clampf(global_position.x - 4.8, 200.0, 248.0), 2.6, -0.25)
+		var v_guard := ENFORCER_SCRIPT.new()
+		v_guard.enemy_archetype = "blade_dasher"
+		get_parent().add_child(v_guard)
+		v_guard.global_position = Vector3(clampf(global_position.x + 5.2, 200.0, 248.0), global_position.y, -0.3)
+		GameState.spawn_floating_text(global_position + Vector3(0, 3.0, 0), "LAZARUS ESCORT DEPLOYED!", Color("#5ce8ff"))
+		GameState.push_notification("EXO-COMMANDER VARKEN DEPLOYED SUBSTATION ESCORTS!")
 		return
 	if boss_variant == "cyber_enforcer":
 		for r_spec in [
@@ -295,7 +430,14 @@ func _on_died() -> void:
 	collision_layer = 0
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
-	if boss_variant == "cyber_enforcer":
+	if boss_variant == "exo_commander":
+		_drop_loot_pickups(scrap_drop, 220, 3, 1, 2)
+		if get_parent() != null:
+			LootPickup.spawn_drop(get_parent(), global_position, LootPickup.PickupKind.SPIRE_CIPHER, 1, "spire_access_cipher", global_position.y)
+		GameState.mark_varken_defeated()
+		GameState.boss_status_changed.emit(false, 0.0, max_hp, boss_title)
+		GameState.push_notification("EXO-COMMANDER VARKEN DEFEATED! CLAIMED SPIRE ACCESS CIPHER!")
+	elif boss_variant == "cyber_enforcer":
 		_drop_loot_pickups(scrap_drop, 180, 4, 1, 2)
 		if get_parent() != null:
 			LootPickup.spawn_drop(get_parent(), global_position, LootPickup.PickupKind.METRO_KEYCARD, 1, "metro_override_keycard", global_position.y)

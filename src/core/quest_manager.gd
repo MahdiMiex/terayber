@@ -17,6 +17,12 @@ const MAIN_QUEST_ORDER: Array[String] = [
 	"act1_05_tmart_breach"
 ]
 
+const ACT2_QUEST_ORDER: Array[String] = [
+	"act2_01_slum_signal",
+	"act2_02_convoy_blackbox",
+	"act2_03_lazarus_substation"
+]
+
 const SIDE_QUEST_ORDER: Array[String] = [
 	"side_vance_salvage",
 	"side_sora_relays"
@@ -74,6 +80,37 @@ const QUEST_SPECS: Dictionary = {
 			"Bring Metro Override Keycard to METRO Station Terminal (X ≈ +145)"
 		]
 	},
+	"act2_01_slum_signal": {
+		"title": "ABOVE THE SMOG",
+		"act": "ACT 2 // PROTOCOL LAZARUS",
+		"giver": "Broker Nyx",
+		"summary": "Take the Metro to District 07 and speak with Broker Nyx (X=+24.0) to locate the crashed Syndicate Lazarus convoy.",
+		"reward_text": "+35 Scrap, +150 Credits",
+		"steps": [
+			"Take Metro to District 07 & speak with Broker Nyx (X ≈ +24)"
+		]
+	},
+	"act2_02_convoy_blackbox": {
+		"title": "DEAD CONVOY",
+		"act": "ACT 2 // PROTOCOL LAZARUS",
+		"giver": "Broker Nyx",
+		"summary": "Push through the Neon Slums and Collapsed Highway, survive the ambush, and interact [E] with the Convoy Blackbox (X=+162.0) to extract Lazarus routing keys.",
+		"reward_text": "+45 Scrap, +2 Data Chips, +1 Power Cell",
+		"steps": [
+			"Push through Neon Slums & extract Convoy Blackbox (X ≈ +162)"
+		]
+	},
+	"act2_03_lazarus_substation": {
+		"title": "BLACKOUT BREAKER",
+		"act": "ACT 2 // PROTOCOL LAZARUS",
+		"giver": "Broker Nyx",
+		"summary": "Assault the Lazarus Substation (X=+215.0), defeat EXO-COMMANDER VARKEN for the Spire Access Cipher, and report back to Broker Nyx or Sector 04 Metro.",
+		"reward_text": "+75 Scrap, +400 Credits, +3 Data Chips, Overpass Crimson Jacket Tint",
+		"steps": [
+			"Assault Lazarus Substation (X ≈ +215) & defeat EXO-COMMANDER VARKEN",
+			"Report to Broker Nyx (X ≈ +24) or Metro Terminal with Spire Access Cipher"
+		]
+	},
 	"side_vance_salvage": {
 		"title": "HIGHWAY SALVAGE",
 		"act": "SIDE CONTRACT // OUTSKIRTS",
@@ -109,6 +146,11 @@ var has_metro_keycard: bool = false
 var metro_unlocked: bool = false
 var act1_completed: bool = false
 
+# Act 2 ("Protocol Lazarus") narrative & key-item progression flags
+var has_convoy_blackbox: bool = false
+var has_spire_cipher: bool = false
+var act2_completed: bool = false
+
 # Side-quest tracking
 var salvage_parts_collected: Array[String] = []
 var surveillance_relays_disabled: Array[String] = []
@@ -126,6 +168,9 @@ func reset_quests(emit_signals: bool = true) -> void:
 		"act1_03_mara_decode": "locked",
 		"act1_04_safehouse_power": "locked",
 		"act1_05_tmart_breach": "locked",
+		"act2_01_slum_signal": "locked",
+		"act2_02_convoy_blackbox": "locked",
+		"act2_03_lazarus_substation": "locked",
 		"side_vance_salvage": "available",
 		"side_sora_relays": "available"
 	}
@@ -135,6 +180,9 @@ func reset_quests(emit_signals: bool = true) -> void:
 		"act1_03_mara_decode": 0,
 		"act1_04_safehouse_power": 0,
 		"act1_05_tmart_breach": 0,
+		"act2_01_slum_signal": 0,
+		"act2_02_convoy_blackbox": 0,
+		"act2_03_lazarus_substation": 0,
 		"side_vance_salvage": 0,
 		"side_sora_relays": 0
 	}
@@ -144,6 +192,9 @@ func reset_quests(emit_signals: bool = true) -> void:
 	has_metro_keycard = false
 	metro_unlocked = false
 	act1_completed = false
+	has_convoy_blackbox = false
+	has_spire_cipher = false
+	act2_completed = false
 	salvage_parts_collected.clear()
 	surveillance_relays_disabled.clear()
 	ripperdoc_discount_unlocked = false
@@ -161,6 +212,9 @@ func export_save_data() -> Dictionary:
 		"has_metro_keycard": has_metro_keycard,
 		"metro_unlocked": metro_unlocked,
 		"act1_completed": act1_completed,
+		"has_convoy_blackbox": has_convoy_blackbox,
+		"has_spire_cipher": has_spire_cipher,
+		"act2_completed": act2_completed,
 		"salvage_parts_collected": salvage_parts_collected.duplicate(),
 		"surveillance_relays_disabled": surveillance_relays_disabled.duplicate(),
 		"ripperdoc_discount_unlocked": ripperdoc_discount_unlocked
@@ -191,7 +245,18 @@ func import_save_data(data: Dictionary) -> void:
 	has_metro_keycard = bool(data.get("has_metro_keycard", false))
 	metro_unlocked = bool(data.get("metro_unlocked", false))
 	act1_completed = bool(data.get("act1_completed", false))
+	has_convoy_blackbox = bool(data.get("has_convoy_blackbox", false))
+	has_spire_cipher = bool(data.get("has_spire_cipher", false))
+	act2_completed = bool(data.get("act2_completed", false))
 	ripperdoc_discount_unlocked = bool(data.get("ripperdoc_discount_unlocked", false))
+
+	# Backward-compatibility migration: if Act 1 is already complete in an older save, auto-activate Act 2 Quest 1!
+	if (act1_completed or is_quest_completed("act1_05_tmart_breach")) and get_quest_status("act2_01_slum_signal") == "locked" and not act2_completed:
+		quest_statuses["act2_01_slum_signal"] = "active"
+		quest_steps["act2_01_slum_signal"] = 0
+		var gs_mig := _gs()
+		if gs_mig != null and not gs_mig.unlocked_districts.has("act2_district07"):
+			gs_mig.unlocked_districts.append("act2_district07")
 
 	salvage_parts_collected.clear()
 	var sp_raw: Variant = data.get("salvage_parts_collected", [])
@@ -229,6 +294,9 @@ func get_active_main_quest_id() -> String:
 	for qid in MAIN_QUEST_ORDER:
 		if get_quest_status(qid) == "active":
 			return qid
+	for qid2 in ACT2_QUEST_ORDER:
+		if get_quest_status(qid2) == "active":
+			return qid2
 	return ""
 
 
@@ -284,10 +352,12 @@ func get_hud_objective_text() -> String:
 	if is_quest_active("side_sora_relays"):
 		return "[SIGNAL JAMMER] %s" % get_quest_step_text("side_sora_relays")
 
+	if act2_completed:
+		return "ACT 2 COMPLETE // [ACT 3] SYNDICATE SPIRE & BIO-LAB — COMING NEXT"
 	var gs := _gs()
 	if gs != null and not gs.boss_defeated:
-		return "ACT 1 COMPLETE // Optional: Defeat Sector Juggernaut at Plaza (X=182)"
-	return "ACT 1 COMPLETE — Travel & Replay Bounty Waves via Metro Transit"
+		return "ACT 1 COMPLETE // Travel to District 07 via Metro or defeat Sector Juggernaut"
+	return "ACT 1 COMPLETE — Travel to District 07 via Metro Transit"
 
 
 func get_npc_marker(npc_id: String) -> String:
@@ -297,6 +367,11 @@ func get_npc_marker(npc_id: String) -> String:
 				return "available"
 		"mara", "vex":
 			if is_quest_active("act1_03_mara_decode") and has_relay_core:
+				return "turnin"
+		"nyx":
+			if is_quest_active("act2_01_slum_signal"):
+				return "available"
+			if is_quest_active("act2_03_lazarus_substation") and has_spire_cipher:
 				return "turnin"
 		"vance":
 			if is_quest_completed("side_vance_salvage"):
@@ -324,7 +399,9 @@ func is_prop_quest_target(prop_kind: int, extra_id: String = "") -> bool:
 		InteractableProp.PropKind.SURVEILLANCE_RELAY:
 			return not is_quest_completed("side_sora_relays") and not surveillance_relays_disabled.has(extra_id)
 		InteractableProp.PropKind.METRO_TERMINAL:
-			return is_quest_active("act1_05_tmart_breach") and has_metro_keycard and not metro_unlocked
+			return (is_quest_active("act1_05_tmart_breach") and has_metro_keycard and not metro_unlocked) or (is_quest_active("act2_03_lazarus_substation") and has_spire_cipher and not act2_completed)
+		InteractableProp.PropKind.CONVOY_BLACKBOX:
+			return is_quest_active("act2_02_convoy_blackbox") and not has_convoy_blackbox
 		InteractableProp.PropKind.DOOR_PORTAL:
 			if extra_id == "clinic":
 				return is_quest_active("act1_03_mara_decode") and has_relay_core and not is_mara_relocated()
@@ -459,16 +536,104 @@ func unlock_metro_with_keycard() -> bool:
 
 	var gs := _gs()
 	if gs != null:
-		for stop_id in ["outskirts", "safehouse", "alley", "market", "cargo", "plaza"]:
+		for stop_id in ["outskirts", "safehouse", "alley", "market", "cargo", "plaza", "act2_district07"]:
 			if not gs.unlocked_districts.has(stop_id):
 				gs.unlocked_districts.append(stop_id)
 				gs.district_unlocked.emit(stop_id)
 		gs.add_loot(40, 2, 0, 0, Vector3.INF, 250)
 		gs.unlock_lore("lore_act1_complete")
-		gs.push_notification("ACT 1 COMPLETE: SECTOR TRANSIT SYSTEM UNLOCKED! (+40 SCRAP, +250 CREDITS, +2 CHIPS)")
+		gs.push_notification("ACT 1 COMPLETE: SECTOR TRANSIT & DISTRICT 07 UNLOCKED! (+40 SCRAP, +250 CREDITS, +2 CHIPS)")
+
+	# Automatically activate Act 2 Mission 1 ("ABOVE THE SMOG")
+	if not act2_completed and get_quest_status("act2_01_slum_signal") == "locked":
+		_start_quest("act2_01_slum_signal", 0)
 
 	_sync_legacy_game_state_stage()
 	quests_changed.emit()
+	_persist()
+	return true
+
+
+# --- ACT 2 MAIN CAMPAIGN ACTIONS ("PROTOCOL LAZARUS") ---
+
+func complete_nyx_slum_signal() -> bool:
+	if is_quest_completed("act2_01_slum_signal"):
+		return false
+	if get_quest_status("act2_01_slum_signal") == "locked":
+		quest_statuses["act2_01_slum_signal"] = "active"
+	_complete_quest("act2_01_slum_signal")
+	var gs := _gs()
+	if gs != null:
+		gs.add_loot(35, 0, 0, 0, Vector3.INF, 150)
+		gs.unlock_lore("lore_d07_nyx_signal")
+		gs.push_notification("QUEST COMPLETE: ABOVE THE SMOG (+35 SCRAP, +150 CREDITS)")
+	_start_quest("act2_02_convoy_blackbox", 0)
+	_persist()
+	return true
+
+
+func extract_convoy_blackbox(world_pos: Vector3 = Vector3.INF) -> bool:
+	if has_convoy_blackbox or is_quest_completed("act2_02_convoy_blackbox"):
+		return false
+	if not is_quest_completed("act2_01_slum_signal"):
+		complete_nyx_slum_signal()
+	has_convoy_blackbox = true
+	_complete_quest("act2_02_convoy_blackbox")
+	var gs := _gs()
+	if gs != null:
+		gs.add_loot(45, 2, 1, 0, world_pos, 0)
+		gs.unlock_lore("lore_d07_convoy_blackbox")
+		gs.push_notification("CONVOY BLACKBOX EXTRACTED (+45 SCRAP, +2 DATA CHIPS, +1 POWER CELL)")
+	_start_quest("act2_03_lazarus_substation", 0)
+	_persist()
+	return true
+
+
+func on_varken_defeated() -> void:
+	if not has_spire_cipher:
+		has_spire_cipher = true
+	if get_quest_status("act2_03_lazarus_substation") == "locked":
+		if not is_quest_completed("act2_01_slum_signal"):
+			complete_nyx_slum_signal()
+		if not is_quest_completed("act2_02_convoy_blackbox"):
+			extract_convoy_blackbox()
+	if is_quest_active("act2_03_lazarus_substation"):
+		quest_steps["act2_03_lazarus_substation"] = 1
+		var step_txt := get_quest_step_text("act2_03_lazarus_substation")
+		quest_step_updated.emit("act2_03_lazarus_substation", step_txt)
+	var gs := _gs()
+	if gs != null:
+		gs.push_notification("SPIRE ACCESS CIPHER ACQUIRED — Report to Broker Nyx (X ≈ +24) or Metro!")
+	quests_changed.emit()
+	_persist()
+
+
+func collect_spire_cipher(world_pos: Vector3 = Vector3.INF) -> void:
+	var was_missing := not has_spire_cipher
+	on_varken_defeated()
+	var gs := _gs()
+	if was_missing and gs != null and world_pos != Vector3.INF:
+		gs.spawn_floating_text(world_pos + Vector3(0, 1.5, 0), "+SPIRE ACCESS CIPHER", Color("#ff4d6d"))
+
+
+func try_complete_act2_via_metro() -> bool:
+	if is_quest_active("act2_03_lazarus_substation") and has_spire_cipher and not act2_completed:
+		return complete_act2_lazarus()
+	return false
+
+
+func complete_act2_lazarus() -> bool:
+	if act2_completed or not has_spire_cipher:
+		return false
+	act2_completed = true
+	_complete_quest("act2_03_lazarus_substation")
+	var gs := _gs()
+	if gs != null:
+		gs.add_loot(75, 3, 0, 0, Vector3.INF, 400)
+		gs.unlock_palette("jacket", "overpass_crimson")
+		gs.unlock_lore("lore_act3_spire_dossier")
+		gs.push_notification("ACT 2 COMPLETE: PROTOCOL LAZARUS (+75 SCRAP, +400 CREDITS, +3 CHIPS, OVERPASS CRIMSON TINT)")
+	_notify_all("act2_03_lazarus_substation")
 	_persist()
 	return true
 

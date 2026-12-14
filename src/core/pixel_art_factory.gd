@@ -38,6 +38,7 @@ const NPC_ARCHETYPES: Array[String] = [
 	"vendor_sora",
 	"dr_mara",
 	"scavenger_vance",
+	"broker_nyx",
 	"commuter_umbrella",
 	"street_punk",
 	"armored_guard",
@@ -435,6 +436,8 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_overr
 			return _sora_frames
 		"vance":
 			return _vance_frames
+		"nyx", "broker_nyx":
+			return _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames
 		"commuter":
 			return _npc_frames_map.get("commuter_umbrella", _kael_frames) as SpriteFrames
 		"punk":
@@ -1014,6 +1017,8 @@ static func _build_sprite_frames() -> void:
 		["vendor_sora", _sora_frames],
 		["vance", _vance_frames],
 		["scavenger_vance", _vance_frames],
+		["nyx", _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames],
+		["broker_nyx", _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames],
 		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
 		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
 		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
@@ -1349,6 +1354,10 @@ static func _craftpix_npc_paths(arch_name: String) -> Dictionary:
 		"scavenger_vance": {
 			"idle": PACK_TOWNSPEOPLE + "4/Idle.png",
 			"walk": PACK_TOWNSPEOPLE + "4/Walk.png",
+		},
+		"broker_nyx": {
+			"idle": PACK_TOWNSPEOPLE + "2/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "2/Walk.png",
 		},
 		"commuter_umbrella": {
 			"idle": PACK_TOWNSPEOPLE + "3/Idle.png",
@@ -1736,6 +1745,19 @@ static func _build_enemy_and_boss_frames() -> void:
 		"death": ["Death.png", 8.0, false],
 	}, 72, 72, 108)
 	_boss_meta_map["mech_walker"] = {"pixel_size": 0.054, "frame_h": 72.0}
+
+	# Boss Variant 4 (Act 2 Climax): EXO-COMMANDER VARKEN (Sci-Fi Antagonists #2 — 96x96 armored exo-suit)
+	_boss_frames_map["exo_commander"] = _build_craftpix_unit_frames(PACK_SCIFI_ANTAGONISTS + "2/", {
+		"idle": ["Idle.png", 5.5, true],
+		"walk": ["Walk.png", 8.0, true],
+		"attack": ["Attack1.png", 11.0, false],
+		"attack_heavy": ["Attack3.png", 10.5, false],
+		"sneer": ["Special.png", 8.0, false],
+		"hurt": ["Idle.png", 6.0, false],
+		"stunned": ["Idle.png", 4.0, true],
+		"death": ["Death.png", 8.5, false],
+	}, 96, 96, 144)
+	_boss_meta_map["exo_commander"] = {"pixel_size": 0.056, "frame_h": 96.0}
 
 	_boss_frames = _boss_frames_map["juggernaut"] as SpriteFrames
 

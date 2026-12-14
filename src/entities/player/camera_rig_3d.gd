@@ -291,9 +291,16 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 func should_emit_outdoor_rain() -> bool:
 	if GameState.in_interior:
 		return false
-	if target != null and (target.global_position.y < -1.5 or target.global_position.x < -30.5):
-		return false
-	if target == null and global_position.y < -2.5:
+	var check_node: Node3D = target
+	if check_node == null and get_tree() != null:
+		check_node = get_tree().get_first_node_in_group("player") as Node3D
+	if check_node != null:
+		if check_node.global_position.y < -1.5 or check_node.global_position.y < -2.5:
+			return false
+		# Only disable rain in Act 1 Outskirts (main.tscn, X < -30.5)
+		if check_node.global_position.x < -30.5:
+			return false
+	elif global_position.y < -2.5:
 		return false
 	return true
 
@@ -303,7 +310,13 @@ func _update_rain_visibility() -> void:
 	var transitioned := (outdoor_rain != _rain_active)
 	_rain_active = outdoor_rain
 
-	for emitter in [_rain_particles, _splash_particles]:
+	var emitters: Array = [_rain_particles, _splash_particles]
+	if get_tree() != null:
+		for extra in get_tree().get_nodes_in_group("rain_emitters"):
+			if extra is GPUParticles3D and not emitters.has(extra):
+				emitters.append(extra)
+
+	for emitter in emitters:
 		if emitter == null or not is_instance_valid(emitter):
 			continue
 		if outdoor_rain:
@@ -325,9 +338,13 @@ func _update_splash_height() -> void:
 	if _splash_particles == null or not is_instance_valid(_splash_particles):
 		return
 	var surface_y := 0.03
-	if target != null and target.global_position.x < 7.5 and target.global_position.y > 2.2:
-		surface_y = 4.02
-	elif global_position.x < 3.5:
+	if target != null and target.global_position.y > 2.2:
+		var in_d07 := (get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("district_07.tscn"))
+		if in_d07:
+			surface_y = 3.53
+		elif target.global_position.x < 7.5:
+			surface_y = 4.02
+	elif target == null and GameState.is_modal_open("main_menu") and global_position.x < 3.5:
 		surface_y = 4.02
 	_splash_particles.global_position = Vector3(global_position.x, surface_y, -1.2)
 

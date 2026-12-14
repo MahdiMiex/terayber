@@ -18,7 +18,9 @@ const DEFAULT_DATA: Dictionary = {
 	"camera_zoom_preset": 1,
 	"campaign_state": {},
 	"quest_state": {},
-	"zone_state": {}
+	"zone_state": {},
+	"current_zone_scene": "res://scenes/main.tscn",
+	"last_zone_id": "safehouse"
 }
 
 var _data: Dictionary = DEFAULT_DATA.duplicate(true)
@@ -118,7 +120,10 @@ func _sync_from_game_state() -> void:
 		_data["quest_state"] = qm.call("export_save_data")
 	var zm := get_node_or_null("/root/ZoneManager")
 	if zm != null and zm.has_method("export_save_data"):
-		_data["zone_state"] = zm.call("export_save_data")
+		var zdata: Dictionary = zm.call("export_save_data")
+		_data["zone_state"] = zdata
+		_data["current_zone_scene"] = str(zdata.get("current_zone_scene", "res://scenes/main.tscn"))
+		_data["last_zone_id"] = str(zdata.get("last_zone_id", "safehouse"))
 
 
 func reset_campaign_save() -> bool:

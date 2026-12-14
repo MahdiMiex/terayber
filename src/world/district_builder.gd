@@ -49,6 +49,8 @@ var _underpass_traffic: Array[Dictionary] = []
 var _bg_traffic: Array[Dictionary] = []
 var _monorail_traffic: Array[Dictionary] = []
 var _rooftop_fans: Array[Node3D] = []
+var _bunker_drip_emitters: Array[GPUParticles3D] = []
+var _tmart_crt_mats: Array[StandardMaterial3D] = []
 var _fx_time: float = 0.0
 
 var _market_mara_node: NPCContact
@@ -82,6 +84,8 @@ func build_district() -> Vector3:
 	_bg_traffic.clear()
 	_monorail_traffic.clear()
 	_rooftop_fans.clear()
+	_bunker_drip_emitters.clear()
+	_tmart_crt_mats.clear()
 	_market_mara_node = null
 	_rooftop_mara_node = null
 	_shaft_hatch_bodies.clear()
@@ -165,6 +169,8 @@ func _register_zone_spawn_markers() -> void:
 		spawn_root.add_child(m)
 		if zm.has_method("register_spawn_marker"):
 			zm.call("register_spawn_marker", zid, m.position)
+	if not str(zm.get("pending_spawn_zone_id")).is_empty() and zm.has_method("complete_pending_scene_spawn"):
+		zm.call_deferred("complete_pending_scene_spawn")
 
 
 func _sync_metro_lock_bars() -> void:
@@ -253,6 +259,25 @@ func _process(delta: float) -> void:
 	for fan in _rooftop_fans:
 		if is_instance_valid(fan):
 			fan.rotation_degrees.y = fmod(fan.rotation_degrees.y + delta * 115.0, 360.0)
+
+	# Pause ALL bunker drip/rain particle emitters cleanly whenever player is inside the Underground Bunker (Y < -2.5)
+	var pl_node := get_tree().get_first_node_in_group("player") as Node3D if get_tree() != null else null
+	var in_bunker_depth := (pl_node != null and pl_node.global_position.y < -2.5)
+	for drip in _bunker_drip_emitters:
+		if not is_instance_valid(drip):
+			continue
+		var allow_emit := (DisplayServer.get_name() != "headless") and not in_bunker_depth
+		if drip.emitting != allow_emit or drip.visible != allow_emit:
+			drip.emitting = allow_emit
+			drip.visible = allow_emit
+			drip.process_mode = Node.PROCESS_MODE_INHERIT if allow_emit else Node.PROCESS_MODE_DISABLED
+
+	# Subtle dim flicker on T-Mart recessed CRT monitor banks
+	for ci in range(_tmart_crt_mats.size()):
+		var cmat := _tmart_crt_mats[ci]
+		if cmat != null:
+			var f_wave := 0.72 + 0.28 * sin(_fx_time * (5.2 + float(ci) * 1.9) + float(ci) * 1.3)
+			cmat.emission_energy_multiplier = 0.24 * f_wave
 
 
 func _on_station_built(station_id: String) -> void:
@@ -1664,7 +1689,9 @@ func _spawn_sewer_drip(pos: Vector3) -> void:
 	drop_mesh.material = dmat
 	drip.draw_pass_1 = drop_mesh
 	drip.position = pos
+	drip.add_to_group("rain_emitters")
 	_world_root.add_child(drip)
+	_bunker_drip_emitters.append(drip)
 
 
 func _build_clinic_interior() -> void:
@@ -1899,26 +1926,55 @@ func _build_biome_4_tmart_interior() -> void:
 		"pass_through_body": mezz_landing
 	})
 
-	# Broken Glowing CRT TV Wall (X = 136.8 .. 143.2) + Abandoned Retail Shelving & Counters
-	_create_visual_box("TMartCRTFrame", Vector3(6.6, 3.0, 0.65), Vector3(140.0, floor_y + 1.5, -2.28), metal_mat)
-	var tv_cols := [Color("#4ecdc4"), Color("#ff5e6c"), Color("#7ab4d9"), Color("#ffb057")]
+	# Gritty Neo-Noir Recessed Flickering CRT Monitor Bank (X = 136.8 .. 143.2) & Dark Weathered Industrial Shelving
+	var dark_chassis := StandardMaterial3D.new()
+	dark_chassis.albedo_color = Color("#181f27")
+	dark_chassis.roughness = 0.72
+	dark_chassis.metallic = 0.42
+	var shelf_mat := PixelArtFactory.get_metal_material()
+	var dead_glass := StandardMaterial3D.new()
+	dead_glass.albedo_color = Color("#0c1218")
+	dead_glass.roughness = 0.18
+	dead_glass.metallic = 0.35
+
+	_create_visual_box("TMartCRTFrame", Vector3(6.8, 3.1, 0.68), Vector3(140.0, floor_y + 1.55, -2.28), dark_chassis)
+	var crt_dim_cols := [Color("#2e666b"), Color("#544032"), Color("#2c4a5e"), Color("#385952")]
 	for row_tv in range(3):
 		for col_tv in range(5):
 			var tvx := 137.4 + float(col_tv) * 1.30
 			var tvy := floor_y + 0.68 + float(row_tv) * 0.88
-			var tv_c: Color = tv_cols[(row_tv * 5 + col_tv) % tv_cols.size()]
-			var tv_lit := ((row_tv + col_tv) % 4 != 2)
-			var casing := _create_visual_box("CRTCase_%d_%d" % [row_tv, col_tv], Vector3(1.06, 0.70, 0.44), Vector3(tvx, tvy, -2.06), metal_mat)
+			var tv_c: Color = crt_dim_cols[(row_tv * 5 + col_tv) % crt_dim_cols.size()]
+			var tv_lit := ((row_tv * 3 + col_tv) % 5 == 0 or (row_tv == 1 and col_tv == 2))
+			var casing := _create_visual_box("CRTCase_%d_%d" % [row_tv, col_tv], Vector3(1.08, 0.72, 0.46), Vector3(tvx, tvy, -2.06), dark_chassis)
 			casing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var screen_mat := _make_emissive_mat(tv_c if tv_lit else Color("#121a22"), tv_c, 0.95 if tv_lit else 0.05)
-			var scr := _create_visual_box("CRTScreen_%d_%d" % [row_tv, col_tv], Vector3(0.84, 0.50, 0.06), Vector3(tvx, tvy, -1.82), screen_mat)
+			var bezel_lip := _create_visual_box("CRTBezel_%d_%d" % [row_tv, col_tv], Vector3(0.94, 0.58, 0.08), Vector3(tvx, tvy, -1.84), shelf_mat)
+			bezel_lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var scr_mat: StandardMaterial3D = dead_glass
+			if tv_lit:
+				scr_mat = _make_emissive_mat(tv_c.darkened(0.45), tv_c, 0.24)
+				_tmart_crt_mats.append(scr_mat)
+			var scr := _create_visual_box("CRTScreen_%d_%d" % [row_tv, col_tv], Vector3(0.82, 0.46, 0.04), Vector3(tvx, tvy, -1.81), scr_mat)
 			scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	_spawn_weathered_sign("Sign_TMartBanner", "T-MART // ELECTRONICS", Vector3(140.0, floor_y + 7.2, -2.35), Vector2(6.4, 1.25), Color("#ff5e6c"), Color("#0a141c"))
-	_spawn_weathered_sign("Sign_TMartAisle", "AISLE 04 // AUDIO", Vector3(153.5, floor_y + 5.8, -2.35), Vector2(3.8, 0.85), Color("#4ecdc4"), Color("#0a141c"))
-	_create_visual_box("TMartCheckoutCounter", Vector3(3.4, 1.0, 0.85), Vector3(129.8, floor_y + 0.5, -1.65), PixelArtFactory.get_crate_material())
-	_spawn_vending_machine(Vector3(146.0, floor_y, -2.05), Color("#4ecdc4"))
-	_spawn_vending_machine(Vector3(147.6, floor_y, -2.05), Color("#ff5e6c"))
+	# Dark Weathered Industrial Warehouse Shelving Bays behind CHROME WARDEN (X = 146.0 .. 162.8)
+	var crate_dark := PixelArtFactory.get_crate_material()
+	for bay_idx in range(4):
+		var bx := 147.2 + float(bay_idx) * 4.4
+		for ux in [-1.75, 0.0, 1.75]:
+			_create_visual_box("TMartShelfPost_%d_%d" % [bay_idx, int(ux * 10)], Vector3(0.12, 4.4, 0.65), Vector3(bx + ux, floor_y + 2.2, -2.18), dark_chassis)
+		for sy in [0.95, 2.05, 3.15, 4.20]:
+			_create_visual_box("TMartShelfDeck_%d_%d" % [bay_idx, int(sy * 10)], Vector3(3.62, 0.09, 0.70), Vector3(bx, floor_y + sy, -2.18), shelf_mat)
+		# Dark weathered cargo cartons & recessed server modules on shelves
+		_create_visual_box("TMartShelfCargoA_%d" % bay_idx, Vector3(0.92, 0.62, 0.54), Vector3(bx - 0.95, floor_y + 1.30, -2.14), crate_dark)
+		_create_visual_box("TMartShelfCargoB_%d" % bay_idx, Vector3(0.76, 0.54, 0.52), Vector3(bx + 0.85, floor_y + 2.36, -2.14), dark_chassis)
+		var mon_led := _make_emissive_mat(Color("#254f52"), Color("#3e8f94"), 0.28)
+		_tmart_crt_mats.append(mon_led)
+		_create_visual_box("TMartShelfMonitor_%d" % bay_idx, Vector3(0.68, 0.42, 0.36), Vector3(bx - 0.35, floor_y + 2.30, -2.12), dark_chassis)
+		_create_visual_box("TMartShelfScreen_%d" % bay_idx, Vector3(0.54, 0.28, 0.04), Vector3(bx - 0.35, floor_y + 2.30, -1.93), mon_led)
+
+	_spawn_weathered_sign("Sign_TMartBanner", "T-MART // LOGISTICS", Vector3(140.0, floor_y + 7.2, -2.35), Vector2(6.4, 1.25), Color("#c95a63"), Color("#0a141c"))
+	_spawn_weathered_sign("Sign_TMartAisle", "SECTOR 04 // VAULT", Vector3(153.5, floor_y + 5.8, -2.35), Vector2(3.8, 0.85), Color("#469e9a"), Color("#0a141c"))
+	_create_visual_box("TMartCheckoutCounter", Vector3(3.4, 1.0, 0.85), Vector3(129.8, floor_y + 0.5, -1.65), crate_dark)
 
 	# Industrial props & loot / lore inside T-Mart
 	for pl_i in range(4):
