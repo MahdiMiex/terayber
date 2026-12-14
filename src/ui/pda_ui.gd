@@ -2,7 +2,7 @@ class_name WingmanPDAUI
 extends CanvasLayer
 
 ## "Wingman" handheld pixel-art overlay toggled by Tab or HUD PDA button:
-## 6 Tabs: QUESTS, INTEL / LORE, INVENTORY, UPGRADES, CUSTOMIZE, CONTROLS + CRT scanlines.
+## 6 Tabs: QUESTS, INTEL / LORE, INVENTORY, UPGRADES, CUSTOMIZE, GUIDE + CRT scanlines.
 
 enum PDATab {
 	QUESTS = 0,
@@ -10,7 +10,7 @@ enum PDATab {
 	INVENTORY = 2,
 	UPGRADES = 3,
 	CUSTOMIZE = 4,
-	CONTROLS = 5
+	GUIDE = 5
 }
 
 var _current_tab: int = PDATab.QUESTS
@@ -52,10 +52,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open_pda(initial_tab: int = -1) -> void:
-	if initial_tab >= 0 and initial_tab <= PDATab.CONTROLS:
+	if initial_tab >= 0 and initial_tab <= PDATab.GUIDE:
 		_current_tab = initial_tab
 	visible = true
 	GameState.set_modal_open("pda", true)
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and tm.has_method("notify_action_performed"):
+		tm.call("notify_action_performed", "open_pda")
 	_sync_customize_preview_layout()
 	_refresh()
 
@@ -121,19 +124,20 @@ func _build_ui() -> void:
 	vbox.add_child(tabs_hbox)
 
 	_tab_buttons.clear()
-	var tab_names := ["QUESTS", "INTEL / LORE", "INVENTORY", "UPGRADES", "CUSTOMIZE", "CONTROLS"]
+	var tab_names := ["QUESTS", "INTEL / LORE", "INVENTORY", "UPGRADES", "CUSTOMIZE", "GUIDE"]
 	for i in range(tab_names.size()):
 		var tbtn := Button.new()
 		tbtn.text = tab_names[i]
 		tbtn.focus_mode = Control.FOCUS_NONE
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.add_theme_font_size_override("font_size", 11)
+		tbtn.add_theme_font_size_override("font_size", 10)
 		tbtn.pressed.connect(_select_tab.bind(i))
 		tabs_hbox.add_child(tbtn)
 		_tab_buttons.append(tbtn)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
 
 	_content_vbox = VBoxContainer.new()
@@ -154,16 +158,18 @@ func _sync_customize_preview_layout() -> void:
 	if _dim != null:
 		_dim.color = Color(0.02, 0.03, 0.05, 0.14 if is_custom else 0.68)
 	if _panel != null:
+		var vp := get_viewport()
+		var narrow := vp != null and vp.get_visible_rect().size.x < 860.0
 		if is_custom:
-			_panel.anchor_left = 0.48
+			_panel.anchor_left = 0.06 if narrow else 0.48
 			_panel.anchor_top = 0.05
-			_panel.anchor_right = 0.98
+			_panel.anchor_right = 0.96 if narrow else 0.98
 			_panel.anchor_bottom = 0.95
 		else:
-			_panel.anchor_left = 0.14
-			_panel.anchor_top = 0.08
-			_panel.anchor_right = 0.86
-			_panel.anchor_bottom = 0.92
+			_panel.anchor_left = 0.04 if narrow else 0.12
+			_panel.anchor_top = 0.05 if narrow else 0.07
+			_panel.anchor_right = 0.96 if narrow else 0.88
+			_panel.anchor_bottom = 0.95 if narrow else 0.93
 
 
 func _refresh() -> void:
@@ -291,22 +297,10 @@ func _refresh() -> void:
 		PDATab.CUSTOMIZE:
 			CustomizePanel.populate_into(_content_vbox)
 
-		PDATab.CONTROLS:
-			var ctrl := (
-				"A / D (Left / Right) : Move horizontally\n"
-				+ "W / S (Up / Down)   : Step depth in/out & climb stairs\n"
-				+ "Space               : Jump\n"
-				+ "Left Click / J      : 3-Hit Melee Combo (+20% Sidearm)\n"
-				+ "Right Click / K     : Parry Yellow Attacks (+40% Sidearm)\n"
-				+ "Shift / L           : Dodge Red Unblockable Attacks (+35% Sidearm)\n"
-				+ "F / Middle Click    : Fire Charged Sidearm / Point-Blank Finisher\n"
-				+ "E                   : Interact / Talk / Shop / Wardrobe / Metro / Push (E+A/D)\n"
-				+ "Q                   : Hack Gate, Relay, Searchlight, or Drone (RAM)\n"
-				+ "V                   : Cycle Camera Framing (Close / Cinematic / Wide)\n"
-				+ "F4                  : Toggle God Mode\n"
-				+ "Tab                 : Toggle Wingman PDA"
-			)
-			_add_section("FIELD CONTROLS", ctrl, Color("#dbe8f5"))
+		PDATab.GUIDE:
+			var guide := ControlsGuidePanel.new()
+			guide.name = "PDAControlsGuidePanel"
+			_content_vbox.add_child(guide)
 
 
 func _add_section(heading: String, body: String, body_col: Color) -> void:

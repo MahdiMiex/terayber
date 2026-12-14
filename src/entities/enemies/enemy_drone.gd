@@ -132,6 +132,10 @@ func _update_ai(delta: float) -> void:
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 				GameState.start_combat_tutorial("dodge")
 			else:
+				if state != AIState.CHASE:
+					var tm := get_node_or_null("/root/TutorialManager")
+					if tm != null and tm.has_method("trigger_hint"):
+						tm.call("trigger_hint", "hint_combat_telegraph", true)
 				state = AIState.CHASE
 				velocity.x = move_toward(velocity.x, float(_facing_dir) * move_speed, 8.0 * delta)
 			return

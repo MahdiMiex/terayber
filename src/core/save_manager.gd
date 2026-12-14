@@ -19,6 +19,7 @@ const DEFAULT_DATA: Dictionary = {
 	"campaign_state": {},
 	"quest_state": {},
 	"zone_state": {},
+	"seen_tutorial_hints": [],
 	"current_zone_scene": "res://scenes/main.tscn",
 	"last_zone_id": "safehouse"
 }
@@ -124,11 +125,17 @@ func _sync_from_game_state() -> void:
 		_data["zone_state"] = zdata
 		_data["current_zone_scene"] = str(zdata.get("current_zone_scene", "res://scenes/main.tscn"))
 		_data["last_zone_id"] = str(zdata.get("last_zone_id", "safehouse"))
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and tm.has_method("export_save_data"):
+		_data["seen_tutorial_hints"] = tm.call("export_save_data")
 
 
 func reset_campaign_save() -> bool:
 	if GameState != null:
 		GameState.reset_state()
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and tm.has_method("reset_hints"):
+		tm.call("reset_hints", false)
 	return save_data()
 
 
@@ -136,6 +143,9 @@ func _apply_to_game_state() -> void:
 	if GameState == null:
 		return
 	GameState.apply_saved_profile(_data)
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and tm.has_method("import_save_data"):
+		tm.call("import_save_data", _data.get("seen_tutorial_hints", []))
 
 
 func get_cached_data() -> Dictionary:

@@ -115,6 +115,10 @@ func _update_ai(delta: float) -> void:
 		var ady := absf(_player_ref.global_position.y - global_position.y)
 		var dz := _player_ref.global_position.z - global_position.z
 		if adx <= detect_range and ady <= MAX_AGGRO_DELTA_Y and global_position.distance_to(_player_ref.global_position) <= 28.0:
+			if state != AIState.CHASE:
+				var tm := get_node_or_null("/root/TutorialManager")
+				if tm != null and tm.has_method("trigger_hint"):
+					tm.call("trigger_hint", "hint_combat_telegraph", true)
 			state = AIState.CHASE
 			_facing_dir = 1 if dx >= 0.0 else -1
 			var trigger_range := attack_range

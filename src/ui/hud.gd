@@ -58,6 +58,23 @@ var _tutorial_panel: PanelContainer
 var _tutorial_label: Label
 var _onboarding_panel: PanelContainer
 
+var _context_hint_anchor: Control
+var _context_hint_panel: PanelContainer
+var _context_hint_tag: Label
+var _context_hint_label: Label
+var _context_hint_style: StyleBoxFlat
+var _context_hint_alpha: float = 0.0
+
+var _waypoint_panel: PanelContainer
+var _waypoint_style: StyleBoxFlat
+var _wp_left_icon: TextureRect
+var _wp_right_icon: TextureRect
+var _wp_down_icon: TextureRect
+var _wp_label: Label
+var _waypoint_alpha: float = 0.0
+var _waypoint_pulse: float = 0.0
+var _last_waypoint_state: Dictionary = {}
+
 var _player_ref: Player3D
 var _floating_items: Array[Dictionary] = []
 var _ambient_tooltip: PanelContainer
@@ -97,6 +114,14 @@ func _connect_signals() -> void:
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _on_quests_changed):
 		qm.connect("quests_changed", _on_quests_changed)
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null:
+		if tm.has_signal("hint_shown") and not tm.is_connected("hint_shown", _on_context_hint_shown):
+			tm.connect("hint_shown", _on_context_hint_shown)
+		if tm.has_signal("hint_hidden") and not tm.is_connected("hint_hidden", _on_context_hint_hidden):
+			tm.connect("hint_hidden", _on_context_hint_hidden)
+		if tm.has_signal("hints_reset") and not tm.is_connected("hints_reset", _on_context_hints_reset):
+			tm.connect("hints_reset", _on_context_hints_reset)
 
 
 func bind_player(player: Player3D) -> void:
@@ -173,11 +198,16 @@ func _process(delta: float) -> void:
 		_boss_panel.visible = _boss_active and in_boss_zone and not GameState.is_ui_open()
 
 	if _onboarding_panel != null:
+		var has_tm := get_node_or_null("/root/TutorialManager") != null
 		_onboarding_panel.visible = (
-			not GameState.onboarding_street_reached
+			not has_tm
+			and not GameState.onboarding_street_reached
 			and not GameState.is_ui_open()
 			and GameState.active_tutorial_kind.is_empty()
 		)
+
+	_update_context_hint(delta)
+	_update_objective_waypoint(delta)
 
 	if _debug_visible and _debug_label != null:
 		var pos_str := "0.0, 0.0, 0.0"
@@ -638,6 +668,9 @@ func _build_ui() -> void:
 	onb_lbl.add_theme_color_override("font_color", Color("#e8a848"))
 	_onboarding_panel.add_child(onb_lbl)
 
+	_build_context_hint_ui()
+	_build_waypoint_ui()
+
 
 func _make_icon(icon_key: String) -> TextureRect:
 	var tr := TextureRect.new()
@@ -921,9 +954,698 @@ func _on_combat_tutorial_changed(kind: String, active: bool) -> void:
 		return
 
 	if kind == "parry":
-		_tutorial_label.text = "YELLOW ATTACK — PRESS [RMB / K] TO PARRY!"
+		var pk := ControlsGuidePanel.get_action_keys_label("parry", "RMB / K")
+		_tutorial_label.text = "YELLOW ATTACK — PRESS [%s] TO PARRY!" % pk
 		_tutorial_label.add_theme_color_override("font_color", Color("#ffe24a"))
 	elif kind == "dodge":
-		_tutorial_label.text = "UNBLOCKABLE RED ATTACK — PRESS [SHIFT / L] TO DODGE!"
+		var dk := ControlsGuidePanel.get_action_keys_label("dodge", "SHIFT / L")
+		_tutorial_label.text = "UNBLOCKABLE RED ATTACK — PRESS [%s] TO DODGE!" % dk
 		_tutorial_label.add_theme_color_override("font_color", Color("#ff4d5e"))
 	_tutorial_panel.visible = true
+
+
+# ==============================================================================
+# PART 2: NON-INTRUSIVE BOTTOM-CENTER CONTEXTUAL ONBOARDING HINT BANNER
+# ==============================================================================
+
+func _build_context_hint_ui() -> void:
+	_context_hint_anchor = Control.new()
+	_context_hint_anchor.name = "ContextualHintAnchor"
+	_context_hint_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_context_hint_anchor.anchor_left = 0.25
+	_context_hint_anchor.anchor_right = 0.75
+	_context_hint_anchor.anchor_top = 0.78
+	_context_hint_anchor.anchor_bottom = 0.942
+	_hud_root.add_child(_context_hint_anchor)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.alignment = BoxContainer.ALIGNMENT_END
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_context_hint_anchor.add_child(vbox)
+
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(center)
+
+	_context_hint_panel = PanelContainer.new()
+	_context_hint_panel.name = "ContextualHintBanner"
+	_context_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_context_hint_panel.visible = false
+	_context_hint_style = StyleBoxFlat.new()
+	_context_hint_style.bg_color = Color(0.031, 0.048, 0.080, 0.90)
+	_context_hint_style.border_color = Color("#4ecdc4")
+	_context_hint_style.set_border_width_all(2)
+	_context_hint_style.set_corner_radius_all(0)
+	_context_hint_style.content_margin_left = 10
+	_context_hint_style.content_margin_right = 12
+	_context_hint_style.content_margin_top = 6
+	_context_hint_style.content_margin_bottom = 6
+	_context_hint_panel.add_theme_stylebox_override("panel", _context_hint_style)
+	center.add_child(_context_hint_panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 8)
+	_context_hint_panel.add_child(hbox)
+
+	_context_hint_tag = Label.new()
+	_context_hint_tag.text = "[TIP]"
+	_context_hint_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_context_hint_tag.add_theme_font_size_override("font_size", 10)
+	_context_hint_tag.add_theme_color_override("font_color", Color("#4ecdc4"))
+	hbox.add_child(_context_hint_tag)
+
+	_context_hint_label = Label.new()
+	_context_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_context_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_context_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_context_hint_label.custom_minimum_size = Vector2(220, 0)
+	_context_hint_label.add_theme_font_size_override("font_size", 11)
+	_context_hint_label.add_theme_color_override("font_color", Color("#edf5fc"))
+	hbox.add_child(_context_hint_label)
+
+
+func _on_context_hint_shown(_hint_id: String, text: String, accent: Color) -> void:
+	if _context_hint_label != null:
+		_context_hint_label.text = text
+	if _context_hint_style != null:
+		_context_hint_style.border_color = accent
+	if _context_hint_tag != null:
+		_context_hint_tag.add_theme_color_override("font_color", accent)
+
+
+func _on_context_hint_hidden(_hint_id: String) -> void:
+	pass
+
+
+func _on_context_hints_reset() -> void:
+	_context_hint_alpha = 0.0
+	if _context_hint_panel != null:
+		_context_hint_panel.visible = false
+
+
+func _update_context_hint(delta: float) -> void:
+	if _context_hint_panel == null or _context_hint_anchor == null:
+		return
+	var tm := get_node_or_null("/root/TutorialManager")
+	var vp := get_viewport()
+	var vp_size := vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
+	var narrow := vp_size.x < 980.0
+
+	if narrow:
+		_context_hint_anchor.anchor_left = 0.05
+		_context_hint_anchor.anchor_right = 0.95
+		_context_hint_anchor.anchor_top = 0.64
+		_context_hint_anchor.anchor_bottom = 0.81
+		_context_hint_anchor.offset_bottom = 0.0
+	else:
+		_context_hint_anchor.anchor_left = 0.255
+		_context_hint_anchor.anchor_right = 0.745
+		_context_hint_anchor.anchor_top = 0.74
+		_context_hint_anchor.anchor_bottom = 0.945
+		var lift := 0.0
+		if (_prompt_panel != null and _prompt_panel.visible) or (_tutorial_panel != null and _tutorial_panel.visible):
+			lift = -38.0
+		_context_hint_anchor.offset_bottom = lift
+
+	if _context_hint_label != null:
+		var max_w := clampf(vp_size.x * (0.76 if narrow else 0.45), 220.0, 560.0)
+		_context_hint_label.custom_minimum_size = Vector2(minf(max_w, 540.0), 0.0)
+
+	var active := (
+		tm != null
+		and bool(tm.call("is_hint_visible"))
+		and not GameState.is_ui_open()
+		and GameState.active_tutorial_kind.is_empty()
+	)
+	if active:
+		var live_txt := str(tm.call("get_active_hint_text"))
+		if _context_hint_label != null and _context_hint_label.text != live_txt:
+			_context_hint_label.text = live_txt
+			var acc: Color = tm.call("get_active_hint_accent")
+			if _context_hint_style != null:
+				_context_hint_style.border_color = acc
+			if _context_hint_tag != null:
+				_context_hint_tag.add_theme_color_override("font_color", acc)
+		var target_a := float(tm.call("get_fade_alpha"))
+		_context_hint_alpha = lerpf(_context_hint_alpha, target_a, 1.0 - exp(-12.0 * delta))
+		_context_hint_panel.modulate.a = _context_hint_alpha
+		_context_hint_panel.visible = _context_hint_alpha > 0.02
+	else:
+		if GameState.is_ui_open():
+			_context_hint_alpha = 0.0
+			_context_hint_panel.visible = false
+		else:
+			_context_hint_alpha = lerpf(_context_hint_alpha, 0.0, 1.0 - exp(-10.0 * delta))
+			_context_hint_panel.modulate.a = _context_hint_alpha
+			_context_hint_panel.visible = _context_hint_alpha > 0.02
+
+
+# ==============================================================================
+# PART 3: OFF-SCREEN OBJECTIVE WAYPOINT INDICATOR
+# ==============================================================================
+
+func _build_waypoint_ui() -> void:
+	_waypoint_panel = PanelContainer.new()
+	_waypoint_panel.name = "OffscreenWaypointPill"
+	_waypoint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waypoint_panel.visible = false
+	_waypoint_style = StyleBoxFlat.new()
+	_waypoint_style.bg_color = Color(0.034, 0.050, 0.084, 0.90)
+	_waypoint_style.border_color = Color("#ffd86b")
+	_waypoint_style.set_border_width_all(2)
+	_waypoint_style.set_corner_radius_all(0)
+	_waypoint_style.content_margin_left = 8
+	_waypoint_style.content_margin_right = 8
+	_waypoint_style.content_margin_top = 5
+	_waypoint_style.content_margin_bottom = 5
+	_waypoint_panel.add_theme_stylebox_override("panel", _waypoint_style)
+	_hud_root.add_child(_waypoint_panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 6)
+	_waypoint_panel.add_child(hbox)
+
+	_wp_left_icon = TextureRect.new()
+	_wp_left_icon.texture = _create_pixel_arrow_texture("left", Color("#ffd86b"))
+	_wp_left_icon.custom_minimum_size = Vector2(9, 11)
+	_wp_left_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_wp_left_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_wp_left_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_wp_left_icon)
+
+	_wp_down_icon = TextureRect.new()
+	_wp_down_icon.texture = _create_pixel_arrow_texture("down", Color("#4ecdc4"))
+	_wp_down_icon.custom_minimum_size = Vector2(9, 8)
+	_wp_down_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_wp_down_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_wp_down_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wp_down_icon.visible = false
+	hbox.add_child(_wp_down_icon)
+
+	_wp_label = Label.new()
+	_wp_label.text = "KAEL · 24m"
+	_wp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_wp_label.add_theme_font_size_override("font_size", 11)
+	_wp_label.add_theme_color_override("font_color", Color("#ffe27a"))
+	_wp_label.add_theme_color_override("font_outline_color", Color("#05080d"))
+	_wp_label.add_theme_constant_override("outline_size", 3)
+	hbox.add_child(_wp_label)
+
+	_wp_right_icon = TextureRect.new()
+	_wp_right_icon.texture = _create_pixel_arrow_texture("right", Color("#ffd86b"))
+	_wp_right_icon.custom_minimum_size = Vector2(9, 11)
+	_wp_right_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_wp_right_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_wp_right_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_wp_right_icon)
+
+
+func _create_pixel_arrow_texture(dir: String, col: Color) -> ImageTexture:
+	var outline := Color("#080c14")
+	if dir == "down":
+		var img := Image.create(9, 7, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		for y in range(7):
+			var half_w := 4 - y
+			if half_w < 0:
+				continue
+			for x in range(4 - half_w, 5 + half_w):
+				var is_edge := (y == 0 or x == 4 - half_w or x == 4 + half_w or y == 5)
+				img.set_pixel(x, y, outline if is_edge and y != 0 else col)
+		return ImageTexture.create_from_image(img)
+
+	var img_h := Image.create(8, 11, false, Image.FORMAT_RGBA8)
+	img_h.fill(Color(0, 0, 0, 0))
+	for x in range(6):
+		var half_h := x
+		var px := (x + 1) if dir == "left" else (6 - x)
+		for y in range(5 - half_h, 6 + half_h):
+			if y >= 0 and y < 11:
+				var border := (x == 0 or x == 5 or y == 5 - half_h or y == 5 + half_h)
+				img_h.set_pixel(px, y, outline if border and x == 5 else col)
+	return ImageTexture.create_from_image(img_h)
+
+
+func is_waypoint_visible() -> bool:
+	return _waypoint_panel != null and _waypoint_panel.visible
+
+
+func get_waypoint_state() -> Dictionary:
+	return _last_waypoint_state.duplicate(true)
+
+
+func _update_objective_waypoint(delta: float) -> void:
+	if _waypoint_panel == null:
+		return
+	_waypoint_pulse += delta
+
+	if _player_ref == null or not is_instance_valid(_player_ref) or GameState.is_ui_open():
+		_waypoint_alpha = 0.0
+		_waypoint_panel.visible = false
+		_last_waypoint_state = {"visible": false, "reason": "ui_open_or_no_player"}
+		return
+
+	var wp := resolve_active_waypoint()
+	if not bool(wp.get("valid", false)):
+		_waypoint_alpha = lerpf(_waypoint_alpha, 0.0, 1.0 - exp(-10.0 * delta))
+		_waypoint_panel.modulate.a = _waypoint_alpha
+		_waypoint_panel.visible = _waypoint_alpha > 0.02
+		_last_waypoint_state = {"visible": _waypoint_panel.visible, "valid": false}
+		return
+
+	var target_pos: Vector3 = wp["world_pos"]
+	var label_txt: String = str(wp["label"])
+	var down_hint: bool = bool(wp.get("down_hint", false))
+	var dist_m: int = maxi(1, int(round(float(wp.get("distance", 0.0)))))
+
+	var vp := get_viewport()
+	var vp_size := vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
+	var cam := vp.get_camera_3d() if vp != null else null
+
+	var same_floor := absf(target_pos.y - _player_ref.global_position.y) <= 4.5
+	var on_screen := false
+	var side := "right" if target_pos.x >= _player_ref.global_position.x else "left"
+
+	if cam != null:
+		var check_pos := target_pos + Vector3(0.0, 1.35, 0.0)
+		if not cam.is_position_behind(check_pos):
+			var spos := cam.unproject_position(check_pos)
+			var margin_x := clampf(vp_size.x * 0.055, 36.0, 72.0)
+			if same_floor and spos.x >= margin_x and spos.x <= (vp_size.x - margin_x) and spos.y >= 24.0 and spos.y <= (vp_size.y - 24.0):
+				on_screen = true
+			elif spos.x < vp_size.x * 0.5:
+				side = "left"
+			else:
+				side = "right"
+	elif same_floor and absf(target_pos.x - _player_ref.global_position.x) < 7.5:
+		on_screen = true
+
+	var target_alpha := 0.0 if on_screen else 1.0
+	var fade_rate := 18.0 if on_screen else 12.0
+	_waypoint_alpha = lerpf(_waypoint_alpha, target_alpha, 1.0 - exp(-fade_rate * delta))
+	if on_screen and _waypoint_alpha < 0.04:
+		_waypoint_alpha = 0.0
+
+	_wp_left_icon.visible = (side == "left")
+	_wp_right_icon.visible = (side == "right")
+	_wp_down_icon.visible = down_hint
+	_wp_label.text = "%s · %dm" % [label_txt, dist_m]
+
+	var pulse_t := 0.5 + 0.5 * sin(_waypoint_pulse * 4.4)
+	var border_col := Color("#ffd86b").lerp(Color("#fff3b8"), pulse_t * 0.55)
+	if bool(wp.get("is_metro", false)):
+		border_col = Color("#ffd86b").lerp(Color("#74fff3"), pulse_t * 0.45)
+	_waypoint_style.border_color = border_col
+
+	# Force compact auto-sizing and clamp cleanly to left or right middle-upper edge
+	_waypoint_panel.reset_size()
+	var psize := _waypoint_panel.get_combined_minimum_size()
+	var edge_y := clampf(vp_size.y * 0.24, 96.0, 210.0)
+	var edge_x := 14.0 if side == "left" else maxf(14.0, vp_size.x - psize.x - 14.0)
+	_waypoint_panel.position = Vector2(edge_x, edge_y)
+	_waypoint_panel.modulate.a = _waypoint_alpha
+	_waypoint_panel.visible = _waypoint_alpha > 0.02
+
+	_last_waypoint_state = {
+		"valid": true,
+		"visible": _waypoint_panel.visible,
+		"on_screen": on_screen,
+		"side": side,
+		"label": label_txt,
+		"text": _wp_label.text,
+		"down_hint": down_hint,
+		"is_metro": bool(wp.get("is_metro", false)),
+		"quest_id": str(wp.get("quest_id", "")),
+		"distance": dist_m,
+		"world_pos": target_pos
+	}
+
+
+func resolve_active_waypoint() -> Dictionary:
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm == null or _player_ref == null or not is_instance_valid(_player_ref):
+		return {"valid": false}
+
+	var player_pos := _player_ref.global_position
+	var in_d07 := _is_in_district_07()
+	var qid := str(qm.call("get_active_main_quest_id"))
+	if qid.is_empty():
+		if bool(qm.call("is_quest_active", "side_vance_salvage")):
+			qid = "side_vance_salvage"
+		elif bool(qm.call("is_quest_active", "side_sora_relays")):
+			qid = "side_sora_relays"
+	if qid.is_empty():
+		return {"valid": false}
+
+	var is_act2_quest: bool = qid.begins_with("act2_")
+	var raw_pos := Vector3.ZERO
+	var raw_label := ""
+	var target_layer := "surface"
+	var is_metro := false
+
+	# Cross-scene redirection via Metro Terminals
+	if is_act2_quest and not in_d07:
+		var metro := _find_nearest_metro_terminal(player_pos)
+		raw_pos = metro.global_position if metro != null else Vector3(145.6, 0.0, -0.82)
+		raw_label = "[METRO] TURN IN" if (qid == "act2_03_lazarus_substation" and bool(qm.get("has_spire_cipher"))) else "[METRO] DISTRICT 07"
+		target_layer = "surface"
+		is_metro = true
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07, is_metro)
+
+	if not is_act2_quest and in_d07:
+		var d07_metro := _find_nearest_metro_terminal(player_pos)
+		raw_pos = d07_metro.global_position if d07_metro != null else Vector3(-6.0, 0.0, -0.88)
+		raw_label = "[METRO] SECTOR 04"
+		target_layer = "surface"
+		is_metro = true
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07, is_metro)
+
+	match qid:
+		"act1_01_reconnect":
+			var kael := _find_named_npc("kael")
+			raw_pos = kael.global_position if kael != null else Vector3(12.5, 0.0, -0.85)
+			raw_label = "KAEL"
+			target_layer = "surface"
+
+		"act1_02_bunker_core":
+			var relay := _find_prop(InteractableProp.PropKind.RELAY_CORE_TERMINAL)
+			raw_pos = relay.global_position if relay != null else Vector3(61.5, -5.5, -0.92)
+			raw_label = "RELAY CORE"
+			target_layer = "bunker"
+
+		"act1_03_mara_decode":
+			if bool(qm.call("is_mara_relocated")):
+				var roof_mara := _find_named_npc("mara", true, false)
+				raw_pos = roof_mara.global_position if roof_mara != null else Vector3(-6.95, 4.0, -0.45)
+				raw_label = "DR. MARA (SAFEHOUSE)"
+				target_layer = "surface"
+			else:
+				var clinic_mara := _find_named_npc("mara", false, true)
+				raw_pos = clinic_mara.global_position if clinic_mara != null else Vector3(61.8, -22.0, -1.05)
+				raw_label = "DR. MARA"
+				target_layer = "clinic"
+
+		"act1_04_safehouse_power":
+			var gen_pad := _find_safehouse_pad("power_generator")
+			raw_pos = gen_pad.global_position if gen_pad != null else Vector3(-20.5, 4.0, -0.45)
+			raw_label = "SAFEHOUSE GENERATOR"
+			target_layer = "surface"
+
+		"act1_05_tmart_breach":
+			if not bool(qm.get("has_metro_keycard")):
+				var tmart_boss := _find_boss("cyber_enforcer")
+				raw_pos = tmart_boss.global_position if tmart_boss != null else Vector3(157.8, -36.0, -0.25)
+				raw_label = "CHROME WARDEN"
+				target_layer = "tmart"
+			else:
+				var mterm := _find_nearest_metro_terminal(player_pos, "cargo_tmart")
+				raw_pos = mterm.global_position if mterm != null else Vector3(145.6, 0.0, -0.82)
+				raw_label = "METRO TERMINAL"
+				target_layer = "surface"
+				is_metro = true
+
+		"act2_01_slum_signal":
+			var nyx := _find_named_npc("nyx")
+			raw_pos = nyx.global_position if nyx != null else Vector3(24.0, 0.0, -1.05)
+			raw_label = "BROKER NYX"
+			target_layer = "surface"
+
+		"act2_02_convoy_blackbox":
+			var bb := _find_prop(InteractableProp.PropKind.CONVOY_BLACKBOX)
+			raw_pos = bb.global_position if bb != null else Vector3(162.0, 0.0, -1.15)
+			raw_label = "CONVOY BLACKBOX"
+			target_layer = "surface"
+
+		"act2_03_lazarus_substation":
+			if not bool(qm.get("has_spire_cipher")):
+				var varken := _find_boss("exo_commander")
+				raw_pos = varken.global_position if varken != null else Vector3(228.0, 0.0, -0.25)
+				raw_label = "EXO-COMMANDER VARKEN"
+				target_layer = "surface"
+			else:
+				var nyx_ret := _find_named_npc("nyx")
+				var metro_ret := _find_nearest_metro_terminal(player_pos)
+				var nyx_pos := nyx_ret.global_position if nyx_ret != null else Vector3(24.0, 0.0, -1.05)
+				if metro_ret != null and player_pos.distance_to(metro_ret.global_position) < player_pos.distance_to(nyx_pos):
+					raw_pos = metro_ret.global_position
+					raw_label = "[METRO] TURN IN"
+					is_metro = true
+				else:
+					raw_pos = nyx_pos
+					raw_label = "BROKER NYX"
+				target_layer = "surface"
+
+		"side_vance_salvage":
+			if int(qm.call("get_salvage_count")) >= 3:
+				var vance := _find_named_npc("vance")
+				raw_pos = vance.global_position if vance != null else Vector3(-47.5, 0.0, -1.15)
+				raw_label = "OLD VANCE"
+			else:
+				var sp := _find_nearest_uncollected_salvage(player_pos)
+				raw_pos = sp.global_position if sp != null else Vector3(-35.8, 0.0, -0.85)
+				raw_label = "SALVAGE PART"
+			target_layer = "surface"
+
+		"side_sora_relays":
+			if int(qm.call("get_relay_disabled_count")) >= 2:
+				var sora := _find_named_npc("sora")
+				raw_pos = sora.global_position if sora != null else Vector3(64.2, 0.0, -1.15)
+				raw_label = "SORA"
+			else:
+				var sr := _find_nearest_active_surveillance_relay(player_pos)
+				raw_pos = sr.global_position if sr != null else Vector3(72.0, 0.0, -1.2)
+				raw_label = "SYNDICATE RELAY"
+			target_layer = "surface"
+
+		_:
+			return {"valid": false}
+
+	return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07, is_metro)
+
+
+func _finalize_waypoint(
+	qid: String,
+	raw_pos: Vector3,
+	raw_label: String,
+	player_pos: Vector3,
+	target_layer: String,
+	in_d07: bool,
+	is_metro: bool
+) -> Dictionary:
+	var final_pos := raw_pos
+	var final_label := raw_label
+	var down_hint := false
+
+	if not in_d07:
+		var p_layer := _get_layer_for_y(player_pos.y)
+		if p_layer != target_layer:
+			if p_layer == "clinic" or p_layer == "tmart":
+				var exit_p := _find_interior_exit_portal(p_layer)
+				if exit_p != null:
+					final_pos = exit_p.global_position
+				else:
+					final_pos = Vector3(55.1, -22.0, -1.45) if p_layer == "clinic" else Vector3(125.2, -36.0, -1.45)
+				final_label = "EXIT CLINIC" if p_layer == "clinic" else "EXIT T-MART"
+				down_hint = false
+			elif p_layer == "bunker":
+				var shaft_up := _find_nearest_bunker_shaft(raw_pos.x)
+				var sx := shaft_up.global_position.x if shaft_up != null else 22.0
+				final_pos = Vector3(sx, player_pos.y, -0.95)
+				final_label = "BUNKER EXIT"
+				down_hint = false
+			elif p_layer == "surface":
+				if target_layer == "bunker":
+					var shaft_dn := _find_nearest_bunker_shaft(player_pos.x)
+					var sx2 := shaft_dn.global_position.x if shaft_dn != null else 22.0
+					final_pos = Vector3(sx2, 0.0, -0.95)
+					final_label = "BUNKER HATCH"
+					down_hint = true
+				elif target_layer == "clinic":
+					var cportal := _find_prop(InteractableProp.PropKind.DOOR_PORTAL, "clinic")
+					final_pos = cportal.global_position if cportal != null else Vector3(60.0, 0.0, -1.72)
+					final_label = "MARA'S CLINIC"
+					down_hint = true
+				elif target_layer == "tmart":
+					var tportal := _find_prop(InteractableProp.PropKind.DOOR_PORTAL, "tmart")
+					final_pos = tportal.global_position if tportal != null else Vector3(144.2, 0.0, -1.65)
+					final_label = "T-MART MALL"
+					down_hint = true
+
+	var dist := Vector2(final_pos.x - player_pos.x, final_pos.y - player_pos.y).length()
+	return {
+		"valid": true,
+		"quest_id": qid,
+		"world_pos": final_pos,
+		"label": final_label,
+		"down_hint": down_hint,
+		"is_metro": is_metro,
+		"distance": dist
+	}
+
+
+func _is_in_district_07() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("district_07.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("district_07.tscn")
+
+
+func _get_layer_for_y(y_val: float) -> String:
+	if y_val <= -28.0:
+		return "tmart"
+	if y_val <= -15.0:
+		return "clinic"
+	if y_val < -1.5:
+		return "bunker"
+	return "surface"
+
+
+func _find_named_npc(target_id: String, prefer_surface: bool = false, prefer_clinic: bool = false) -> Node3D:
+	if get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("named_npcs"):
+		var npc := node as NPCContact
+		if npc == null or not is_instance_valid(npc):
+			continue
+		if npc.npc_id != target_id:
+			continue
+		if prefer_surface:
+			if npc.global_position.y >= -1.5:
+				return npc
+			continue
+		if prefer_clinic:
+			if npc.global_position.y <= -15.0 and npc.global_position.y > -28.0:
+				return npc
+			continue
+		return npc
+	return null
+
+
+func _find_prop(kind: InteractableProp.PropKind, extra_id: String = "") -> InteractableProp:
+	if get_tree() == null:
+		return null
+	for group_name in ["interactables", "hackables"]:
+		for node in get_tree().get_nodes_in_group(group_name):
+			var p := node as InteractableProp
+			if p == null or not is_instance_valid(p):
+				continue
+			if p.prop_kind != kind:
+				continue
+			if not extra_id.is_empty() and p.quest_item_id != extra_id:
+				continue
+			return p
+	return null
+
+
+func _find_nearest_metro_terminal(from_pos: Vector3, preferred_station_id: String = "") -> InteractableProp:
+	if get_tree() == null:
+		return null
+	var best: InteractableProp = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("interactables"):
+		var p := node as InteractableProp
+		if p == null or not is_instance_valid(p):
+			continue
+		if p.prop_kind != InteractableProp.PropKind.METRO_TERMINAL:
+			continue
+		if not preferred_station_id.is_empty() and p.metro_station_id == preferred_station_id:
+			return p
+		var d := Vector2(p.global_position.x - from_pos.x, p.global_position.y - from_pos.y).length()
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+func _find_safehouse_pad(station_id: String) -> SafehousePad:
+	if get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("interactables"):
+		var pad := node as SafehousePad
+		if pad != null and is_instance_valid(pad) and pad.station_id == station_id:
+			return pad
+	return null
+
+
+func _find_boss(variant: String) -> EnemyBoss:
+	if get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var b := node as EnemyBoss
+		if b != null and is_instance_valid(b) and b.is_alive() and b.boss_variant == variant:
+			return b
+	return null
+
+
+func _find_nearest_bunker_shaft(ref_x: float) -> Ladder3D:
+	if get_tree() == null:
+		return null
+	var best: Ladder3D = null
+	var best_dx := INF
+	for node in get_tree().get_nodes_in_group("ladders"):
+		var lad := node as Ladder3D
+		if lad == null or not is_instance_valid(lad) or not lad.is_shaft:
+			continue
+		var dx := absf(lad.global_position.x - ref_x)
+		if dx < best_dx:
+			best_dx = dx
+			best = lad
+	return best
+
+
+func _find_interior_exit_portal(player_layer: String) -> InteractableProp:
+	if get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("interactables"):
+		var p := node as InteractableProp
+		if p == null or not is_instance_valid(p):
+			continue
+		if p.prop_kind != InteractableProp.PropKind.DOOR_PORTAL or p.portal_enter_interior:
+			continue
+		if _get_layer_for_y(p.global_position.y) == player_layer:
+			return p
+	return null
+
+
+func _find_nearest_uncollected_salvage(from_pos: Vector3) -> InteractableProp:
+	if get_tree() == null:
+		return null
+	var best: InteractableProp = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("salvage_parts"):
+		var p := node as InteractableProp
+		if p == null or not is_instance_valid(p) or p.is_consumed or not p.visible:
+			continue
+		var d := absf(p.global_position.x - from_pos.x)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+func _find_nearest_active_surveillance_relay(from_pos: Vector3) -> InteractableProp:
+	if get_tree() == null:
+		return null
+	var qm := get_node_or_null("/root/QuestManager")
+	var best: InteractableProp = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("hackables"):
+		var p := node as InteractableProp
+		if p == null or not is_instance_valid(p):
+			continue
+		if p.prop_kind != InteractableProp.PropKind.SURVEILLANCE_RELAY:
+			continue
+		if qm != null and (qm.get("surveillance_relays_disabled") as Array).has(p.quest_item_id):
+			continue
+		var d := absf(p.global_position.x - from_pos.x)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best

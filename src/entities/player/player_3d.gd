@@ -324,9 +324,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		combat.try_attack(_facing_dir)
 	elif event.is_action_pressed("parry"):
 		combat.try_parry(_facing_dir)
+		_notify_tutorial_action("parry")
 	elif event.is_action_pressed("dodge"):
 		var mx := int(signf(Input.get_axis("move_left", "move_right")))
 		if combat.try_dodge(mx if mx != 0 else _facing_dir):
+			_notify_tutorial_action("dodge")
 			_dodge_ghosts_spawned = 0
 			_was_dodging = true
 			if is_on_floor():
@@ -337,13 +339,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		if _climbing_ladder == null and _nearby_ladder != null and _nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55) and _nearby_ladder.can_climb_down(global_position):
 			_start_climbing(_nearby_ladder, true)
+			_notify_tutorial_action("interact")
 		elif _nearest_interactable != null and is_instance_valid(_nearest_interactable):
 			if _nearest_interactable.has_method("interact"):
 				_nearest_interactable.call("interact", self)
+				_notify_tutorial_action("interact")
 	elif event.is_action_pressed("hack"):
 		if _nearest_hackable != null and is_instance_valid(_nearest_hackable):
 			if _nearest_hackable.has_method("try_hack"):
 				_nearest_hackable.call("try_hack", self)
+				_notify_tutorial_action("hack")
 
 
 func _physics_process(delta: float) -> void:
@@ -576,6 +581,13 @@ func _scan_nearby_prompts() -> void:
 
 	_nearest_interactable = best_inter
 	_nearest_hackable = best_hack
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and not GameState.is_ui_open():
+		if _nearest_hackable != null and tm.has_method("trigger_hint"):
+			tm.call("trigger_hint", "hint_hack_relay")
+		elif _nearest_interactable is SafehousePad and tm.has_method("has_seen_hint") and bool(tm.call("has_seen_hint", "hint_basics")):
+			if str(tm.call("get_active_hint_id")) != "hint_basics":
+				tm.call("trigger_hint", "hint_safehouse_hub")
 	if _climbing_ladder != null and is_instance_valid(_climbing_ladder):
 		inter_prompt = _climbing_ladder.get_prompt_text(global_position, true)
 	elif _nearby_ladder != null and is_instance_valid(_nearby_ladder):
@@ -884,6 +896,12 @@ func get_facing_dir() -> int:
 func set_facing_dir(dir: int) -> void:
 	if dir != 0:
 		_facing_dir = 1 if dir > 0 else -1
+
+
+func _notify_tutorial_action(action_tag: String) -> void:
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and tm.has_method("notify_action_performed"):
+		tm.call("notify_action_performed", action_tag)
 
 
 func _on_player_died() -> void:

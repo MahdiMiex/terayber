@@ -276,6 +276,10 @@ func _update_sprite_visuals(delta: float) -> void:
 
 
 func _show_telegraph(tex: ImageTexture) -> void:
+	if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+		var tm := get_node_or_null("/root/TutorialManager")
+		if tm != null and tm.has_method("trigger_hint"):
+			tm.call("trigger_hint", "hint_combat_telegraph", true)
 	if _telegraph_sprite == null:
 		return
 	_telegraph_sprite.texture = tex

@@ -35,6 +35,12 @@ func open_hub(focused_station: String = "") -> void:
 	_refresh()
 	visible = true
 	GameState.set_modal_open("safehouse", true)
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null:
+		if str(tm.call("get_active_hint_id")) == "hint_safehouse_hub":
+			tm.call("notify_action_performed", "safehouse_open")
+		elif tm.has_method("has_seen_hint") and not bool(tm.call("has_seen_hint", "hint_safehouse_hub")):
+			tm.call("trigger_hint", "hint_safehouse_hub", true)
 
 
 func close_hub() -> void:

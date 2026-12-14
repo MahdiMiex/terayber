@@ -167,6 +167,10 @@ func _update_ai(delta: float) -> void:
 		dist_y = absf(_player_ref.global_position.y - global_position.y)
 
 	if has_player and dist_x <= detect_range and dist_y <= 3.2:
+		if state != AIState.CHASE:
+			var tm := get_node_or_null("/root/TutorialManager")
+			if tm != null and tm.has_method("trigger_hint"):
+				tm.call("trigger_hint", "hint_combat_telegraph", true)
 		state = AIState.CHASE
 		var dir_x := 1 if (_player_ref.global_position.x >= global_position.x) else -1
 		_facing_dir = dir_x

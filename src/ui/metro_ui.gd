@@ -31,6 +31,9 @@ func open_metro(_station_id: String = "") -> void:
 	_refresh()
 	visible = true
 	GameState.set_modal_open("metro", true)
+	var tm := get_node_or_null("/root/TutorialManager")
+	if tm != null and tm.has_method("notify_action_performed"):
+		tm.call("notify_action_performed", "metro_open")
 
 
 func close_metro() -> void:
