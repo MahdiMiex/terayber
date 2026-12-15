@@ -158,7 +158,21 @@ func _process(delta: float) -> void:
 			node.position.x = max_x
 
 	if _skyline_backdrop != null:
-		_skyline_backdrop.update_fx(delta)
+		_skyline_backdrop.update_fx(delta, _get_active_camera_x())
+
+
+func _get_active_camera_x() -> float:
+	var vp := get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_3d()
+		if cam != null:
+			return cam.global_position.x
+	var tree := get_tree()
+	if tree != null:
+		var pl := tree.get_first_node_in_group("player") as Node3D
+		if pl != null:
+			return pl.global_position.x
+	return NAN
 
 
 # ==============================================================================
@@ -758,17 +772,25 @@ func _build_parallax_skyline() -> void:
 	if _skyline_backdrop == null:
 		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
 
-	# Detailed Steel Truss Elevated Viaduct & Articulated 4-Car Cyber-Metro Trains across the D07 overpass horizon
+	# Detailed Steel Truss Elevated Viaduct & Single Continuous 4-Car Cyber-Metro Train across the D07 overpass horizon
 	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
-		"x_min": -58.0,
-		"x_max": 304.0,
+		"x_min": -135.0,
+		"x_max": 365.0,
+		"start_x": -115.0,
+		"end_x": 345.0,
 		"y_level": 11.2,
 		"z_pos": -20.4,
 		"add_west_portal": false,
 		"trains": [
-			{"x0": 48.0,  "dir": 1.0,  "spd": 17.0, "z_off": 0.48},
-			{"x0": 182.0, "dir": 1.0,  "spd": 17.0, "z_off": 0.48},
-			{"x0": 120.0, "dir": -1.0, "spd": 18.0, "z_off": -0.48},
+			{
+				"x0": -115.0,
+				"dir": 1.0,
+				"spd": 26.0,
+				"z_off": 0.48,
+				"cooldown_min": 11.0,
+				"cooldown_max": 13.5,
+				"initial_cooldown": 0.0,
+			},
 		],
 	})
 

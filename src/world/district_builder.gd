@@ -48,7 +48,6 @@ var _beacon_mats: Array[StandardMaterial3D] = []
 var _hover_traffic: Array[Dictionary] = []
 var _underpass_traffic: Array[Dictionary] = []
 var _bg_traffic: Array[Dictionary] = []
-var _monorail_traffic: Array[Dictionary] = []
 var _rooftop_fans: Array[Node3D] = []
 var _bunker_drip_emitters: Array[GPUParticles3D] = []
 var _tmart_crt_mats: Array[StandardMaterial3D] = []
@@ -84,7 +83,6 @@ func build_district() -> Vector3:
 	_hover_traffic.clear()
 	_underpass_traffic.clear()
 	_bg_traffic.clear()
-	_monorail_traffic.clear()
 	_rooftop_fans.clear()
 	_bunker_drip_emitters.clear()
 	_tmart_crt_mats.clear()
@@ -248,21 +246,8 @@ func _process(delta: float) -> void:
 		elif bspd < 0.0 and bnode.position.x < bmin:
 			bnode.position.x = bmax
 
-	for m_item in _monorail_traffic:
-		var mnode := m_item["node"] as Node3D
-		if not is_instance_valid(mnode):
-			continue
-		var mspd: float = float(m_item["speed"])
-		var m_min: float = float(m_item.get("loop_min", SKY_SPAN_MIN - 28.0))
-		var m_max: float = float(m_item.get("loop_max", SKY_SPAN_MAX + 28.0))
-		mnode.position.x += mspd * delta
-		if mspd > 0.0 and mnode.position.x > m_max:
-			mnode.position.x = m_min
-		elif mspd < 0.0 and mnode.position.x < m_min:
-			mnode.position.x = m_max
-
 	if _skyline_backdrop != null:
-		_skyline_backdrop.update_fx(delta)
+		_skyline_backdrop.update_fx(delta, _get_active_camera_x())
 
 	for fan in _rooftop_fans:
 		if is_instance_valid(fan):
@@ -4146,21 +4131,42 @@ func _spawn_skybridge(bridge_name: String, x0: float, x1: float, y_pos: float, z
 		wslot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _get_active_camera_x() -> float:
+	var vp := get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_3d()
+		if cam != null:
+			return cam.global_position.x
+	var tree := get_tree()
+	if tree != null:
+		var pl := tree.get_first_node_in_group("player") as Node3D
+		if pl != null:
+			return pl.global_position.x
+	return NAN
+
+
 func _spawn_monorail_viaduct(y_level: float, z_pos: float) -> void:
 	if _skyline_backdrop == null:
 		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
 	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
-		"x_min": -40.0,
-		"x_max": SKY_SPAN_MAX + 6.0,
+		"x_min": -185.0,
+		"x_max": 320.0,
+		"start_x": -165.0,
+		"end_x": 275.0,
 		"y_level": y_level,
 		"z_pos": z_pos,
-		"add_west_portal": true,
+		"add_west_portal": false,
 		"rumble_stream": _get_metro_rumble_stream(),
 		"trains": [
-			{"x0": 6.0,   "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
-			{"x0": 92.0,  "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
-			{"x0": 184.0, "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
-			{"x0": 134.0, "dir": -1.0, "spd": 18.2, "z_off": -0.48},
+			{
+				"x0": -165.0,
+				"dir": 1.0,
+				"spd": 26.0,
+				"z_off": 0.48,
+				"cooldown_min": 11.0,
+				"cooldown_max": 13.5,
+				"initial_cooldown": 0.0,
+			},
 		],
 	})
 

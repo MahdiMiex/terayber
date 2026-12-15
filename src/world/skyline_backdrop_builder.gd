@@ -12,6 +12,8 @@ extends RefCounted
 
 const HOLO_BILLBOARD_SHADER := preload("res://shaders/holo_billboard.gdshader")
 const MIST_BAND_SHADER := preload("res://shaders/skyline_mist_band.gdshader")
+const TRAIN_HALF_LEN: float = 28.0       # Full 4-car articulated train (~23.3m hull + forward headlight beam) half-extent
+const CAMERA_SAFE_MARGIN: float = 55.0   # Never snap/teleport/toggle train while any part is within ±55m of camera X
 
 static var _billboard_tex_cache: Dictionary = {}
 
@@ -107,7 +109,11 @@ func clear() -> void:
 	_fx_time = 0.0
 
 
-func update_fx(delta: float) -> void:
+func get_metro_trains() -> Array[Dictionary]:
+	return _metro_trains
+
+
+func update_fx(delta: float, camera_x: float = NAN) -> void:
 	_fx_time += delta
 
 	# Slowly blinking red aviation warning beacons on tall spire tips (staggered phase)
@@ -121,22 +127,77 @@ func update_fx(delta: float) -> void:
 		var pulse := pow(maxf(0.0, wave), 3.0)
 		mat.emission_energy_multiplier = 0.28 + 1.55 * pulse
 
-	# Smooth travel & clean wrap-around looping for articulated 4-car metro trains
+	var cam_x := camera_x
+	if is_nan(cam_x) and not _metro_trains.is_empty():
+		cam_x = _resolve_camera_x(_metro_trains[0]["node"] as Node3D)
+
+	# Continuous full-map run + off-screen cooldown headway for articulated 4-car metro trains
 	for item in _metro_trains:
 		var node := item["node"] as Node3D
 		if not is_instance_valid(node):
 			continue
+		var dir_x: float = float(item["dir"])
 		var spd: float = float(item["speed"])
-		var loop_min: float = float(item["loop_min"])
-		var loop_max: float = float(item["loop_max"])
-		node.position.x += spd * delta
-		if spd > 0.0 and node.position.x > loop_max:
-			node.position.x = loop_min
-		elif spd < 0.0 and node.position.x < loop_min:
-			node.position.x = loop_max
-		var vis_min: float = float(item.get("vis_min", loop_min - 50.0))
-		var vis_max: float = float(item.get("vis_max", loop_max + 50.0))
-		node.visible = (node.position.x >= vis_min and node.position.x <= vis_max)
+		var start_x: float = float(item["start_x"])
+		var end_x: float = float(item["end_x"])
+		var half_len: float = float(item.get("half_len", TRAIN_HALF_LEN))
+		var park_x: float = start_x if dir_x > 0.0 else end_x
+		var rumble := item.get("rumble", null) as AudioStreamPlayer3D
+
+		if str(item["state"]) == "cooldown":
+			var cd_left: float = maxf(0.0, float(item["cooldown_left"]) - delta)
+			item["cooldown_left"] = cd_left
+			node.visible = false
+			node.position.x = park_x
+			if rumble != null and rumble.playing:
+				rumble.stop()
+			if cd_left <= 0.0:
+				# Never unhide/dispatch while any part of the 4-car train would be within ±55m of camera X
+				if _is_train_near_camera(park_x, half_len, cam_x):
+					continue
+				node.position.x = park_x
+				node.visible = true
+				item["state"] = "running"
+				if rumble != null and DisplayServer.get_name() != "headless" and not rumble.playing:
+					rumble.play()
+		else:
+			node.visible = true
+			node.position.x += spd * delta
+			var reached_end := (dir_x > 0.0 and node.position.x >= end_x) or (dir_x < 0.0 and node.position.x <= start_x)
+			if reached_end:
+				# Never snap, hide, or teleport while any part of the 4-car train is within ±55m of camera X
+				if _is_train_near_camera(node.position.x, half_len, cam_x):
+					continue
+				node.visible = false
+				node.position.x = park_x
+				if rumble != null and rumble.playing:
+					rumble.stop()
+				var cd_min: float = float(item.get("cooldown_min", 11.0))
+				var cd_max: float = float(item.get("cooldown_max", 13.5))
+				item["cooldown_left"] = randf_range(cd_min, cd_max) if cd_max > cd_min else cd_min
+				item["state"] = "cooldown"
+
+
+func _resolve_camera_x(ref_node: Node3D) -> float:
+	if not is_instance_valid(ref_node) or not ref_node.is_inside_tree():
+		return NAN
+	var vp := ref_node.get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_3d()
+		if cam != null:
+			return cam.global_position.x
+	var tree := ref_node.get_tree()
+	if tree != null:
+		var pl := tree.get_first_node_in_group("player") as Node3D
+		if pl != null:
+			return pl.global_position.x
+	return NAN
+
+
+func _is_train_near_camera(train_x: float, half_len: float, cam_x: float) -> bool:
+	if is_nan(cam_x):
+		return false
+	return absf(train_x - cam_x) <= (CAMERA_SAFE_MARGIN + half_len)
 
 
 # ==============================================================================
@@ -469,8 +530,10 @@ func _build_mist_separation_bands(parent: Node3D, x_min: float, x_max: float, mi
 # ==============================================================================
 
 func build_elevated_metro_viaduct(parent: Node3D, opts: Dictionary = {}) -> Node3D:
-	var x_min: float = float(opts.get("x_min", -44.0))
-	var x_max: float = float(opts.get("x_max", 276.0))
+	var start_x: float = float(opts.get("start_x", opts.get("x_min", -165.0)))
+	var end_x: float = float(opts.get("end_x", opts.get("x_max", 275.0)))
+	var x_min: float = minf(float(opts.get("x_min", start_x - 20.0)), start_x - 16.0)
+	var x_max: float = maxf(float(opts.get("x_max", end_x + 20.0)), end_x + 16.0)
 	var y_level: float = float(opts.get("y_level", 10.6))
 	var z_pos: float = float(opts.get("z_pos", -20.4))
 	var add_west_portal: bool = bool(opts.get("add_west_portal", false))
@@ -480,6 +543,10 @@ func build_elevated_metro_viaduct(parent: Node3D, opts: Dictionary = {}) -> Node
 	root.name = "ElevatedMetroViaduct"
 	root.set_meta("viaduct_y", y_level)
 	root.set_meta("viaduct_z", z_pos)
+	root.set_meta("viaduct_x_min", x_min)
+	root.set_meta("viaduct_x_max", x_max)
+	root.set_meta("train_start_x", start_x)
+	root.set_meta("train_end_x", end_x)
 	root.add_to_group("metro_viaducts")
 	parent.add_child(root)
 
@@ -588,35 +655,53 @@ func build_elevated_metro_viaduct(parent: Node3D, opts: Dictionary = {}) -> Node
 		_box(root, "WestViaductAbutment", Vector3(4.6, y_level + 7.2, 4.8), Vector3(x_min - 1.2, (y_level + 4.0) * 0.5 - 1.6, z_pos), _mat_pier_concrete)
 		_box(root, "WestViaductTunnelMouth", Vector3(0.4, 3.2, 3.0), Vector3(x_min + 1.15, y_level + 1.55, z_pos), portal_dark)
 
-	# 4. Articulated 4-Car Cyber-Metro Trains
+	# 4. Single Continuous Full-Map Articulated 4-Car Cyber-Metro Train (off-screen headway cooldown)
 	var train_specs: Array = opts.get("trains", [
-		{"x0": x_min + 36.0,  "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
-		{"x0": x_min + 156.0, "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
-		{"x0": x_min + 258.0, "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
-		{"x0": x_min + 108.0, "dir": -1.0, "spd": 18.2, "z_off": -0.48},
+		{
+			"x0": start_x,
+			"dir": 1.0,
+			"spd": 26.0,
+			"z_off": 0.48,
+			"cooldown_min": 11.0,
+			"cooldown_max": 13.5,
+			"initial_cooldown": 0.0,
+		},
 	])
-	var loop_min := x_min - 18.0
-	var loop_max := x_max + 18.0
-	var vis_min := (x_min + 8.5) if add_west_portal else (loop_min - 20.0)
-	var vis_max := loop_max + 20.0
 
 	for ti in range(train_specs.size()):
 		var ts: Dictionary = train_specs[ti]
-		var dir_x := float(ts.get("dir", 1.0))
+		var dir_x := 1.0 if float(ts.get("dir", 1.0)) >= 0.0 else -1.0
+		var spd_mag := absf(float(ts.get("spd", 26.0)))
+		var t_start_x := float(ts.get("start_x", start_x))
+		var t_end_x := float(ts.get("end_x", end_x))
+		var park_x := t_start_x if dir_x > 0.0 else t_end_x
+		var init_cd := maxf(0.0, float(ts.get("initial_cooldown", 0.0)))
+		var cd_min := maxf(10.0, float(ts.get("cooldown_min", 11.0)))
+		var cd_max := maxf(cd_min, float(ts.get("cooldown_max", 13.5)))
 		var train := _build_articulated_4car_train(
 			"ArticulatedMetroTrain_%d" % ti,
 			dir_x,
 			rumble_stream
 		)
-		train.position = Vector3(float(ts.get("x0", mid_x)), y_level + 0.24, z_pos + float(ts.get("z_off", 0.48)))
+		var x0 := float(ts.get("x0", park_x))
+		train.position = Vector3(x0, y_level + 0.24, z_pos + float(ts.get("z_off", 0.48)))
+		train.visible = (init_cd <= 0.0)
 		root.add_child(train)
+		var rumble_node := train.get_node_or_null("MetroRailRumble") as AudioStreamPlayer3D
+		if rumble_node != null and init_cd > 0.0 and rumble_node.playing:
+			rumble_node.stop()
 		_metro_trains.append({
 			"node": train,
-			"speed": dir_x * float(ts.get("spd", 17.5)),
-			"loop_min": loop_min,
-			"loop_max": loop_max,
-			"vis_min": vis_min,
-			"vis_max": vis_max,
+			"rumble": rumble_node,
+			"dir": dir_x,
+			"speed": dir_x * spd_mag,
+			"start_x": t_start_x,
+			"end_x": t_end_x,
+			"half_len": TRAIN_HALF_LEN,
+			"cooldown_min": cd_min,
+			"cooldown_max": cd_max,
+			"cooldown_left": init_cd,
+			"state": "cooldown" if init_cd > 0.0 else "running",
 		})
 
 	return root
