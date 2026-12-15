@@ -419,6 +419,9 @@ func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> St
 		return "underground_hum"
 	if player_pos.y < -2.5:
 		return "underground_hum"
+	# Phase 11E: Smoothly transition from city rain to golden-meadow breeze west of X = -38.0
+	if player_pos.x < -38.0:
+		return "eden_nature"
 	return "city_rain"
 
 

@@ -31,6 +31,7 @@ var _stims_lbl: Label
 var _objective_panel: PanelContainer
 var _objective_label: Label
 var _act3_badge_label: Label
+var _west_fringe_tag: Label
 var _objective_fade_timer: float = 5.0
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -286,6 +287,15 @@ func _process(delta: float) -> void:
 
 	_update_context_hint(delta)
 	_update_objective_waypoint(delta)
+	if _west_fringe_tag != null:
+		var in_main := not (_is_in_district_07() or _is_in_syndicate_spire() or _is_in_eden_sanctuary())
+		_west_fringe_tag.visible = (
+			in_main
+			and _player_ref != null
+			and not GameState.in_interior
+			and _player_ref.global_position.y > -2.0
+			and _player_ref.global_position.x < -24.0
+		)
 
 	if _debug_visible and _debug_label != null:
 		var pos_str := "0.0, 0.0, 0.0"
@@ -539,6 +549,14 @@ func _build_ui() -> void:
 	_act3_badge_label.add_theme_font_size_override("font_size", 11)
 	_act3_badge_label.add_theme_color_override("font_color", Color("#64f4ff"))
 	obj_hbox.add_child(_act3_badge_label)
+
+	_west_fringe_tag = Label.new()
+	_west_fringe_tag.name = "WestFringeSignifier"
+	_west_fringe_tag.text = "[<- WEST FRINGE // LAST HARVEST]"
+	_west_fringe_tag.visible = false
+	_west_fringe_tag.add_theme_font_size_override("font_size", 11)
+	_west_fringe_tag.add_theme_color_override("font_color", Color("#ffbe5c"))
+	obj_hbox.add_child(_west_fringe_tag)
 
 	var cam_tag := Label.new()
 	cam_tag.text = "[V] CAM"
@@ -1227,11 +1245,14 @@ func _update_citizen_speech_bubbles() -> void:
 			_ambient_tooltip.visible = false
 		return
 
-	# Max 1 compact single-line ambient tooltip visible at a time (nearest ambient NPC within 4.5m)
+	# Max 1 compact single-line ambient tooltip visible at a time (nearest ambient or barking named NPC within 4.8m)
 	var best_npc: NPCContact = null
 	var best_txt := ""
-	var best_dist := 4.501
-	for node in get_tree().get_nodes_in_group("ambient_citizens"):
+	var best_dist := 4.801
+	var bark_nodes: Array = []
+	bark_nodes.append_array(get_tree().get_nodes_in_group("ambient_citizens"))
+	bark_nodes.append_array(get_tree().get_nodes_in_group("named_npcs"))
+	for node in bark_nodes:
 		var npc := node as NPCContact
 		if npc == null or not is_instance_valid(npc):
 			continue
@@ -1241,7 +1262,7 @@ func _update_citizen_speech_bubbles() -> void:
 		if absf(npc.global_position.y - _player_ref.global_position.y) > 2.4:
 			continue
 		var dist := Vector2(npc.global_position.x - _player_ref.global_position.x, npc.global_position.z - _player_ref.global_position.z).length()
-		if dist <= 4.5 and dist < best_dist:
+		if dist <= 4.8 and dist < best_dist:
 			var wpos_chk := npc.global_position + Vector3(0.0, 2.22, 0.0)
 			if not cam.is_position_behind(wpos_chk):
 				best_dist = dist
@@ -1904,8 +1925,8 @@ func resolve_active_waypoint() -> Dictionary:
 			raw_label = "[METRO] OUTSKIRTS"
 			return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, "surface", true, true)
 		var entry_arch := _find_prop(InteractableProp.PropKind.SANCTUARY_PORTAL)
-		raw_pos = entry_arch.global_position if entry_arch != null else Vector3(-78.5, 0.0, -0.55)
-		raw_label = "VERDANT SANCTUARY"
+		raw_pos = entry_arch.global_position if entry_arch != null else Vector3(-154.0, 0.0, -0.55)
+		raw_label = "CLOUDHAVEN SKY-GATE"
 		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, "surface", false, false)
 
 	# Cross-scene redirection via Metro Terminals & District 07 Spire Lift

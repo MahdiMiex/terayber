@@ -47,10 +47,10 @@ const ZOOM_PRESET_NAMES: Array[String] = ["CLOSE", "CINEMATIC DEFAULT", "WIDE"]
 
 const DISTRICTS: Dictionary = {
 	"outskirts": {
-		"title": "DISTRICT 00 // GOLDEN-HOUR OUTSKIRTS",
-		"short": "Sunset Outskirts",
-		"subtitle": "Highway Approach, Camper Camp & Scrub Pines",
-		"spawn": Vector3(-54.0, 0.05, -0.3)
+		"title": "DISTRICT 00 // THE LAST HARVEST FRINGE",
+		"short": "Last Harvest Fringe",
+		"subtitle": "Golden Wheat Farmland, Old Homestead & Sky-Gate Road",
+		"spawn": Vector3(-70.0, 0.05, -0.3)
 	},
 	"safehouse": {
 		"title": "DISTRICT 01 // ROOFTOP SAFEHOUSE",
@@ -364,8 +364,12 @@ const LORE_DATABASE: Dictionary = {
 		"body": "ENCRYPTED CHART: Night Market backroom clinic running off stolen sub-metro conduit power. Beneath the market stairs and alley hatches, SpireCorp maintenance tunnels connect Districts 2 through 4 — including an override junction under the Cargo Yard laser gantry."
 	},
 	"lore_outskirts": {
-		"title": "CITY LIMITS DISPATCH // HIGHWAY WEST",
-		"body": "PERIMETER LOG: Beyond the west safehouse overpass lies the Dust-Bowl Outskirts. Acid scrub-pines and rusted trailers mark the border before SpireCorp's megacity smog thickens."
+		"title": "CITY LIMITS DISPATCH // OLD HARVEST RD",
+		"body": "PERIMETER LOG: Beyond the western smog-scrubber barrier lies the Last Harvest Fringe — the final surviving strip of the old Valley Breadbasket where acid rain ceases and free homesteaders still sow golden grain off SpireCorp's grid."
+	},
+	"lore_outskirts_last_harvest": {
+		"title": "LAST HARVEST FRINGE // VALLEY BREADBASKET ARCHIVE",
+		"body": "HOMESTEAD RADIO LOG (X=-96.0): Before SpireCorp sealed Sector 04 behind the atmospheric scrubber wall, this valley fed half the coast. Today only Homesteader Mara's barns, wind-pumps, and golden wheat terraces still endure past the perimeter. Follow Old Harvest Road past the cypress ridge and ancient stone lanterns — at the end of the valley stands the impossible Cloudhaven Sky-Gate rising above the clouds."
 	},
 	"lore_tmart": {
 		"title": "SECURITY MEMO // T-MART ATRIUM",

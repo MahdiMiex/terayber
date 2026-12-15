@@ -25,6 +25,10 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_kairo_node(node_id)
 		"elena":
 			return _get_elena_node(node_id)
+		"outskirts_scout", "hollis":
+			return _get_outskirts_scout_node(node_id)
+		"homesteader_mara":
+			return _get_homesteader_mara_node(node_id)
 		"lazarus_mainframe":
 			return _get_lazarus_mainframe_node(node_id)
 		_:
@@ -43,6 +47,14 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 				qm.call("mark_spire_elena_spoken")
 			GameState.unlock_lore("lore_spire_lazarus_truth")
 			return {"close": false, "follow_up": _get_elena_node("override_brief")}
+
+		# --- PHASE 11E: OUTSKIRTS GATE SCOUT HOLLIS & HOMESTEADER MARA ---
+		"outskirts_unlock_last_harvest":
+			GameState.unlock_lore("lore_outskirts_last_harvest")
+			return {"close": false, "follow_up": _get_homesteader_mara_node("sky_gate_lore")}
+		"scout_unlock_outskirts_log":
+			GameState.unlock_lore("lore_outskirts")
+			return {"close": false, "follow_up": _get_outskirts_scout_node("sky_rumor")}
 
 		# --- FIXER KAEL (ACT 1 QUEST 1) ---
 		"complete_act1_01":
@@ -992,6 +1004,56 @@ static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:
 					{"label": "[CONTINUE COMMS] Hear Broker Nyx's channel ->", "action": "goto:step2"}
 				]
 			}
+
+
+static func _get_outskirts_scout_node(node_id: String) -> Dictionary:
+	var base := {
+		"speaker_id": "outskirts_scout",
+		"speaker_name": "SCOUT HOLLIS // WEST GATE",
+		"faction_tag": "WESTERN PERIMETER WATCH",
+		"voice_pitch": 0.94
+	}
+	match node_id:
+		"sky_rumor":
+			return _merge(base, {
+				"text": "Folks who hike past Homesteader Mara's windmill swear Old Harvest Road ends at an impossible stone Sky-Gate — ringed in blooming cherry saplings, rising straight above the smog deck. Worth seeing with your own eyes when you catch a breather.",
+				"options": [
+					{"label": "I'll head west and see it myself.", "action": "close"}
+				]
+			})
+		_:
+			return _merge(base, {
+				"text": "Past this steel checkpoint, the Syndicate's smog barrier breaks and the acid rain stops dead. Keep walking west down Old Harvest Road — real golden sunlight, rolling wheat fields, and free homesteaders still hold out beyond the wall.",
+				"options": [
+					{"label": "What's at the far end of the valley?", "action": "scout_unlock_outskirts_log"},
+					{"label": "Thanks for the tip. Stay dry.", "action": "close"}
+				]
+			})
+
+
+static func _get_homesteader_mara_node(node_id: String) -> Dictionary:
+	var base := {
+		"speaker_id": "homesteader_mara",
+		"speaker_name": "HOMESTEADER MARA",
+		"faction_tag": "LAST HARVEST FRINGE",
+		"voice_pitch": 1.06
+	}
+	match node_id:
+		"sky_gate_lore":
+			return _merge(base, {
+				"text": "Keep west past our grain silo and the exile caravan until the wheat gives way to cypresses and mossy stone lanterns. That ancient archway at the ridge is the Cloudhaven Sky-Gate — an Old World sanctuary untouched by SpireCorp. If you're carrying scrap, check the old supply stash near the caravan too.",
+				"options": [
+					{"label": "I'll check the Sky-Gate ridge. Thanks, Mara.", "action": "close"}
+				]
+			})
+		_:
+			return _merge(base, {
+				"text": "Easy there, runner — lower your steel. You're standing in the Last Harvest Fringe, the final stretch of the old Valley Breadbasket outside Sector 04's scrubber wall. Out here we pump clean groundwater with wind-mills and grow real golden wheat off the Syndicate's grid.",
+				"options": [
+					{"label": "Tell me about the valley and the Sky-Gate west of here.", "action": "outskirts_unlock_last_harvest"},
+					{"label": "Good to see real sunlight. Take care.", "action": "close"}
+				]
+			})
 
 
 static func _get_citizen_node(opts: Dictionary) -> Dictionary:

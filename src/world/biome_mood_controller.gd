@@ -23,8 +23,8 @@ var _current_quat: Quaternion = Quaternion.IDENTITY
 var _initialized: bool = false
 
 const BLEND_SPEED: float = 3.2
-const OUTSKIRTS_BLEND_WEST_X: float = -35.0
-const OUTSKIRTS_BLEND_EAST_X: float = -24.0
+const OUTSKIRTS_BLEND_WEST_X: float = -52.0
+const OUTSKIRTS_BLEND_EAST_X: float = -22.0
 
 static var _profiles: Dictionary = {}
 
@@ -43,27 +43,27 @@ static func _ensure_profiles() -> void:
 
 	_profiles = {
 		"outskirts": {
-			"horizon_color": Color("#e88b3a"),
-			"mid_color": Color("#9b4827"),
-			"zenith_color": Color("#3b221a"),
-			"smog_tint": Color("#d97e38"),
+			"horizon_color": Color("#d97a34"),
+			"mid_color": Color("#853d22"),
+			"zenith_color": Color("#2d1a19"),
+			"smog_tint": Color("#cc7333"),
 			"searchlight_strength": 0.0,
-			"sun_glow_color": Color("#ffb35c"),
-			"sun_glow_strength": 1.15,
-			"sky_energy_multiplier": 1.08,
-			"fog_light_color": Color("#9e5828"),
-			"fog_density": 0.0085,
-			"fog_height_density": 0.026,
-			"fog_sky_affect": 0.36,
-			"volumetric_fog_albedo": Color("#e08b46"),
-			"volumetric_fog_density": 0.0115,
-			"ambient_light_color": Color("#633b24"),
-			"ambient_light_energy": 0.68,
-			"dir_light_color": Color("#ff9f47"),
-			"dir_light_energy": 1.15,
+			"sun_glow_color": Color("#ffa94d"),
+			"sun_glow_strength": 0.72,
+			"sky_energy_multiplier": 1.02,
+			"fog_light_color": Color("#965226"),
+			"fog_density": 0.0072,
+			"fog_height_density": 0.022,
+			"fog_sky_affect": 0.34,
+			"volumetric_fog_albedo": Color("#db8642"),
+			"volumetric_fog_density": 0.0085,
+			"ambient_light_color": Color("#5e3820"),
+			"ambient_light_energy": 0.64,
+			"dir_light_color": Color("#ffa24a"),
+			"dir_light_energy": 1.24,
 			"dir_quat": sun_quat,
-			"haze_color": Color("#a86232"),
-			"skyline_window_energy": 0.08,
+			"haze_color": Color("#9e5a2c"),
+			"skyline_window_energy": 0.06,
 		},
 		"city": {
 			"horizon_color": Color("#1b344d"),
@@ -189,7 +189,7 @@ func resolve_biome_id(pos: Vector3) -> String:
 		return "clinic"
 	if pos.y < -2.2:
 		return "bunker"
-	if pos.x < -29.5:
+	if pos.x < -34.0:
 		return "outskirts"
 	return "city"
 

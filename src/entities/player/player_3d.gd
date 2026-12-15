@@ -634,9 +634,9 @@ func _scan_nearby_prompts() -> void:
 				score_d -= 1.25
 		if prop is NPCContact:
 			var npc_c := prop as NPCContact
-			if npc_c.npc_id == "kairo" or npc_c.npc_id == "rourke":
+			if npc_c.npc_id == "kairo" or npc_c.npc_id == "rourke" or npc_c.npc_id == "outskirts_scout" or npc_c.npc_id == "homesteader_mara":
 				max_d = INTERACT_RANGE + 0.55
-				max_dz = 2.65
+				max_dz = 2.75
 				score_d -= 0.75
 			if qm != null and qm.has_method("get_npc_marker"):
 				if str(qm.call("get_npc_marker", npc_c.npc_id)) == "turnin":

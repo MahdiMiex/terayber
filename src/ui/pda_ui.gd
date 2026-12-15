@@ -240,6 +240,9 @@ func _refresh() -> void:
 						str(qm.call("get_quest_step_text", sid)), str(sspec["reward_text"])
 					]
 				_add_section("OPTIONAL SIDE CONTRACTS", side_text.strip_edges(), Color("#9fd8e8"))
+				if qm.has_method("get_western_rumor_entry"):
+					var rumor: Dictionary = qm.call("get_western_rumor_entry")
+					_add_section(str(rumor.get("title", "RUMOR: WESTERN PERIMETER GATE (<- LEFT) — OLD HARVEST ROAD")), str(rumor.get("body", "")), Color("#ffcf78"))
 
 		PDATab.INTEL_LORE:
 			var total_lore := GameState.LORE_DATABASE.size()

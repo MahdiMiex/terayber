@@ -156,7 +156,7 @@ const QUEST_SPECS: Dictionary = {
 		"reward_text": "+35 Scrap, +150 Credits, Sunset Drifter Jacket Tint",
 		"steps": [
 			"Recover Salvage Parts near Outskirts camper & overpass (%d/3)",
-			"Return 3x Salvage Parts to Old Vance at Outskirts Camper (X=-47.5)"
+			"Return 3x Salvage Parts to Old Vance at Outskirts Camper (X=-53.2)"
 		]
 	},
 	"side_sora_relays": {
@@ -172,9 +172,9 @@ const QUEST_SPECS: Dictionary = {
 	},
 	"side_eden_01_lost_garden": {
 		"title": "ECHOES OF EDEN",
-		"act": "SIDE ARC // VERDANT SANCTUARY",
+		"act": "SIDE ARC // CLOUDHAVEN SKY-CITADEL",
 		"giver": "Archivist Lyra",
-		"summary": "Explore the hidden Verdant Sanctuary west of the Golden-Hour Outskirts, speak with Archivist Lyra, purge the Syndicate intrusion at Spirit Pond, activate both Old World Memory Plinths, and attune at the Sky-Tree Resonance Altar.",
+		"summary": "Travel west down Old Harvest Road through the Golden Wheat Farmland to the Cloudhaven Sky-Gate (X=-154), speak with Archivist Lyra, purge the Shrine intrusion at Spirit Pond, activate both Old World Memory Plinths, and attune at the Sky-Tree Resonance Altar.",
 		"reward_text": "+25 Permanent Max HP Blessing, +50 Scrap, +250 Credits, +2 Data Chips, Eden Auric Jacket Tint",
 		"steps": [
 			"Speak with Archivist Lyra in Cloud-Market Plaza (X ≈ +64)",
@@ -224,6 +224,13 @@ var eden_altar_attuned: bool = false
 
 func _ready() -> void:
 	reset_quests(false)
+
+
+func get_western_rumor_entry() -> Dictionary:
+	return {
+		"title": "RUMOR: WESTERN PERIMETER GATE (<- LEFT) — OLD HARVEST ROAD",
+		"body": "Drifters at the Western Perimeter Arch (X=-18, west of Safehouse) say the acid rain stops past the smog wall — opening into 140m of sunlit golden wheat farmland, Homesteader Mara's barn, and an ancient Sky-Gate to Cloudhaven at the end of the valley."
+	}
 
 
 func reset_quests(emit_signals: bool = true) -> void:

@@ -36,6 +36,8 @@ var _menu_time: float = 0.0
 var _sprint_hold_timer: float = 0.0
 var _rain_particles: GPUParticles3D
 var _splash_particles: GPUParticles3D
+var _rain_mat: StandardMaterial3D
+var _splash_mat: StandardMaterial3D
 var _rain_active: bool = true
 
 
@@ -136,6 +138,7 @@ func _setup_rain_and_splashes() -> void:
 	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rain_mat.albedo_color = Color(0.68, 0.84, 0.96, 0.14)
+	_rain_mat = rain_mat
 	streak_mesh.material = rain_mat
 
 	_rain_particles.draw_pass_1 = streak_mesh
@@ -170,6 +173,7 @@ func _setup_rain_and_splashes() -> void:
 	splash_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	splash_mat.albedo_texture = PixelArtFactory.get_rain_splash_ring_texture()
 	splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30)
+	_splash_mat = splash_mat
 	splash_mesh.material = splash_mat
 	_splash_particles.draw_pass_1 = splash_mesh
 	add_child(_splash_particles)
@@ -444,16 +448,35 @@ func should_emit_outdoor_rain() -> bool:
 	if check_node != null:
 		if check_node.global_position.y < -1.5 or check_node.global_position.y < -2.5:
 			return false
-		# Only disable rain in Act 1 Outskirts (main.tscn, X < -30.5)
-		if check_node.global_position.x < -30.5:
+		# Smoothly disable outdoor city rain west of X = -32.0 (Smog-Wall transition X = -22..-32)
+		if check_node.global_position.x < -32.0:
 			return false
 	elif global_position.y < -2.5:
 		return false
 	return true
 
 
+func get_rain_intensity_factor() -> float:
+	if not should_emit_outdoor_rain():
+		return 0.0
+	var check_node: Node3D = target
+	if check_node == null and get_tree() != null:
+		check_node = get_tree().get_first_node_in_group("player") as Node3D
+	if check_node == null:
+		return 1.0
+	# Keep urban Sector 04 (X >= -20.0) at 100% rain; smoothly fade to 0% across X = -22..-32
+	if check_node.global_position.x >= -22.0:
+		return 1.0
+	return clampf((check_node.global_position.x - (-32.0)) / 10.0, 0.0, 1.0)
+
+
 func _update_rain_visibility() -> void:
 	var outdoor_rain := should_emit_outdoor_rain()
+	var rain_factor := get_rain_intensity_factor()
+	if _rain_mat != null:
+		_rain_mat.albedo_color = Color(0.68, 0.84, 0.96, 0.14 * rain_factor)
+	if _splash_mat != null:
+		_splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30 * rain_factor)
 	var transitioned := (outdoor_rain != _rain_active)
 	_rain_active = outdoor_rain
 

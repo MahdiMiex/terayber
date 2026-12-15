@@ -32,6 +32,7 @@ const RECESSED_WINDOW_SHADER := preload("res://shaders/recessed_window_interior.
 const PALETTE_SWAP_SHADER := preload("res://shaders/pixel_palette_swap.gdshader")
 const OUTSKIRTS_GROUND_SHADER := preload("res://shaders/pbr_outskirts_ground.gdshader")
 const FOLIAGE_SWAY_SHADER := preload("res://shaders/foliage_sway.gdshader")
+const OUTSKIRTS_WHEAT_SHADER := preload("res://shaders/outskirts_wheat_sway.gdshader")
 
 const HUMAN_PIXEL_SIZE: float = 0.038
 const CRAFTPIX_PIXEL_SIZE: float = 0.052
@@ -68,6 +69,8 @@ const NPC_ARCHETYPES: Array[String] = [
 	"spire_npc_hazmat",
 	"spire_npc_tech_officer",
 	"spire_npc_elena",
+	"homesteader_mara",
+	"outskirts_scout",
 	"kairo"
 ]
 const PEDESTRIAN_ARCHETYPES: Array[String] = [
@@ -132,8 +135,14 @@ static var _mat_tmart_floor: Material
 static var _mat_foliage_sway: Material
 static var _mat_foliage_dark: Material
 static var _outskirts_pine_texs: Array[Texture2D] = []
+static var _outskirts_cypress_texs: Array[Texture2D] = []
+static var _outskirts_sakura_texs: Array[Texture2D] = []
 static var _outskirts_grass_mats: Array[Material] = []
 static var _outskirts_grass_dark_mats: Array[Material] = []
+static var _outskirts_wheat_fg_mats: Array[Material] = []
+static var _outskirts_wheat_mid_mats: Array[Material] = []
+static var _outskirts_wheat_row_mats: Array[Material] = []
+static var _outskirts_wheat_far_row_mats: Array[Material] = []
 static var _mat_deck_grating: StandardMaterial3D
 static var _mat_brick: Material
 static var _mat_metal: Material
@@ -496,6 +505,10 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_overr
 			return _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames
 		"elena", "spire_npc_elena":
 			return _npc_frames_map.get("spire_npc_elena", _kael_frames) as SpriteFrames
+		"homesteader_mara":
+			return _npc_frames_map.get("homesteader_mara", _kael_frames) as SpriteFrames
+		"outskirts_scout", "hollis":
+			return _npc_frames_map.get("outskirts_scout", _kael_frames) as SpriteFrames
 		"kairo":
 			return _companion_kairo_frames if _companion_kairo_frames != null else (_npc_frames_map.get("kairo", _kael_frames) as SpriteFrames)
 		"commuter":
@@ -660,6 +673,47 @@ static func get_outskirts_grass_material(variant_idx: int, dark_variant: bool = 
 	if not pool.is_empty():
 		return pool[posmod(variant_idx, pool.size())]
 	return _mat_foliage_dark if dark_variant else _mat_foliage_sway
+
+
+static func get_outskirts_wheat_material(variant_idx: int, layer_mode: String = "mid") -> Material:
+	ensure_initialized()
+	var pool: Array[Material] = _outskirts_wheat_mid_mats
+	match layer_mode:
+		"fg":
+			pool = _outskirts_wheat_fg_mats
+		"row":
+			pool = _outskirts_wheat_row_mats
+		"far_row":
+			pool = _outskirts_wheat_far_row_mats
+		_:
+			pool = _outskirts_wheat_mid_mats
+	if not pool.is_empty():
+		return pool[posmod(variant_idx, pool.size())]
+	return _mat_foliage_sway
+
+
+static func get_outskirts_cypress_texture(variant_idx: int) -> Texture2D:
+	ensure_initialized()
+	if _outskirts_cypress_texs.is_empty():
+		for i in range(2):
+			var tex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "cypress_tree_%d.png" % i)
+			if tex != null:
+				_outskirts_cypress_texs.append(tex)
+	if _outskirts_cypress_texs.is_empty():
+		return get_outskirts_pine_texture(variant_idx)
+	return _outskirts_cypress_texs[posmod(variant_idx, _outskirts_cypress_texs.size())]
+
+
+static func get_outskirts_sakura_texture(variant_idx: int) -> Texture2D:
+	ensure_initialized()
+	if _outskirts_sakura_texs.is_empty():
+		for i in range(2):
+			var tex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "sakura_sapling_%d.png" % i)
+			if tex != null:
+				_outskirts_sakura_texs.append(tex)
+	if _outskirts_sakura_texs.is_empty():
+		return get_outskirts_pine_texture(variant_idx)
+	return _outskirts_sakura_texs[posmod(variant_idx, _outskirts_sakura_texs.size())]
 
 
 static func get_skyline_variants() -> Array[Material]:
@@ -1118,6 +1172,9 @@ static func _build_sprite_frames() -> void:
 		["spire_npc_tech_officer", _npc_frames_map.get("spire_npc_tech_officer", _kael_frames) as SpriteFrames],
 		["spire_npc_elena", _npc_frames_map.get("spire_npc_elena", _kael_frames) as SpriteFrames],
 		["elena", _npc_frames_map.get("spire_npc_elena", _kael_frames) as SpriteFrames],
+		["homesteader_mara", _npc_frames_map.get("homesteader_mara", _kael_frames) as SpriteFrames],
+		["outskirts_scout", _npc_frames_map.get("outskirts_scout", _kael_frames) as SpriteFrames],
+		["hollis", _npc_frames_map.get("outskirts_scout", _kael_frames) as SpriteFrames],
 		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
 		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
 		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
@@ -1143,6 +1200,14 @@ static func _build_sprite_frames() -> void:
 		var kp_img := kairo_port_tex.get_image()
 		if kp_img != null and not kp_img.is_empty():
 			_portraits["kairo"] = ImageTexture.create_from_image(kp_img)
+
+	# Override Outskirts Mara & Hollis with dedicated crisp 32x32 portraits
+	for out_p in [["homesteader_mara", "homesteader_mara_portrait.png"], ["outskirts_scout", "outskirts_scout_portrait.png"], ["hollis", "outskirts_scout_portrait.png"]]:
+		var otex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + str(out_p[1]))
+		if otex != null:
+			var oimg := otex.get_image()
+			if oimg != null and not oimg.is_empty():
+				_portraits[str(out_p[0])] = ImageTexture.create_from_image(oimg)
 
 
 static func _create_companion_kairo_frames() -> SpriteFrames:
@@ -1558,6 +1623,22 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 			_npc_sprite_paths[arch_name] = {
 				"idle": ch_idle,
 				"walk": ch_walk
+			}
+			return sf
+
+	# Phase 11E: Dedicated Outskirts Farmland NPCs (Homesteader Mara & Gate Scout Hollis)
+	if arch_name == "homesteader_mara" or arch_name == "outskirts_scout":
+		var out_idle := OUTSKIRTS_SPRITES_DIR + arch_name + "_idle.png"
+		var out_walk := OUTSKIRTS_SPRITES_DIR + arch_name + "_walk.png"
+		if FileAccess.file_exists(ProjectSettings.globalize_path(out_idle)):
+			_add_spritesheet_strip(sf, "idle", out_idle, 71, 67, 4.6, true)
+			if FileAccess.file_exists(ProjectSettings.globalize_path(out_walk)):
+				_add_spritesheet_strip(sf, "walk", out_walk, 71, 67, 7.2, true)
+			else:
+				_add_spritesheet_strip(sf, "walk", out_idle, 71, 67, 4.6, true)
+			_npc_sprite_paths[arch_name] = {
+				"idle": out_idle,
+				"walk": out_walk
 			}
 			return sf
 
@@ -2531,6 +2612,73 @@ static func _build_surface_materials() -> void:
 
 	_mat_foliage_sway = _outskirts_grass_mats[0]
 	_mat_foliage_dark = _outskirts_grass_dark_mats[0]
+
+	# Phase 11E: Replaced-Style Multi-Layer Golden Wheat Materials (FG parallax, road shoulder, midground & distant rows)
+	_outskirts_wheat_fg_mats.clear()
+	_outskirts_wheat_mid_mats.clear()
+	for wi in range(4):
+		var wtex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "wheat_stalk_%d.png" % wi)
+		# Foreground golden wheat silhouettes: rich sunlit amber-ochre with glowing golden rim tips!
+		var wfg := ShaderMaterial.new()
+		wfg.shader = OUTSKIRTS_WHEAT_SHADER
+		if wtex != null:
+			wfg.set_shader_parameter("wheat_tex", wtex)
+		wfg.set_shader_parameter("base_color", Color("#523614"))
+		wfg.set_shader_parameter("mid_color", Color("#b8822b"))
+		wfg.set_shader_parameter("tip_color", Color("#f2be4e"))
+		wfg.set_shader_parameter("backlight_color", Color("#ffca5c"))
+		wfg.set_shader_parameter("wind_speed", 2.15)
+		wfg.set_shader_parameter("sway_amount", 0.14)
+		wfg.set_shader_parameter("backlight_strength", 0.46)
+		wfg.set_shader_parameter("dark_foreground_factor", 0.94)
+		_outskirts_wheat_fg_mats.append(wfg)
+
+		# Playable shoulder & near-field stalks: warm golden-ochre sunlit stalks
+		var wmid := ShaderMaterial.new()
+		wmid.shader = OUTSKIRTS_WHEAT_SHADER
+		if wtex != null:
+			wmid.set_shader_parameter("wheat_tex", wtex)
+		wmid.set_shader_parameter("base_color", Color("#5e3f18"))
+		wmid.set_shader_parameter("mid_color", Color("#c28c30"))
+		wmid.set_shader_parameter("tip_color", Color("#f7ca59"))
+		wmid.set_shader_parameter("backlight_color", Color("#ffd066"))
+		wmid.set_shader_parameter("wind_speed", 2.1)
+		wmid.set_shader_parameter("sway_amount", 0.15)
+		wmid.set_shader_parameter("backlight_strength", 0.38)
+		wmid.set_shader_parameter("dark_foreground_factor", 1.0)
+		_outskirts_wheat_mid_mats.append(wmid)
+
+	_outskirts_wheat_row_mats.clear()
+	_outskirts_wheat_far_row_mats.clear()
+	for ri in range(3):
+		var rtex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "wheat_field_row_%d.png" % ri)
+		var rmat := ShaderMaterial.new()
+		rmat.shader = OUTSKIRTS_WHEAT_SHADER
+		if rtex != null:
+			rmat.set_shader_parameter("wheat_tex", rtex)
+		rmat.set_shader_parameter("base_color", Color("#614018"))
+		rmat.set_shader_parameter("mid_color", Color("#c48d2f"))
+		rmat.set_shader_parameter("tip_color", Color("#f5c756"))
+		rmat.set_shader_parameter("backlight_color", Color("#ffc857"))
+		rmat.set_shader_parameter("wind_speed", 2.05)
+		rmat.set_shader_parameter("sway_amount", 0.17)
+		rmat.set_shader_parameter("backlight_strength", 0.34)
+		rmat.set_shader_parameter("dark_foreground_factor", 1.0)
+		_outskirts_wheat_row_mats.append(rmat)
+
+		var fmat := ShaderMaterial.new()
+		fmat.shader = OUTSKIRTS_WHEAT_SHADER
+		if rtex != null:
+			fmat.set_shader_parameter("wheat_tex", rtex)
+		fmat.set_shader_parameter("base_color", Color("#6b4420"))
+		fmat.set_shader_parameter("mid_color", Color("#b87b32"))
+		fmat.set_shader_parameter("tip_color", Color("#e6a347"))
+		fmat.set_shader_parameter("backlight_color", Color("#f2ad49"))
+		fmat.set_shader_parameter("wind_speed", 1.85)
+		fmat.set_shader_parameter("sway_amount", 0.20)
+		fmat.set_shader_parameter("backlight_strength", 0.26)
+		fmat.set_shader_parameter("dark_foreground_factor", 0.94)
+		_outskirts_wheat_far_row_mats.append(fmat)
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")
 	_mat_deck_grating = _make_surface_mat(ov_deck if ov_deck != null else _make_deck_grating_tex(), 0.50, 0.36)

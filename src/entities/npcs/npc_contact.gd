@@ -71,6 +71,10 @@ func _default_archetype_for_id(id_str: String, variant_idx: int) -> String:
 			return "archivist_lyra"
 		"elena":
 			return "spire_npc_elena"
+		"homesteader_mara":
+			return "homesteader_mara"
+		"outskirts_scout", "hollis":
+			return "outskirts_scout"
 		"kairo":
 			return "kairo"
 		_:
@@ -96,6 +100,10 @@ func _default_rim_color(id_str: String) -> Color:
 			return Color("#d8ffbf")
 		"elena":
 			return Color("#72f6ff")
+		"homesteader_mara":
+			return Color("#ffd98a")
+		"outskirts_scout", "hollis":
+			return Color("#ffae52")
 		"kairo":
 			return Color("#ffbe62")
 		_:

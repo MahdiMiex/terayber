@@ -22,9 +22,9 @@ const BG_CITIZEN_SCRIPT := preload("res://src/entities/npcs/background_citizen.g
 const LADDER_SCRIPT := preload("res://src/world/ladder_3d.gd")
 const SKYLINE_BACKDROP_SCRIPT := preload("res://src/world/skyline_backdrop_builder.gd")
 
-const SKY_SPAN_MIN: float = -118.0
+const SKY_SPAN_MIN: float = -36.0
 const SKY_SPAN_MAX: float = 296.0
-const WORLD_MIN_X: float = -80.0
+const WORLD_MIN_X: float = -165.0
 const WORLD_MAX_X: float = 220.0
 const UNDERGROUND_Y: float = -5.5
 const CLINIC_INTERIOR_Y: float = -22.0
@@ -49,6 +49,9 @@ var _hover_traffic: Array[Dictionary] = []
 var _underpass_traffic: Array[Dictionary] = []
 var _bg_traffic: Array[Dictionary] = []
 var _rooftop_fans: Array[Node3D] = []
+var _windmill_rotors: Array[Dictionary] = []
+var _perimeter_beacons: Array[Node3D] = []
+var _outskirts_pollen_emitters: Array[GPUParticles3D] = []
 var _bunker_drip_emitters: Array[GPUParticles3D] = []
 var _tmart_crt_mats: Array[StandardMaterial3D] = []
 var _fx_time: float = 0.0
@@ -85,6 +88,9 @@ func build_district() -> Vector3:
 	_underpass_traffic.clear()
 	_bg_traffic.clear()
 	_rooftop_fans.clear()
+	_windmill_rotors.clear()
+	_perimeter_beacons.clear()
+	_outskirts_pollen_emitters.clear()
 	_bunker_drip_emitters.clear()
 	_tmart_crt_mats.clear()
 	_market_mara_node = null
@@ -153,8 +159,8 @@ func _register_zone_spawn_markers() -> void:
 	if zm.has_method("clear_spawn_markers"):
 		zm.call("clear_spawn_markers")
 	var markers := {
-		"outskirts": Vector3(-68.0, 0.05, -0.3),
-		"outskirts_sanctuary_gate": Vector3(-76.8, 0.05, -0.3),
+		"outskirts": Vector3(-70.0, 0.05, -0.3),
+		"outskirts_sanctuary_gate": Vector3(-150.0, 0.05, -0.3),
 		"safehouse": Vector3(0.4, 4.05, -0.3),
 		"alley": Vector3(11.0, 0.05, -0.3),
 		"market": Vector3(78.2, 0.05, 0.1),
@@ -255,9 +261,27 @@ func _process(delta: float) -> void:
 		if is_instance_valid(fan):
 			fan.rotation_degrees.y = fmod(fan.rotation_degrees.y + delta * 115.0, 360.0)
 
+	for wm in _windmill_rotors:
+		var rnode := wm.get("node", null) as Node3D
+		if rnode != null and is_instance_valid(rnode):
+			rnode.rotation_degrees.z = fmod(rnode.rotation_degrees.z + delta * float(wm.get("speed", 24.0)), 360.0)
+
+	for pb in _perimeter_beacons:
+		if is_instance_valid(pb):
+			pb.rotation_degrees.y = fmod(pb.rotation_degrees.y + delta * 92.0, 360.0)
+
 	# Pause ALL bunker drip/rain particle emitters cleanly whenever player is inside the Underground Bunker (Y < -2.5)
 	var pl_node := get_tree().get_first_node_in_group("player") as Node3D if get_tree() != null else null
 	var in_bunker_depth := (pl_node != null and pl_node.global_position.y < -2.5)
+	var in_outskirts_sun := (pl_node != null and pl_node.global_position.x < -28.0 and pl_node.global_position.y > -2.0 and not GameState.in_interior)
+	for pollen in _outskirts_pollen_emitters:
+		if not is_instance_valid(pollen):
+			continue
+		var allow_p := (DisplayServer.get_name() != "headless") and in_outskirts_sun
+		if pollen.emitting != allow_p or pollen.visible != allow_p:
+			pollen.emitting = allow_p
+			pollen.visible = allow_p
+			pollen.process_mode = Node.PROCESS_MODE_INHERIT if allow_p else Node.PROCESS_MODE_DISABLED
 	for drip in _bunker_drip_emitters:
 		if not is_instance_valid(drip):
 			continue
@@ -302,19 +326,19 @@ func _build_depth_corridor_and_road() -> void:
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
 
-	# Corridor spans X: -80.0 .. +220.0 (304m total width centered at X=+70.0) and Y: -8 .. +18
-	_add_collider_box(bounds, Vector3(306.0, 26.0, 0.4), Vector3(70.0, 5.0, -2.02))
-	_add_collider_box(bounds, Vector3(306.0, 26.0, 0.4), Vector3(70.0, 5.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(-80.6, 5.0, -0.4))
+	# Corridor spans X: -165.0 .. +220.0 (385m total width centered at X=+27.5) and Y: -8 .. +18
+	_add_collider_box(bounds, Vector3(388.0, 26.0, 0.4), Vector3(27.5, 5.0, -2.02))
+	_add_collider_box(bounds, Vector3(388.0, 26.0, 0.4), Vector3(27.5, 5.0, 1.25))
+	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(-165.6, 5.0, -0.4))
 	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(220.6, 5.0, -0.4))
 
-	# Biome 1 Golden-Hour Outskirts ground using real Ground037 PBR maps (X: -96 .. -28)
+	# Biome 1 Golden-Hour Outskirts ground using real Ground037 PBR maps (X: -182 .. -28)
 	var out_mat := PixelArtFactory.get_outskirts_ground_material()
-	_create_solid_block("OutskirtsGroundFront", Vector3(68.0, 1.0, 3.85), Vector3(-62.0, -0.5, 1.675), out_mat)
-	_create_solid_block("OutskirtsGroundBack", Vector3(68.0, 1.0, 2.95), Vector3(-62.0, -0.5, -1.725), out_mat)
-	var out_north := _create_visual_box("OutskirtsTerrainNorth", Vector3(90.0, 0.5, 22.0), Vector3(-74.0, -0.28, -13.2), out_mat, _backdrop_root)
+	_create_solid_block("OutskirtsGroundFront", Vector3(154.0, 1.0, 9.2), Vector3(-105.0, -0.5, 4.35), out_mat)
+	_create_solid_block("OutskirtsGroundBack", Vector3(154.0, 1.0, 2.95), Vector3(-105.0, -0.5, -1.725), out_mat)
+	var out_north := _create_visual_box("OutskirtsTerrainNorth", Vector3(198.0, 0.5, 62.0), Vector3(-126.0, -0.25, -33.2), out_mat, _backdrop_root)
 	out_north.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var out_south := _create_visual_box("OutskirtsTerrainSouth", Vector3(90.0, 0.5, 6.0), Vector3(-74.0, -0.28, 6.6), out_mat, _backdrop_root)
+	var out_south := _create_visual_box("OutskirtsTerrainSouth", Vector3(198.0, 0.5, 10.0), Vector3(-126.0, -0.25, 11.2), out_mat, _backdrop_root)
 	out_south.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Front wet asphalt lane (Asphalt019 PBR) split cleanly around X=44.5..51.5 Sunken Underpass Bridge
@@ -393,14 +417,15 @@ func _build_district_1_rooftop() -> void:
 	rust_pipe_mat.albedo_color = Color("#4a2f26")
 	rust_pipe_mat.roughness = 0.72
 	rust_pipe_mat.metallic = 0.45
-	_create_cylinder("RoofWestPipeU", 0.17, 10.2, Vector3(-23.0, 2.95, -1.35), Vector3(0.0, 0.0, 90.0), rust_pipe_mat)
-	_create_cylinder("RoofWestPipeL", 0.22, 10.2, Vector3(-23.0, 1.65, -1.50), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_metal_material())
+	_create_cylinder("RoofWestPipeU", 0.16, 10.2, Vector3(-23.0, 3.28, -2.22), Vector3(0.0, 0.0, 90.0), rust_pipe_mat)
+	_create_cylinder("RoofWestPipeL", 0.18, 10.2, Vector3(-23.0, 2.92, -2.26), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_metal_material())
 	for cx_p in [-26.0, -21.5]:
-		_create_cylinder("RoofWestClampU_%d" % int(cx_p), 0.21, 0.14, Vector3(cx_p, 2.95, -1.35), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_crate_material())
-		_create_cylinder("RoofWestClampL_%d" % int(cx_p), 0.26, 0.14, Vector3(cx_p, 1.65, -1.50), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_crate_material())
+		_create_cylinder("RoofWestClampU_%d" % int(cx_p), 0.20, 0.14, Vector3(cx_p, 3.28, -2.22), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_crate_material())
+		_create_cylinder("RoofWestClampL_%d" % int(cx_p), 0.22, 0.14, Vector3(cx_p, 2.92, -2.26), Vector3(0.0, 0.0, 90.0), PixelArtFactory.get_crate_material())
 
-	# Open Western Steel Stair Ramp from Rooftop (X=-28.0, Y=4.0) descending west to Golden-Hour Outskirts (X=-33.6, Y=0.0)
-	_register_elevated_zone(Vector3(-30.8, 2.2, -0.4), Vector3(6.0, 4.2, 3.6))
+	# Open Western Steel Stair Ramp tucked cleanly along back edge (Z = -1.96 .. -0.96) from Rooftop (X=-28.0, Y=4.0)
+	# down to Outskirts (X=-33.6, Y=0.0), keeping main street lane (Z = -0.82 .. +1.25) 100% unobstructed!
+	_register_elevated_zone(Vector3(-30.8, 2.2, -1.46), Vector3(6.0, 4.2, 1.3))
 	var west_ramp_body := StaticBody3D.new()
 	west_ramp_body.name = "RooftopWestStairRamp"
 	west_ramp_body.collision_layer = 1
@@ -408,9 +433,9 @@ func _build_district_1_rooftop() -> void:
 	_world_root.add_child(west_ramp_body)
 	var west_wedge := ConvexPolygonShape3D.new()
 	west_wedge.points = PackedVector3Array([
-		Vector3(-28.0, 4.0, -1.9), Vector3(-28.0, 4.0, 1.0),
-		Vector3(-33.6, 0.0, -1.9), Vector3(-33.6, 0.0, 1.0),
-		Vector3(-28.0, 0.0, -1.9), Vector3(-28.0, 0.0, 1.0)
+		Vector3(-28.0, 4.0, -1.96), Vector3(-28.0, 4.0, -0.96),
+		Vector3(-33.6, 0.0, -1.96), Vector3(-33.6, 0.0, -0.96),
+		Vector3(-28.0, 0.0, -1.96), Vector3(-28.0, 0.0, -0.96)
 	])
 	var west_ramp_col := CollisionShape3D.new()
 	west_ramp_col.shape = west_wedge
@@ -419,10 +444,10 @@ func _build_district_1_rooftop() -> void:
 		var t_step := (float(si) + 0.5) / 10.0
 		var st_x := lerpf(-28.0, -33.6, t_step)
 		var st_y := lerpf(3.92, 0.16, t_step)
-		_create_visual_box("RoofWestStep_%d" % si, Vector3(0.62, 0.16, 2.9), Vector3(st_x, st_y, -0.45), PixelArtFactory.get_deck_grating_material())
-	_create_visual_box("RoofWestStringerB", Vector3(6.8, 0.24, 0.12), Vector3(-30.8, 2.0, -1.95), PixelArtFactory.get_metal_material()).rotation_degrees.z = 35.5
-	_create_visual_box("RoofWestStringerF", Vector3(6.8, 0.20, 0.10), Vector3(-30.8, 2.0, 1.02), PixelArtFactory.get_metal_material()).rotation_degrees.z = 35.5
-	_create_visual_box("RoofWestLandingPost", Vector3(0.18, 4.0, 0.18), Vector3(-28.1, 2.0, -1.95), PixelArtFactory.get_metal_material())
+		_create_visual_box("RoofWestStep_%d" % si, Vector3(0.62, 0.16, 1.04), Vector3(st_x, st_y, -1.46), PixelArtFactory.get_deck_grating_material())
+	_create_visual_box("RoofWestStringerB", Vector3(6.8, 0.24, 0.12), Vector3(-30.8, 2.0, -1.96), PixelArtFactory.get_metal_material()).rotation_degrees.z = 35.5
+	_create_visual_box("RoofWestStringerF", Vector3(6.8, 0.20, 0.10), Vector3(-30.8, 2.0, -0.94), PixelArtFactory.get_metal_material()).rotation_degrees.z = 35.5
+	_create_visual_box("RoofWestLandingPost", Vector3(0.18, 4.0, 0.18), Vector3(-28.1, 2.0, -1.96), PixelArtFactory.get_metal_material())
 
 	# Stair ramp from X = +3.0 (Y=4.0) down to X = +7.8 (Y=0.0)
 	var ramp_body := StaticBody3D.new()
@@ -602,65 +627,549 @@ func _spawn_pine_tree_3d(prefix: String, pos: Vector3, tree_h: float, mat_pool: 
 	parent.add_child(card)
 
 
+func _make_outskirts_cypress_materials(tint: Color) -> Array[StandardMaterial3D]:
+	var out: Array[StandardMaterial3D] = []
+	for i in range(2):
+		var mat := StandardMaterial3D.new()
+		var tex := PixelArtFactory.get_outskirts_cypress_texture(i)
+		if tex != null:
+			mat.albedo_texture = tex
+		mat.albedo_color = tint
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.42
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mat.roughness = 0.92
+		mat.metallic = 0.0
+		mat.backlight_enabled = true
+		mat.backlight = tint.lightened(0.28) * 0.48
+		out.append(mat)
+	return out
+
+
+func _make_outskirts_sakura_materials(tint: Color) -> Array[StandardMaterial3D]:
+	var out: Array[StandardMaterial3D] = []
+	for i in range(2):
+		var mat := StandardMaterial3D.new()
+		var tex := PixelArtFactory.get_outskirts_sakura_texture(i)
+		if tex != null:
+			mat.albedo_texture = tex
+		mat.albedo_color = tint
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.42
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mat.roughness = 0.88
+		mat.metallic = 0.0
+		mat.backlight_enabled = true
+		mat.backlight = Color("#ffd59e") * 0.42
+		out.append(mat)
+	return out
+
+
+func _spawn_wheat_multimesh_batch(
+	batch_name: String,
+	quad_size: Vector2,
+	mat: Material,
+	transforms: Array[Transform3D],
+	parent: Node
+) -> MultiMeshInstance3D:
+	if transforms.is_empty():
+		return null
+	var qm := QuadMesh.new()
+	qm.size = quad_size
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = qm
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = batch_name
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
+	return mmi
+
+
+func _build_western_perimeter_signposting() -> void:
+	## Phase 11E Part 1: Natural Early-Game Western Signposting (X = -16.0 .. -22.0)
+	## Harmonizes with Sector 04's rainy cyber-noir street style while making the western exit unmistakable.
+	var sign_root := Node3D.new()
+	sign_root.name = "WesternPerimeterCheckpoint"
+	_world_root.add_child(sign_root)
+
+	var steel_mat := PixelArtFactory.get_metal_material()
+	var hazard_mat := StandardMaterial3D.new()
+	hazard_mat.albedo_color = Color("#b86b24")
+	hazard_mat.roughness = 0.58
+	hazard_mat.metallic = 0.35
+	var amber_glow := _make_emissive_mat(Color("#ffcf70"), Color("#ff9c2b"), 1.85)
+	var beacon_lens := _make_emissive_mat(Color("#ffe299"), Color("#ff9421"), 2.4)
+
+	# 1. Weathered Steel Western Perimeter Gate Arch centered cleanly in the open column bay (X = -20.4, between -22.6 and -18.2!)
+	var arch_x := -20.4
+	_create_visual_box("WestGateBaseL", Vector3(0.46, 0.34, 0.46), Vector3(-22.2, 0.17, -2.05), PixelArtFactory.get_concrete_material(), sign_root)
+	_create_visual_box("WestGateBaseR", Vector3(0.46, 0.34, 0.46), Vector3(-18.6, 0.17, -2.05), PixelArtFactory.get_concrete_material(), sign_root)
+	_create_visual_box("WestGatePillarL", Vector3(0.24, 3.22, 0.24), Vector3(-22.2, 1.62, -2.05), steel_mat, sign_root)
+	_create_visual_box("WestGatePillarR", Vector3(0.24, 3.22, 0.24), Vector3(-18.6, 1.62, -2.05), steel_mat, sign_root)
+	# Overhead gate cross header + hazard chevrons
+	_create_visual_box("WestGateCrossHeader", Vector3(4.0, 0.24, 0.24), Vector3(arch_x, 3.16, -2.02), steel_mat, sign_root)
+	for hx in [-21.8, -20.8, -19.8, -18.8]:
+		_create_visual_box("WestGateStripe_%d" % int(hx * 10), Vector3(0.42, 0.10, 0.26), Vector3(hx, 3.00, -2.00), hazard_mat, sign_root)
+
+	# Crisp Warm-Amber Illuminated Overhead Road Sign (100% clear between RoofWestColF columns!)
+	_spawn_weathered_sign(
+		"Sign_WestFringeGate",
+		"<- WEST FRINGE",
+		Vector3(arch_x, 2.52, -1.85),
+		Vector2(3.35, 0.54),
+		Color("#ffc45c"),
+		Color("#17110b")
+	)
+	_spawn_weathered_sign(
+		"Sign_WestFringeSub",
+		"OLD HARVEST RD",
+		Vector3(arch_x, 1.98, -1.85),
+		Vector2(2.65, 0.36),
+		Color("#ff9d42"),
+		Color("#140e09")
+	)
+	# Matching Rooftop Safehouse West-Ramp Signpost so players on Y=4.0 immediately see the western path too!
+	_create_visual_box("RoofWestSignPostL", Vector3(0.10, 1.95, 0.10), Vector3(-27.4, 4.95, -1.96), steel_mat, sign_root)
+	_create_visual_box("RoofWestSignPostR", Vector3(0.10, 1.95, 0.10), Vector3(-24.2, 4.95, -1.96), steel_mat, sign_root)
+	_spawn_weathered_sign(
+		"Sign_RoofWestFringe",
+		"<- WEST FRINGE",
+		Vector3(-25.8, 5.62, -1.88),
+		Vector2(3.15, 0.52),
+		Color("#ffc45c"),
+		Color("#16100b")
+	)
+
+	# Slowly Rotating Amber Warning Beacon on the right pier of the Perimeter Gate Arch
+	var beacon_base := _create_cylinder("WestGateBeaconBase", 0.14, 0.16, Vector3(-18.6, 3.28, -1.96), Vector3.ZERO, steel_mat, sign_root)
+	beacon_base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var beacon_pivot := Node3D.new()
+	beacon_pivot.name = "WestGateAmberBeaconPivot"
+	beacon_pivot.position = Vector3(-18.6, 3.44, -1.96)
+	sign_root.add_child(beacon_pivot)
+	var b_core := _create_cylinder("BeaconCore", 0.11, 0.22, Vector3.ZERO, Vector3.ZERO, beacon_lens, beacon_pivot)
+	b_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var b_arm := _create_visual_box("BeaconReflector", Vector3(0.32, 0.12, 0.08), Vector3(0.0, 0.02, 0.0), amber_glow, beacon_pivot)
+	b_arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_perimeter_beacons.append(beacon_pivot)
+
+	var gate_light := OmniLight3D.new()
+	gate_light.name = "WestGateAmberLight"
+	gate_light.light_color = Color("#ffaa42")
+	gate_light.light_energy = 1.95
+	gate_light.omni_range = 7.8
+	gate_light.light_volumetric_fog_energy = 0.0
+	gate_light.shadow_enabled = false
+	gate_light.position = Vector3(arch_x, 2.55, -0.85)
+	sign_root.add_child(gate_light)
+
+	# Weathered Painted Ground Stencil Arrow pointing west on the street asphalt (X = -15.6 .. -17.8)
+	var stencil_mat := StandardMaterial3D.new()
+	stencil_mat.albedo_color = Color("#e0a13a")
+	stencil_mat.roughness = 0.76
+	stencil_mat.metallic = 0.05
+	var shaft := _create_visual_box("WestStencilShaft", Vector3(1.85, 0.014, 0.24), Vector3(-15.9, 0.012, -0.25), stencil_mat, sign_root)
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var head_u := _create_visual_box("WestStencilHeadU", Vector3(0.82, 0.014, 0.22), Vector3(-16.82, 0.012, -0.52), stencil_mat, sign_root)
+	head_u.rotation_degrees.y = -38.0
+	head_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var head_d := _create_visual_box("WestStencilHeadD", Vector3(0.82, 0.014, 0.22), Vector3(-16.82, 0.012, 0.02), stencil_mat, sign_root)
+	head_d.rotation_degrees.y = 38.0
+	head_d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var stencil_lbl := Label3D.new()
+	stencil_lbl.name = "WestStencilLabel"
+	stencil_lbl.text = "<- WEST FRINGE"
+	stencil_lbl.font_size = 42
+	stencil_lbl.pixel_size = 0.0082
+	stencil_lbl.modulate = Color(0.95, 0.72, 0.30, 0.90)
+	stencil_lbl.outline_size = 4
+	stencil_lbl.outline_modulate = Color(0.05, 0.05, 0.06, 0.80)
+	stencil_lbl.shaded = false
+	stencil_lbl.position = Vector3(-15.8, 0.025, 0.42)
+	stencil_lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	sign_root.add_child(stencil_lbl)
+
+	# 2. Glowing Brazier & Perimeter Gate Scout Hollis (outskirts_scout at X = -20.5, completely clear!)
+	var brazier_pos := Vector3(-19.35, 0.0, -1.48)
+	_spawn_burning_drum(brazier_pos)
+	var brazier_light := OmniLight3D.new()
+	brazier_light.name = "WestGateBrazierLight"
+	brazier_light.light_color = Color("#ff983c")
+	brazier_light.light_energy = 1.95
+	brazier_light.omni_range = 6.8
+	brazier_light.light_volumetric_fog_energy = 0.0
+	brazier_light.position = brazier_pos + Vector3(0.0, 1.15, 0.35)
+	sign_root.add_child(brazier_light)
+	_fire_lights.append(brazier_light)
+
+	_spawn_npc("outskirts_scout", "Scout Hollis", "Perimeter Watchman", Vector3(-20.5, 0.0, -1.35), {
+		"flip_h": false,
+		"archetype": "outskirts_scout",
+		"rim_color": Color("#ffae52"),
+		"bubble_text": "Past the wall, the rain stops... head west if you want to see real sun."
+	})
+
+
+func _spawn_vintage_tractor(pos: Vector3, parent: Node) -> void:
+	## Sculpted rusted pre-collapse farm tractor for Sub-Zone A (X = -48.5)
+	var tr := Node3D.new()
+	tr.name = "AbandonedFarmTractor"
+	tr.position = pos
+	tr.rotation_degrees = Vector3(0.0, 14.0, 0.0)
+	parent.add_child(tr)
+
+	var body_rust := StandardMaterial3D.new()
+	body_rust.albedo_color = Color("#6b4928")
+	body_rust.roughness = 0.80
+	body_rust.metallic = 0.32
+	var hood_green := StandardMaterial3D.new()
+	hood_green.albedo_color = Color("#4a5738")
+	hood_green.roughness = 0.76
+	hood_green.metallic = 0.24
+	var tire_mat := StandardMaterial3D.new()
+	tire_mat.albedo_color = Color("#1e1b18")
+	tire_mat.roughness = 0.92
+	var hub_mat := StandardMaterial3D.new()
+	hub_mat.albedo_color = Color("#8f6834")
+	hub_mat.roughness = 0.65
+	hub_mat.metallic = 0.40
+
+	# Chassis & rusted engine hood
+	_create_visual_box("TractorChassis", Vector3(3.1, 0.42, 1.25), Vector3(0.0, 0.78, 0.0), body_rust, tr)
+	_create_visual_box("TractorHood", Vector3(1.85, 0.84, 0.96), Vector3(0.68, 1.36, 0.0), hood_green, tr)
+	_create_visual_box("TractorGrille", Vector3(0.14, 0.78, 0.86), Vector3(1.62, 1.34, 0.0), body_rust, tr)
+	# Vertical exhaust stack & open rusted cab frame
+	_create_cylinder("TractorExhaust", 0.06, 1.35, Vector3(0.95, 2.30, 0.36), Vector3(0.0, 0.0, -6.0), body_rust, tr)
+	_create_visual_box("TractorSeat", Vector3(0.58, 0.44, 0.64), Vector3(-0.75, 1.32, 0.0), body_rust, tr)
+	_create_visual_box("TractorCabRoof", Vector3(1.38, 0.10, 1.32), Vector3(-0.72, 2.52, 0.0), hood_green, tr)
+	for cx in [-1.32, -0.14]:
+		for cz in [-0.58, 0.58]:
+			_create_visual_box("TractorCabPost_%d_%d" % [int(cx * 10), int(cz * 10)], Vector3(0.08, 1.50, 0.08), Vector3(cx, 1.75, cz), body_rust, tr)
+	# Huge rear treaded tractor wheels & smaller front wheels
+	for side_z in [-0.74, 0.74]:
+		_create_cylinder("RearTire_%d" % int(side_z * 10), 0.76, 0.34, Vector3(-0.92, 0.76, side_z), Vector3(90.0, 0.0, 0.0), tire_mat, tr)
+		_create_cylinder("RearHub_%d" % int(side_z * 10), 0.38, 0.38, Vector3(-0.92, 0.76, side_z), Vector3(90.0, 0.0, 0.0), hub_mat, tr)
+		_create_cylinder("FrontTire_%d" % int(side_z * 10), 0.44, 0.24, Vector3(1.22, 0.44, side_z * 0.86), Vector3(90.0, 0.0, 0.0), tire_mat, tr)
+		_create_cylinder("FrontHub_%d" % int(side_z * 10), 0.22, 0.28, Vector3(1.22, 0.44, side_z * 0.86), Vector3(90.0, 0.0, 0.0), hub_mat, tr)
+
+
+func _spawn_hay_bale(bale_name: String, pos: Vector3, is_round: bool, rot_y: float, parent: Node) -> void:
+	var hay_mat := StandardMaterial3D.new()
+	hay_mat.albedo_color = Color("#b88635")
+	hay_mat.roughness = 0.95
+	hay_mat.metallic = 0.0
+	if is_round:
+		var b := _create_cylinder(bale_name, 0.64, 1.18, pos + Vector3(0.0, 0.64, 0.0), Vector3(90.0, rot_y, 0.0), hay_mat, parent)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	else:
+		var b2 := _create_visual_box(bale_name, Vector3(1.28, 0.62, 0.78), pos + Vector3(0.0, 0.31, 0.0), hay_mat, parent)
+		b2.rotation_degrees.y = rot_y
+
+
+func _spawn_wooden_windmill(wm_name: String, pos: Vector3, height: float, rotor_speed: float, parent: Node) -> void:
+	## Iconic tall wooden lattice Wind-Pump Windmill with rotating multi-blade fan wheel
+	var wm := Node3D.new()
+	wm.name = wm_name
+	wm.position = pos
+	parent.add_child(wm)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("#4a3322")
+	wood_mat.roughness = 0.90
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color("#5e5449")
+	iron_mat.roughness = 0.72
+	iron_mat.metallic = 0.46
+	var blade_mat := StandardMaterial3D.new()
+	blade_mat.albedo_color = Color("#8f6838")
+	blade_mat.roughness = 0.80
+	blade_mat.metallic = 0.18
+
+	var base_half := height * 0.14
+	var top_half := height * 0.045
+	# 4 battered corner timber legs
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var p0 := Vector3(sx * base_half, 0.0, sz * base_half)
+			var p1 := Vector3(sx * top_half, height, sz * top_half)
+			var leg_vec := p1 - p0
+			var leg := _create_visual_box("Leg_%d_%d" % [int(sx), int(sz)], Vector3(0.18, leg_vec.length(), 0.18), (p0 + p1) * 0.5, wood_mat, wm)
+			leg.look_at_from_position((p0 + p1) * 0.5, p1, Vector3.FORWARD)
+			leg.rotate_object_local(Vector3.RIGHT, deg_to_rad(90.0))
+
+	# Horizontal ladder/collar rungs every 22% height
+	for ti in range(1, 5):
+		var t := float(ti) / 5.0
+		var y := height * t
+		var hw := lerpf(base_half, top_half, t) * 2.05
+		_create_visual_box("TierF_%d" % ti, Vector3(hw, 0.11, 0.11), Vector3(0.0, y, hw * 0.5), wood_mat, wm)
+		_create_visual_box("TierB_%d" % ti, Vector3(hw, 0.11, 0.11), Vector3(0.0, y, -hw * 0.5), wood_mat, wm)
+		_create_visual_box("TierL_%d" % ti, Vector3(0.11, 0.11, hw), Vector3(-hw * 0.5, y, 0.0), wood_mat, wm)
+		_create_visual_box("TierR_%d" % ti, Vector3(0.11, 0.11, hw), Vector3(hw * 0.5, y, 0.0), wood_mat, wm)
+
+	# Central pump pipe, crown platform & directional tail vane
+	_create_cylinder("PumpRod", 0.07, height, Vector3(0.0, height * 0.5, 0.0), Vector3.ZERO, iron_mat, wm)
+	_create_visual_box("CrownDeck", Vector3(top_half * 3.4, 0.18, top_half * 3.4), Vector3(0.0, height, 0.0), wood_mat, wm)
+	_create_visual_box("Nacelle", Vector3(0.46, 0.42, 1.05), Vector3(0.0, height + 0.42, 0.0), iron_mat, wm)
+	_create_visual_box("TailBoom", Vector3(0.10, 0.10, 2.25), Vector3(0.0, height + 0.45, -1.25), iron_mat, wm)
+	_create_visual_box("TailVane", Vector3(0.08, 1.05, 1.35), Vector3(0.0, height + 0.52, -2.35), blade_mat, wm)
+
+	# Rotating 10-blade fan wheel on front (+Z face so clearly readable in 2.5D side camera!)
+	var rotor := Node3D.new()
+	rotor.name = wm_name + "_Rotor"
+	rotor.position = Vector3(0.0, height + 0.44, 0.68)
+	wm.add_child(rotor)
+	var wheel_r := height * 0.255
+	_create_cylinder("RotorHub", 0.24, 0.26, Vector3.ZERO, Vector3(90.0, 0.0, 0.0), iron_mat, rotor)
+	var blade_count := 10
+	for bi in range(blade_count):
+		var ang := float(bi) * TAU / float(blade_count)
+		var bholder := Node3D.new()
+		bholder.rotation.z = ang
+		rotor.add_child(bholder)
+		_create_visual_box("Spoke_%d" % bi, Vector3(0.06, wheel_r, 0.06), Vector3(0.0, wheel_r * 0.5, 0.0), iron_mat, bholder)
+		var blade := _create_visual_box("Blade_%d" % bi, Vector3(0.42, wheel_r * 0.68, 0.04), Vector3(0.0, wheel_r * 0.66, 0.03), blade_mat, bholder)
+		blade.rotation_degrees.y = 18.0
+	_windmill_rotors.append({"node": rotor, "speed": rotor_speed})
+
+
+func _spawn_homestead_barn_and_silo(parent: Node) -> void:
+	## Sub-Zone B Hero Landmark: Weathered Timber & Corrugated Homestead Barn, Porch, Grain Silo & Laundry Line
+	var barn := Node3D.new()
+	barn.name = "OutskirtsHomesteadBarn"
+	barn.position = Vector3(-89.2, 0.0, -6.2)
+	parent.add_child(barn)
+
+	var barn_red := StandardMaterial3D.new()
+	barn_red.albedo_color = Color("#6e2e22")
+	barn_red.roughness = 0.88
+	var trim_wood := StandardMaterial3D.new()
+	trim_wood.albedo_color = Color("#3b281c")
+	trim_wood.roughness = 0.90
+	var tin_roof := StandardMaterial3D.new()
+	tin_roof.albedo_color = Color("#574c41")
+	tin_roof.roughness = 0.68
+	tin_roof.metallic = 0.44
+	var warm_win := _make_emissive_mat(Color("#ffcb78"), Color("#ff9838"), 1.35)
+	var lantern_glow := _make_emissive_mat(Color("#ffe59c"), Color("#ffb545"), 2.0)
+
+	# Main barn body & gable peak
+	_create_visual_box("BarnMainWall", Vector3(9.4, 4.8, 5.4), Vector3(0.0, 2.4, 0.0), barn_red, barn)
+	_create_visual_box("BarnUpperGable", Vector3(6.2, 1.8, 5.2), Vector3(0.0, 5.65, 0.0), barn_red, barn)
+	# Pitched corrugated tin roof slopes
+	var roof_l := _create_visual_box("BarnRoofL", Vector3(5.9, 0.22, 6.2), Vector3(-2.55, 5.85, 0.0), tin_roof, barn)
+	roof_l.rotation_degrees.z = 26.0
+	var roof_r := _create_visual_box("BarnRoofR", Vector3(5.9, 0.22, 6.2), Vector3(2.55, 5.85, 0.0), tin_roof, barn)
+	roof_r.rotation_degrees.z = -26.0
+	_create_visual_box("BarnRidgeBeam", Vector3(0.32, 0.26, 6.35), Vector3(0.0, 7.08, 0.0), trim_wood, barn)
+
+	# Barn timber corner posts, X-braced double doors & loft hay-hatch
+	for bx in [-4.65, -1.65, 1.65, 4.65]:
+		_create_visual_box("BarnPost_%d" % int(bx * 10), Vector3(0.24, 4.9, 0.24), Vector3(bx, 2.45, 2.72), trim_wood, barn)
+	_create_visual_box("BarnDoorFrame", Vector3(3.15, 3.15, 0.14), Vector3(0.0, 1.62, 2.72), trim_wood, barn)
+	_create_visual_box("BarnDoorInner", Vector3(2.85, 2.90, 0.10), Vector3(0.0, 1.56, 2.75), barn_red, barn)
+	var x_a := _create_visual_box("BarnDoorBraceA", Vector3(3.4, 0.14, 0.12), Vector3(0.0, 1.56, 2.80), trim_wood, barn)
+	x_a.rotation_degrees.z = 42.0
+	var x_b := _create_visual_box("BarnDoorBraceB", Vector3(3.4, 0.14, 0.12), Vector3(0.0, 1.56, 2.80), trim_wood, barn)
+	x_b.rotation_degrees.z = -42.0
+	# Loft hay opening + pulley beam
+	_create_visual_box("BarnLoftFrame", Vector3(1.75, 1.35, 0.18), Vector3(0.0, 4.95, 2.66), trim_wood, barn)
+	_create_visual_box("BarnLoftGlow", Vector3(1.45, 1.05, 0.12), Vector3(0.0, 4.95, 2.70), warm_win, barn)
+	_create_visual_box("BarnPulleyBeam", Vector3(0.20, 0.20, 1.45), Vector3(0.0, 6.35, 3.15), trim_wood, barn)
+	# Warm glowing side windows
+	for wx in [-3.15, 3.15]:
+		_create_visual_box("BarnWinFrame_%d" % int(wx * 10), Vector3(1.22, 1.12, 0.16), Vector3(wx, 2.35, 2.72), trim_wood, barn)
+		_create_visual_box("BarnWinPane_%d" % int(wx * 10), Vector3(0.98, 0.88, 0.10), Vector3(wx, 2.35, 2.76), warm_win, barn)
+
+	# Front Wooden Homestead Porch (Z local +2.7 .. +4.1 => world Z -3.5 .. -2.1)
+	_create_visual_box("PorchDeck", Vector3(9.6, 0.22, 1.55), Vector3(0.0, 0.16, 3.45), trim_wood, barn)
+	var porch_roof := _create_visual_box("PorchAwning", Vector3(9.8, 0.14, 1.85), Vector3(0.0, 3.32, 3.55), tin_roof, barn)
+	porch_roof.rotation_degrees.x = 12.0
+	for px in [-4.55, -1.65, 1.65, 4.55]:
+		_create_visual_box("PorchPost_%d" % int(px * 10), Vector3(0.16, 3.05, 0.16), Vector3(px, 1.68, 4.15), trim_wood, barn)
+	_create_visual_box("PorchRailL", Vector3(2.85, 0.10, 0.10), Vector3(-3.10, 1.05, 4.15), trim_wood, barn)
+	_create_visual_box("PorchRailR", Vector3(2.85, 0.10, 0.10), Vector3(3.10, 1.05, 4.15), trim_wood, barn)
+
+	# Hanging Brass Porch Lantern (warm welcoming beacon for Homesteader Mara!)
+	_create_visual_box("PorchLantern", Vector3(0.24, 0.34, 0.24), Vector3(1.45, 2.78, 4.05), lantern_glow, barn)
+	var porch_light := OmniLight3D.new()
+	porch_light.name = "HomesteadPorchLight"
+	porch_light.light_color = Color("#ffbd5e")
+	porch_light.light_energy = 2.15
+	porch_light.omni_range = 8.8
+	porch_light.light_volumetric_fog_energy = 0.0
+	porch_light.position = Vector3(1.45, 2.55, 4.25)
+	barn.add_child(porch_light)
+
+	_spawn_weathered_sign("Sign_Homestead", "LAST HARVEST BARN", Vector3(-89.2, 3.75, -2.02), Vector2(3.6, 0.48), Color("#ffd27d"), Color("#21140d"))
+
+	# Rusted Cylindrical Grain Silo (X = -98.5, Z = -7.2)
+	var silo_mat := StandardMaterial3D.new()
+	silo_mat.albedo_color = Color("#6e5b4b")
+	silo_mat.roughness = 0.72
+	silo_mat.metallic = 0.48
+	var silo_band := StandardMaterial3D.new()
+	silo_band.albedo_color = Color("#4a382c")
+	silo_band.roughness = 0.78
+	silo_band.metallic = 0.55
+	var silo_pos := Vector3(-98.5, 0.0, -7.2)
+	_create_cylinder("GrainSiloBody", 2.15, 9.6, silo_pos + Vector3(0.0, 4.8, 0.0), Vector3.ZERO, silo_mat, parent)
+	var silo_cap := CylinderMesh.new()
+	silo_cap.top_radius = 0.15
+	silo_cap.bottom_radius = 2.35
+	silo_cap.height = 2.1
+	silo_cap.radial_segments = 14
+	var cap_inst := MeshInstance3D.new()
+	cap_inst.name = "GrainSiloRoof"
+	cap_inst.mesh = silo_cap
+	cap_inst.material_override = tin_roof
+	cap_inst.position = silo_pos + Vector3(0.0, 10.65, 0.0)
+	parent.add_child(cap_inst)
+	for sy in [2.2, 4.6, 7.0, 9.2]:
+		_create_cylinder("SiloBand_%d" % int(sy * 10), 2.22, 0.14, silo_pos + Vector3(0.0, sy, 0.0), Vector3.ZERO, silo_band, parent)
+
+	# Fluttering Laundry Line strung between Barn west corner (-93.8) and wooden post (-101.2)
+	_create_cylinder("LaundryPost", 0.09, 3.2, Vector3(-101.2, 1.6, -3.55), Vector3.ZERO, trim_wood, parent)
+	_spawn_catenary_cable(Vector3(-93.8, 3.05, -3.55), Vector3(-101.2, 3.05, -3.55), 0.34, parent)
+	var cloth_cols := [Color("#d9c29c"), Color("#9e4234"), Color("#4b6c7a"), Color("#c99442"), Color("#cfc8b8")]
+	for ci in range(cloth_cols.size()):
+		var t := float(ci + 1) / float(cloth_cols.size() + 1)
+		var cx := lerpf(-93.8, -101.2, t)
+		var sag := 4.0 * t * (1.0 - t) * 0.34
+		var cy := 3.05 - sag - 0.38
+		var cmat := ShaderMaterial.new()
+		cmat.shader = preload("res://shaders/outskirts_wheat_sway.gdshader")
+		var white_img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		white_img.fill(Color.WHITE)
+		cmat.set_shader_parameter("wheat_tex", ImageTexture.create_from_image(white_img))
+		cmat.set_shader_parameter("base_color", (cloth_cols[ci] as Color).darkened(0.18))
+		cmat.set_shader_parameter("mid_color", cloth_cols[ci] as Color)
+		cmat.set_shader_parameter("tip_color", (cloth_cols[ci] as Color).lightened(0.10))
+		cmat.set_shader_parameter("sway_amount", 0.10)
+		cmat.set_shader_parameter("wind_speed", 2.4)
+		cmat.set_shader_parameter("backlight_strength", 0.14)
+		var cloth := MeshInstance3D.new()
+		cloth.name = "LaundryCloth_%d" % ci
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.62 + float(ci % 2) * 0.18, 0.72)
+		cloth.mesh = qm
+		cloth.material_override = cmat
+		cloth.position = Vector3(cx, cy, -3.55)
+		cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(cloth)
+
+
+func _spawn_exile_caravan(pos: Vector3, parent: Node) -> void:
+	## Parked Exile Caravan at Sub-Zone B (X = -105.0, Z = -4.2)
+	var car := Node3D.new()
+	car.name = "OutskirtsExileCaravan"
+	car.position = pos
+	car.rotation_degrees.y = -6.0
+	parent.add_child(car)
+
+	var teal_lower := StandardMaterial3D.new()
+	teal_lower.albedo_color = Color("#3d615c")
+	teal_lower.roughness = 0.72
+	teal_lower.metallic = 0.22
+	var cream_upper := StandardMaterial3D.new()
+	cream_upper.albedo_color = Color("#c4b293")
+	cream_upper.roughness = 0.70
+	var metal_mat := PixelArtFactory.get_metal_material()
+	var win_mat := _make_emissive_mat(Color("#ffcf80"), Color("#ff9e3b"), 1.15)
+
+	_create_visual_box("ExileLower", Vector3(5.2, 1.08, 2.15), Vector3(0.0, 0.94, 0.0), teal_lower, car)
+	_create_visual_box("ExileUpper", Vector3(5.05, 1.02, 2.08), Vector3(0.0, 1.96, 0.0), cream_upper, car)
+	_create_visual_box("ExileRoof", Vector3(4.8, 0.16, 1.90), Vector3(0.0, 2.52, 0.0), metal_mat, car)
+	_create_visual_box("ExileWin1", Vector3(1.15, 0.54, 0.08), Vector3(-1.1, 1.84, 1.06), win_mat, car)
+	_create_visual_box("ExileWin2", Vector3(0.92, 0.54, 0.08), Vector3(1.15, 1.84, 1.06), win_mat, car)
+	for wx in [-1.35, 1.35]:
+		_create_cylinder("ExileWheel_%d" % int(wx * 10), 0.35, 0.24, Vector3(wx, 0.35, 0.96), Vector3(90.0, 0.0, 0.0), metal_mat, car)
+	_spawn_striped_awning("ExileAwning", 3.2, pos + Vector3(0.1, 2.18, 1.46), Color("#8f472a"), Color("#d6c29a"), 1.05)
+
+
+func _spawn_distant_barn(b_name: String, pos: Vector3, scale_f: float, parent: Node) -> void:
+	var barn_col := StandardMaterial3D.new()
+	barn_col.albedo_color = Color("#633122")
+	barn_col.roughness = 0.92
+	var roof_col := StandardMaterial3D.new()
+	roof_col.albedo_color = Color("#47392e")
+	roof_col.roughness = 0.88
+	var b := Node3D.new()
+	b.name = b_name
+	b.position = pos
+	b.scale = Vector3.ONE * scale_f
+	parent.add_child(b)
+	var body := _create_visual_box("DBody", Vector3(7.6, 4.2, 4.4), Vector3(0.0, 2.1, 0.0), barn_col, b)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rl := _create_visual_box("DRoofL", Vector3(4.8, 0.22, 4.8), Vector3(-2.0, 4.9, 0.0), roof_col, b)
+	rl.rotation_degrees.z = 26.0
+	rl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rr := _create_visual_box("DRoofR", Vector3(4.8, 0.22, 4.8), Vector3(2.0, 4.9, 0.0), roof_col, b)
+	rr.rotation_degrees.z = -26.0
+	rr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var silo := _create_cylinder("DSilo", 1.45, 7.6, Vector3(5.2, 3.8, -0.5), Vector3.ZERO, roof_col, b)
+	silo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _build_biome_1_outskirts() -> void:
-	# Biome 1 — Golden-Hour Outskirts & Highway Approach (X: -80 .. -28)
-	# Warm sunset highway boundary gantry separating Sector Zero from open western wastelands
-	_spawn_gantry_arch_gears("OutskirtsBorderGantry", Vector3(-34.2, 0.0, 0.0), Color("#ff9f47"))
-	_spawn_weathered_sign("Sign_OutskirtsGate", "HWY 09 // DUST-BOWL", Vector3(-34.2, 5.25, -2.12), Vector2(3.6, 0.68), Color("#ff9f47"), Color("#1b120d"))
+	## Phase 11E: Sector 04 Western Outskirts — 140m Replaced-Style Golden Wheat Farmland
+	## ("THE LAST HARVEST FRINGE", X = -24 .. -165) + Natural Early-Game Western Signposting (X = -16 .. -22).
+	_build_western_perimeter_signposting()
 
 	var rust_rail_mat := StandardMaterial3D.new()
-	rust_rail_mat.albedo_color = Color("#4f463d")
-	rust_rail_mat.roughness = 0.72
-	rust_rail_mat.metallic = 0.42
+	rust_rail_mat.albedo_color = Color("#544537")
+	rust_rail_mat.roughness = 0.78
+	rust_rail_mat.metallic = 0.36
+	var wood_fence_mat := StandardMaterial3D.new()
+	wood_fence_mat.albedo_color = Color("#523a25")
+	wood_fence_mat.roughness = 0.92
 	var pole_mat := StandardMaterial3D.new()
-	pole_mat.albedo_color = Color("#362a21")
-	pole_mat.roughness = 0.88
+	pole_mat.albedo_color = Color("#3b2c20")
+	pole_mat.roughness = 0.90
+	var metal_mat := PixelArtFactory.get_metal_material()
 
-	# Rusty highway W-beam guardrail + wooden utility poles along north road shoulder (X: -82..-31)
-	_create_visual_box("OutskirtsGuardRailTop", Vector3(51.0, 0.22, 0.08), Vector3(-56.5, 0.62, -2.35), rust_rail_mat)
-	for rx in range(-80, -30, 3):
+	# =========================================================================
+	# SUB-ZONE A: SMOG-WALL BORDER & ABANDONED GRAIN HIGHWAY (X = -24 .. -60)
+	# =========================================================================
+	_spawn_gantry_arch_gears("OutskirtsBorderGantry", Vector3(-34.2, 0.0, 0.0), Color("#ff9f47"))
+	_spawn_weathered_sign("Sign_OutskirtsGate", "OLD HARVEST RD", Vector3(-34.2, 5.25, -2.12), Vector2(3.6, 0.64), Color("#ffb257"), Color("#1b120d"))
+
+	# Rusted Syndicate perimeter concrete barricade blocks flanking the Smog Wall border
+	var conc_mat := PixelArtFactory.get_concrete_material()
+	for bx in [-32.4, -36.4, -39.2]:
+		var blk := _create_visual_box("SmogBarricade_%d" % int(bx * 10), Vector3(1.65, 0.92, 0.56), Vector3(bx, 0.46, -2.42), conc_mat)
+		blk.rotation_degrees.y = float((int(absf(bx) * 7.0) % 14) - 7)
+
+	# Roadside Billboard: "AGRI-ZONE WEST" / "RESTRICTED" (crisp, unclipped!)
+	_create_visual_box("AgriBillboardPostL", Vector3(0.22, 5.0, 0.22), Vector3(-45.5, 2.5, -4.6), metal_mat)
+	_create_visual_box("AgriBillboardPostR", Vector3(0.22, 5.0, 0.22), Vector3(-41.5, 2.5, -4.6), metal_mat)
+	_spawn_weathered_sign("AgriBillboardSign", "AGRI-ZONE WEST", Vector3(-43.5, 4.55, -4.45), Vector2(4.6, 0.88), Color("#ffbe5c"), Color("#1c140e"))
+	_spawn_weathered_sign("AgriBillboardSub", "S04 RESTRICTED", Vector3(-43.5, 3.75, -4.45), Vector2(3.4, 0.50), Color("#e06848"), Color("#18100c"))
+
+	# Rusted Pre-Collapse Farm Tractor & Stacked Golden Hay Bales (X = -48.5, where rain stops & sun breaks!)
+	_spawn_vintage_tractor(Vector3(-48.5, 0.0, -3.55), _world_root)
+	_spawn_hay_bale("HayBaleA1", Vector3(-45.4, 0.0, -3.25), true, 16.0, _world_root)
+	_spawn_hay_bale("HayBaleA2", Vector3(-46.4, 0.0, -4.20), true, -22.0, _world_root)
+	_spawn_hay_bale("HayBaleA3", Vector3(-51.4, 0.0, -3.15), false, 8.0, _world_root)
+	_spawn_hay_bale("HayBaleA4", Vector3(-51.3, 0.62, -3.25), false, -6.0, _world_root)
+
+	# Rusty highway guardrail strictly in Sub-Zone A (X = -60 .. -31)
+	_create_visual_box("OutskirtsGuardRailTop", Vector3(29.0, 0.22, 0.08), Vector3(-45.5, 0.62, -2.35), rust_rail_mat)
+	for rx in range(-60, -30, 3):
 		_create_visual_box("OutskirtsGuardPost_%d" % rx, Vector3(0.10, 0.72, 0.10), Vector3(float(rx), 0.36, -2.38), rust_rail_mat)
-		if posmod(rx, 9) == 0:
-			_spawn_chain_link_fence(Vector3(float(rx) + 1.5, 0.0, -3.15), 8.8, 1.55)
 
-	var pole_xs := [-77.0, -64.0, -51.0, -38.0]
-	for pi in range(pole_xs.size()):
-		var px := float(pole_xs[pi])
-		_create_cylinder("OutskirtsPole_%d" % pi, 0.14, 7.2, Vector3(px, 3.6, -3.55), Vector3.ZERO, pole_mat)
-		_create_visual_box("OutskirtsCrossarm_%d" % pi, Vector3(0.14, 0.14, 1.35), Vector3(px, 6.75, -3.55), pole_mat)
-		if pi > 0:
-			_spawn_catenary_cable(Vector3(float(pole_xs[pi - 1]), 6.65, -3.20), Vector3(px, 6.65, -3.20), 0.55)
-			_spawn_catenary_cable(Vector3(float(pole_xs[pi - 1]), 6.65, -3.90), Vector3(px, 6.65, -3.90), 0.62)
-
-	for lx in [-70.0, -53.0, -38.0]:
-		_spawn_industrial_streetlamp(Vector3(lx, 0.08, -2.20), Color("#ffb057"))
-
-	# Sparse natural clusters of swaying weeds along north highway shoulder & fence line (no uniform fence wall)
-	var shoulder_clusters := [
-		[-81.8, 0.92, 0.56, 0, -3.5, false],
-		[-80.6, 0.78, 0.46, 2, 4.0, true],
-		[-76.8, 0.96, 0.62, 1, -2.0, false],
-		[-72.4, 0.84, 0.50, 3, 3.0, true],
-		[-67.6, 1.02, 0.64, 0, -4.0, true],
-		[-64.2, 0.86, 0.52, 2, 2.5, false],
-		[-59.2, 0.98, 0.58, 1, -3.0, true],
-		[-55.4, 0.80, 0.48, 3, 3.5, false],
-		[-51.4, 1.04, 0.66, 0, -2.5, false],
-		[-46.2, 0.88, 0.52, 2, 4.0, true],
-		[-40.4, 0.94, 0.60, 1, -3.0, false],
-		[-37.2, 0.82, 0.48, 3, 2.0, true],
-	]
-	for gi in range(shoulder_clusters.size()):
-		var sc: Array = shoulder_clusters[gi]
-		var gx := float(sc[0])
-		_spawn_sway_grass_tuft("OutGrassN_%d" % gi, Vector3(gx, 0.0, -2.58 - float(gi % 3) * 0.34), float(sc[1]), float(sc[2]), false, int(sc[3]), float(sc[4]), bool(sc[5]), _backdrop_root)
-		if gi % 2 == 0:
-			_spawn_sway_grass_tuft("OutGrassMid_%d" % gi, Vector3(gx + 1.15, -0.02, -4.4 - float(gi % 4) * 0.75), float(sc[1]) * 1.15, float(sc[2]) * 1.25, false, (int(sc[3]) + 1) % 4, -float(sc[4]), not bool(sc[5]), _backdrop_root)
-
-	# Parked Retro Desert Camper/Trailer & Crackling Roadside Campfire (X = -52.5 .. -46.5)
+	# Old Vance's Retro Camper & Campfire (X = -56.5, seamlessly preserved for side_vance_salvage!)
 	var trailer := Node3D.new()
 	trailer.name = "OutskirtsCamperTrailer"
-	trailer.position = Vector3(-49.8, 0.0, -3.95)
+	trailer.position = Vector3(-56.8, 0.0, -4.05)
 	_world_root.add_child(trailer)
 	var body_lower := StandardMaterial3D.new()
 	body_lower.albedo_color = Color("#8f4d2e")
@@ -670,7 +1179,6 @@ func _build_biome_1_outskirts() -> void:
 	body_upper.albedo_color = Color("#b8ad99")
 	body_upper.roughness = 0.64
 	body_upper.metallic = 0.22
-	var metal_mat := PixelArtFactory.get_metal_material()
 	_create_visual_box("CamperBodyLower", Vector3(5.6, 1.15, 2.2), Vector3(0.0, 0.98, 0.0), body_lower, trailer)
 	_create_visual_box("CamperBodyUpper", Vector3(5.45, 1.05, 2.15), Vector3(0.0, 2.02, 0.0), body_upper, trailer)
 	_create_visual_box("CamperRoofCap", Vector3(5.2, 0.18, 1.95), Vector3(0.0, 2.60, 0.0), metal_mat, trailer)
@@ -680,25 +1188,82 @@ func _build_biome_1_outskirts() -> void:
 	var cam_win_mat := _make_emissive_mat(Color("#ffbd6e"), Color("#ff9838"), 1.25)
 	_create_visual_box("CamperWinA", Vector3(1.10, 0.56, 0.06), Vector3(-1.1, 1.88, 1.10), cam_win_mat, trailer)
 	_create_visual_box("CamperWinB", Vector3(0.85, 0.56, 0.06), Vector3(1.4, 1.88, 1.10), cam_win_mat, trailer)
-	_spawn_striped_awning("CamperAwning", 3.4, Vector3(0.2, 2.24, 1.48), Color("#8f4d2e"), Color("#c4b69d"), 1.1)
+	_spawn_striped_awning("CamperAwning", 3.4, Vector3(-56.6, 2.24, -2.57), Color("#8f4d2e"), Color("#c4b69d"), 1.1)
 
-	# Roadside Campfire with Warm Flickering Light
-	var fire_pos := Vector3(-49.2, 0.0, -1.65)
+	var fire_pos := Vector3(-54.8, 0.0, -1.72)
 	_spawn_burning_drum(fire_pos)
 	var camp_light := OmniLight3D.new()
 	camp_light.name = "OutskirtsCampfireLight"
 	camp_light.light_color = Color("#ff943b")
-	camp_light.light_energy = 2.4
-	camp_light.omni_range = 8.5
-	camp_light.light_volumetric_fog_energy = 0.25
+	camp_light.light_energy = 2.2
+	camp_light.omni_range = 8.2
+	camp_light.light_volumetric_fog_energy = 0.16
 	camp_light.position = fire_pos + Vector3(0.0, 1.25, 0.3)
 	_world_root.add_child(camp_light)
 	_fire_lights.append(camp_light)
 
-	# Weathered Roadside Billboard ("SECTOR ZERO PERIMETER")
-	_create_visual_box("OutBillboardPostL", Vector3(0.22, 4.8, 0.22), Vector3(-63.5, 2.4, -4.6), metal_mat)
-	_create_visual_box("OutBillboardPostR", Vector3(0.22, 4.8, 0.22), Vector3(-59.5, 2.4, -4.6), metal_mat)
-	_spawn_weathered_sign("OutBillboardSign", "EXIT SECTOR ZERO", Vector3(-61.5, 4.35, -4.45), Vector2(4.6, 1.35), Color("#ff9f47"), Color("#1c1410"))
+	_spawn_npc("vance", "Old Vance", "Outskirts Scavenger", Vector3(-53.2, 0.0, -1.25), {"flip_h": false, "archetype": "scavenger_vance"})
+	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-36.2, 0.0, -0.85), {
+		"title": "Overpass Salvage Part", "quest_item_id": "vance_part_overpass"
+	})
+	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-51.2, 0.0, -1.05), {
+		"title": "Camper Salvage Part", "quest_item_id": "vance_part_camper"
+	})
+	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-64.5, 0.0, -0.95), {
+		"title": "Highway Salvage Part", "quest_item_id": "vance_part_highway"
+	})
+	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(-59.5, 0.0, -1.25), {
+		"title": "Dust-Bowl Perimeter Log", "lore_id": "lore_outskirts"
+	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(-41.8, 0.0, -1.10), {
+		"title": "Highway Breakdown Trunk", "scrap": 16, "credits": 45, "chips": 1, "stims": 1
+	})
+
+	# =========================================================================
+	# SUB-ZONE B: ROLLING GOLDEN WHEAT FIELDS & OLD HOMESTEAD (X = -60 .. -122)
+	# =========================================================================
+	# Wooden utility poles with sagging wire lines marching across the country road
+	var pole_xs := [-38.0, -52.0, -66.0, -82.0, -100.0, -116.0]
+	for pi in range(pole_xs.size()):
+		var px := float(pole_xs[pi])
+		_create_cylinder("OutskirtsPole_%d" % pi, 0.13, 7.2, Vector3(px, 3.6, -3.55), Vector3.ZERO, pole_mat)
+		_create_visual_box("OutskirtsCrossarm_%d" % pi, Vector3(0.14, 0.14, 1.35), Vector3(px, 6.75, -3.55), pole_mat)
+		if pi > 0:
+			_spawn_catenary_cable(Vector3(float(pole_xs[pi - 1]), 6.65, -3.20), Vector3(px, 6.65, -3.20), 0.58)
+			_spawn_catenary_cable(Vector3(float(pole_xs[pi - 1]), 6.65, -3.90), Vector3(px, 6.65, -3.90), 0.64)
+
+	for lx in [-38.0, -70.0]:
+		_spawn_industrial_streetlamp(Vector3(lx, 0.08, -2.20), Color("#ffb057"))
+
+	# Broken rustic wooden split-rail fencing along the north wheat verge (leaving open gaps at Homestead & Metro!)
+	var fence_spans := [[-76.0, -61.0], [-83.5, -78.5], [-102.0, -95.0], [-121.0, -109.5]]
+	for fi in range(fence_spans.size()):
+		var fx0 := float(fence_spans[fi][0])
+		var fx1 := float(fence_spans[fi][1])
+		var fpos_x := fx0
+		var seg_i := 0
+		while fpos_x <= fx1:
+			var post_h := 0.92 + float((seg_i * 3) % 3) * 0.08
+			var post := _create_visual_box("WheatFencePost_%d_%d" % [fi, seg_i], Vector3(0.11, post_h, 0.11), Vector3(fpos_x, post_h * 0.5, -2.36), wood_fence_mat)
+			post.rotation_degrees.z = float(((seg_i * 7) % 7) - 3) * 1.4
+			if fpos_x + 2.6 <= fx1 + 0.1:
+				var rail_t := _create_visual_box("WheatFenceRailT_%d_%d" % [fi, seg_i], Vector3(2.65, 0.08, 0.06), Vector3(fpos_x + 1.3, 0.78, -2.34), wood_fence_mat)
+				rail_t.rotation_degrees.z = float(((seg_i * 5) % 5) - 2) * 0.7
+				if seg_i % 4 != 2:
+					_create_visual_box("WheatFenceRailB_%d_%d" % [fi, seg_i], Vector3(2.65, 0.08, 0.06), Vector3(fpos_x + 1.3, 0.42, -2.34), wood_fence_mat)
+			fpos_x += 2.6
+			seg_i += 1
+
+	# Weathered wooden roadside mileposts guiding the player westward
+	var mileposts := [
+		{"x": -62.5, "txt": "<- HARVEST RD"},
+		{"x": -119.5, "txt": "<- SKY-GATE 35M"},
+	]
+	for mpi in range(mileposts.size()):
+		var mp: Dictionary = mileposts[mpi]
+		var mx := float(mp["x"])
+		_create_visual_box("MilePost_%d" % mpi, Vector3(0.12, 1.55, 0.12), Vector3(mx, 0.78, -2.28), wood_fence_mat)
+		_spawn_weathered_sign("MileSign_%d" % mpi, str(mp["txt"]), Vector3(mx, 1.52, -2.18), Vector2(2.35, 0.36), Color("#ffd27d"), Color("#21160e"))
 
 	# Outskirts Metro Shelter & Terminal ("outskirts" at X = -70.0)
 	_create_visual_box("OutMetroRoof", Vector3(3.6, 0.14, 1.4), Vector3(-70.0, 2.55, -1.75), rust_rail_mat)
@@ -708,87 +1273,421 @@ func _build_biome_1_outskirts() -> void:
 	_spawn_weathered_sign("Sign_OutMetro", "OUTSKIRTS METRO", Vector3(-70.0, 2.88, -1.02), Vector2(2.6, 0.44), Color("#ff9f47"), Color("#16100c"))
 	_spawn_metro_terminal("outskirts", Vector3(-70.0, 0.0, -1.35))
 
-	# Old Vance (Outskirts Salvage Quest) + Drifter Silas + Lore Terminal + 3x Salvage Parts + Crates
-	_spawn_npc("vance", "Old Vance", "Outskirts Scavenger", Vector3(-47.5, 0.0, -1.15), {"flip_h": false, "archetype": "scavenger_vance"})
-	_spawn_npc("drifter", "Silas", "Highway Drifter", Vector3(-67.5, 0.0, -1.25), {
+	_spawn_npc("drifter", "Silas", "Highway Drifter", Vector3(-67.2, 0.0, -1.35), {
 		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 0.0, "flip_h": true,
-		"bubble_text": "Sun still sets gold past the smog perimeter.",
-		"talk_line": "Metro shelter's dead until someone overrides the grid downtown. Old Vance camps by the trailer east of here."
-	})
-	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-35.8, 0.0, -0.85), {
-		"title": "Overpass Salvage Part", "quest_item_id": "vance_part_overpass"
-	})
-	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-53.2, 0.0, -1.05), {
-		"title": "Camper Salvage Part", "quest_item_id": "vance_part_camper"
-	})
-	_spawn_prop(InteractableProp.PropKind.SALVAGE_PART, Vector3(-64.5, 0.0, -0.95), {
-		"title": "Highway Salvage Part", "quest_item_id": "vance_part_highway"
-	})
-	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(-58.5, 0.0, -1.25), {
-		"title": "Dust-Bowl Perimeter Log", "lore_id": "lore_outskirts"
-	})
-	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(-41.8, 0.0, -1.10), {
-		"title": "Highway Breakdown Trunk", "scrap": 16, "credits": 45, "chips": 1, "stims": 1
-	})
-	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(-76.2, 0.0, -1.10), {
-		"title": "Outskirts Ditch Cache", "scrap": 20, "credits": 60, "chips": 2, "cells": 1
+		"bubble_text": "Keep heading west — Mara's homestead still harvests real golden wheat.",
+		"talk_line": "Past the metro shelter, the wheat fields open wide. Mara tends the old barn west of here, and beyond her ridge sits the ancient Sky-Gate."
 	})
 
-	# Distinct Enemy Archetypes patrolling the Golden-Hour Highway
-	_spawn_enforcer(Vector3(-39.2, 0.0, -0.3), "skater_dasher")
-	_spawn_enforcer(Vector3(-62.0, 0.0, -0.3), "pistol_gunner")
-	_spawn_enforcer(Vector3(-74.0, 0.0, -0.3), "bat_brawler")
+	# Hero Rotating Tall Wooden Wind-Pump Windmill (framed clearly in sunset sky beside Barn!)
+	_spawn_wooden_windmill("HomesteadWindmillHero", Vector3(-80.2, 0.0, -7.2), 6.4, 28.0, _world_root)
 
-	# Far-West Trailhead Gateway to the Luminous Fantasy-Paradise Zone ("Verdant Sanctuary")
+	# Outskirts Homestead Barn & Porch, Grain Silo, Laundry Line & Hay Bales (X = -86..-102)
+	_spawn_homestead_barn_and_silo(_world_root)
+	_spawn_hay_bale("HayBaleB1", Vector3(-83.6, 0.0, -3.45), true, -12.0, _world_root)
+	_spawn_hay_bale("HayBaleB2", Vector3(-94.8, 0.0, -4.60), true, 24.0, _world_root)
+	_spawn_hay_bale("HayBaleB3", Vector3(-95.6, 0.0, -3.55), false, 6.0, _world_root)
+
+	# Parked Exile Caravan (X = -105.0, Z = -4.3)
+	_spawn_exile_caravan(Vector3(-105.0, 0.0, -4.3), _world_root)
+
+	# Homesteader Mara (X = -88.0), Last Harvest Radio Log Terminal (X = -96.0) & Old-World Supply Stash (X = -108.0)
+	_spawn_npc("homesteader_mara", "Homesteader Mara", "Last Harvest Keeper", Vector3(-88.0, 0.0, -2.25), {
+		"flip_h": false,
+		"archetype": "homesteader_mara",
+		"rim_color": Color("#ffd98a"),
+		"bubble_text": "Golden hour lasts twice as long past the scrubber wall."
+	})
+	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(-96.0, 0.0, -1.35), {
+		"title": "Last Harvest Radio Log", "lore_id": "lore_outskirts_last_harvest"
+	})
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(-108.0, 0.0, -1.25), {
+		"title": "Old-World Supply Stash", "scrap": 40, "credits": 150, "chips": 2, "cells": 1
+	})
+
+	# Well-paced Outskirts raiders along the long highway/farmland approach (never crowding Homestead Mara)
+	_spawn_enforcer(Vector3(-39.5, 0.0, -0.3), "skater_dasher")
+	_spawn_enforcer(Vector3(-63.0, 0.0, -0.3), "pistol_gunner")
+	_spawn_enforcer(Vector3(-115.5, 0.0, -0.3), "bat_brawler")
+
+	# =========================================================================
+	# SUB-ZONE C: SUNLIT CYPRESS RIDGE & ANCIENT SKY-GATE THRESHOLD (X = -122 .. -165)
+	# =========================================================================
+	var ruin_stone := ShaderMaterial.new()
+	ruin_stone.shader = preload("res://shaders/sanctuary_stone.gdshader")
+	ruin_stone.set_shader_parameter("limestone_color", Color("#e0d6be"))
+	ruin_stone.set_shader_parameter("weathered_color", Color("#877c68"))
+	ruin_stone.set_shader_parameter("moss_color", Color("#3a6b35"))
+	ruin_stone.set_shader_parameter("moss_amount", 0.52)
+	ruin_stone.set_shader_parameter("rune_intensity", 0.45)
+	var lantern_core_mat := _make_emissive_mat(Color("#fff0b5"), Color("#ffc85e"), 1.85)
+
+	# Mossy stone ruins & low boundary walls guiding smoothly toward Cloudhaven Sky-Gate
+	var ruin_blocks := [
+		{"pos": Vector3(-125.0, 0.48, -3.15), "sz": Vector3(2.8, 0.96, 0.55), "ry": 4.0},
+		{"pos": Vector3(-131.5, 1.15, -3.45), "sz": Vector3(0.72, 2.30, 0.72), "ry": -8.0},
+		{"pos": Vector3(-138.2, 0.54, -3.20), "sz": Vector3(3.2, 1.08, 0.58), "ry": -5.0},
+		{"pos": Vector3(-145.5, 1.35, -3.55), "sz": Vector3(0.78, 2.70, 0.78), "ry": 6.0},
+	]
+	for rbi in range(ruin_blocks.size()):
+		var rb: Dictionary = ruin_blocks[rbi]
+		var rm := _create_visual_box("CypressRuin_%d" % rbi, rb["sz"] as Vector3, rb["pos"] as Vector3, ruin_stone)
+		rm.rotation_degrees.y = float(rb["ry"])
+
+	# Warm stone lantern posts & fluttering prayer ribbons leading to the Sky-Gate
+	var ribbon_cols := [Color("#d95b43"), Color("#e8a848"), Color("#efe0b8")]
+	var lantern_xs := [-127.0, -135.0, -143.0, -150.5]
+	for li in range(lantern_xs.size()):
+		var lx := float(lantern_xs[li])
+		_create_visual_box("RidgeLanternBase_%d" % li, Vector3(0.42, 0.85, 0.42), Vector3(lx, 0.425, -2.55), ruin_stone)
+		_create_visual_box("RidgeLanternCore_%d" % li, Vector3(0.26, 0.34, 0.26), Vector3(lx, 1.02, -2.55), lantern_core_mat)
+		_create_visual_box("RidgeLanternCap_%d" % li, Vector3(0.56, 0.16, 0.56), Vector3(lx, 1.26, -2.55), ruin_stone)
+		var l_pt := OmniLight3D.new()
+		l_pt.light_color = Color("#ffcb70")
+		l_pt.light_energy = 1.25
+		l_pt.omni_range = 6.2
+		l_pt.light_volumetric_fog_energy = 0.0
+		l_pt.shadow_enabled = false
+		l_pt.position = Vector3(lx, 1.25, -1.95)
+		_world_root.add_child(l_pt)
+
+		# Prayer-ribbon timber stake beside each stone lantern
+		var stake_x := lx + 1.85
+		_create_cylinder("PrayerStake_%d" % li, 0.055, 2.15, Vector3(stake_x, 1.08, -2.75), Vector3(0.0, 0.0, -4.0), wood_fence_mat)
+		for rk in range(2):
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = ribbon_cols[(li + rk) % ribbon_cols.size()]
+			rmat.roughness = 0.82
+			rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			var rib := _create_visual_box("PrayerRibbon_%d_%d" % [li, rk], Vector3(0.52, 0.12, 0.02), Vector3(stake_x - 0.24, 1.85 - float(rk) * 0.24, -2.72), rmat)
+			rib.rotation_degrees.z = 14.0 + float(rk) * 9.0
+			rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Blooming Wild Sakura Saplings bridging visually from golden farmland into Cloudhaven Sanctuary!
+	var sakura_mats := _make_outskirts_sakura_materials(Color("#fff2e6"))
+	var sakura_specs := [
+		Vector3(-129.0, 0.0, -4.2),
+		Vector3(-137.5, 0.0, -4.8),
+		Vector3(-146.5, 0.0, -4.1),
+		Vector3(-158.8, 0.0, -3.6),
+		Vector3(-163.5, 0.0, -5.2),
+	]
+	for ski in range(sakura_specs.size()):
+		var sq := QuadMesh.new()
+		var sh := 3.6 + float(ski % 3) * 0.65
+		sq.size = Vector2(sh * 0.88, sh)
+		var sc := MeshInstance3D.new()
+		sc.name = "OutskirtsSakuraSapling_%d" % ski
+		sc.mesh = sq
+		sc.material_override = sakura_mats[ski % sakura_mats.size()]
+		sc.position = (sakura_specs[ski] as Vector3) + Vector3(0.0, sh * 0.48, 0.0)
+		sc.rotation_degrees.y = float(((ski * 13) % 16) - 8)
+		if ski % 2 == 1:
+			sc.scale.x = -1.0
+		sc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_backdrop_root.add_child(sc)
+
+	# Grand Cloudhaven Sky-Citadel Portal at X = -154.0!
 	_spawn_sanctuary_trailhead_archway()
 
-	# Organic Silhouetted Conifer Pine Rows & Golden-Hour Horizon Hills (Layers 3-5, X: -116..-36, Z: -10..-86)
-	var pine_near_mats := _make_outskirts_pine_materials(Color("#2e2117"))
-	var pine_mid_mats := _make_outskirts_pine_materials(Color("#472e1d"))
-	var pine_far_mats := _make_outskirts_pine_materials(Color("#784526"))
-	var ridge_far_mat := StandardMaterial3D.new()
-	ridge_far_mat.albedo_color = Color("#57311a")
-	ridge_far_mat.roughness = 0.95
-	var ridge_distant_mat := StandardMaterial3D.new()
-	ridge_distant_mat.albedo_color = Color("#7a4523")
-	ridge_distant_mat.roughness = 0.98
+	# Natural Western Closure behind X = -154 (golden cliff formations + low sunlit clouds => ZERO cut-off world edge!)
+	var cliff_near_mat := StandardMaterial3D.new()
+	cliff_near_mat.albedo_color = Color("#6e4326")
+	cliff_near_mat.roughness = 0.94
+	var cliff_far_mat := StandardMaterial3D.new()
+	cliff_far_mat.albedo_color = Color("#945a30")
+	cliff_far_mat.roughness = 0.96
+	var west_cliffs := [
+		{"pos": Vector3(-168.5, 4.2, -7.5), "r_top": 3.4, "r_bot": 7.8, "h": 11.5, "mat": cliff_near_mat},
+		{"pos": Vector3(-176.0, 6.2, -16.0), "r_top": 5.2, "r_bot": 12.5, "h": 16.5, "mat": cliff_near_mat},
+		{"pos": Vector3(-188.0, 8.5, -28.0), "r_top": 7.5, "r_bot": 18.0, "h": 22.0, "mat": cliff_far_mat},
+		{"pos": Vector3(-164.0, 2.2, 4.2), "r_top": 2.0, "r_bot": 5.2, "h": 5.8, "mat": cliff_near_mat},
+	]
+	for wci in range(west_cliffs.size()):
+		var wc: Dictionary = west_cliffs[wci]
+		var cm := CylinderMesh.new()
+		cm.top_radius = float(wc["r_top"])
+		cm.bottom_radius = float(wc["r_bot"])
+		cm.height = float(wc["h"])
+		cm.radial_segments = 7
+		var cinst := MeshInstance3D.new()
+		cinst.name = "WestClosureCliff_%d" % wci
+		cinst.mesh = cm
+		cinst.material_override = wc["mat"] as Material
+		cinst.position = wc["pos"] as Vector3
+		cinst.scale = Vector3(1.25, 1.0, 0.72)
+		cinst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_backdrop_root.add_child(cinst)
 
+	# =========================================================================
+	# LAYERS 2-3: ROLLING MIDGROUND GOLDEN WHEAT FIELDS, BARNS, WINDMILLS & TREES
+	# =========================================================================
+	var wheat_root := Node3D.new()
+	wheat_root.name = "OutskirtsGoldenWheatFields"
+	_backdrop_root.add_child(wheat_root)
+
+	# Soft rolling golden farmland slopes behind the road (Z = -10 .. -42)
+	var slope_mat := StandardMaterial3D.new()
+	slope_mat.albedo_color = Color("#7d5622")
+	slope_mat.roughness = 0.96
+	var slope_far_mat := StandardMaterial3D.new()
+	slope_far_mat.albedo_color = Color("#8f5d28")
+	slope_far_mat.roughness = 0.98
+	for si in range(9):
+		var sx := -172.0 + float(si) * 16.5
+		var sz := -16.5 - float((si * 3) % 4) * 5.2
+		var sh := 2.4 + float((si * 5) % 4) * 0.95
+		var hill := SphereMesh.new()
+		hill.radius = 12.0 + float(si % 3) * 3.5
+		hill.height = sh * 2.0
+		hill.radial_segments = 14
+		hill.rings = 6
+		var hinst := MeshInstance3D.new()
+		hinst.name = "GoldenSlopeHill_%d" % si
+		hinst.mesh = hill
+		hinst.material_override = slope_mat if sz > -24.0 else slope_far_mat
+		hinst.scale = Vector3(1.45, 0.36, 0.82)
+		hinst.position = Vector3(sx, -0.95, sz)
+		hinst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wheat_root.add_child(hinst)
+
+	# Deterministic seeded MultiMesh wheat field generator (shoulder stalks + terraced midground & far wheat waves!)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1152026
+
+	var shoulder_buckets: Array = [[], [], [], []]
+	var near_x := -144.0
+	while near_x <= -34.0:
+		# Leave natural openings in front of Homestead porch (-93..-85), Vance camp (-59..-52) and Metro (-72..-68)
+		var in_clearing := (near_x > -93.0 and near_x < -85.0) or (near_x > -72.0 and near_x < -68.0) or (near_x > -59.0 and near_x < -52.5)
+		var density_skip := 0.55 if near_x < -126.0 else (0.35 if near_x > -50.0 else 0.08)
+		if not in_clearing and rng.randf() > density_skip:
+			for sub in range(2):
+				var wx := near_x + rng.randf_range(-0.55, 0.55)
+				var wz := rng.randf_range(-2.45, -5.20)
+				var sc_w := rng.randf_range(0.92, 1.36)
+				var sc_h := rng.randf_range(0.88, 1.32)
+				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-14.0, 14.0)), deg_to_rad(rng.randf_range(-5.0, 5.0))))
+				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
+				var xf := Transform3D(b, Vector3(wx, sc_h * 0.45 - 0.06, wz))
+				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(xf)
+		near_x += 0.92
+
+	for vi in range(4):
+		var arr_typed: Array[Transform3D] = []
+		for t in shoulder_buckets[vi]:
+			arr_typed.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"OutskirtsShoulderWheat_%d" % vi,
+			Vector2(0.95, 1.10),
+			PixelArtFactory.get_outskirts_wheat_material(vi, "mid"),
+			arr_typed,
+			wheat_root
+		)
+
+	# Midground Terraced Waves of Golden Wheat (Z = -5.5 .. -24.0)
+	var mid_row_buckets: Array = [[], [], []]
+	for row_i in range(9):
+		var z_base := -5.8 - float(row_i) * 2.05
+		var row_x := -152.0 + float(row_i % 2) * 1.4
+		while row_x <= -38.0:
+			# Keep barn/silo footprint clear in close midground rows
+			var behind_barn := (z_base > -9.8 and row_x > -101.0 and row_x < -83.5)
+			if not behind_barn and (row_x > -130.0 or rng.randf() < 0.48):
+				var wx := row_x + rng.randf_range(-0.9, 0.9)
+				var wz := z_base + rng.randf_range(-0.65, 0.65)
+				var hill_y := maxf(0.0, sin(wx * 0.085 + float(row_i) * 0.7) * 0.55 + (float(row_i) * 0.10))
+				var sc_w := rng.randf_range(0.95, 1.38)
+				var sc_h := rng.randf_range(0.92, 1.35)
+				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-9.0, 9.0)), 0.0))
+				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
+				var xf := Transform3D(b, Vector3(wx, hill_y + sc_h * 0.62 - 0.14, wz))
+				(mid_row_buckets[rng.randi_range(0, 2)] as Array).append(xf)
+			row_x += 2.65
+
+	for ri in range(3):
+		var arr_mid: Array[Transform3D] = []
+		for t in mid_row_buckets[ri]:
+			arr_mid.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"OutskirtsMidWheatRow_%d" % ri,
+			Vector2(3.15, 1.52),
+			PixelArtFactory.get_outskirts_wheat_material(ri, "row"),
+			arr_mid,
+			wheat_root
+		)
+
+	# Far Midground Sunlit Golden Valley Wheat (Z = -25.0 .. -42.0)
+	var far_row_buckets: Array = [[], [], []]
+	for frow in range(5):
+		var z_f := -25.8 - float(frow) * 3.6
+		var fx := -168.0 + float(frow % 2) * 2.2
+		while fx <= -40.0:
+			var wx := fx + rng.randf_range(-1.4, 1.4)
+			var wz := z_f + rng.randf_range(-0.9, 0.9)
+			var hill_y := 0.85 + float(frow) * 0.32 + sin(wx * 0.065 + float(frow)) * 0.75
+			var sc_w := rng.randf_range(1.15, 1.55)
+			var sc_h := rng.randf_range(1.05, 1.48)
+			var b := Basis.IDENTITY.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
+			var xf := Transform3D(b, Vector3(wx, hill_y + sc_h * 0.70 - 0.2, wz))
+			(far_row_buckets[rng.randi_range(0, 2)] as Array).append(xf)
+			fx += 4.4
+
+	for fri in range(3):
+		var arr_far: Array[Transform3D] = []
+		for t in far_row_buckets[fri]:
+			arr_far.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"OutskirtsFarWheatRow_%d" % fri,
+			Vector2(4.6, 1.95),
+			PixelArtFactory.get_outskirts_wheat_material(fri, "far_row"),
+			arr_far,
+			wheat_root
+		)
+
+	# Distant Rural Landmarks across the Golden Valley (Z = -18 .. -32): Barns, Rotating Windmills & Utility Poles
+	_spawn_distant_barn("DistantBarnEast", Vector3(-66.0, 0.35, -23.0), 0.92, _backdrop_root)
+	_spawn_distant_barn("DistantBarnWest", Vector3(-124.0, 0.65, -28.0), 0.88, _backdrop_root)
+	_spawn_wooden_windmill("DistantWindmillEast", Vector3(-59.5, 0.25, -20.5), 11.4, 19.0, _backdrop_root)
+	_spawn_wooden_windmill("DistantWindmillWest", Vector3(-113.0, 0.55, -25.0), 12.0, -22.0, _backdrop_root)
+
+	# Distant wooden utility pole line marching deeper into the valley
+	var dist_poles := [-48.0, -68.0, -88.0, -108.0, -128.0]
+	for dpi in range(dist_poles.size()):
+		var dpx := float(dist_poles[dpi])
+		var dpz := -17.5 - float(dpi) * 1.4
+		var dp := _create_cylinder("DistPole_%d" % dpi, 0.11, 6.8, Vector3(dpx, 3.4, dpz), Vector3.ZERO, pole_mat, _backdrop_root)
+		dp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var dc := _create_visual_box("DistCross_%d" % dpi, Vector3(0.12, 0.12, 1.15), Vector3(dpx, 6.4, dpz), pole_mat, _backdrop_root)
+		dc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if dpi > 0:
+			_spawn_catenary_cable(Vector3(float(dist_poles[dpi - 1]), 6.3, -17.5 - float(dpi - 1) * 1.4), Vector3(dpx, 6.3, dpz), 0.72, _backdrop_root)
+
+	# Solitary Silhouetted Cypress & Pine Trees across Rolling Farmland & Cypress Ridge
+	var cypress_near_mats := _make_outskirts_cypress_materials(Color("#382b1c"))
+	var cypress_mid_mats := _make_outskirts_cypress_materials(Color("#543a22"))
+	var pine_near_mats := _make_outskirts_pine_materials(Color("#332316"))
+	var pine_far_mats := _make_outskirts_pine_materials(Color("#7a4927"))
+
+	var cypress_spots := [
+		[-44.0, -12.5, 7.6], [-56.0, -15.0, 8.2], [-73.5, -13.5, 8.8], [-103.5, -14.5, 8.4],
+		[-122.0, -10.5, 9.2], [-127.5, -14.0, 10.4], [-133.5, -9.8, 8.6], [-141.0, -13.0, 10.8],
+		[-148.5, -11.5, 9.6], [-156.5, -12.5, 11.2], [-164.0, -14.5, 11.8], [-171.0, -18.0, 12.6],
+	]
+	for cyi in range(cypress_spots.size()):
+		var cs: Array = cypress_spots[cyi]
+		var ch := float(cs[2])
+		var cqm := QuadMesh.new()
+		cqm.size = Vector2(ch * 0.55, ch)
+		var ccard := MeshInstance3D.new()
+		ccard.name = "OutskirtsCypress_%d" % cyi
+		ccard.mesh = cqm
+		ccard.material_override = cypress_near_mats[cyi % cypress_near_mats.size()] if float(cs[1]) > -13.5 else cypress_mid_mats[cyi % cypress_mid_mats.size()]
+		ccard.position = Vector3(float(cs[0]), ch * 0.48 - 0.15, float(cs[1]))
+		ccard.rotation_degrees.y = float(((cyi * 9) % 14) - 7)
+		if cyi % 2 == 1:
+			ccard.scale.x = -1.0
+		ccard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_backdrop_root.add_child(ccard)
+
+	# Sparse Organic Pine Silhouettes on the far valley ridges (leaving golden fields wide open!)
+	var px_tree := -182.0
 	var p_idx := 0
-	var px_tree := -112.0
-	while px_tree < -35.5:
-		var near_h := 5.8 + float((p_idx * 3) % 5) * 0.85
-		var near_tilt := float(((p_idx * 7) % 7) - 3) * 1.1
-		_spawn_pine_tree_3d("OutPineNear_%d" % p_idx, Vector3(px_tree, -0.25, -8.8 - float(p_idx % 3) * 1.5), near_h, pine_near_mats, p_idx, near_tilt, (p_idx % 2 == 1), _backdrop_root)
-
-		var mid_h := 8.2 + float((p_idx * 5) % 4) * 1.35
-		var mid_tilt := float(((p_idx * 11) % 7) - 3) * 0.9
-		_spawn_pine_tree_3d("OutPineMid_%d" % p_idx, Vector3(px_tree + 1.9, -0.30, -21.0 - float((p_idx * 3) % 4) * 2.3), mid_h, pine_mid_mats, p_idx + 2, mid_tilt, (p_idx % 3 == 0), _backdrop_root)
-
-		if p_idx % 2 == 0:
-			var far_h := 10.6 + float((p_idx * 3) % 4) * 1.75
-			_spawn_pine_tree_3d("OutPineFar_%d" % p_idx, Vector3(px_tree - 1.3, -0.35, -34.5 - float((p_idx * 5) % 4) * 3.0), far_h, pine_far_mats, p_idx + 1, 0.0, (p_idx % 4 == 0), _backdrop_root)
-		px_tree += 4.5 + float(p_idx % 3) * 1.1
+	while px_tree < -38.0:
+		var far_h := 9.5 + float((p_idx * 3) % 4) * 1.65
+		_spawn_pine_tree_3d("OutPineFar_%d" % p_idx, Vector3(px_tree, 0.25, -38.0 - float((p_idx * 5) % 4) * 3.4), far_h, pine_far_mats, p_idx + 1, 0.0, (p_idx % 2 == 0), _backdrop_root)
+		if px_tree < -126.0 or px_tree > -52.0:
+			var near_h := 6.4 + float((p_idx * 5) % 3) * 1.15
+			_spawn_pine_tree_3d("OutPineBorder_%d" % p_idx, Vector3(px_tree + 2.2, -0.15, -18.0 - float(p_idx % 3) * 2.5), near_h, pine_near_mats, p_idx, 0.0, (p_idx % 3 == 0), _backdrop_root)
+		px_tree += 8.5 + float(p_idx % 3) * 2.4
 		p_idx += 1
 
-	# Low-poly 3D Sunset Mountain Ridges spanning western horizon (Z = -56..-86, NO 2D wallpaper!)
-	for mi in range(7):
-		var rx_m := -110.0 + float(mi) * 12.5
-		var mw := 20.0 + float((mi * 7) % 5) * 3.2
-		var mh := 13.0 + float((mi * 11) % 4) * 3.8
-		var rz := -58.0 - float((mi % 3) * 9)
+	# =========================================================================
+	# LAYERS 4-5: DISTANT GOLDEN VALLEY HORIZON HILLS & LOW GOLDEN CLOUDS (Z = -52 .. -120)
+	# =========================================================================
+	var ridge_near_mat := StandardMaterial3D.new()
+	ridge_near_mat.albedo_color = Color("#63371c")
+	ridge_near_mat.roughness = 0.96
+	var ridge_far_mat := StandardMaterial3D.new()
+	ridge_far_mat.albedo_color = Color("#874e26")
+	ridge_far_mat.roughness = 0.98
+	var ridge_haze_mat := StandardMaterial3D.new()
+	ridge_haze_mat.albedo_color = Color("#a86534")
+	ridge_haze_mat.roughness = 0.99
+
+	for mi in range(14):
+		var rx_m := -208.0 + float(mi) * 14.2
+		var mw := 24.0 + float((mi * 7) % 5) * 4.2
+		var mh := 12.5 + float((mi * 11) % 4) * 4.2
+		var rz := -56.0 - float((mi % 3) * 18)
 		var peak := CylinderMesh.new()
-		peak.top_radius = 0.8 + float(mi % 3) * 0.6
-		peak.bottom_radius = mw * 0.65
+		peak.top_radius = 2.8 + float(mi % 3) * 1.8
+		peak.bottom_radius = mw * 0.72
 		peak.height = mh
-		peak.radial_segments = 6
+		peak.radial_segments = 8
 		var m_inst := MeshInstance3D.new()
-		m_inst.name = "OutskirtsMountain_%d" % mi
+		m_inst.name = "OutskirtsValleyRidge_%d" % mi
 		m_inst.mesh = peak
-		m_inst.material_override = ridge_far_mat if rz > -70.0 else ridge_distant_mat
-		m_inst.scale = Vector3(1.35, 1.0, 0.55)
-		m_inst.position = Vector3(rx_m, mh * 0.35 - 1.5, rz)
+		m_inst.material_override = ridge_near_mat if rz > -65.0 else (ridge_far_mat if rz > -85.0 else ridge_haze_mat)
+		m_inst.scale = Vector3(1.65, 0.92, 0.55)
+		m_inst.position = Vector3(rx_m, mh * 0.34 - 1.8, rz)
 		m_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_backdrop_root.add_child(m_inst)
+
+	# Low sunlit honey-amber valley clouds drifting softly along the horizon (zero white blowout!)
+	var cloud_mat := StandardMaterial3D.new()
+	cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloud_mat.albedo_color = Color(0.95, 0.65, 0.34, 0.24)
+	cloud_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for ci in range(8):
+		var cl_mesh := SphereMesh.new()
+		cl_mesh.radius = 9.5 + float(ci % 3) * 3.2
+		cl_mesh.height = 3.2
+		cl_mesh.radial_segments = 10
+		cl_mesh.rings = 4
+		var cl := MeshInstance3D.new()
+		cl.name = "OutskirtsHorizonCloud_%d" % ci
+		cl.mesh = cl_mesh
+		cl.material_override = cloud_mat
+		cl.scale = Vector3(2.4, 0.45, 0.55)
+		cl.position = Vector3(-192.0 + float(ci) * 21.0, 12.5 + float((ci * 3) % 4) * 2.4, -84.0 - float(ci % 3) * 12.0)
+		cl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_backdrop_root.add_child(cl)
+
+	# Soft drifting warm sunlit golden pollen motes across the valley
+	if DisplayServer.get_name() != "headless":
+		for pbi in range(3):
+			var px_center := -52.0 - float(pbi) * 44.0
+			var pollen := GPUParticles3D.new()
+			pollen.name = "OutskirtsGoldenPollen_%d" % pbi
+			pollen.amount = 65
+			pollen.lifetime = 4.6
+			pollen.preprocess = 2.5
+			pollen.visibility_aabb = AABB(Vector3(-24, -1, -8), Vector3(48, 8, 16))
+			var pproc := ParticleProcessMaterial.new()
+			pproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			pproc.emission_box_extents = Vector3(22.0, 2.4, 4.2)
+			pproc.direction = Vector3(0.85, 0.14, 0.05)
+			pproc.spread = 28.0
+			pproc.gravity = Vector3(0.05, 0.02, 0.0)
+			pproc.initial_velocity_min = 0.35
+			pproc.initial_velocity_max = 0.95
+			pproc.scale_min = 0.65
+			pproc.scale_max = 1.25
+			pollen.process_material = pproc
+			var pmesh := QuadMesh.new()
+			pmesh.size = Vector2(0.055, 0.055)
+			var pmat := StandardMaterial3D.new()
+			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pmat.albedo_color = Color(1.0, 0.84, 0.45, 0.72)
+			pmesh.material = pmat
+			pollen.draw_pass_1 = pmesh
+			pollen.position = Vector3(px_center, 1.85, 0.6)
+			_backdrop_root.add_child(pollen)
+			_outskirts_pollen_emitters.append(pollen)
 
 
 func _build_district_2_neon_alley() -> void:
@@ -2239,24 +3138,71 @@ func _build_parallax_megacity() -> void:
 
 
 func _build_foreground_curb_silhouettes() -> void:
-	# Sparse, varied wispy Outskirts grass clusters with wide open gaps (never a solid saw-tooth fence); city stays clear
-	var fg_clusters := [
-		[-81.2, 0.88, 0.46, 0, -4.0, false, 3.05],
-		[-80.3, 0.72, 0.38, 2, 3.5, true, 3.22],
-		[-75.5, 0.92, 0.54, 1, -2.5, false, 3.12],
-		[-68.6, 0.80, 0.42, 3, 4.0, true, 3.18],
-		[-67.8, 0.96, 0.56, 0, -3.0, false, 2.98],
-		[-62.4, 0.84, 0.44, 2, 2.5, false, 3.15],
-		[-56.8, 1.02, 0.58, 1, -3.5, true, 3.08],
-		[-52.0, 0.76, 0.40, 3, 3.0, false, 3.24],
-		[-46.4, 0.90, 0.52, 0, -2.5, true, 3.10],
-		[-45.6, 0.74, 0.38, 2, 4.5, false, 3.26],
-		[-39.8, 0.86, 0.48, 1, -3.5, false, 3.14],
-		[-33.6, 0.78, 0.42, 3, 2.5, true, 3.20],
-	]
-	for fi in range(fg_clusters.size()):
-		var fc: Array = fg_clusters[fi]
-		_spawn_sway_grass_tuft("FG_OutGrass_%d" % fi, Vector3(float(fc[0]), -0.02, float(fc[6])), float(fc[1]), float(fc[2]), true, int(fc[3]), float(fc[4]), bool(fc[5]), _backdrop_root)
+	## Phase 11E Layer 0 — FOREGROUND PARALLAX (Z = +1.45 .. +4.65, IN FRONT of the playable dirt track!)
+	## Replaced-style swaying golden wheat stalks, dry reeds & weathered timber fence posts passing
+	## across the bottom ~18-25% of the screen (Y strictly <= 1.05m so player, Kairo & footing stay 100% clear!).
+	## Urban Sector 04 (X > -31.0) remains 100% clear!
+	var fg_root := Node3D.new()
+	fg_root.name = "OutskirtsForegroundWheat"
+	_backdrop_root.add_child(fg_root)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1159901
+
+	var fg_buckets: Array = [[], [], [], []]
+	var fx := -156.5
+	while fx <= -32.0:
+		var in_heartland := (fx >= -124.0 and fx <= -56.0)
+		# Near-road edge stalks (Z = +1.50 .. +2.55, height 0.62..0.88m) brushing the dirt road verge
+		if rng.randf() < (0.88 if in_heartland else 0.65):
+			var near_n := 3 if in_heartland else 2
+			for _k in range(near_n):
+				var wx := fx + rng.randf_range(-0.60, 0.60)
+				var wz := rng.randf_range(1.52, 2.52)
+				var card_h := rng.randf_range(0.68, 0.90) if in_heartland else rng.randf_range(0.56, 0.78)
+				var card_w := rng.randf_range(0.76, 1.04)
+				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-10.0, 10.0)), deg_to_rad(rng.randf_range(-5.0, 5.0))))
+				b = b.scaled(Vector3(card_w * (-1.0 if rng.randf() < 0.5 else 1.0), card_h, 1.0))
+				var xf := Transform3D(b, Vector3(wx, card_h * 0.46 - 0.04, wz))
+				(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf)
+
+		# Closer camera-side foreground wheat band (Z = +2.65 .. +4.65, tips strictly <= 1.02m!)
+		# Scrolls smoothly across the bottom ~18-25% of the screen in classic Replaced parallax!
+		if rng.randf() < (0.94 if in_heartland else 0.72):
+			var close_n := 4 if in_heartland else 2
+			for _c in range(close_n):
+				var wx2 := fx + rng.randf_range(-0.75, 0.75)
+				var wz2 := rng.randf_range(2.68, 4.60)
+				var card_h2 := rng.randf_range(0.84, 1.04) if in_heartland else rng.randf_range(0.70, 0.92)
+				var card_w2 := rng.randf_range(0.95, 1.32)
+				var b2 := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-8.0, 8.0)), deg_to_rad(rng.randf_range(-6.0, 6.0))))
+				b2 = b2.scaled(Vector3(card_w2 * (-1.0 if rng.randf() < 0.5 else 1.0), card_h2, 1.0))
+				# Keep top strictly <= 1.00m so player torso & face stay 100% unobstructed!
+				var xf2 := Transform3D(b2, Vector3(wx2, card_h2 * 0.44 - 0.06, wz2))
+				(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf2)
+		fx += 0.92 if in_heartland else 1.35
+
+	for vi in range(4):
+		var arr_fg: Array[Transform3D] = []
+		for t in fg_buckets[vi]:
+			arr_fg.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"FG_GoldenWheat_%d" % vi,
+			Vector2(1.0, 1.0),
+			PixelArtFactory.get_outskirts_wheat_material(vi, "fg"),
+			arr_fg,
+			fg_root
+		)
+
+	# Weathered timber foreground fence posts passing in front of the track (Z = +2.45, height <= 0.84m)
+	var fg_wood_mat := StandardMaterial3D.new()
+	fg_wood_mat.albedo_color = Color("#362417")
+	fg_wood_mat.roughness = 0.94
+	for fpx in [-42.0, -56.0, -72.0, -84.0, -98.0, -112.0, -126.0, -142.0]:
+		var ph := 0.74 + float(posmod(int(absf(fpx)), 3)) * 0.05
+		var post := _create_visual_box("FG_FencePost_%d" % int(absf(fpx)), Vector3(0.11, ph, 0.11), Vector3(fpx, ph * 0.5 - 0.04, 2.45), fg_wood_mat, fg_root)
+		post.rotation_degrees.z = float(posmod(int(absf(fpx)), 5) - 2) * 1.8
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _spawn_clinic_door_canopy(pos: Vector3) -> void:
@@ -3585,11 +4531,11 @@ func _build_midground_city_layer() -> void:
 	var pit_rail := _create_visual_box("SunkenPitBackRail", Vector3(11.6, 0.06, 0.06), Vector3(48.0, 0.90, -10.04), metal_mat, _backdrop_root)
 	pit_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 2. Continuous 2-Lane Background Avenue / Highway extending well past frustum (-108 .. +296) into solid Tunnel Portals!
-	var bg_road := _create_visual_box("BgStreetAsphalt_Main", Vector3(404.0, 0.20, 5.6), Vector3(94.0, -0.10, -14.10), bg_asphalt, _backdrop_root)
+	# 2. Continuous 2-Lane Background Avenue / Highway spanning City Sector (-38 .. +296) into solid Tunnel Portals!
+	var bg_road := _create_visual_box("BgStreetAsphalt_Main", Vector3(334.0, 0.20, 5.6), Vector3(129.0, -0.10, -14.10), bg_asphalt, _backdrop_root)
 	bg_road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var portal_dark_mat := _make_emissive_mat(Color("#030508"), Color("#030508"), 0.0)
-	for px_tunnel in [-100.0, -37.5, 288.0]:
+	for px_tunnel in [-37.5, 288.0]:
 		var arch_blk := _create_visual_box("BgHighwayTunnelFrame_%d" % int(px_tunnel), Vector3(6.8, 5.4, 7.4), Vector3(px_tunnel, 2.5, -14.10), conc_mat, _backdrop_root)
 		arch_blk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var mouth := _create_visual_box("BgHighwayTunnelMouth_%d" % int(px_tunnel), Vector3(7.1, 3.6, 5.2), Vector3(px_tunnel, 1.75, -14.10), portal_dark_mat, _backdrop_root)
@@ -3597,7 +4543,7 @@ func _build_midground_city_layer() -> void:
 	var lane_mat := StandardMaterial3D.new()
 	lane_mat.albedo_color = Color("#8c6e38")
 	lane_mat.roughness = 0.72
-	for dx_mark in range(-94, 284, 7):
+	for dx_mark in range(-34, 284, 7):
 		var dash := _create_visual_box("BgRoadDash_%d" % dx_mark, Vector3(2.8, 0.02, 0.14), Vector3(float(dx_mark), 0.015, -14.10), lane_mat, _backdrop_root)
 		dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -3770,20 +4716,20 @@ func _build_background_promenade_life() -> void:
 			"phase": float(idx) * 0.43,
 		})
 
-	# 2. Multi-Lane Background Street Traffic (Z = -12.75 and Z = -15.10) spanning X = -102 .. +290 offscreen portals!
+	# 2. Multi-Lane Background Street Traffic (Z = -12.75 and Z = -15.10) spanning City Sector X = -37.5 .. +290 portals!
 	var bg_cars := [
-		{"z": -12.75, "dir": 1.0,  "speed": 6.8, "x0": -90.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#a37524"), "cab": true},
-		{"z": -12.75, "dir": 1.0,  "speed": 7.4, "x0": -28.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#141a24"), "cab": false},
-		{"z": -12.75, "dir": 1.0,  "speed": 7.0, "x0": 34.0,  "min_x": -102.0, "max_x": 290.0, "paint": Color("#a37524"), "cab": true},
-		{"z": -12.75, "dir": 1.0,  "speed": 7.8, "x0": 98.0,  "min_x": -102.0, "max_x": 290.0, "paint": Color("#1d2b3a"), "cab": false},
-		{"z": -12.75, "dir": 1.0,  "speed": 6.9, "x0": 162.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#3c1a24"), "cab": false},
-		{"z": -12.75, "dir": 1.0,  "speed": 7.3, "x0": 236.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#24333d"), "cab": false},
-		{"z": -15.10, "dir": -1.0, "speed": 8.2, "x0": 274.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#18202b"), "cab": false},
-		{"z": -15.10, "dir": -1.0, "speed": 8.6, "x0": 208.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#a37524"), "cab": true},
-		{"z": -15.10, "dir": -1.0, "speed": 8.0, "x0": 144.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#232d27"), "cab": false},
-		{"z": -15.10, "dir": -1.0, "speed": 8.4, "x0": 82.0,  "min_x": -102.0, "max_x": 290.0, "paint": Color("#1c2838"), "cab": false},
-		{"z": -15.10, "dir": -1.0, "speed": 8.1, "x0": 18.0,  "min_x": -102.0, "max_x": 290.0, "paint": Color("#8f6824"), "cab": true},
-		{"z": -15.10, "dir": -1.0, "speed": 7.9, "x0": -64.0, "min_x": -102.0, "max_x": 290.0, "paint": Color("#2b2622"), "cab": false},
+		{"z": -12.75, "dir": 1.0,  "speed": 6.8, "x0": -34.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#a37524"), "cab": true},
+		{"z": -12.75, "dir": 1.0,  "speed": 7.4, "x0": -12.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#141a24"), "cab": false},
+		{"z": -12.75, "dir": 1.0,  "speed": 7.0, "x0": 34.0,  "min_x": -37.5, "max_x": 290.0, "paint": Color("#a37524"), "cab": true},
+		{"z": -12.75, "dir": 1.0,  "speed": 7.8, "x0": 98.0,  "min_x": -37.5, "max_x": 290.0, "paint": Color("#1d2b3a"), "cab": false},
+		{"z": -12.75, "dir": 1.0,  "speed": 6.9, "x0": 162.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#3c1a24"), "cab": false},
+		{"z": -12.75, "dir": 1.0,  "speed": 7.3, "x0": 236.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#24333d"), "cab": false},
+		{"z": -15.10, "dir": -1.0, "speed": 8.2, "x0": 274.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#18202b"), "cab": false},
+		{"z": -15.10, "dir": -1.0, "speed": 8.6, "x0": 208.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#a37524"), "cab": true},
+		{"z": -15.10, "dir": -1.0, "speed": 8.0, "x0": 144.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#232d27"), "cab": false},
+		{"z": -15.10, "dir": -1.0, "speed": 8.4, "x0": 82.0,  "min_x": -37.5, "max_x": 290.0, "paint": Color("#1c2838"), "cab": false},
+		{"z": -15.10, "dir": -1.0, "speed": 8.1, "x0": 18.0,  "min_x": -37.5, "max_x": 290.0, "paint": Color("#8f6824"), "cab": true},
+		{"z": -15.10, "dir": -1.0, "speed": 7.9, "x0": -22.0, "min_x": -37.5, "max_x": 290.0, "paint": Color("#2b2622"), "cab": false},
 	]
 	for idx in range(bg_cars.size()):
 		var spec: Dictionary = bg_cars[idx]
@@ -4170,17 +5116,17 @@ func _spawn_monorail_viaduct(y_level: float, z_pos: float) -> void:
 	if _skyline_backdrop == null:
 		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
 	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
-		"x_min": -185.0,
+		"x_min": -38.0,
 		"x_max": 320.0,
-		"start_x": -165.0,
+		"start_x": -38.0,
 		"end_x": 275.0,
 		"y_level": y_level,
 		"z_pos": z_pos,
-		"add_west_portal": false,
+		"add_west_portal": true,
 		"rumble_stream": _get_metro_rumble_stream(),
 		"trains": [
 			{
-				"x0": -165.0,
+				"x0": -36.0,
 				"dir": 1.0,
 				"spd": 26.0,
 				"z_off": 0.48,
@@ -4494,11 +5440,10 @@ func _get_metro_rumble_stream() -> AudioStreamWAV:
 
 
 func _spawn_sanctuary_trailhead_archway() -> void:
-	## Far-west Golden-Hour Outskirts gateway to scenes/eden_sanctuary.tscn.
-	## Purely additive weathered limestone & glowing-vine archway; zero changes to Outskirts shaders/lighting.
+	## Far-west Golden-Hour Outskirts gateway to Cloudhaven Sky-Citadel (scenes/eden_sanctuary.tscn) at X = -154.0.
 	var gate_root := Node3D.new()
 	gate_root.name = "SanctuaryTrailheadArchway"
-	gate_root.position = Vector3(-79.2, 0.0, -2.55)
+	gate_root.position = Vector3(-154.6, 0.0, -2.55)
 	gate_root.rotation_degrees = Vector3(0.0, 16.0, 0.0)
 	_world_root.add_child(gate_root)
 
@@ -4616,8 +5561,8 @@ func _spawn_sanctuary_trailhead_archway() -> void:
 	_create_visual_box("ArchPlaquePlate", Vector3(2.74, 0.36, 0.06), Vector3(0.0, 4.58, 0.58), plaque_bg, gate_root)
 	var arch_lbl := Label3D.new()
 	arch_lbl.name = "SanctuaryArchLabel"
-	arch_lbl.text = "VERDANT SANCTUARY"
-	arch_lbl.font_size = 34
+	arch_lbl.text = "CLOUDHAVEN SKY-GATE"
+	arch_lbl.font_size = 32
 	arch_lbl.pixel_size = 0.0056
 	arch_lbl.modulate = Color("#fff0b5")
 	arch_lbl.outline_size = 6
@@ -4683,7 +5628,7 @@ func _spawn_sanctuary_trailhead_archway() -> void:
 	# Mossy limestone stepping stones leading from playable trail into the archway
 	for si in range(4):
 		var st := float(si) / 3.0
-		var sx := lerpf(-77.8, -79.0, st)
+		var sx := lerpf(-151.6, -154.4, st)
 		var sz := lerpf(-0.45, -1.95, st)
 		var sstep := _create_visual_box("ArchStepStone_%d" % si, Vector3(0.86 - st * 0.08, 0.06, 0.56), Vector3(sx, 0.025, sz), stone_mat)
 		sstep.rotation_degrees.y = float(si * 11 - 12)
@@ -4725,7 +5670,7 @@ func _spawn_sanctuary_trailhead_archway() -> void:
 		gate_root.add_child(ff)
 
 	# Interactive trigger wired cleanly through ZoneManager + SaveManager
-	_spawn_prop(InteractableProp.PropKind.SANCTUARY_PORTAL, Vector3(-78.5, 0.0, -0.55), {
-		"title": "ENTER VERDANT SANCTUARY",
+	_spawn_prop(InteractableProp.PropKind.SANCTUARY_PORTAL, Vector3(-154.0, 0.0, -0.55), {
+		"title": "ENTER CLOUDHAVEN SKY-CITADEL",
 		"target_zone_id": "eden_sanctuary"
 	})

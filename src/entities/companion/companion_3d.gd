@@ -65,6 +65,12 @@ const ZONE_BARKS: Dictionary = {
 		"Used to run couriers past these airlocks. Never thought we'd breach 'em.",
 		"Whatever Vex hid in the Lazarus Core, we finish it together.",
 	],
+	"outskirts_farmland": [
+		"Haven't seen real sunlight like this in ten years...",
+		"Golden wheat past the scrubber wall... SpireCorp told everyone nothing grew out here.",
+		"Keep your hand near your blade — even out in the sun, scavengers prowl Old Harvest Road.",
+		"Listen to that wind through the stalks. Beats sirens and acid rain any day.",
+	],
 	"eden_sanctuary": [
 		"Wait... real golden sunlight? Above the smog ceiling?",
 		"Never thought I'd see sakura petals drifting over a sky-citadel.",
@@ -109,6 +115,7 @@ var _bark_timer: float = 10.0
 var _active_bark_text: String = ""
 var _active_bark_remaining: float = 0.0
 var _bark_idx: int = 0
+var _outskirts_sun_bark_triggered: bool = false
 
 var _sprite: AnimatedSprite3D
 var _sprite_mat: ShaderMaterial
@@ -738,13 +745,18 @@ func _clamp_for_boss_arena(x_val: float) -> float:
 
 
 func _tick_contextual_barks(delta: float) -> void:
+	# Trigger an evocative one-shot bark the first time Kairo steps into the golden wheat fields
+	var zone_key := _resolve_zone_key()
+	if zone_key == "outskirts_farmland" and not _outskirts_sun_bark_triggered and _active_bark_remaining <= 0.0:
+		_outskirts_sun_bark_triggered = true
+		trigger_story_bark("Haven't seen real sunlight like this in ten years...", 4.6)
+		return
 	if state != CompanionState.FOLLOW or _combat_idle_timer < 6.0 or _active_bark_remaining > 0.0:
 		return
 	_bark_timer -= delta
 	if _bark_timer > 0.0:
 		return
 	_bark_timer = randf_range(28.0, 42.0)
-	var zone_key := _resolve_zone_key()
 	var lines: Array = ZONE_BARKS.get(zone_key, ZONE_BARKS["main"])
 	if lines.is_empty():
 		return
@@ -762,6 +774,8 @@ func _resolve_zone_key() -> String:
 			return "syndicate_spire"
 		if p.ends_with("eden_sanctuary.tscn"):
 			return "eden_sanctuary"
+	if global_position.x < -42.0 and global_position.y > -2.0:
+		return "outskirts_farmland"
 	return "main"
 
 
