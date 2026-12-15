@@ -1423,6 +1423,7 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "d07_marauder", title: St
 	var en := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
 	en.enemy_archetype = archetype
 	en.enemy_title = title
+	en.position = pos
 	_entities_root.add_child(en)
 	en.global_position = pos
 	# Strictly clamp every enemy spawned on the Y=3.5 elevated steel catwalk inside walkable deck bounds

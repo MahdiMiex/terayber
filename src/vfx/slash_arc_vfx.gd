@@ -13,6 +13,8 @@ static var _crescent_tex: ImageTexture
 var facing_dir: int = 1
 var is_parry_riposte: bool = false
 var combo_step: int = 0
+var tint_override: Color = Color(0.0, 0.0, 0.0, 0.0)
+var scale_override: float = 0.0
 
 var _mesh_pivot: Node3D
 var _arc_mesh: MeshInstance3D
@@ -95,7 +97,9 @@ static func spawn_slash_arc(
 	world_pos: Vector3,
 	dir: int = 1,
 	step: int = 0,
-	parry_riposte: bool = false
+	parry_riposte: bool = false,
+	custom_tint: Color = Color(0.0, 0.0, 0.0, 0.0),
+	custom_scale: float = 0.0
 ) -> SlashArcVFX:
 	if host == null or not is_instance_valid(host):
 		return null
@@ -104,6 +108,8 @@ static func spawn_slash_arc(
 	vfx.facing_dir = 1 if dir >= 0 else -1
 	vfx.is_parry_riposte = parry_riposte
 	vfx.combo_step = step
+	vfx.tint_override = custom_tint
+	vfx.scale_override = custom_scale
 	host.add_child(vfx)
 	vfx.global_position = world_pos
 	return vfx
@@ -117,7 +123,7 @@ func _ready() -> void:
 	# Orient local +X along facing_dir (rotation.y = 0 for right, PI for left)
 	rotation.y = 0.0 if facing_dir >= 0 else PI
 
-	var tint := GOLD_PARRY_COLOR if is_parry_riposte else CYAN_EDGE_COLOR
+	var tint := tint_override if tint_override.a > 0.05 else (GOLD_PARRY_COLOR if is_parry_riposte else CYAN_EDGE_COLOR)
 	if is_parry_riposte:
 		_duration = 0.165
 		_base_scale = 1.38
@@ -145,6 +151,8 @@ func _ready() -> void:
 				_start_angle_deg = -16.0
 				_end_angle_deg = 18.0
 				_vertical_flip = 1.0
+	if scale_override > 0.1:
+		_base_scale = scale_override
 
 	_mesh_pivot = Node3D.new()
 	_mesh_pivot.name = "ArcPivot"
@@ -182,7 +190,7 @@ func _ready() -> void:
 	_inner_mesh.mesh = inner_quad
 	_inner_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	var highlight_col := Color("#fff5cc") if is_parry_riposte else Color("#e6fcff")
+	var highlight_col := tint.lerp(Color.WHITE, 0.72) if tint_override.a > 0.05 else (Color("#fff5cc") if is_parry_riposte else Color("#e6fcff"))
 	_inner_mat = StandardMaterial3D.new()
 	_inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_inner_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

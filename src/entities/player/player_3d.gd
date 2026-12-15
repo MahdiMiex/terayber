@@ -30,6 +30,7 @@ const INTERACT_RANGE: float = 2.4
 const HACK_RANGE: float = 6.0
 
 const PALETTE_SWAP_SHADER := preload("res://shaders/pixel_palette_swap.gdshader")
+const COMPANION_3D_SCRIPT := preload("res://src/entities/companion/companion_3d.gd")
 
 var health: HealthComponent
 var combat: CombatComponent
@@ -68,6 +69,7 @@ var _shoulder_light: OmniLight3D
 var _companion_drone: Node3D
 var _companion_drone_sprite: Sprite3D
 var _companion_drone_light: OmniLight3D
+var _companion_kairo: Companion3D = null
 var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
 var _dust_mesh: QuadMesh
@@ -88,7 +90,10 @@ func _ready() -> void:
 	_apply_customization()
 	if not GameState.customization_changed.is_connected(_apply_customization):
 		GameState.customization_changed.connect(_apply_customization)
+	if not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
+		GameState.companion_recruited_changed.connect(_on_companion_recruited_changed)
 	_spawn_pos = global_position
+	call_deferred("_ensure_companion_spawned", false)
 
 
 func _setup_collision() -> void:
@@ -286,8 +291,54 @@ func teleport_to(pos: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_cleanup_pass_through_exceptions(true)
 	GameState.update_player_district(global_position)
+	if _companion_kairo != null and is_instance_valid(_companion_kairo):
+		_companion_kairo.warp_near_player(false)
 	if camera_rig != null and camera_rig.has_method("snap_to_target"):
 		camera_rig.call("snap_to_target")
+
+
+func _on_companion_recruited_changed(companion_id: String, recruited: bool) -> void:
+	if companion_id != "kairo":
+		return
+	if recruited:
+		_ensure_companion_spawned(true)
+	elif _companion_kairo != null and is_instance_valid(_companion_kairo):
+		_companion_kairo.queue_free()
+		_companion_kairo = null
+
+
+func _ensure_companion_spawned(from_live_recruit: bool = false) -> void:
+	if not GameState.companion_kairo_recruited or get_tree() == null:
+		return
+	if _companion_kairo != null and is_instance_valid(_companion_kairo):
+		return
+	var existing := get_tree().get_first_node_in_group("companion_kairo") as Companion3D
+	if existing != null and is_instance_valid(existing):
+		_companion_kairo = existing
+		_companion_kairo.bind_player(self)
+		return
+	var host := get_parent()
+	if host == null:
+		return
+	var kairo := COMPANION_3D_SCRIPT.new() as Companion3D
+	var start_pos := global_position + Vector3(-float(_facing_dir) * 2.35, 0.08, -0.10)
+	if from_live_recruit:
+		# Step out seamlessly from Night Market alley entrance (X=+36.0) when recruited in Sector 04
+		var alley_pos := Vector3(36.0, 0.05, -1.55)
+		if global_position.distance_to(alley_pos) < 8.0:
+			start_pos = alley_pos
+	kairo.position = start_pos
+	host.add_child(kairo)
+	kairo.bind_player(self)
+	_companion_kairo = kairo
+
+
+func get_companion() -> Companion3D:
+	if _companion_kairo != null and is_instance_valid(_companion_kairo):
+		return _companion_kairo
+	if get_tree() != null:
+		_companion_kairo = get_tree().get_first_node_in_group("companion_kairo") as Companion3D
+	return _companion_kairo
 
 
 func _setup_components() -> void:
@@ -326,6 +377,8 @@ func set_camera_rig(rig: Node3D) -> void:
 func set_spawn_position(pos: Vector3) -> void:
 	_spawn_pos = pos
 	global_position = pos
+	if _companion_kairo != null and is_instance_valid(_companion_kairo):
+		_companion_kairo.warp_near_player(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -350,6 +403,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_spawn_dodge_spray(global_position, combat.get_dodge_dir(), true)
 	elif event.is_action_pressed("shoot"):
 		combat.try_shoot(_facing_dir)
+	elif event.is_action_pressed("companion_assist"):
+		var ally := get_companion()
+		if ally != null:
+			ally.try_trigger_assist()
 	elif event.is_action_pressed("interact"):
 		if _climbing_ladder == null and _nearby_ladder != null and _nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55) and _nearby_ladder.can_climb_down(global_position):
 			_start_climbing(_nearby_ladder, true)
@@ -575,9 +632,15 @@ func _scan_nearby_prompts() -> void:
 			max_dz = 2.60
 			if qm != null and qm.has_method("is_quest_active") and bool(qm.call("is_quest_active", "act1_02_bunker_core")):
 				score_d -= 1.25
-		if prop is NPCContact and qm != null and qm.has_method("get_npc_marker"):
-			if str(qm.call("get_npc_marker", (prop as NPCContact).npc_id)) == "turnin":
-				score_d -= 0.65
+		if prop is NPCContact:
+			var npc_c := prop as NPCContact
+			if npc_c.npc_id == "kairo":
+				max_d = INTERACT_RANGE + 0.55
+				max_dz = 2.65
+				score_d -= 0.75
+			if qm != null and qm.has_method("get_npc_marker"):
+				if str(qm.call("get_npc_marker", npc_c.npc_id)) == "turnin":
+					score_d -= 0.65
 		if dy < 3.0 and d <= max_d and dz <= max_dz and score_d < best_inter_dist:
 			var text := ""
 			if prop.has_method("get_prompt_text"):

@@ -119,6 +119,7 @@ func rebuild_content() -> void:
 	var parry_k := get_action_keys_label("parry", "RMB / K")
 	var dodge_k := get_action_keys_label("dodge", "SHIFT / L")
 	var shoot_k := get_action_keys_label("shoot", "F / MMB")
+	var assist_k := get_action_keys_label("companion_assist", "C")
 	var heal_k := get_action_keys_label("heal", "[%s] PDA > INV" % get_primary_key_label("toggle_pda", "TAB"))
 
 	resolved_bindings = {
@@ -133,6 +134,7 @@ func rebuild_content() -> void:
 		"parry": parry_k,
 		"dodge": dodge_k,
 		"shoot": shoot_k,
+		"companion_assist": assist_k,
 		"heal": heal_k,
 	}
 
@@ -170,6 +172,7 @@ func rebuild_content() -> void:
 	)
 
 	_add_key_row(combat_vbox, shoot_k, "Sidearm Fire — Unleash charged sidearm shot / point-blank finisher at 100%", Color("#ffe066"))
+	_add_key_row(combat_vbox, assist_k, "Companion Assist (Kairo) — Trigger Blitz Disruptor Dash to break enemy guard & stagger (10s CD)", Color("#ffbe48"))
 	_add_key_row(combat_vbox, heal_k, "Med-Stim Heal — Inject Med-Stim (+45 HP) via PDA Inventory or Safehouse Medbay", Color("#ff7a88"))
 
 	# Compact 1-line Safehouse Crafting note

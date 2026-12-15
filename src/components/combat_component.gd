@@ -15,6 +15,8 @@ const MELEE_RANGE_X: float = 2.35
 const MELEE_RANGE_Y: float = 1.65
 const MELEE_RANGE_Z: float = 1.55
 const MAGNETIC_LUNGE_RANGE: float = 4.50
+const STEP_IN_LUNGE_RANGE: float = 2.60
+const STEP_IN_LUNGE_DIST: float = 0.70
 const LUNGE_STOP_DISTANCE: float = 1.18
 
 const PARRY_WINDOW: float = 0.34
@@ -60,6 +62,7 @@ var _pending_melee_step: int = 0
 var _pending_melee_dmg: float = 0.0
 var _pending_melee_kb_mult: float = 1.0
 var _pending_parry_target: Node3D = null
+var _last_cancel_kind: String = ""
 
 var _shoot_anim_timer: float = 0.0
 var _hit_stop_active: bool = false
@@ -246,8 +249,8 @@ func try_attack(facing_dir: int) -> bool:
 		var lunge_dir := 1 if target.global_position.x >= player.global_position.x else -1
 		if player.has_method("set_facing_dir"):
 			player.call("set_facing_dir", lunge_dir)
-		if gap_x > 1.45:
-			# Smooth fast Arkham/Replaced magnetic lunge closing gap up to 4.5m
+		if gap_x > 1.45 and _has_safe_ground_ahead(lunge_dir, minf(gap_x - 0.85, 1.65)):
+			# Smooth fast Arkham/Replaced magnetic lunge closing gap up to 4.5m (clamped safely to walkable ground/catwalks)
 			_lunge_target = target
 			_lunge_dir = lunge_dir
 			_lunge_timer = clampf(gap_x / 36.0, 0.045, 0.11)
@@ -260,11 +263,50 @@ func try_attack(facing_dir: int) -> bool:
 			action_triggered.emit("attack")
 			return true
 		facing_dir = lunge_dir
+		# Subtle ~0.7m close-quarters melee step-in lunge when enemy is within 2.6m in front of player
+		if gap_x <= STEP_IN_LUNGE_RANGE and gap_x > 0.72 and _has_safe_ground_ahead(lunge_dir, STEP_IN_LUNGE_DIST):
+			var step_dx := minf(STEP_IN_LUNGE_DIST, maxf(0.0, gap_x - 0.82))
+			player.velocity.x = float(lunge_dir) * clampf(step_dx * 11.5, 4.8, 8.6)
+		else:
+			player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
+	else:
+		player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
 
-	player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
 	_resolve_melee_hits(facing_dir, current_step, dmg, kb_mult, target)
 	action_triggered.emit("attack")
 	return true
+
+
+func _has_safe_ground_ahead(dir: int, dist: float) -> bool:
+	if player == null or player.get_world_3d() == null:
+		return true
+	if not player.is_on_floor():
+		return true
+	var space := player.get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var probe_start := player.global_position + Vector3(float(dir) * dist, 0.35, 0.0)
+	var probe_end := probe_start + Vector3(0.0, -1.65, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(probe_start, probe_end, 1 | 16)
+	var hit := space.intersect_ray(query)
+	return not hit.is_empty()
+
+
+func cancel_melee_for_defense(cancel_kind: String) -> bool:
+	var was_melee := (_attack_anim_timer > 0.0 or _lunge_timer > 0.0 or _pending_melee_active or _attack_cooldown_timer > 0.0)
+	_attack_anim_timer = 0.0
+	_attack_cooldown_timer = 0.0
+	_lunge_timer = 0.0
+	_lunge_target = null
+	_pending_melee_active = false
+	_pending_parry_target = null
+	if was_melee:
+		_last_cancel_kind = cancel_kind
+	return was_melee
+
+
+func get_last_cancel_kind() -> String:
+	return _last_cancel_kind
 
 
 func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult: float, locked_target: Node3D = null) -> void:
@@ -315,6 +357,9 @@ func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult
 func try_parry(facing_dir: int) -> bool:
 	if _parry_cooldown_timer > 0.0 or _dodge_timer > 0.0 or player == null:
 		return false
+
+	# Replaced-style Parry-Cancel: immediately cancel light melee swing/lunge/recovery into Counter-Parry
+	cancel_melee_for_defense("parry_cancel")
 
 	if GameState.active_tutorial_kind == "parry":
 		GameState.complete_combat_tutorial("parry")
@@ -370,10 +415,8 @@ func try_dodge(move_dir: int) -> bool:
 	if GameState.active_tutorial_kind == "dodge":
 		GameState.complete_combat_tutorial("dodge")
 
-	_lunge_timer = 0.0
-	_lunge_target = null
-	_pending_melee_active = false
-	_pending_parry_target = null
+	# Replaced-style Dodge-Cancel: immediately cancel melee swing/lunge/recovery into Dive-Dodge
+	cancel_melee_for_defense("dodge_cancel")
 	_dodge_dir = move_dir if move_dir != 0 else 1
 	_dodge_timer = DODGE_DURATION
 	_dodge_iframes_timer = DODGE_IFRAMES

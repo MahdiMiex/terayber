@@ -106,6 +106,20 @@ var _player_ref: Player3D
 var _floating_items: Array[Dictionary] = []
 var _ambient_tooltip: PanelContainer
 var _ambient_tooltip_lbl: Label
+var _companion_bark_tooltip: PanelContainer
+var _companion_bark_lbl: Label
+
+var _companion_chip_panel: PanelContainer
+var _companion_portrait: TextureRect
+var _companion_name_lbl: Label
+var _companion_hp_segments: Array[ColorRect] = []
+var _companion_assist_lbl: Label
+var _companion_hp_val: float = 85.0
+var _companion_hp_max: float = 85.0
+var _companion_downed: bool = false
+var _companion_downed_timer: float = 0.0
+var _companion_assist_cd: float = 0.0
+var _companion_assist_max_cd: float = 10.0
 
 
 func _ready() -> void:
@@ -148,6 +162,10 @@ func _connect_signals() -> void:
 		GameState.boss_status_changed.connect(_on_boss_status_changed)
 	if not GameState.god_mode_changed.is_connected(_on_god_mode_changed):
 		GameState.god_mode_changed.connect(_on_god_mode_changed)
+	if not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
+		GameState.companion_recruited_changed.connect(_on_companion_recruited_changed)
+	if not GameState.companion_status_changed.is_connected(_on_companion_status_changed):
+		GameState.companion_status_changed.connect(_on_companion_status_changed)
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _on_quests_changed):
 		qm.connect("quests_changed", _on_quests_changed)
@@ -279,6 +297,7 @@ func _process(delta: float) -> void:
 
 	_update_floating_texts(delta)
 	_update_citizen_speech_bubbles()
+	_update_companion_bark_bubble()
 
 
 func _update_floating_texts(delta: float) -> void:
@@ -375,14 +394,19 @@ func _build_ui() -> void:
 	outer_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(outer_vbox)
 
-	# --- TOP ROW: Optional F3 Debug (Left) | Sleek 1-Line Objective Toast (Right) ---
+	# --- TOP ROW: Optional F3 Debug + Kairo Companion Chip (Left) | Sleek 1-Line Objective Toast (Right) ---
 	var top_hbox := HBoxContainer.new()
 	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer_vbox.add_child(top_hbox)
 
+	var top_left_stack := VBoxContainer.new()
+	top_left_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_stack.add_theme_constant_override("separation", 5)
+	top_hbox.add_child(top_left_stack)
+
 	_debug_panel = _create_pixel_card(Color("#32455c"))
 	_debug_panel.visible = false
-	top_hbox.add_child(_debug_panel)
+	top_left_stack.add_child(_debug_panel)
 	var dbg_hbox := HBoxContainer.new()
 	dbg_hbox.add_theme_constant_override("separation", 8)
 	_debug_panel.add_child(dbg_hbox)
@@ -398,6 +422,93 @@ func _build_ui() -> void:
 		GameState.toggle_god_mode()
 	)
 	dbg_hbox.add_child(_debug_god_btn)
+
+	# Compact Top-Left Companion Chip (KAIRO — visible only once recruited; auto-ducks with _hud_margin during Boss Intro)
+	_companion_chip_panel = PanelContainer.new()
+	_companion_chip_panel.name = "CompanionKairoChip"
+	_companion_chip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_companion_chip_panel.visible = GameState.companion_kairo_recruited
+	var cc_style := StyleBoxFlat.new()
+	cc_style.bg_color = Color(0.032, 0.048, 0.078, 0.84)
+	cc_style.border_color = Color("#b87c32")
+	cc_style.set_border_width_all(2)
+	cc_style.set_corner_radius_all(0)
+	cc_style.content_margin_left = 6
+	cc_style.content_margin_right = 8
+	cc_style.content_margin_top = 4
+	cc_style.content_margin_bottom = 4
+	_companion_chip_panel.add_theme_stylebox_override("panel", cc_style)
+	top_left_stack.add_child(_companion_chip_panel)
+
+	var cc_hbox := HBoxContainer.new()
+	cc_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc_hbox.add_theme_constant_override("separation", 7)
+	_companion_chip_panel.add_child(cc_hbox)
+
+	var port_frame := PanelContainer.new()
+	port_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pf_style := StyleBoxFlat.new()
+	pf_style.bg_color = Color(0.05, 0.075, 0.115, 0.96)
+	pf_style.border_color = Color("#e8a848")
+	pf_style.set_border_width_all(1)
+	pf_style.set_corner_radius_all(0)
+	pf_style.set_content_margin_all(1)
+	port_frame.add_theme_stylebox_override("panel", pf_style)
+	cc_hbox.add_child(port_frame)
+
+	_companion_portrait = TextureRect.new()
+	_companion_portrait.texture = PixelArtFactory.get_portrait_texture("kairo")
+	_companion_portrait.custom_minimum_size = Vector2(28, 28)
+	_companion_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_companion_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_companion_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	port_frame.add_child(_companion_portrait)
+
+	var cc_vbox := VBoxContainer.new()
+	cc_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc_vbox.add_theme_constant_override("separation", 3)
+	cc_hbox.add_child(cc_vbox)
+
+	var cc_title_row := HBoxContainer.new()
+	cc_title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc_title_row.add_theme_constant_override("separation", 8)
+	cc_vbox.add_child(cc_title_row)
+
+	_companion_name_lbl = Label.new()
+	_companion_name_lbl.text = "KAIRO"
+	_companion_name_lbl.add_theme_font_size_override("font_size", 10)
+	_companion_name_lbl.add_theme_color_override("font_color", Color("#ffcf7a"))
+	cc_title_row.add_child(_companion_name_lbl)
+
+	_companion_assist_lbl = Label.new()
+	_companion_assist_lbl.text = "BLITZ [C]"
+	_companion_assist_lbl.add_theme_font_size_override("font_size", 9)
+	_companion_assist_lbl.add_theme_color_override("font_color", Color("#ffe26a"))
+	cc_title_row.add_child(_companion_assist_lbl)
+
+	var cc_hp_bezel := PanelContainer.new()
+	cc_hp_bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var chb_style := StyleBoxFlat.new()
+	chb_style.bg_color = Color(0.03, 0.04, 0.06, 0.96)
+	chb_style.border_color = Color("#3a4e63")
+	chb_style.set_border_width_all(1)
+	chb_style.set_corner_radius_all(0)
+	chb_style.set_content_margin_all(2)
+	cc_hp_bezel.add_theme_stylebox_override("panel", chb_style)
+	cc_vbox.add_child(cc_hp_bezel)
+
+	var cc_hp_box := HBoxContainer.new()
+	cc_hp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc_hp_box.add_theme_constant_override("separation", 2)
+	cc_hp_bezel.add_child(cc_hp_box)
+	_companion_hp_segments.clear()
+	for _ci in range(8):
+		var cpip := ColorRect.new()
+		cpip.custom_minimum_size = Vector2(10, 6)
+		cpip.color = Color("#ffae38")
+		cpip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cc_hp_box.add_child(cpip)
+		_companion_hp_segments.append(cpip)
 
 	var top_spacer := Control.new()
 	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1111,7 +1222,7 @@ func _update_citizen_speech_bubbles() -> void:
 	if _floating_layer == null or _player_ref == null or DisplayServer.get_name() == "headless":
 		return
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or GameState.is_ui_open():
+	if cam == null or GameState.is_ui_open() or (_companion_bark_tooltip != null and _companion_bark_tooltip.visible):
 		if _ambient_tooltip != null:
 			_ambient_tooltip.visible = false
 		return
@@ -1168,6 +1279,101 @@ func _update_citizen_speech_bubbles() -> void:
 	_ambient_tooltip.visible = true
 
 
+func _update_companion_bark_bubble() -> void:
+	if _floating_layer == null or DisplayServer.get_name() == "headless":
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or GameState.is_ui_open() or not GameState.companion_kairo_recruited:
+		if _companion_bark_tooltip != null:
+			_companion_bark_tooltip.visible = false
+		return
+	var kairo := get_tree().get_first_node_in_group("companion_kairo") as Node3D
+	if kairo == null or not is_instance_valid(kairo) or not kairo.has_method("get_active_bark_text"):
+		if _companion_bark_tooltip != null:
+			_companion_bark_tooltip.visible = false
+		return
+	var txt := str(kairo.call("get_active_bark_text")).strip_edges()
+	var wpos := kairo.global_position + Vector3(0.0, 2.38, 0.0)
+	if txt.is_empty() or cam.is_position_behind(wpos):
+		if _companion_bark_tooltip != null:
+			_companion_bark_tooltip.visible = false
+		return
+	if _companion_bark_tooltip == null or not is_instance_valid(_companion_bark_tooltip):
+		_companion_bark_tooltip = PanelContainer.new()
+		_companion_bark_tooltip.name = "CompanionBarkTooltip"
+		_companion_bark_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var b_style := StyleBoxFlat.new()
+		b_style.bg_color = Color(0.032, 0.044, 0.068, 0.84)
+		b_style.border_color = Color("#c48636")
+		b_style.set_border_width_all(1)
+		b_style.set_corner_radius_all(0)
+		b_style.content_margin_left = 7
+		b_style.content_margin_right = 7
+		b_style.content_margin_top = 3
+		b_style.content_margin_bottom = 3
+		_companion_bark_tooltip.add_theme_stylebox_override("panel", b_style)
+		_companion_bark_lbl = Label.new()
+		_companion_bark_lbl.add_theme_font_size_override("font_size", 10)
+		_companion_bark_lbl.add_theme_color_override("font_color", Color("#ffe3ad"))
+		_companion_bark_tooltip.add_child(_companion_bark_lbl)
+		_floating_layer.add_child(_companion_bark_tooltip)
+
+	_companion_bark_lbl.text = "KAIRO: \"%s\"" % txt
+	var spos := cam.unproject_position(wpos)
+	_companion_bark_tooltip.position = spos - Vector2(_companion_bark_tooltip.size.x * 0.5, _companion_bark_tooltip.size.y + 4.0)
+	_companion_bark_tooltip.visible = true
+
+
+func _on_companion_recruited_changed(companion_id: String, _recruited: bool) -> void:
+	if companion_id != "kairo":
+		return
+	_refresh_companion_chip()
+
+
+func _on_companion_status_changed(c_hp: float, c_max_hp: float, downed: bool, downed_timer: float, assist_cd: float, assist_max_cd: float) -> void:
+	_companion_hp_val = c_hp
+	_companion_hp_max = maxf(1.0, c_max_hp)
+	_companion_downed = downed
+	_companion_downed_timer = downed_timer
+	_companion_assist_cd = assist_cd
+	_companion_assist_max_cd = maxf(1.0, assist_max_cd)
+	_refresh_companion_chip()
+
+
+func _refresh_companion_chip() -> void:
+	if _companion_chip_panel == null:
+		return
+	_companion_chip_panel.visible = GameState.companion_kairo_recruited
+	if not _companion_chip_panel.visible:
+		return
+
+	var hp_ratio := clampf(_companion_hp_val / maxf(1.0, _companion_hp_max), 0.0, 1.0)
+	var lit := 0 if _companion_downed or _companion_hp_val <= 0.0 else int(ceil(hp_ratio * float(_companion_hp_segments.size())))
+	var bar_col := Color("#ffae38") if hp_ratio > 0.45 else Color("#ff5c6c")
+	for i in range(_companion_hp_segments.size()):
+		_companion_hp_segments[i].color = bar_col if (i < lit) else Color("#18202c")
+
+	if _companion_assist_lbl != null:
+		var assist_key := ControlsGuidePanel.get_primary_key_label("companion_assist", "C")
+		if _companion_downed:
+			_companion_assist_lbl.text = "REBOOT %.1fs" % maxf(0.0, _companion_downed_timer)
+			_companion_assist_lbl.add_theme_color_override("font_color", Color("#ff6878"))
+		elif _companion_assist_cd > 0.05:
+			_companion_assist_lbl.text = "CD %.1fs" % _companion_assist_cd
+			_companion_assist_lbl.add_theme_color_override("font_color", Color("#9ab0c7"))
+		else:
+			_companion_assist_lbl.text = "BLITZ [%s]" % assist_key
+			_companion_assist_lbl.add_theme_color_override("font_color", Color("#ffe26a"))
+
+
+func is_companion_chip_visible() -> bool:
+	return _companion_chip_panel != null and _companion_chip_panel.visible
+
+
+func get_companion_assist_label_text() -> String:
+	return _companion_assist_lbl.text if _companion_assist_lbl != null else ""
+
+
 func _on_god_mode_changed(enabled: bool) -> void:
 	if _god_badge != null:
 		_god_badge.visible = enabled
@@ -1179,6 +1385,7 @@ func _on_god_mode_changed(enabled: bool) -> void:
 func _refresh_all() -> void:
 	_refresh_stats()
 	_refresh_inventory()
+	_refresh_companion_chip()
 	_on_god_mode_changed(GameState.god_mode)
 	_sync_act3_badge()
 	if _objective_label != null:

@@ -14,6 +14,7 @@ const DEFAULT_DATA: Dictionary = {
 	"trim_preset": "worn_leather",
 	"glow_preset": "cyan",
 	"companion_drone_enabled": false,
+	"companion_kairo_recruited": false,
 	"unlocked_palettes": [],
 	"camera_zoom_preset": 1,
 	"campaign_state": {},
@@ -140,6 +141,7 @@ func _sync_from_game_state() -> void:
 	_data["trim_preset"] = GameState.trim_preset
 	_data["glow_preset"] = GameState.glow_preset
 	_data["companion_drone_enabled"] = GameState.companion_drone_enabled
+	_data["companion_kairo_recruited"] = GameState.companion_kairo_recruited
 	_data["unlocked_palettes"] = GameState.unlocked_palettes.duplicate()
 	_data["camera_zoom_preset"] = GameState.camera_zoom_preset
 	if GameState.has_method("export_campaign_state"):
@@ -174,6 +176,7 @@ func reset_campaign_save() -> bool:
 	_data["quest_state"] = {}
 	_data["zone_state"] = {}
 	_data["seen_tutorial_hints"] = []
+	_data["companion_kairo_recruited"] = false
 	_data["current_zone_scene"] = "res://scenes/main.tscn"
 	_data["last_zone_id"] = "safehouse"
 	return save_data()

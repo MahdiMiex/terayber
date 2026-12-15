@@ -70,12 +70,19 @@ func _ready() -> void:
 	add_to_group("enemies")
 	_spawn_x = global_position.x
 	_spawn_y = global_position.y
+	call_deferred("_sync_spawn_home")
 
 	_setup_collision()
 	_setup_visuals()
 	_setup_health()
 	if not GameState.ui_modal_state_changed.is_connected(_on_ui_modal_state_changed):
 		GameState.ui_modal_state_changed.connect(_on_ui_modal_state_changed)
+
+
+func _sync_spawn_home() -> void:
+	if is_instance_valid(self) and state == AIState.PATROL:
+		_spawn_x = global_position.x
+		_spawn_y = global_position.y
 
 
 func _setup_collision() -> void:
@@ -196,6 +203,7 @@ func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3)
 func trigger_stagger_window(duration: float, callout_text: String = "", play_stagger_sfx: bool = true) -> void:
 	if not is_alive():
 		return
+	_release_attack_token()
 	state = AIState.STUNNED
 	_state_timer = maxf(_state_timer if state == AIState.STUNNED else 0.0, duration)
 	_hurt_timer = maxf(_hurt_timer, 0.22)
@@ -351,9 +359,16 @@ func _on_stun_changed(is_stunned: bool) -> void:
 
 func _on_ui_modal_state_changed(is_open: bool) -> void:
 	if is_open and (state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED):
+		_release_attack_token()
 		_hide_telegraph()
 		state = AIState.PATROL
 		velocity = Vector3.ZERO
+
+
+func _release_attack_token() -> void:
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("release_melee_attack_token"):
+		cfx.call("release_melee_attack_token", self)
 
 
 func _is_same_world_layer(a: Vector3, b: Vector3) -> bool:
@@ -413,6 +428,7 @@ func _should_yield_for_npc_safe_zone() -> Node3D:
 
 
 func _retreat_to_patrol_leash(delta: float, avoid_npc: Node3D = null) -> void:
+	_release_attack_token()
 	_hide_telegraph()
 	state = AIState.PATROL
 	var target_x := _spawn_x
@@ -625,6 +641,7 @@ func _drop_loot_pickups(p_scrap: int, p_credits: int, p_chips: int = 0, p_cells:
 
 
 func _on_died() -> void:
+	_release_attack_token()
 	state = AIState.DEAD
 	_hide_telegraph()
 	_clear_active_projectiles()

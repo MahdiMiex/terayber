@@ -55,6 +55,7 @@ var _fx_time: float = 0.0
 
 var _market_mara_node: NPCContact
 var _rooftop_mara_node: NPCContact
+var _kairo_recruit_npc: NPCContact
 var _shaft_hatch_bodies: Dictionary = {}
 var _cargo_gate: InteractableProp
 var _cargo_searchlight: InteractableProp
@@ -907,11 +908,19 @@ func _build_district_2_neon_alley() -> void:
 		"bubble_text": "Sewer hatch at X=22 links straight under the market.",
 		"talk_line": "That sewer hatch by the alley drops straight into the maintenance tunnels under Night Market."
 	})
-	_spawn_npc("citizen_a3", "Gate Sentry", "Watchman", Vector3(36.2, 0.0, -1.62), {
+	_spawn_npc("citizen_a3", "Gate Sentry", "Watchman", Vector3(33.4, 0.0, -1.62), {
 		"ambient": true, "variant": 2, "archetype": "armored_guard", "patrol_radius": 0.0, "flip_h": false,
 		"bubble_text": "Laser gantry ahead — hack with [Q] or climb high.",
 		"talk_line": "SpireCorp locked down that laser gate. Bypass it on the catwalk or burn 2 RAM with [Q]."
 	})
+	if not GameState.companion_kairo_recruited:
+		_kairo_recruit_npc = _spawn_npc("kairo", "Kairo", "Rogue Street-Ronin", Vector3(36.0, 0.0, -2.45), {
+			"flip_h": true,
+			"archetype": "kairo",
+			"rim_color": Color("#ffbe62")
+		})
+	if not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
+		GameState.companion_recruited_changed.connect(_on_companion_recruited_changed)
 
 	# Props, Dumpster, Grounded Balcony & Catwalk, Fire Escape, Security Gate & Relay Power Cell Vault
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(16.8, 0.0, -1.1), {
@@ -945,7 +954,7 @@ func _build_district_2_neon_alley() -> void:
 	_spawn_prop(InteractableProp.PropKind.HACKABLE_GATE, Vector3(38.5, 0.0, 0.0), {"ram_cost": 2})
 	_spawn_prop(InteractableProp.PropKind.SEARCHLIGHT, Vector3(37.0, 5.1, -0.8), {"ram_cost": 1})
 
-	_spawn_enforcer(Vector3(43.2, 0.0, -0.3), "bat_brawler")
+	_spawn_enforcer(Vector3(43.2, 0.0, -0.3), "syndicate_enforcer")
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(46.0, 0.0, -0.65), {
 		"title": "Mk.IV Power Cell Vault", "scrap": 16, "chips": 1, "cells": 1
 	})
@@ -2478,6 +2487,14 @@ func _spawn_drone(pos: Vector3) -> EnemyDrone:
 	drone.position = safe_pos
 	_entities_root.add_child(drone)
 	return drone
+
+
+func _on_companion_recruited_changed(companion_id: String, recruited: bool) -> void:
+	if companion_id != "kairo":
+		return
+	if recruited and _kairo_recruit_npc != null and is_instance_valid(_kairo_recruit_npc):
+		_kairo_recruit_npc.queue_free()
+		_kairo_recruit_npc = null
 
 
 func _relocate_mara_to_rooftop(world_pos: Vector3) -> void:

@@ -9,6 +9,7 @@ const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
 const NPCS_DIR: String = "res://assets/sprites/npcs/"
 const OUTSKIRTS_SPRITES_DIR: String = "res://assets/sprites/outskirts/"
 const CLOUDHAVEN_SPRITES_DIR: String = "res://assets/sprites/cloudhaven/"
+const COMPANION_SPRITES_DIR: String = "res://assets/sprites/companion/"
 const FACTION_D07_DIR: String = "res://assets/sprites/factions/d07/"
 const FACTION_SPIRE_DIR: String = "res://assets/sprites/factions/spire/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
@@ -65,7 +66,8 @@ const NPC_ARCHETYPES: Array[String] = [
 	"d07_npc_commuter_mask",
 	"spire_npc_scientist",
 	"spire_npc_hazmat",
-	"spire_npc_tech_officer"
+	"spire_npc_tech_officer",
+	"kairo"
 ]
 const PEDESTRIAN_ARCHETYPES: Array[String] = [
 	"commuter_umbrella",
@@ -85,6 +87,7 @@ static var _initialized: bool = false
 
 static var _player_frames: SpriteFrames
 static var _arthur_frames: SpriteFrames
+static var _companion_kairo_frames: SpriteFrames
 static var _enforcer_frames: SpriteFrames
 static var _boss_frames: SpriteFrames
 static var _drone_frames: SpriteFrames
@@ -346,6 +349,8 @@ static func get_sprite_pixel_size(sf: SpriteFrames) -> float:
 
 
 static func get_npc_pixel_size(arch_name: String, sf: SpriteFrames) -> float:
+	if arch_name == "kairo":
+		return get_companion_pixel_size("kairo")
 	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_"):
 		return 0.032
 	return get_sprite_pixel_size(sf)
@@ -362,6 +367,27 @@ static func get_player_sprite_height(archetype: String = "") -> float:
 static func get_arthur_frames() -> SpriteFrames:
 	ensure_initialized()
 	return _arthur_frames
+
+
+static func get_companion_frames(companion_id: String = "kairo") -> SpriteFrames:
+	ensure_initialized()
+	if companion_id == "kairo" and _companion_kairo_frames != null:
+		return _companion_kairo_frames
+	return _companion_kairo_frames if _companion_kairo_frames != null else _player_frames
+
+
+static func get_companion_pixel_size(companion_id: String = "kairo") -> float:
+	ensure_initialized()
+	if companion_id == "kairo":
+		return 0.0315
+	return HUMAN_PIXEL_SIZE
+
+
+static func get_companion_sprite_height(companion_id: String = "kairo") -> float:
+	ensure_initialized()
+	if companion_id == "kairo":
+		return 67.0
+	return get_sprite_frame_height(get_companion_frames(companion_id))
 
 
 static func get_enforcer_frames() -> SpriteFrames:
@@ -465,6 +491,8 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_overr
 			return _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames
 		"lyra", "archivist_lyra":
 			return _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames
+		"kairo":
+			return _companion_kairo_frames if _companion_kairo_frames != null else (_npc_frames_map.get("kairo", _kael_frames) as SpriteFrames)
 		"commuter":
 			return _npc_frames_map.get("commuter_umbrella", _kael_frames) as SpriteFrames
 		"punk":
@@ -1030,6 +1058,7 @@ static func _rgb_key(hex_str: String) -> int:
 static func _build_sprite_frames() -> void:
 	_player_frames = _create_player_frames()
 	_arthur_frames = _create_arthur_frames()
+	_companion_kairo_frames = _create_companion_kairo_frames()
 	_build_enemy_and_boss_frames()
 	_npc_frames_map.clear()
 	_npc_sprite_paths.clear()
@@ -1087,7 +1116,8 @@ static func _build_sprite_frames() -> void:
 		["cafe_patron", _npc_frames_map["cafe_patron"] as SpriteFrames],
 		["citizen", _npc_frames_map["cafe_patron"] as SpriteFrames],
 		["player", _player_frames],
-		["arthur", _arthur_frames]
+		["arthur", _arthur_frames],
+		["kairo", _companion_kairo_frames]
 	]
 	for spec in portrait_specs:
 		var key: String = str(spec[0])
@@ -1098,6 +1128,31 @@ static func _build_sprite_frames() -> void:
 				var base_img := frame0.get_image()
 				if base_img != null and not base_img.is_empty():
 					_portraits[key] = _crop_head_portrait(base_img)
+
+	# Override Kairo with dedicated crisp 32x32 pixel portrait if present
+	var kairo_port_tex := load_pack_texture(COMPANION_SPRITES_DIR + "kairo_portrait.png")
+	if kairo_port_tex != null:
+		var kp_img := kairo_port_tex.get_image()
+		if kp_img != null and not kp_img.is_empty():
+			_portraits["kairo"] = ImageTexture.create_from_image(kp_img)
+
+
+static func _create_companion_kairo_frames() -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	var idle_p := COMPANION_SPRITES_DIR + "kairo_idle.png"
+	var run_p := COMPANION_SPRITES_DIR + "kairo_run.png"
+	_add_spritesheet_strip(sf, "idle", idle_p, 71, 67, 6.0, true)
+	_add_spritesheet_strip(sf, "run", run_p, 71, 67, 13.0, true)
+	_add_spritesheet_strip(sf, "walk", run_p, 71, 67, 10.5, true)
+	_add_spritesheet_strip(sf, "attack_1", COMPANION_SPRITES_DIR + "kairo_attack_1.png", 71, 67, 16.0, false)
+	_add_spritesheet_strip(sf, "attack_2", COMPANION_SPRITES_DIR + "kairo_attack_2.png", 71, 67, 16.0, false)
+	_add_spritesheet_strip(sf, "assist_dash", COMPANION_SPRITES_DIR + "kairo_assist_dash.png", 71, 67, 16.0, true)
+	_add_spritesheet_strip(sf, "guard", COMPANION_SPRITES_DIR + "kairo_guard.png", 71, 67, 8.0, true)
+	_add_spritesheet_strip(sf, "hurt", COMPANION_SPRITES_DIR + "kairo_hurt.png", 71, 67, 10.0, false)
+	_add_spritesheet_strip(sf, "downed_recover", COMPANION_SPRITES_DIR + "kairo_downed_recover.png", 71, 67, 4.5, false)
+	return sf
 
 
 static func _create_player_frames() -> SpriteFrames:
@@ -1470,6 +1525,13 @@ static func _craftpix_npc_paths(arch_name: String) -> Dictionary:
 
 
 static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
+	if arch_name == "kairo" and _companion_kairo_frames != null:
+		_npc_sprite_paths[arch_name] = {
+			"idle": COMPANION_SPRITES_DIR + "kairo_idle.png",
+			"walk": COMPANION_SPRITES_DIR + "kairo_run.png"
+		}
+		return _companion_kairo_frames
+
 	var sf := SpriteFrames.new()
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
@@ -1724,7 +1786,7 @@ static func _build_enemy_and_boss_frames() -> void:
 	_boss_frames_map.clear()
 	_boss_meta_map.clear()
 
-	# 1. Bat Brawler -> Free 3 Cyberpunk Sprites (#2 Punk) replacing legacy blocky green/purple enemy
+	# 1. Bat Brawler & Sector 04 Syndicate Shock-Baton Enforcer -> Free 3 Cyberpunk Sprites (#2 Punk)
 	_enemy_frames_map["bat_brawler"] = _build_craftpix_unit_frames(PACK_CYBERPUNK_SPRITES + "2 Punk/", {
 		"idle": ["Punk_idle.png", 5.5, true],
 		"walk": ["Punk_run.png", 9.5, true],
@@ -1734,6 +1796,17 @@ static func _build_enemy_and_boss_frames() -> void:
 		"death": ["Punk_death.png", 9.5, false],
 	}, 48, 48, 84)
 	_enemy_meta_map["bat_brawler"] = {"pixel_size": 0.052, "frame_h": 48.0}
+
+	_enemy_frames_map["syndicate_enforcer"] = _build_craftpix_unit_frames(PACK_CYBERPUNK_SPRITES + "3 Cyborg/", {
+		"idle": ["Cyborg_idle.png", 5.8, true],
+		"walk": ["Cyborg_run.png", 10.5, true],
+		"attack": ["Cyborg_attack2.png", 15.0, false],
+		"attack_heavy": ["Cyborg_attack3.png", 14.0, false],
+		"hurt": ["Cyborg_hurt.png", 8.5, false],
+		"stunned": ["Cyborg_hurt.png", 4.0, true],
+		"death": ["Cyborg_death.png", 9.5, false],
+	}, 48, 48, 84)
+	_enemy_meta_map["syndicate_enforcer"] = {"pixel_size": 0.052, "frame_h": 48.0}
 
 	# 2. Skater / Fast Dasher (Free City Enemies #2 — 48x48 tall agile dash punk)
 	_enemy_frames_map["skater_dasher"] = _build_craftpix_unit_frames(PACK_CITY_ENEMIES + "2/", {

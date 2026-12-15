@@ -19,6 +19,8 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_nyx_node(node_id)
 		"lyra":
 			return _get_lyra_node(node_id)
+		"kairo":
+			return _get_kairo_node(node_id)
 		"lazarus_mainframe":
 			return _get_lazarus_mainframe_node(node_id)
 		_:
@@ -177,6 +179,11 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 			if qm != null and qm.has_method("complete_lyra_intro"):
 				qm.call("complete_lyra_intro")
 			return {"close": false, "follow_up": _get_lyra_node("vault_lore")}
+
+		# --- RECRUITABLE COMBAT COMPANION: KAIRO ---
+		"recruit_kairo":
+			GameState.recruit_companion_kairo()
+			return {"close": true}
 
 		# --- ACT 3 CLIMAX: PROTOCOL ZERO ENDING CHOICE ---
 		"ending_broadcast":
@@ -752,6 +759,48 @@ static func _get_lyra_node(node_id: String) -> Dictionary:
 			{"label": "I'm on it, Lyra.", "action": "close"}
 		]
 	})
+
+
+static func _get_kairo_node(node_id: String) -> Dictionary:
+	var assist_key := ControlsGuidePanel.get_primary_key_label("companion_assist", "C")
+	var header := {
+		"speaker_id": "kairo",
+		"speaker_name": "KAIRO // ROGUE RONIN",
+		"faction_tag": "EX-SYNDICATE COURIER // COMBAT ALLY",
+		"voice_pitch": 0.92
+	}
+	if GameState.companion_kairo_recruited:
+		return _merge(header, {
+			"text": "Right behind you, runner. Signal [%s] anytime you want a Blitz Disruptor Dash through their guard." % assist_key,
+			"options": [
+				{"label": "Let's move.", "action": "close"}
+			]
+		})
+	match node_id:
+		"line2":
+			return _merge(header, {
+				"text": "[2/3] Syndicate enforcers stopped fighting one-on-one when Project Lazarus went hot — they swarm with shock-batons and heavy breakers. You hold the front line; I'll flank the stragglers and shatter their guard with my plasma tanto.",
+				"options": [
+					{"label": "Sounds like we're chasing the same trail. ->", "action": "goto:line3"}
+				]
+			})
+		"line3":
+			return _merge(header, {
+				"text": "[3/3] Say the word and I've got your six from Sector 04 all the way to District 07, the Spire, or wherever else this trail climbs. Tap [%s] in a fight and I'll blitz straight through their guard." % assist_key,
+				"options": [
+					{"label": "[RECRUIT KAIRO] Watch my back — you're with me.", "action": "recruit_kairo"},
+					{"label": "Hold tight here for now.", "action": "close"}
+				]
+			})
+		_:
+			return _merge(header, {
+				"text": "[1/3] Rain's got eyes tonight, runner. Name's Kairo — ran encrypted packets for SpireCorp until I cracked one manifest too many and saw what they're harvesting out of Sector Zero.",
+				"options": [
+					{"label": "You're hunting Syndicate leads too? ->", "action": "goto:line2"},
+					{"label": "[RECRUIT KAIRO] Skip the pitch — watch my six.", "action": "recruit_kairo"},
+					{"label": "Stay in the shadows.", "action": "close"}
+				]
+			})
 
 
 static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:

@@ -1,99 +1,148 @@
 class_name EnemyEnforcer
 extends EnemyBase
 
-## Multi-archetype ground enemy supporting 6 distinct CraftPix archetypes:
-## bat_brawler, skater_dasher, pistol_gunner, heavy_trooper, cyber_rifler, blade_dasher.
-## Each archetype has distinct HP, movement speed, range, attack behavior, and harmonized 3D visuals.
+## Multi-archetype close-quarters melee enemy AI (Phase 11B Replaced-style overhaul):
+## All humanoid factions aggressively close into melee spacing (1.6m-2.8m), coordinate via
+## CombatFXManager's Group Attack Token system (max 2 attackers, max 1 heavy/red, >= 0.55s stagger),
+## weave/circle menacingly when off-token, and execute readable faction-specific Gold/Red melee movesets.
 
 const ARCHETYPE_CONFIGS: Dictionary = {
-	"bat_brawler": {
-		"hp": 72.0,
-		"speed": 3.1,
-		"detect": 11.0,
-		"range": 2.05,
-		"scrap": 10,
-		"dmg_yellow": 16.0,
-		"dmg_red": 26.0,
-		"windup_yellow": 0.45,
-		"windup_red": 0.56,
-		"recover": 0.75,
-	},
-	"skater_dasher": {
-		"hp": 60.0,
-		"speed": 4.55,
+	"syndicate_enforcer": {
+		"hp": 84.0,
+		"speed": 3.85,
+		"rush_speed": 5.8,
 		"detect": 12.5,
-		"range": 2.75,
+		"range": 2.45,
 		"scrap": 12,
 		"dmg_yellow": 15.0,
+		"dmg_red": 25.0,
+		"windup_yellow": 0.44,
+		"windup_red": 0.56,
+		"dash_speed": 9.2,
+		"heavy_dash_speed": 11.4,
+		"melee_combo_hits": 2,
+		"shockwave": true,
+		"arc_color_gold": Color("#4ee0ff"),
+		"arc_color_red": Color("#ff4738"),
+		"title": "SYNDICATE ENFORCER",
+		"rim_color": Color("#5ce8ff"),
+		"recover": 0.72,
+	},
+	"bat_brawler": {
+		"hp": 74.0,
+		"speed": 3.55,
+		"rush_speed": 5.4,
+		"detect": 11.8,
+		"range": 2.30,
+		"scrap": 10,
+		"dmg_yellow": 15.0,
+		"dmg_red": 25.0,
+		"windup_yellow": 0.44,
+		"windup_red": 0.56,
+		"dash_speed": 8.4,
+		"heavy_dash_speed": 10.6,
+		"melee_combo_hits": 2,
+		"shockwave": true,
+		"arc_color_gold": Color("#4ee0ff"),
+		"arc_color_red": Color("#ff4738"),
+		"recover": 0.74,
+	},
+	"skater_dasher": {
+		"hp": 64.0,
+		"speed": 4.55,
+		"rush_speed": 6.2,
+		"detect": 12.8,
+		"range": 2.65,
+		"scrap": 12,
+		"dmg_yellow": 14.0,
 		"dmg_red": 24.0,
-		"windup_yellow": 0.38,
-		"windup_red": 0.48,
-		"dash_speed": 9.6,
+		"windup_yellow": 0.40,
+		"windup_red": 0.50,
+		"dash_speed": 9.8,
+		"heavy_dash_speed": 11.4,
+		"melee_combo_hits": 2,
+		"arc_color_gold": Color("#4ee0ff"),
+		"arc_color_red": Color("#ff4738"),
 		"recover": 0.68,
 	},
 	"pistol_gunner": {
-		"hp": 64.0,
-		"speed": 2.7,
-		"detect": 13.5,
-		"range": 8.4,
-		"min_dist": 4.0,
+		"hp": 68.0,
+		"speed": 3.65,
+		"rush_speed": 5.5,
+		"detect": 12.5,
+		"range": 2.40,
 		"scrap": 12,
 		"dmg_yellow": 14.0,
-		"dmg_red": 20.0,
-		"windup_yellow": 0.50,
-		"windup_red": 0.60,
-		"ranged": true,
-		"proj_tex": "city_bullet",
-		"proj_speed": 10.6,
-		"proj_tint": Color("#ffba5c"),
-		"recover": 1.05,
+		"dmg_red": 24.0,
+		"windup_yellow": 0.44,
+		"windup_red": 0.56,
+		"dash_speed": 8.8,
+		"heavy_dash_speed": 10.8,
+		"melee_combo_hits": 2,
+		"shockwave": true,
+		"arc_color_gold": Color("#4ee0ff"),
+		"arc_color_red": Color("#ff4738"),
+		"title": "SHOCK-BATON ENFORCER",
+		"recover": 0.74,
 	},
 	"heavy_trooper": {
 		"hp": 138.0,
-		"speed": 2.15,
-		"detect": 11.5,
-		"range": 2.45,
+		"speed": 2.55,
+		"rush_speed": 4.2,
+		"detect": 11.8,
+		"range": 2.55,
 		"scrap": 18,
-		"dmg_yellow": 20.0,
+		"dmg_yellow": 19.0,
 		"dmg_red": 30.0,
-		"windup_yellow": 0.54,
-		"windup_red": 0.68,
+		"windup_yellow": 0.52,
+		"windup_red": 0.66,
+		"dash_speed": 7.4,
+		"heavy_dash_speed": 9.6,
 		"kb_scale": 0.35,
 		"shockwave": true,
+		"arc_color_gold": Color("#4ee0ff"),
+		"arc_color_red": Color("#ff4738"),
 		"shadow_rx": 0.62,
 		"shadow_rz": 0.30,
-		"recover": 0.92,
+		"recover": 0.88,
 	},
 	"cyber_rifler": {
 		"hp": 88.0,
-		"speed": 2.85,
-		"detect": 14.0,
-		"range": 9.0,
-		"min_dist": 4.5,
+		"speed": 3.90,
+		"rush_speed": 5.9,
+		"detect": 13.0,
+		"range": 2.55,
 		"scrap": 15,
 		"dmg_yellow": 16.0,
-		"dmg_red": 22.0,
-		"windup_yellow": 0.48,
-		"windup_red": 0.58,
-		"ranged": true,
-		"burst": 2,
-		"proj_tex": "scifi_bolt",
-		"proj_speed": 12.2,
-		"proj_tint": Color("#5ce8ff"),
-		"recover": 1.05,
+		"dmg_red": 26.0,
+		"windup_yellow": 0.42,
+		"windup_red": 0.54,
+		"dash_speed": 9.4,
+		"heavy_dash_speed": 11.2,
+		"melee_combo_hits": 2,
+		"shockwave": true,
+		"arc_color_gold": Color("#5ce8ff"),
+		"arc_color_red": Color("#ff4738"),
+		"title": "SYNDICATE STRIKER",
+		"recover": 0.72,
 	},
 	"blade_dasher": {
-		"hp": 80.0,
+		"hp": 82.0,
 		"speed": 4.9,
-		"detect": 13.2,
-		"range": 3.1,
+		"rush_speed": 6.6,
+		"detect": 13.4,
+		"range": 2.80,
 		"scrap": 14,
-		"dmg_yellow": 18.0,
+		"dmg_yellow": 17.0,
 		"dmg_red": 26.0,
-		"windup_yellow": 0.36,
-		"windup_red": 0.48,
+		"windup_yellow": 0.38,
+		"windup_red": 0.50,
 		"dash_speed": 11.0,
-		"recover": 0.65,
+		"heavy_dash_speed": 12.2,
+		"melee_combo_hits": 2,
+		"arc_color_gold": Color("#58f4ff"),
+		"arc_color_red": Color("#ff3b6b"),
+		"recover": 0.66,
 	},
 	"shrine_ronin": {
 		"hp": 106.0,
@@ -110,6 +159,8 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"leap_heavy": true,
 		"rush_speed": 6.4,
 		"shockwave": true,
+		"arc_color_gold": Color("#ffd466"),
+		"arc_color_red": Color("#ff3b38"),
 		"kb_scale": 0.65,
 		"shadow_rx": 0.48,
 		"shadow_rz": 0.24,
@@ -133,6 +184,8 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"leap_heavy": true,
 		"rush_speed": 7.0,
 		"shockwave": true,
+		"arc_color_gold": Color("#ffd466"),
+		"arc_color_red": Color("#ff3b38"),
 		"kb_scale": 0.58,
 		"shadow_rx": 0.50,
 		"shadow_rz": 0.25,
@@ -143,40 +196,51 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 	},
 	"d07_marauder": {
 		"hp": 92.0,
-		"speed": 3.65,
-		"detect": 12.4,
-		"range": 2.45,
+		"speed": 3.85,
+		"rush_speed": 5.9,
+		"detect": 12.8,
+		"range": 2.55,
 		"scrap": 14,
-		"dmg_yellow": 17.0,
+		"dmg_yellow": 16.0,
 		"dmg_red": 27.0,
 		"windup_yellow": 0.44,
-		"windup_red": 0.56,
-		"dash_speed": 8.4,
+		"windup_red": 0.58,
+		"dash_speed": 8.8,
+		"heavy_dash_speed": 9.8,
+		"melee_combo_hits": 2,
+		"leap_heavy": true,
 		"shockwave": true,
+		"arc_color_gold": Color("#ffae38"),
+		"arc_color_red": Color("#ff5a2a"),
 		"kb_scale": 0.72,
 		"shadow_rx": 0.46,
 		"shadow_rz": 0.23,
-		"recover": 0.74,
+		"recover": 0.76,
 		"title": "HIGHWAY MARAUDER",
 		"telegraph_y": 2.38,
 		"rim_color": Color("#ffae52"),
 	},
 	"spire_specops": {
 		"hp": 112.0,
-		"speed": 4.25,
-		"detect": 13.6,
+		"speed": 4.35,
+		"rush_speed": 6.4,
+		"detect": 13.8,
 		"range": 2.75,
 		"scrap": 18,
-		"dmg_yellow": 19.0,
+		"dmg_yellow": 18.0,
 		"dmg_red": 29.0,
 		"windup_yellow": 0.40,
-		"windup_red": 0.52,
-		"dash_speed": 10.2,
+		"windup_red": 0.54,
+		"dash_speed": 10.6,
+		"heavy_dash_speed": 11.8,
+		"melee_combo_hits": 2,
 		"shockwave": true,
+		"arc_color_gold": Color("#58f4ff"),
+		"arc_color_red": Color("#ff3b6b"),
 		"kb_scale": 0.58,
 		"shadow_rx": 0.45,
 		"shadow_rz": 0.22,
-		"recover": 0.70,
+		"recover": 0.72,
 		"title": "AEGIS SPEC-OPS",
 		"telegraph_y": 2.38,
 		"rim_color": Color("#5ce8ff"),
@@ -186,6 +250,8 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 var _attack_counter: int = 0
 var _cfg: Dictionary = {}
 var _is_boss_unit: bool = false
+var _weave_phase: float = 0.0
+var _weave_dir: float = 1.0
 
 
 func _ready() -> void:
@@ -201,6 +267,8 @@ func _ready() -> void:
 			enemy_title = str(_cfg.get("title", enemy_archetype.to_upper().replace("_", " ")))
 
 	super._ready()
+	_weave_phase = float(get_instance_id() % 31) * 0.45
+	_weave_dir = 1.0 if (get_instance_id() % 2 == 0) else -1.0
 
 	if not _is_boss_unit and _sprite != null:
 		var default_rim := Color("#ffaa5c") if enemy_archetype == "heavy_trooper" else (Color("#ff6b81") if enemy_archetype == "shrine_ronin" else Color("#ffd8a6"))
@@ -268,28 +336,41 @@ func _update_ai(delta: float) -> void:
 		_facing_dir = dir_x
 		var desired_z := clampf(_player_ref.global_position.z, patrol_min_z, patrol_max_z)
 		var dz := desired_z - global_position.z
-		var is_ranged := bool(_cfg.get("ranged", false))
-		var min_dist := float(_cfg.get("min_dist", 0.0))
+		_weave_phase += delta * 2.8
 
-		if is_ranged and dist_x < min_dist * 0.72:
-			# Kite backward to maintain firing line (never step outside clamped deck bounds)
-			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 0.92)
-			var kite_vx := float(-dir_x) * spd
-			if use_patrol_bounds and ((kite_vx < 0.0 and global_position.x <= patrol_min_x + 0.12) or (kite_vx > 0.0 and global_position.x >= patrol_max_x - 0.12)):
-				kite_vx = 0.0
-			velocity.x = move_toward(velocity.x, kite_vx, 16.0 * delta)
-			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
-		elif dist_x <= attack_range and absf(dz) <= (1.65 if is_ranged else 1.30):
-			_start_attack_telegraph()
+		if dist_x <= attack_range and absf(dz) <= 1.35:
+			var next_is_red := ((_attack_counter + 1) % 3 == 0)
+			if _try_claim_melee_token(next_is_red):
+				_start_attack_telegraph()
+			else:
+				# Off-token tactical weave/circle menacingly at 2.8m..4.2m melee perimeter
+				var hold_dist := 3.35 + sin(_weave_phase) * 0.55
+				var slot_x := _player_ref.global_position.x - float(dir_x) * hold_dist
+				if use_patrol_bounds:
+					slot_x = clampf(slot_x, patrol_min_x + 0.16, patrol_max_x - 0.16)
+				var weave_vx := clampf((slot_x - global_position.x) * 3.4, -move_speed * 0.78, move_speed * 0.78)
+				var weave_z := clampf(desired_z + cos(_weave_phase * 0.85) * 0.55 * _weave_dir, patrol_min_z, patrol_max_z)
+				velocity.x = move_toward(velocity.x, weave_vx, 18.0 * delta)
+				velocity.z = move_toward(velocity.z, clampf((weave_z - global_position.z) * 2.6, -2.0, 2.0), 12.0 * delta)
+		elif dist_x <= 4.35 and not _can_claim_melee_slot_peek():
+			# Wait/circle cleanly at 2.8m..4.2m perimeter while squadmates hold the active attack tokens
+			var hold_dist := 3.45 + sin(_weave_phase) * 0.55
+			var slot_x := _player_ref.global_position.x - float(dir_x) * hold_dist
+			if use_patrol_bounds:
+				slot_x = clampf(slot_x, patrol_min_x + 0.16, patrol_max_x - 0.16)
+			var weave_vx := clampf((slot_x - global_position.x) * 3.2, -move_speed * 0.76, move_speed * 0.76)
+			var weave_z := clampf(desired_z + cos(_weave_phase * 0.85) * 0.55 * _weave_dir, patrol_min_z, patrol_max_z)
+			velocity.x = move_toward(velocity.x, weave_vx, 18.0 * delta)
+			velocity.z = move_toward(velocity.z, clampf((weave_z - global_position.z) * 2.6, -2.0, 2.0), 12.0 * delta)
 		else:
-			var rush_spd := float(_cfg.get("rush_speed", 0.0))
-			var base_spd := rush_spd if (rush_spd > 0.1 and dist_x > attack_range + 1.1) else move_speed
+			var rush_spd := float(_cfg.get("rush_speed", move_speed * 1.45))
+			var base_spd := rush_spd if (rush_spd > 0.1 and dist_x > attack_range + 0.9) else move_speed
 			var spd := base_spd * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
 			var chase_vx := float(dir_x) * spd
 			if use_patrol_bounds and ((chase_vx < 0.0 and global_position.x <= patrol_min_x + 0.12) or (chase_vx > 0.0 and global_position.x >= patrol_max_x - 0.12)):
 				chase_vx = 0.0
-			velocity.x = move_toward(velocity.x, chase_vx, 22.0 * delta)
-			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.4, 14.0 * delta)
+			velocity.x = move_toward(velocity.x, chase_vx, 24.0 * delta)
+			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.6, 15.0 * delta)
 	elif state == AIState.CHASE or absf(global_position.x - _spawn_x) > 4.0:
 		_retreat_to_patrol_leash(delta)
 	else:
@@ -306,6 +387,26 @@ func _update_ai(delta: float) -> void:
 		_facing_dir = _patrol_dir
 		velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.55), 14.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+
+
+func _try_claim_melee_token(is_heavy: bool) -> bool:
+	if _is_boss_unit:
+		return true
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("request_melee_attack_token"):
+		return bool(cfx.call("request_melee_attack_token", self, is_heavy))
+	return true
+
+
+func _can_claim_melee_slot_peek() -> bool:
+	if _is_boss_unit:
+		return true
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("get_active_melee_token_count"):
+		if cfx.has_method("has_melee_attack_token") and bool(cfx.call("has_melee_attack_token", self)):
+			return true
+		return int(cfx.call("get_active_melee_token_count")) < CombatFXManager.MAX_MELEE_ATTACK_TOKENS
+	return true
 
 
 func _start_attack_telegraph() -> void:
@@ -328,116 +429,97 @@ func _start_attack_telegraph() -> void:
 func _execute_strike() -> void:
 	_hide_telegraph()
 	_attack_is_heavy = _pending_unblockable
-	_attack_anim_timer = 0.35
+	_attack_anim_timer = 0.36
 	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
+		_release_attack_token()
 		state = AIState.PATROL
 		return
 
-	var is_ranged := bool(_cfg.get("ranged", false))
-	var dash_spd := float(_cfg.get("dash_speed", 0.0))
+	var dash_spd := float(_cfg.get("heavy_dash_speed", _cfg.get("dash_speed", 0.0))) if _pending_unblockable else float(_cfg.get("dash_speed", 0.0))
 	if dash_spd > 0.1:
 		velocity.x = float(_facing_dir) * dash_spd
 
-	if is_ranged:
-		var burst := int(_cfg.get("burst", 1))
-		var p_tex := str(_cfg.get("proj_tex", "city_bullet"))
-		var p_spd := float(_cfg.get("proj_speed", 10.6))
-		var p_col: Color = _cfg.get("proj_tint", Color("#ffba5c"))
-		var muzzle := global_position + Vector3(float(_facing_dir) * 0.55, 1.05, 0.0)
-		_spawn_enemy_projectile(muzzle, Vector3(float(_facing_dir) * p_spd, 0.0, 0.0), _pending_damage, _pending_unblockable, p_tex, p_col)
-		if burst > 1 and get_tree() != null:
-			var shot_dir := _facing_dir
-			var shot_dmg := _pending_damage * 0.75
-			var shot_unblock := _pending_unblockable
-			get_tree().create_timer(0.16).timeout.connect(func() -> void:
-				if is_instance_valid(self) and is_alive() and not GameState.is_ui_open():
-					_spawn_enemy_projectile(global_position + Vector3(float(shot_dir) * 0.55, 1.05, 0.0), Vector3(float(shot_dir) * p_spd, 0.0, 0.0), shot_dmg, shot_unblock, p_tex, p_col)
-			)
+	var is_leap_cleave := bool(_cfg.get("leap_heavy", false)) and _pending_unblockable
+	var combo_hits := int(_cfg.get("melee_combo_hits", 1))
+	var arc_gold: Color = _cfg.get("arc_color_gold", Color("#4ee0ff"))
+	var arc_red: Color = _cfg.get("arc_color_red", Color("#ff4738"))
+
+	if _pending_unblockable:
+		if is_leap_cleave and is_on_floor():
+			velocity.y = 5.2
+		_attack_anim_timer = 0.46 if is_leap_cleave else 0.40
+		_spawn_faction_slash_arc(arc_red, 1.36 if is_leap_cleave else 1.24, 2)
+		if bool(_cfg.get("shockwave", false)):
+			_spawn_heavy_slam_fx(global_position, 3.0 if is_leap_cleave else 2.6, arc_red)
 	else:
-		var is_leap_cleave := bool(_cfg.get("leap_heavy", false)) and _pending_unblockable
-		var combo_hits := int(_cfg.get("melee_combo_hits", 1))
-		if is_leap_cleave:
-			if is_on_floor():
-				velocity.y = 5.4
-			_attack_anim_timer = 0.46
-			_spawn_duelist_slash_arc(true, 1.35)
-		elif combo_hits >= 2:
-			_spawn_duelist_slash_arc(false, 1.05)
+		_spawn_faction_slash_arc(arc_gold, 1.08, 0)
 
-		if bool(_cfg.get("shockwave", false)) and _pending_unblockable:
-			_spawn_heavy_slam_fx(global_position, 3.0 if is_leap_cleave else 2.8, Color("#ff4738"))
+	var first_parried := _apply_melee_hit_check(_pending_damage, _pending_unblockable, attack_range + (0.95 if dash_spd > 0.1 else 0.55))
+	if first_parried:
+		_release_attack_token()
+		return
 
-		var first_parried := _apply_melee_hit_check(_pending_damage, _pending_unblockable, attack_range + (0.95 if dash_spd > 0.1 else 0.55))
-		if first_parried:
-			return
-
-		# Fast 2-hit katana follow-up slash on GOLD parryable strikes for Shrine Ronin & Tengu Blademaster!
-		if combo_hits >= 2 and not _pending_unblockable and get_tree() != null:
-			var f_dir := _facing_dir
-			var f_dmg := _pending_damage * 0.72
-			var f_reach := attack_range + 0.90
-			var f_dash := dash_spd * 0.65
-			get_tree().create_timer(0.24).timeout.connect(func() -> void:
-				if not is_instance_valid(self) or not is_alive() or state == AIState.STUNNED or GameState.is_ui_open():
-					return
-				_facing_dir = f_dir
-				velocity.x = float(f_dir) * f_dash
-				_attack_anim_timer = 0.28
-				_spawn_duelist_slash_arc(false, 1.12)
-				_apply_melee_hit_check(f_dmg, false, f_reach)
-			)
+	# Fast 2-hit faction combo follow-up on GOLD parryable strikes (Shock-Baton, Scrap-Cleaver, Plasma-Glaive, Katana!)
+	if combo_hits >= 2 and not _pending_unblockable and get_tree() != null:
+		var f_dir := _facing_dir
+		var f_dmg := _pending_damage * 0.72
+		var f_reach := attack_range + 0.90
+		var f_dash := dash_spd * 0.65
+		get_tree().create_timer(0.24).timeout.connect(func() -> void:
+			if not is_instance_valid(self) or not is_alive() or state == AIState.STUNNED or GameState.is_ui_open():
+				if is_instance_valid(self):
+					_release_attack_token()
+				return
+			_facing_dir = f_dir
+			velocity.x = float(f_dir) * f_dash
+			_attack_anim_timer = 0.28
+			_spawn_faction_slash_arc(arc_gold, 1.14, 1)
+			_apply_melee_hit_check(f_dmg, false, f_reach)
+			_release_attack_token()
+		)
+	else:
+		_release_attack_token()
 
 	state = AIState.RECOVER
 	_state_timer = float(_cfg.get("recover", 0.75))
 
 
 func _apply_melee_hit_check(dmg: float, unblockable: bool, hit_reach: float) -> bool:
-	if _player_ref == null or not is_instance_valid(_player_ref):
-		return false
-	var dx := absf(_player_ref.global_position.x - global_position.x)
-	var dy := absf(_player_ref.global_position.y - global_position.y)
-	var dz := absf(_player_ref.global_position.z - global_position.z)
-	if dx <= hit_reach and dy <= 1.75 and dz <= 1.45:
-		var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
-		if combat_comp != null:
-			var outcome := combat_comp.receive_enemy_attack(self, dmg, unblockable)
-			if outcome == "PARRIED":
-				return true
-	return false
+	var parried := false
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var dx := absf(_player_ref.global_position.x - global_position.x)
+		var dy := absf(_player_ref.global_position.y - global_position.y)
+		var dz := absf(_player_ref.global_position.z - global_position.z)
+		if dx <= hit_reach and dy <= 1.75 and dz <= 1.45:
+			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+			if combat_comp != null:
+				var outcome := combat_comp.receive_enemy_attack(self, dmg, unblockable)
+				if outcome == "PARRIED":
+					parried = true
+
+	# Also allow enemies swinging right next to Kairo to deal modest splash pressure
+	if not parried and get_tree() != null:
+		for ally_node in get_tree().get_nodes_in_group("companions"):
+			var ally := ally_node as Node3D
+			if ally == null or not is_instance_valid(ally):
+				continue
+			if absf(ally.global_position.x - global_position.x) <= hit_reach * 0.85 and absf(ally.global_position.y - global_position.y) <= 1.75 and absf(ally.global_position.z - global_position.z) <= 1.45:
+				if ally.has_method("take_companion_damage"):
+					ally.call("take_companion_damage", dmg * 0.42, global_position)
+	return parried
 
 
-func _spawn_duelist_slash_arc(is_crimson_heavy: bool, scale_mult: float) -> void:
+func _spawn_faction_slash_arc(arc_col: Color, scale_mult: float, step_idx: int = 0) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var host := _get_vfx_host()
 	if host == null:
 		return
-	var arc := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(2.2 * scale_mult, 1.65 * scale_mult)
-	arc.mesh = qm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.albedo_texture = SlashArcVFX.get_crescent_texture()
-	var col := Color("#ff3b38") if is_crimson_heavy else Color("#ffd466")
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = 1.65 if is_crimson_heavy else 1.25
-	arc.material_override = mat
-	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	host.add_child(arc)
-	arc.global_position = global_position + Vector3(float(_facing_dir) * 0.95, 1.15, 0.16)
-	arc.scale = Vector3(float(_facing_dir), 1.0, 1.0)
-	arc.rotation_degrees.z = -18.0 * float(_facing_dir) if is_crimson_heavy else 12.0 * float(_facing_dir)
-	if get_tree() != null:
-		get_tree().create_timer(0.16, true, false, true).timeout.connect(func() -> void:
-			if is_instance_valid(arc):
-				arc.queue_free()
-		)
+	var origin := global_position + Vector3(float(_facing_dir) * 0.52, 1.08, 0.14)
+	SlashArcVFX.spawn_slash_arc(host, origin, _facing_dir, step_idx, false, arc_col, scale_mult)
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("spawn_impact_sparks"):
+		cfx.call("spawn_impact_sparks", origin + Vector3(float(_facing_dir) * 0.55, 0.0, 0.04), Vector3(float(_facing_dir), 0.25, 0.0), arc_col, 7, 0.85)
 
 
 func _update_sprite_visuals(delta: float) -> void:

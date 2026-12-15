@@ -65,6 +65,16 @@ var _last_scene_id: int = 0
 # Real-time ghost fade tracker (keeps dive-dodge afterimages leak-free even during slow-mo)
 var _fade_ghosts: Array[Dictionary] = []
 
+# Phase 11B: Cinematic Group Attack Token Coordinator
+# Limits simultaneous melee threats (max 2 active attackers, max 1 heavy/RED attacker, >= 0.55s swing stagger)
+const MAX_MELEE_ATTACK_TOKENS: int = 2
+const MAX_HEAVY_ATTACK_TOKENS: int = 1
+const MELEE_TOKEN_STAGGER_SEC: float = 0.55
+const MELEE_TOKEN_MAX_HOLD_SEC: float = 2.60
+
+var _melee_attack_tokens: Dictionary = {} # instance_id -> {"node": Node, "heavy": bool, "granted_usec": int}
+var _last_melee_token_usec: int = 0
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -225,6 +235,7 @@ func _process(_delta: float) -> void:
 		_last_scene_id = cur_scene_id
 		reset_time_scale_immediately()
 		_clear_fade_ghosts()
+		reset_melee_attack_tokens()
 
 	# Pause / Dialogue / Ending / Modal UI ALWAYS forces immediate Engine.time_scale = 1.0
 	if _should_force_normal_time_scale():
@@ -386,11 +397,18 @@ func has_other_aggroed_enemies_within(origin: Vector3, radius: float = ENCOUNTER
 	return false
 
 
-func spawn_melee_slash_arc(world_pos: Vector3, facing_dir: int, combo_step: int, parry_riposte: bool = false) -> SlashArcVFX:
+func spawn_melee_slash_arc(
+	world_pos: Vector3,
+	facing_dir: int,
+	combo_step: int,
+	parry_riposte: bool = false,
+	custom_tint: Color = Color(0.0, 0.0, 0.0, 0.0),
+	custom_scale: float = 0.0
+) -> SlashArcVFX:
 	var host := _get_vfx_host()
 	if host == null:
 		return null
-	return SlashArcVFX.spawn_slash_arc(host, world_pos, facing_dir, combo_step, parry_riposte)
+	return SlashArcVFX.spawn_slash_arc(host, world_pos, facing_dir, combo_step, parry_riposte, custom_tint, custom_scale)
 
 
 func spawn_impact_sparks(world_pos: Vector3, hit_dir: Vector3, tint: Color, count: int = 12, speed_scale: float = 1.0) -> CombatImpactVFX:
@@ -408,6 +426,7 @@ func spawn_shockwave_ring(world_pos: Vector3, style: String = "parry_gold", max_
 
 
 var _ghost_shader: Shader = null
+var _amber_ghost_shader: Shader = null
 
 
 func create_cyan_afterimage_material(tex: Texture2D, start_alpha: float = 0.42) -> ShaderMaterial:
@@ -432,6 +451,118 @@ void fragment() {
 	mat.set_shader_parameter("sprite_tex", tex)
 	mat.set_shader_parameter("ghost_alpha", clampf(start_alpha, 0.0, 1.0))
 	return mat
+
+
+func create_amber_afterimage_material(tex: Texture2D, start_alpha: float = 0.46) -> ShaderMaterial:
+	if _amber_ghost_shader == null:
+		_amber_ghost_shader = Shader.new()
+		_amber_ghost_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+uniform sampler2D sprite_tex : source_color, filter_nearest;
+uniform float ghost_alpha = 0.46;
+void fragment() {
+	vec4 tex = texture(sprite_tex, UV);
+	if (tex.a < 0.1) discard;
+	float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	vec3 col = mix(vec3(0.90, 0.54, 0.12), vec3(1.0, 0.90, 0.56), clamp(lum * 1.15 + 0.12, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = tex.a * ghost_alpha;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _amber_ghost_shader
+	mat.set_shader_parameter("sprite_tex", tex)
+	mat.set_shader_parameter("ghost_alpha", clampf(start_alpha, 0.0, 1.0))
+	return mat
+
+
+# ==============================================================================
+# PHASE 11B: GROUP MELEE ATTACK TOKEN COORDINATOR
+# ==============================================================================
+
+func _prune_melee_attack_tokens() -> void:
+	if _melee_attack_tokens.is_empty():
+		return
+	var now_usec := Time.get_ticks_usec()
+	var max_age_usec := int(MELEE_TOKEN_MAX_HOLD_SEC * 1000000.0)
+	var stale: Array = []
+	for eid in _melee_attack_tokens.keys():
+		var entry: Dictionary = _melee_attack_tokens[eid]
+		var en := entry.get("node") as Node
+		var age_usec := now_usec - int(entry.get("granted_usec", 0))
+		if en == null or not is_instance_valid(en) or age_usec > max_age_usec:
+			stale.append(eid)
+			continue
+		if en.has_method("is_alive") and not bool(en.call("is_alive")):
+			stale.append(eid)
+			continue
+		var st: Variant = en.get("state")
+		if st is int and (int(st) == EnemyBase.AIState.STUNNED or int(st) == EnemyBase.AIState.DEAD or int(st) == EnemyBase.AIState.PATROL):
+			stale.append(eid)
+	for eid in stale:
+		_melee_attack_tokens.erase(eid)
+
+
+func request_melee_attack_token(enemy: Node, is_heavy: bool = false) -> bool:
+	if enemy == null or not is_instance_valid(enemy):
+		return false
+	_prune_melee_attack_tokens()
+	var eid := enemy.get_instance_id()
+	if _melee_attack_tokens.has(eid):
+		_melee_attack_tokens[eid]["heavy"] = is_heavy
+		_melee_attack_tokens[eid]["granted_usec"] = Time.get_ticks_usec()
+		return true
+
+	var now_usec := Time.get_ticks_usec()
+	if _melee_attack_tokens.size() >= MAX_MELEE_ATTACK_TOKENS:
+		return false
+	if is_heavy and get_active_heavy_token_count() >= MAX_HEAVY_ATTACK_TOKENS:
+		return false
+	if _last_melee_token_usec > 0 and not _melee_attack_tokens.is_empty():
+		var since_last := float(now_usec - _last_melee_token_usec) / 1000000.0
+		if since_last < MELEE_TOKEN_STAGGER_SEC:
+			return false
+
+	_melee_attack_tokens[eid] = {
+		"node": enemy,
+		"heavy": is_heavy,
+		"granted_usec": now_usec
+	}
+	_last_melee_token_usec = now_usec
+	return true
+
+
+func release_melee_attack_token(enemy: Node) -> void:
+	if enemy == null:
+		return
+	_melee_attack_tokens.erase(enemy.get_instance_id())
+
+
+func has_melee_attack_token(enemy: Node) -> bool:
+	if enemy == null:
+		return false
+	_prune_melee_attack_tokens()
+	return _melee_attack_tokens.has(enemy.get_instance_id())
+
+
+func get_active_melee_token_count() -> int:
+	_prune_melee_attack_tokens()
+	return _melee_attack_tokens.size()
+
+
+func get_active_heavy_token_count() -> int:
+	_prune_melee_attack_tokens()
+	var ct := 0
+	for entry in _melee_attack_tokens.values():
+		if bool((entry as Dictionary).get("heavy", false)):
+			ct += 1
+	return ct
+
+
+func reset_melee_attack_tokens() -> void:
+	_melee_attack_tokens.clear()
+	_last_melee_token_usec = 0
 
 
 func register_fade_ghost(ghost: Sprite3D, start_alpha: float = 0.42, duration: float = 0.22) -> void:

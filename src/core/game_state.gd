@@ -25,6 +25,8 @@ signal boss_status_changed(active: bool, hp: float, max_hp: float, boss_name: St
 signal fast_travel_requested(district_id: String)
 signal bounty_wave_requested
 signal god_mode_changed(enabled: bool)
+signal companion_recruited_changed(companion_id: String, recruited: bool)
+signal companion_status_changed(hp: float, max_hp: float, downed: bool, downed_timer: float, assist_cd: float, assist_max_cd: float)
 
 enum QuestStage {
 	TALK_TO_KAEL = 0,
@@ -455,6 +457,7 @@ var hair_preset: String = "ash_slate"
 var trim_preset: String = "worn_leather"
 var glow_preset: String = "cyan"
 var companion_drone_enabled: bool = false
+var companion_kairo_recruited: bool = false
 var unlocked_palettes: Array[String] = []
 var camera_zoom_preset: int = 1
 var in_interior: bool = false
@@ -540,6 +543,7 @@ func reset_state() -> void:
 	current_interior_id = ""
 	player_invulnerable = false
 	god_mode = false
+	companion_kairo_recruited = false
 	portal_transitioning = false
 	_modal_grace_timer = 0.0
 	var qm := get_node_or_null("/root/QuestManager")
@@ -551,6 +555,7 @@ func reset_state() -> void:
 	inventory_changed.emit()
 	stats_changed.emit()
 	god_mode_changed.emit(false)
+	companion_recruited_changed.emit("kairo", false)
 	quest_updated.emit(quest_stage, get_objective_text())
 	vance_quest_updated.emit(vance_quest_stage)
 	combat_tutorial_changed.emit("", false)
@@ -589,6 +594,7 @@ func export_campaign_state() -> Dictionary:
 		"lazarus_prime_defeated": lazarus_prime_defeated,
 		"campaign_ending_choice": campaign_ending_choice,
 		"bounty_wave_count": bounty_wave_count,
+		"companion_kairo_recruited": companion_kairo_recruited,
 		"current_district_id": current_district_id,
 		"unlocked_districts": unlocked_districts.duplicate(),
 		"unlocked_lore": unlocked_lore.duplicate(),
@@ -619,6 +625,7 @@ func apply_saved_profile(data: Dictionary) -> void:
 	glow_preset = gp if GLOW_PRESETS.has(gp) else "cyan"
 
 	companion_drone_enabled = bool(data.get("companion_drone_enabled", false))
+	companion_kairo_recruited = bool(data.get("companion_kairo_recruited", false))
 	camera_zoom_preset = clampi(int(data.get("camera_zoom_preset", 1)), 0, ZOOM_PRESET_NAMES.size() - 1)
 
 	var camp: Variant = data.get("campaign_state", {})
@@ -655,6 +662,8 @@ func apply_saved_profile(data: Dictionary) -> void:
 		lazarus_prime_defeated = bool(c.get("lazarus_prime_defeated", false))
 		campaign_ending_choice = str(c.get("campaign_ending_choice", ""))
 		bounty_wave_count = int(c.get("bounty_wave_count", 0))
+		if c.has("companion_kairo_recruited"):
+			companion_kairo_recruited = bool(c.get("companion_kairo_recruited", companion_kairo_recruited))
 		current_district_id = str(c.get("current_district_id", "safehouse"))
 
 		var ud_raw: Variant = c.get("unlocked_districts", ["safehouse", "alley"])
@@ -691,7 +700,21 @@ func apply_saved_profile(data: Dictionary) -> void:
 	inventory_changed.emit()
 	stats_changed.emit()
 	god_mode_changed.emit(god_mode)
+	companion_recruited_changed.emit("kairo", companion_kairo_recruited)
 	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func recruit_companion_kairo() -> bool:
+	if companion_kairo_recruited:
+		return false
+	companion_kairo_recruited = true
+	var sm := get_node_or_null("/root/SaveManager")
+	if sm != null and sm.has_method("save_data"):
+		sm.call("save_data")
+	companion_recruited_changed.emit("kairo", true)
+	var assist_key := ControlsGuidePanel.get_primary_key_label("companion_assist", "C")
+	push_notification("ALLY JOINED: KAIRO — PRESS [%s] FOR TACTICAL ASSIST" % assist_key)
+	return true
 
 
 func is_palette_unlocked(category: String, preset_id: String) -> bool:

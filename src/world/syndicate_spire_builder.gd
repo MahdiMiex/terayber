@@ -2049,6 +2049,7 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "spire_specops", title: S
 	var en := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
 	en.enemy_archetype = archetype
 	en.enemy_title = title
+	en.position = pos
 	_entities_root.add_child(en)
 	en.global_position = pos
 	if pos.y >= CATWALK_Y - 0.5:
