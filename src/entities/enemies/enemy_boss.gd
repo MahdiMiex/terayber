@@ -616,10 +616,13 @@ func _call_reinforcements() -> void:
 	if boss_variant == "exo_commander":
 		var v_drone := DRONE_SCRIPT.new()
 		v_drone.name = "VarkenSubstationDrone"
+		v_drone.enemy_archetype = "d07_industrial_drone"
+		v_drone.enemy_title = "INDUSTRIAL WELDER DRONE"
 		get_parent().add_child(v_drone)
 		v_drone.global_position = Vector3(clampf(global_position.x - 4.8, 200.0, 248.0), 2.6, -0.25)
 		var v_guard := ENFORCER_SCRIPT.new()
-		v_guard.enemy_archetype = "blade_dasher"
+		v_guard.enemy_archetype = "d07_marauder"
+		v_guard.enemy_title = "HIGHWAY MARAUDER"
 		get_parent().add_child(v_guard)
 		v_guard.global_position = Vector3(clampf(global_position.x + 5.2, 200.0, 248.0), global_position.y, -0.3)
 		GameState.spawn_floating_text(global_position + Vector3(0, 3.0, 0), "LAZARUS ESCORT DEPLOYED!", Color("#5ce8ff"))
@@ -755,18 +758,20 @@ func _enter_lazarus_phase2() -> void:
 	if am_p2 != null and am_p2.has_method("play_sfx"):
 		am_p2.call("play_sfx", "enemy_stagger", -1.0, 0.03)
 
-	# Summon 2 hackable shield drones flanking Director Vex inside the Core Arena (X = 202..248)
+	# Summon 2 hackable Aegis Sentry Orb shield drones flanking Director Vex inside the Core Arena (X = 202..248)
 	_shield_drones.clear()
 	for idx in range(2):
 		var offset_x := -5.0 if idx == 0 else 5.0
 		var sd := DRONE_SCRIPT.new() as EnemyDrone
 		sd.name = "VexShieldDrone_%d" % (idx + 1)
+		sd.enemy_archetype = "spire_sentry_drone"
+		sd.enemy_title = "AEGIS SENTRY ORB"
 		get_parent().add_child(sd)
 		sd.global_position = Vector3(clampf(global_position.x + offset_x, 202.0, 248.0), 2.45, -0.25)
 		if sd.has_method("set_patrol_bounds"):
 			sd.call("set_patrol_bounds", 200.0, 254.0, -1.5, 0.8)
 		if sd.hackable != null:
-			sd.hackable.action_label = "HACK SHIELD DRONE"
+			sd.hackable.action_label = "HACK AEGIS SHIELD ORB"
 		sd.add_to_group("vex_shield_drones")
 		_shield_drones.append(sd)
 

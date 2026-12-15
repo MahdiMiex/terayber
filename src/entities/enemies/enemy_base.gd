@@ -16,11 +16,14 @@ enum AIState {
 }
 
 @export var enemy_archetype: String = "bat_brawler"
+@export var enemy_title: String = ""
 @export var max_hp: float = 65.0
 @export var move_speed: float = 3.1
 @export var detect_range: float = 10.5
 @export var attack_range: float = 1.95
 @export var scrap_drop: int = 8
+
+const MAX_ENEMY_HIT_FLASH: float = 0.42
 
 const NPC_SAFE_CHASE_RADIUS: float = 5.5
 const NPC_SAFE_SPAWN_RADIUS: float = 6.0
@@ -291,6 +294,10 @@ func _update_sprite_visuals(delta: float) -> void:
 			var target_anim := _get_target_animation()
 			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
 				_sprite.play(target_anim)
+		if _sprite_mat != null:
+			var cur_flash: Variant = _sprite_mat.get_shader_parameter("hit_flash_amount")
+			if cur_flash is float and float(cur_flash) > MAX_ENEMY_HIT_FLASH:
+				_sprite_mat.set_shader_parameter("hit_flash_amount", MAX_ENEMY_HIT_FLASH)
 
 	if _telegraph_sprite != null and _telegraph_sprite.visible:
 		if state == AIState.STUNNED:

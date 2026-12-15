@@ -111,6 +111,48 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"shadow_rx": 0.48,
 		"shadow_rz": 0.24,
 		"recover": 0.72,
+		"title": "SHRINE RONIN",
+		"telegraph_y": 2.38,
+	},
+	"d07_marauder": {
+		"hp": 92.0,
+		"speed": 3.65,
+		"detect": 12.4,
+		"range": 2.45,
+		"scrap": 14,
+		"dmg_yellow": 17.0,
+		"dmg_red": 27.0,
+		"windup_yellow": 0.44,
+		"windup_red": 0.56,
+		"dash_speed": 8.4,
+		"shockwave": true,
+		"kb_scale": 0.72,
+		"shadow_rx": 0.46,
+		"shadow_rz": 0.23,
+		"recover": 0.74,
+		"title": "HIGHWAY MARAUDER",
+		"telegraph_y": 2.38,
+		"rim_color": Color("#ffae52"),
+	},
+	"spire_specops": {
+		"hp": 112.0,
+		"speed": 4.25,
+		"detect": 13.6,
+		"range": 2.75,
+		"scrap": 18,
+		"dmg_yellow": 19.0,
+		"dmg_red": 29.0,
+		"windup_yellow": 0.40,
+		"windup_red": 0.52,
+		"dash_speed": 10.2,
+		"shockwave": true,
+		"kb_scale": 0.58,
+		"shadow_rx": 0.45,
+		"shadow_rz": 0.22,
+		"recover": 0.70,
+		"title": "AEGIS SPEC-OPS",
+		"telegraph_y": 2.38,
+		"rim_color": Color("#5ce8ff"),
 	},
 }
 
@@ -128,11 +170,14 @@ func _ready() -> void:
 		attack_range = float(_cfg.get("range", 2.05))
 		scrap_drop = int(_cfg.get("scrap", 10))
 		_knockback_scale = float(_cfg.get("kb_scale", 1.0))
+		if enemy_title.is_empty():
+			enemy_title = str(_cfg.get("title", enemy_archetype.to_upper().replace("_", " ")))
 
 	super._ready()
 
 	if not _is_boss_unit and _sprite != null:
-		var rim_c := Color("#ffaa5c") if enemy_archetype == "heavy_trooper" else (Color("#ff6b81") if enemy_archetype == "shrine_ronin" else Color("#ffd8a6"))
+		var default_rim := Color("#ffaa5c") if enemy_archetype == "heavy_trooper" else (Color("#ff6b81") if enemy_archetype == "shrine_ronin" else Color("#ffd8a6"))
+		var rim_c: Color = _cfg.get("rim_color", default_rim)
 		_configure_sprite_for_frames(
 			PixelArtFactory.get_enemy_frames(enemy_archetype),
 			PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
@@ -141,6 +186,9 @@ func _ready() -> void:
 			float(_cfg.get("shadow_rz", 0.22)),
 			rim_c
 		)
+		if _telegraph_sprite != null and _cfg.has("telegraph_y"):
+			_telegraph_y = float(_cfg.get("telegraph_y", 2.25))
+			_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.14)
 		if enemy_archetype == "heavy_trooper" and _sprite_mat != null:
 			_sprite_mat.set_shader_parameter("modulate_tint", Color(1.06, 0.88, 0.74, 1.0))
 

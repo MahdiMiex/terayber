@@ -11,26 +11,59 @@ var _hover_time: float = 0.0
 var _shadow_ray: RayCast3D
 
 
+const VALID_DRONE_ARCHETYPES: Array[String] = [
+	"security_drone",
+	"spirit_wisp",
+	"d07_industrial_drone",
+	"spire_sentry_drone",
+]
+
+
 func _ready() -> void:
-	if enemy_archetype != "spirit_wisp":
+	if not VALID_DRONE_ARCHETYPES.has(enemy_archetype):
 		enemy_archetype = "security_drone"
 	var is_wisp := (enemy_archetype == "spirit_wisp")
-	max_hp = 56.0 if is_wisp else 52.0
-	move_speed = 2.6
+	var is_d07 := (enemy_archetype == "d07_industrial_drone")
+	var is_spire := (enemy_archetype == "spire_sentry_drone")
+	if is_spire:
+		max_hp = 64.0
+		if enemy_title.is_empty():
+			enemy_title = "AEGIS SENTRY ORB"
+	elif is_d07:
+		max_hp = 58.0
+		if enemy_title.is_empty():
+			enemy_title = "INDUSTRIAL WELDER DRONE"
+	elif is_wisp:
+		max_hp = 56.0
+		if enemy_title.is_empty():
+			enemy_title = "SPIRIT LANTERN"
+	else:
+		max_hp = 52.0
+		if enemy_title.is_empty():
+			enemy_title = "RECON DRONE"
+	move_speed = 2.85 if is_spire else 2.6
 	detect_range = 12.5
 	attack_range = 7.5
-	scrap_drop = 12
+	scrap_drop = 15 if is_spire else (14 if is_d07 else 12)
 	super._ready()
 	_hover_base_y = global_position.y
+
+	var rim_col := Color("#8ceeff")
+	if is_wisp:
+		rim_col = Color("#ff88a8")
+	elif is_d07:
+		rim_col = Color("#ffbe5c")
+	elif is_spire:
+		rim_col = Color("#6cf4ff")
 
 	if _sprite != null:
 		_configure_sprite_for_frames(
 			PixelArtFactory.get_enemy_frames(enemy_archetype),
 			PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
 			PixelArtFactory.get_enemy_sprite_height(enemy_archetype),
-			0.36, 0.18, Color("#ff88a8") if is_wisp else Color("#8ceeff")
+			0.36, 0.18, rim_col
 		)
-		_sprite.position = Vector3(0.0, 0.58 if is_wisp else 0.55, 0.0)
+		_sprite.position = Vector3(0.0, 0.58 if (is_wisp or is_d07 or is_spire) else 0.55, 0.0)
 
 	_shadow_ray = RayCast3D.new()
 	_shadow_ray.name = "DroneShadowRay"
@@ -39,14 +72,21 @@ func _ready() -> void:
 	add_child(_shadow_ray)
 
 	if _telegraph_sprite != null:
-		_telegraph_y = 1.48 if is_wisp else 1.35
+		_telegraph_y = 1.48 if is_wisp else (1.36 if (is_d07 or is_spire) else 1.35)
 		_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.12)
 
 	add_to_group("hackables")
 	hackable = HackableComponent.new()
 	hackable.name = "HackableComponent"
 	hackable.ram_cost = 1
-	hackable.action_label = "DISRUPT SPIRIT LANTERN" if is_wisp else "DISABLE DRONE"
+	if is_wisp:
+		hackable.action_label = "DISRUPT SPIRIT LANTERN"
+	elif is_d07:
+		hackable.action_label = "DISRUPT WELDER DRONE"
+	elif is_spire:
+		hackable.action_label = "HACK SENTRY ORB"
+	else:
+		hackable.action_label = "DISABLE DRONE"
 	hackable.one_shot = false
 	hackable.reset_cooldown = 7.0
 	add_child(hackable)
@@ -100,6 +140,12 @@ func _on_drone_hacked(_by: Node3D) -> void:
 	if enemy_archetype == "spirit_wisp":
 		GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "WARD BROKEN", Color("#b88cff"))
 		GameState.push_notification("SPIRIT LANTERN DISRUPTED — VULNERABLE!")
+	elif enemy_archetype == "d07_industrial_drone":
+		GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "ARC OVERLOAD", Color("#ffbe5c"))
+		GameState.push_notification("INDUSTRIAL WELDER DRONE SHORT-CIRCUITED — VULNERABLE!")
+	elif enemy_archetype == "spire_sentry_drone":
+		GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "AEGIS BYPASS", Color("#5ce8ff"))
+		GameState.push_notification("AEGIS SENTRY ORB DISABLED — VULNERABLE!")
 	else:
 		GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "EMP STUN", Color("#4ecdc4"))
 		GameState.push_notification("DRONE SHORT-CIRCUITED — VULNERABLE!")
@@ -213,9 +259,10 @@ func _spawn_laser_beam(start_p: Vector3, end_p: Vector3) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var is_wisp := (enemy_archetype == "spirit_wisp")
-	mat.albedo_color = Color("#ff4fa3") if is_wisp else Color("#ff3b4e")
+	var is_d07 := (enemy_archetype == "d07_industrial_drone")
+	mat.albedo_color = Color("#ff4fa3") if is_wisp else (Color("#ffae42") if is_d07 else Color("#ff3b4e"))
 	mat.emission_enabled = true
-	mat.emission = Color("#d92bff") if is_wisp else Color("#ff2038")
+	mat.emission = Color("#d92bff") if is_wisp else (Color("#ff8822") if is_d07 else Color("#ff2038"))
 	mat.emission_energy_multiplier = 2.0
 	beam.material_override = mat
 	get_tree().current_scene.add_child(beam)

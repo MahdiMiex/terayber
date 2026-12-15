@@ -43,7 +43,7 @@ func setup_bg_citizen(
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "CitizenSprite"
 	_sprite.sprite_frames = PixelArtFactory.get_bg_citizen_frames(variant_idx, with_umbrella, archetype_id)
-	var px_sz := PixelArtFactory.get_sprite_pixel_size(_sprite.sprite_frames)
+	var px_sz := PixelArtFactory.get_npc_pixel_size(archetype_id, _sprite.sprite_frames)
 	var spr_h := PixelArtFactory.get_sprite_frame_height(_sprite.sprite_frames)
 	_sprite.pixel_size = px_sz
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST

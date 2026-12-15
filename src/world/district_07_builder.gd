@@ -392,24 +392,24 @@ func _build_subzone_1_metro_platform() -> void:
 		"flip_h": true
 	})
 
-	# Crisp TEXTURE_FILTER_NEAREST Ambient Commuters & Platform Vendor (strictly Z <= -2.48, grounded on sidewalk)
+	# Crisp TEXTURE_FILTER_NEAREST District 07 Faction Ambient NPCs (strictly Z <= -2.48, grounded on sidewalk)
 	_spawn_npc("d07_platform_vendor", "Platform Vendor", "D07 Vendor", Vector3(-1.8, SIDEWALK_Y, -2.52), {
-		"ambient": true, "archetype": "cafe_patron", "patrol_radius": 0.0, "flip_h": false,
+		"ambient": true, "archetype": "d07_npc_ramen_chef", "patrol_radius": 0.0, "flip_h": false,
 		"bubble_text": "Hot synth-caf! Last cup before the slums!",
 		"talk_line": "Metro Line 04 only started pulling in an hour ago. Grab a warm drink before heading east."
 	})
 	_spawn_npc("d07_cit_1", "Overpass Commuter", "D07 Resident", Vector3(5.2, SIDEWALK_Y, -2.52), {
-		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 1.6,
+		"ambient": true, "archetype": "d07_npc_commuter_mask", "patrol_radius": 1.6,
 		"bubble_text": "Trains finally running to Sector 04 again...",
 		"talk_line": "Didn't think Metro Line 04 would ever open up here. Watch yourself east past the slums."
 	})
 	_spawn_npc("d07_cit_2", "Slum Scavenger", "D07 Resident", Vector3(31.8, SIDEWALK_Y, -2.52), {
-		"ambient": true, "archetype": "street_punk", "patrol_radius": 1.6,
+		"ambient": true, "archetype": "d07_npc_scavenger", "patrol_radius": 1.6,
 		"bubble_text": "Syndicate convoy went down past the highway!",
 		"talk_line": "Heard sirens and plasma blasts on the Collapsed Highway all night. Stay on the catwalk if you want the high ground."
 	})
 	_spawn_bg_citizen(Vector3(2.85, SIDEWALK_Y, -2.62), 2, false, {
-		"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "armored_guard"
+		"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "d07_npc_mechanic"
 	})
 
 
@@ -562,22 +562,22 @@ func _build_subzone_2_neon_slums() -> void:
 		_world_root, "SlumStall_Ramen43", Vector3(43.0, SIDEWALK_Y, -3.02),
 		Color("#e88c3e"), ["RAMEN_A", "RAMEN_B"], "NOODLES", true, true, false
 	)
-	_spawn_bg_citizen(Vector3(43.0, SIDEWALK_Y, -3.32), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "vendor_sora"})
+	_spawn_bg_citizen(Vector3(43.0, SIDEWALK_Y, -3.32), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_ramen_chef"})
 
 	# 2. Detailed Synth-Parts / Noodle Kiosk (Blender .glb) at X = 55.5
 	_spawn_slum_kiosk_glb(Vector3(55.5, SIDEWALK_Y, -3.22), Color("#ff9e4a"), true)
-	_spawn_bg_citizen(Vector3(55.5, SIDEWALK_Y, -3.15), 1, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "cafe_patron"})
+	_spawn_bg_citizen(Vector3(55.5, SIDEWALK_Y, -3.15), 1, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "d07_npc_mechanic"})
 
 	# 3. Wok & Skewers Night-Market Food Stall (X = 68.5)
 	District07Dressing.spawn_slum_food_stall(
 		_world_root, "SlumStall_Wok68", Vector3(68.5, SIDEWALK_Y, -3.02),
 		Color("#d95b43"), ["NOODLE_A", "NOODLE_B"], "WOK BAR", true, true, false
 	)
-	_spawn_bg_citizen(Vector3(68.5, SIDEWALK_Y, -3.32), 3, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "vendor_sora"})
+	_spawn_bg_citizen(Vector3(68.5, SIDEWALK_Y, -3.32), 3, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_ramen_chef"})
 
 	# 4. Detailed Cyber-Mods Kiosk (Blender .glb) at X = 88.5
 	_spawn_slum_kiosk_glb(Vector3(88.5, SIDEWALK_Y, -3.22), Color("#4ecdc4"), false)
-	_spawn_bg_citizen(Vector3(88.5, SIDEWALK_Y, -3.15), 0, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "fixer_kael"})
+	_spawn_bg_citizen(Vector3(88.5, SIDEWALK_Y, -3.15), 0, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "d07_npc_mechanic"})
 
 	# 5. East Overpass Synth-Tea & Noodle Cart (X = 101.8)
 	District07Dressing.spawn_slum_food_stall(
@@ -653,8 +653,8 @@ func _build_subzone_2_neon_slums() -> void:
 
 	# Upper Catwalk-Edge Market Stalls on cantilevered rear steel ledges strictly behind Z <= -2.40 (ZERO catwalk collision!)
 	for u_stall in [
-		{"x": 56.5, "name": "CatwalkStall_Ramen", "col": Color("#e88c3e"), "glyphs": ["RAMEN_A", "RAMEN_B"], "lbl": "SKY RAMEN", "steam": true, "arch": "vendor_sora"},
-		{"x": 90.0, "name": "CatwalkStall_Parts", "col": Color("#4ecdc4"), "glyphs": ["NOODLE_A", "RAMEN_B"], "lbl": "SYNTH TECH", "steam": false, "arch": "fixer_kael"},
+		{"x": 56.5, "name": "CatwalkStall_Ramen", "col": Color("#e88c3e"), "glyphs": ["RAMEN_A", "RAMEN_B"], "lbl": "SKY RAMEN", "steam": true, "arch": "d07_npc_ramen_chef"},
+		{"x": 90.0, "name": "CatwalkStall_Parts", "col": Color("#4ecdc4"), "glyphs": ["NOODLE_A", "RAMEN_B"], "lbl": "SYNTH TECH", "steam": false, "arch": "d07_npc_mechanic"},
 	]:
 		var ux: float = float(u_stall["x"])
 		_create_visual_box(str(u_stall["name"]) + "_Ledge", Vector3(3.6, 0.18, 1.35), Vector3(ux, CATWALK_Y - 0.09, -2.98), grating_mat)
@@ -726,29 +726,29 @@ func _build_subzone_2_neon_slums() -> void:
 
 	# === 6 AMBIENT SLUM RESIDENTS / SCAVENGERS (STRICTLY Z = -2.48..-2.62, ZERO COMBAT INTERFERENCE) ===
 	_spawn_npc("d07_noodle_patron", "Noodle Patron", "D07 Resident", Vector3(43.2, SIDEWALK_Y, -2.50), {
-		"ambient": true, "archetype": "cafe_patron", "patrol_radius": 0.0,
+		"ambient": true, "archetype": "d07_npc_commuter_mask", "patrol_radius": 0.0,
 		"bubble_text": "Syndicate sealed the street gate at X=94. Relay's upstairs!",
 		"talk_line": "Take the steel stairs onto the catwalk if you don't want to burn 2 RAM on that laser gantry."
 	})
-	_spawn_npc("d07_slum_res_1", "Market Scavenger", "D07 Resident", Vector3(51.2, SIDEWALK_Y, -2.52), {
-		"ambient": true, "archetype": "street_punk", "patrol_radius": 2.0,
+	_spawn_npc("d07_slum_res_1", "Overpass Commuter", "D07 Resident", Vector3(51.2, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "d07_npc_commuter_mask", "patrol_radius": 2.0,
 		"bubble_text": "Fresh synth-parts on the catwalk if you can dodge the patrols.",
-		"talk_line": "Keep your head down — Syndicate enforcers sweep the main lane every hour."
+		"talk_line": "Keep your head down — Highway Marauders sweep the main lane every hour."
 	})
-	_spawn_npc("d07_slum_res_2", "Night Shift Tech", "D07 Resident", Vector3(63.2, SIDEWALK_Y, -2.52), {
-		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 2.2,
+	_spawn_npc("d07_slum_res_2", "Market Scavenger", "D07 Resident", Vector3(63.2, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "d07_npc_scavenger", "patrol_radius": 2.2,
 		"bubble_text": "Acid rain's chewing right through the viaduct cables...",
 		"talk_line": "If you're heading toward the Collapsed Highway, check behind the overturned carrier."
 	})
-	_spawn_bg_citizen(Vector3(76.2, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 1.6, "speed": 0.85, "warm_lit": true, "archetype": "cafe_patron"})
-	_spawn_bg_citizen(Vector3(84.6, SIDEWALK_Y, -2.56), 1, false, {"axis": "x", "span": 1.8, "speed": 0.95, "warm_lit": true, "archetype": "street_punk"})
-	_spawn_bg_citizen(Vector3(97.6, SIDEWALK_Y, -2.56), 3, true, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "armored_guard"})
+	_spawn_bg_citizen(Vector3(76.2, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 1.6, "speed": 0.85, "warm_lit": true, "archetype": "d07_npc_scavenger"})
+	_spawn_bg_citizen(Vector3(84.6, SIDEWALK_Y, -2.56), 1, false, {"axis": "x", "span": 1.8, "speed": 0.95, "warm_lit": true, "archetype": "d07_npc_mechanic"})
+	_spawn_bg_citizen(Vector3(97.6, SIDEWALK_Y, -2.56), 3, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "d07_npc_commuter_mask"})
 
-	# Syndicate Street & Catwalk Patrols (unchanged safe clamped catwalk enemy!)
-	_spawn_enforcer(Vector3(50.5, 0.0, -0.3), "bat_brawler")
-	_spawn_enforcer(Vector3(69.5, 0.0, -0.3), "pistol_gunner")
-	_spawn_enforcer(Vector3(80.5, CATWALK_Y, -0.75), "cyber_rifler")
-	_spawn_enforcer(Vector3(86.0, 0.0, -0.3), "skater_dasher")
+	# District 07 Rust-Scrap Marauder Patrols & Industrial Welder Drone (strictly clamped catwalk enemy!)
+	_spawn_enforcer(Vector3(50.5, 0.0, -0.3), "d07_marauder", "SLUM ENFORCER")
+	_spawn_enforcer(Vector3(69.5, 0.0, -0.3), "d07_marauder", "SLUM ENFORCER")
+	_spawn_enforcer(Vector3(80.5, CATWALK_Y, -0.75), "d07_marauder", "SLUM ENFORCER")
+	_spawn_enforcer(Vector3(86.0, 0.0, -0.3), "d07_marauder", "SLUM ENFORCER")
 	_spawn_drone(Vector3(105.0, 2.05, -0.3))
 
 
@@ -911,10 +911,10 @@ func _build_subzone_3_collapsed_highway() -> void:
 		"title": "Syndicate Ordnance Case", "scrap": 28, "credits": 85, "chips": 1
 	})
 
-	_spawn_enforcer(Vector3(132.0, 0.0, -0.3), "heavy_trooper")
+	_spawn_enforcer(Vector3(132.0, 0.0, -0.3), "d07_marauder", "HIGHWAY MARAUDER")
 	_spawn_drone(Vector3(146.5, 2.05, -0.3))
-	_spawn_enforcer(Vector3(152.0, 0.0, -0.3), "cyber_rifler")
-	_spawn_enforcer(Vector3(173.5, 0.0, -0.3), "blade_dasher")
+	_spawn_enforcer(Vector3(152.0, 0.0, -0.3), "d07_marauder", "HIGHWAY MARAUDER")
+	_spawn_enforcer(Vector3(173.5, 0.0, -0.3), "d07_marauder", "HIGHWAY MARAUDER")
 	_spawn_drone(Vector3(182.0, 2.10, -0.3))
 
 
@@ -1419,9 +1419,10 @@ func _spawn_bg_citizen(pos: Vector3, variant_idx: int, with_umbrella: bool, opts
 	return cit
 
 
-func _spawn_enforcer(pos: Vector3, archetype: String = "bat_brawler") -> EnemyEnforcer:
+func _spawn_enforcer(pos: Vector3, archetype: String = "d07_marauder", title: String = "HIGHWAY MARAUDER") -> EnemyEnforcer:
 	var en := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
 	en.enemy_archetype = archetype
+	en.enemy_title = title
 	_entities_root.add_child(en)
 	en.global_position = pos
 	# Strictly clamp every enemy spawned on the Y=3.5 elevated steel catwalk inside walkable deck bounds
@@ -1437,6 +1438,8 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "bat_brawler") -> EnemyEn
 
 func _spawn_drone(pos: Vector3) -> EnemyDrone:
 	var dr := ENEMY_DRONE_SCRIPT.new() as EnemyDrone
+	dr.enemy_archetype = "d07_industrial_drone"
+	dr.enemy_title = "INDUSTRIAL WELDER DRONE"
 	_entities_root.add_child(dr)
 	dr.global_position = pos
 	return dr

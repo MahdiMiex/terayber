@@ -9,6 +9,8 @@ const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
 const NPCS_DIR: String = "res://assets/sprites/npcs/"
 const OUTSKIRTS_SPRITES_DIR: String = "res://assets/sprites/outskirts/"
 const CLOUDHAVEN_SPRITES_DIR: String = "res://assets/sprites/cloudhaven/"
+const FACTION_D07_DIR: String = "res://assets/sprites/factions/d07/"
+const FACTION_SPIRE_DIR: String = "res://assets/sprites/factions/spire/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
 const PACK_TOWNSPEOPLE: String = "res://assets/packs/townspeople_cyberpunk/"
@@ -56,7 +58,14 @@ const NPC_ARCHETYPES: Array[String] = [
 	"cloud_merchant_tea",
 	"cloud_lantern_bearer",
 	"cloud_shrine_attendant",
-	"cloud_elder_scholar"
+	"cloud_elder_scholar",
+	"d07_npc_mechanic",
+	"d07_npc_ramen_chef",
+	"d07_npc_scavenger",
+	"d07_npc_commuter_mask",
+	"spire_npc_scientist",
+	"spire_npc_hazmat",
+	"spire_npc_tech_officer"
 ]
 const PEDESTRIAN_ARCHETYPES: Array[String] = [
 	"commuter_umbrella",
@@ -332,6 +341,12 @@ static func get_sprite_pixel_size(sf: SpriteFrames) -> float:
 	if h <= 54.0:
 		return CRAFTPIX_PIXEL_SIZE
 	return HUMAN_PIXEL_SIZE
+
+
+static func get_npc_pixel_size(arch_name: String, sf: SpriteFrames) -> float:
+	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_"):
+		return 0.032
+	return get_sprite_pixel_size(sf)
 
 
 static func get_player_pixel_size(archetype: String = "") -> float:
@@ -1047,6 +1062,13 @@ static func _build_sprite_frames() -> void:
 		["cloud_lantern_bearer", _npc_frames_map.get("cloud_lantern_bearer", _kael_frames) as SpriteFrames],
 		["cloud_shrine_attendant", _npc_frames_map.get("cloud_shrine_attendant", _kael_frames) as SpriteFrames],
 		["cloud_elder_scholar", _npc_frames_map.get("cloud_elder_scholar", _kael_frames) as SpriteFrames],
+		["d07_npc_mechanic", _npc_frames_map.get("d07_npc_mechanic", _kael_frames) as SpriteFrames],
+		["d07_npc_ramen_chef", _npc_frames_map.get("d07_npc_ramen_chef", _kael_frames) as SpriteFrames],
+		["d07_npc_scavenger", _npc_frames_map.get("d07_npc_scavenger", _kael_frames) as SpriteFrames],
+		["d07_npc_commuter_mask", _npc_frames_map.get("d07_npc_commuter_mask", _kael_frames) as SpriteFrames],
+		["spire_npc_scientist", _npc_frames_map.get("spire_npc_scientist", _kael_frames) as SpriteFrames],
+		["spire_npc_hazmat", _npc_frames_map.get("spire_npc_hazmat", _kael_frames) as SpriteFrames],
+		["spire_npc_tech_officer", _npc_frames_map.get("spire_npc_tech_officer", _kael_frames) as SpriteFrames],
 		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
 		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
 		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
@@ -1457,6 +1479,23 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 			}
 			return sf
 
+	# Phase 9B: Dedicated Faction Ambient NPC pixel sprites for District 07 & Syndicate Spire
+	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_"):
+		var fac_dir := FACTION_D07_DIR if arch_name.begins_with("d07_npc_") else FACTION_SPIRE_DIR
+		var fac_idle := fac_dir + arch_name + "_idle.png"
+		var fac_walk := fac_dir + arch_name + "_walk.png"
+		if FileAccess.file_exists(ProjectSettings.globalize_path(fac_idle)):
+			_add_spritesheet_strip(sf, "idle", fac_idle, 71, 67, 4.6, true)
+			if FileAccess.file_exists(ProjectSettings.globalize_path(fac_walk)):
+				_add_spritesheet_strip(sf, "walk", fac_walk, 71, 67, 7.2, true)
+			else:
+				_add_spritesheet_strip(sf, "walk", fac_idle, 71, 67, 4.6, true)
+			_npc_sprite_paths[arch_name] = {
+				"idle": fac_idle,
+				"walk": fac_walk
+			}
+			return sf
+
 	var cp_paths := _craftpix_npc_paths(arch_name)
 	if not cp_paths.is_empty():
 		var cp_idle := str(cp_paths["idle"])
@@ -1780,6 +1819,60 @@ static func _build_enemy_and_boss_frames() -> void:
 	_add_spritesheet_strip(ronin_sf, "death", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_death.png", 71, 67, 8.0, false)
 	_enemy_frames_map["shrine_ronin"] = ronin_sf
 	_enemy_meta_map["shrine_ronin"] = {"pixel_size": 0.036, "frame_h": 67.0}
+
+	# 9. Phase 9B Distinct Faction Enemies — District 07 (Scrap-Marauder & Industrial Welder Drone)
+	var d07_mar_sf := SpriteFrames.new()
+	if d07_mar_sf.has_animation("default"):
+		d07_mar_sf.remove_animation("default")
+	_add_spritesheet_strip(d07_mar_sf, "idle", FACTION_D07_DIR + "d07_marauder_idle.png", 71, 67, 5.2, true)
+	_add_spritesheet_strip(d07_mar_sf, "walk", FACTION_D07_DIR + "d07_marauder_walk.png", 71, 67, 9.0, true)
+	_add_spritesheet_strip(d07_mar_sf, "attack", FACTION_D07_DIR + "d07_marauder_attack.png", 71, 67, 12.0, false)
+	_add_spritesheet_strip(d07_mar_sf, "attack_heavy", FACTION_D07_DIR + "d07_marauder_attack_heavy.png", 71, 67, 11.5, false)
+	_add_spritesheet_strip(d07_mar_sf, "hurt", FACTION_D07_DIR + "d07_marauder_hurt.png", 71, 67, 8.0, false)
+	_add_spritesheet_strip(d07_mar_sf, "stunned", FACTION_D07_DIR + "d07_marauder_stunned.png", 71, 67, 4.5, true)
+	_add_spritesheet_strip(d07_mar_sf, "death", FACTION_D07_DIR + "d07_marauder_death.png", 71, 67, 8.5, false)
+	_enemy_frames_map["d07_marauder"] = d07_mar_sf
+	_enemy_meta_map["d07_marauder"] = {"pixel_size": 0.033, "frame_h": 67.0}
+
+	var d07_dr_sf := SpriteFrames.new()
+	if d07_dr_sf.has_animation("default"):
+		d07_dr_sf.remove_animation("default")
+	_add_spritesheet_strip(d07_dr_sf, "idle", FACTION_D07_DIR + "d07_industrial_drone_idle.png", 56, 56, 6.5, true)
+	_add_spritesheet_strip(d07_dr_sf, "walk", FACTION_D07_DIR + "d07_industrial_drone_walk.png", 56, 56, 8.0, true)
+	_add_spritesheet_strip(d07_dr_sf, "attack", FACTION_D07_DIR + "d07_industrial_drone_attack.png", 56, 56, 10.0, false)
+	_add_spritesheet_strip(d07_dr_sf, "hurt", FACTION_D07_DIR + "d07_industrial_drone_hurt.png", 56, 56, 8.0, false)
+	_add_spritesheet_strip(d07_dr_sf, "stunned", FACTION_D07_DIR + "d07_industrial_drone_stunned.png", 56, 56, 5.0, true)
+	_add_spritesheet_strip(d07_dr_sf, "explode", FACTION_D07_DIR + "d07_industrial_drone_death.png", 56, 56, 10.0, false)
+	_add_spritesheet_strip(d07_dr_sf, "death", FACTION_D07_DIR + "d07_industrial_drone_death.png", 56, 56, 10.0, false)
+	_enemy_frames_map["d07_industrial_drone"] = d07_dr_sf
+	_enemy_meta_map["d07_industrial_drone"] = {"pixel_size": 0.029, "frame_h": 56.0}
+
+	# 10. Phase 9B Distinct Faction Enemies — Syndicate Spire (Aegis Spec-Ops & Aegis Sentry Orb)
+	var spire_ops_sf := SpriteFrames.new()
+	if spire_ops_sf.has_animation("default"):
+		spire_ops_sf.remove_animation("default")
+	_add_spritesheet_strip(spire_ops_sf, "idle", FACTION_SPIRE_DIR + "spire_specops_idle.png", 71, 67, 5.5, true)
+	_add_spritesheet_strip(spire_ops_sf, "walk", FACTION_SPIRE_DIR + "spire_specops_walk.png", 71, 67, 9.6, true)
+	_add_spritesheet_strip(spire_ops_sf, "attack", FACTION_SPIRE_DIR + "spire_specops_attack.png", 71, 67, 13.0, false)
+	_add_spritesheet_strip(spire_ops_sf, "attack_heavy", FACTION_SPIRE_DIR + "spire_specops_attack_heavy.png", 71, 67, 12.0, false)
+	_add_spritesheet_strip(spire_ops_sf, "hurt", FACTION_SPIRE_DIR + "spire_specops_hurt.png", 71, 67, 8.0, false)
+	_add_spritesheet_strip(spire_ops_sf, "stunned", FACTION_SPIRE_DIR + "spire_specops_stunned.png", 71, 67, 4.5, true)
+	_add_spritesheet_strip(spire_ops_sf, "death", FACTION_SPIRE_DIR + "spire_specops_death.png", 71, 67, 8.5, false)
+	_enemy_frames_map["spire_specops"] = spire_ops_sf
+	_enemy_meta_map["spire_specops"] = {"pixel_size": 0.033, "frame_h": 67.0}
+
+	var spire_orb_sf := SpriteFrames.new()
+	if spire_orb_sf.has_animation("default"):
+		spire_orb_sf.remove_animation("default")
+	_add_spritesheet_strip(spire_orb_sf, "idle", FACTION_SPIRE_DIR + "spire_sentry_drone_idle.png", 56, 56, 6.5, true)
+	_add_spritesheet_strip(spire_orb_sf, "walk", FACTION_SPIRE_DIR + "spire_sentry_drone_walk.png", 56, 56, 8.5, true)
+	_add_spritesheet_strip(spire_orb_sf, "attack", FACTION_SPIRE_DIR + "spire_sentry_drone_attack.png", 56, 56, 10.5, false)
+	_add_spritesheet_strip(spire_orb_sf, "hurt", FACTION_SPIRE_DIR + "spire_sentry_drone_hurt.png", 56, 56, 8.0, false)
+	_add_spritesheet_strip(spire_orb_sf, "stunned", FACTION_SPIRE_DIR + "spire_sentry_drone_stunned.png", 56, 56, 5.0, true)
+	_add_spritesheet_strip(spire_orb_sf, "explode", FACTION_SPIRE_DIR + "spire_sentry_drone_death.png", 56, 56, 10.0, false)
+	_add_spritesheet_strip(spire_orb_sf, "death", FACTION_SPIRE_DIR + "spire_sentry_drone_death.png", 56, 56, 10.0, false)
+	_enemy_frames_map["spire_sentry_drone"] = spire_orb_sf
+	_enemy_meta_map["spire_sentry_drone"] = {"pixel_size": 0.029, "frame_h": 56.0}
 
 	_enforcer_frames = _enemy_frames_map["bat_brawler"] as SpriteFrames
 	_drone_frames = _enemy_frames_map["security_drone"] as SpriteFrames

@@ -97,7 +97,7 @@ func _build_visuals(opts: Dictionary) -> void:
 	_sprite.name = "AnimatedSprite3D"
 	_sprite.sprite_frames = PixelArtFactory.get_npc_frames(npc_id, _variant_idx, npc_archetype)
 	_sprite.play("idle")
-	var px_sz := PixelArtFactory.get_sprite_pixel_size(_sprite.sprite_frames)
+	var px_sz := PixelArtFactory.get_npc_pixel_size(npc_archetype, _sprite.sprite_frames)
 	var spr_h := PixelArtFactory.get_sprite_frame_height(_sprite.sprite_frames)
 	_sprite.pixel_size = px_sz
 	_sprite.shaded = true

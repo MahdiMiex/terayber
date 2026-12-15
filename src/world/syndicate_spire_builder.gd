@@ -22,6 +22,7 @@ signal lazarus_mainframe_requested
 const ENEMY_ENFORCER_SCRIPT := preload("res://src/entities/enemies/enemy_enforcer.gd")
 const ENEMY_BOSS_SCRIPT := preload("res://src/entities/enemies/enemy_boss.gd")
 const ENEMY_DRONE_SCRIPT := preload("res://src/entities/enemies/enemy_drone.gd")
+const NPC_CONTACT_SCRIPT := preload("res://src/entities/npcs/npc_contact.gd")
 const LADDER_SCRIPT := preload("res://src/world/ladder_3d.gd")
 
 const FLOOR_SHADER := preload("res://shaders/spire_metal_floor.gdshader")
@@ -476,6 +477,13 @@ func _build_subzone_1_airlock_dock() -> void:
 		"title": "Spire Security Locker", "scrap": 25, "credits": 80, "stims": 1
 	})
 
+	# Non-combat Spire Dock Console Officer stationed safely behind background line (Z = -2.75)
+	_spawn_spire_personnel("spire_officer_dock", "Spire Console Officer", "Aegis Operations", Vector3(1.6, 0.0, -2.75), {
+		"archetype": "spire_npc_tech_officer", "flip_h": true,
+		"bubble_text": "Airlock 01 telemetry nominal. Deck seals locked.",
+		"talk_line": "Executive deck clearance verified. Do not interfere with Bio-Lab containment cycles."
+	})
+
 	# Heavy Hydraulic Sci-Fi Blast Gate #1 at X = +36.0 (auto-opens smoothly on approach!)
 	_spawn_blast_gate("gate_1", 36.0, "circular_iris", true, true)
 
@@ -618,13 +626,30 @@ func _build_subzone_2_biolab_cryo() -> void:
 		"title": "Cryo-Lab Containment Case", "scrap": 26, "credits": 85, "chips": 1
 	})
 
-	# Elite Syndicate Enforcers + Security Drones
-	_spawn_enforcer(Vector3(56.5, 0.0, -0.3), "heavy_trooper")
-	_spawn_enforcer(Vector3(68.0, CATWALK_Y, -0.75), "cyber_rifler")
-	_spawn_enforcer(Vector3(75.5, 0.0, -0.3), "blade_dasher")
-	_spawn_drone(Vector3(87.0, 2.15, -0.3))
-	_spawn_enforcer(Vector3(96.5, CATWALK_Y, -0.75), "cyber_rifler")
-	_spawn_enforcer(Vector3(104.0, 0.0, -0.3), "heavy_trooper")
+	# Non-combat Spire Bio-Lab Personnel stationed safely behind background line (Z = -2.65..-2.90, near Cryo-Pods & consoles)
+	_spawn_spire_personnel("spire_sci_biolab_1", "Lazarus Researcher", "Bio-Lab Staff", Vector3(56.4, 0.0, -2.78), {
+		"archetype": "spire_npc_scientist", "flip_h": false,
+		"bubble_text": "Cryo-fluid thermal balance within tolerance.",
+		"talk_line": "Lazarus stasis pods require continuous coolant pressure. Stay clear of the glass manifold."
+	})
+	_spawn_spire_personnel("spire_sci_biolab_2", "Lead Bio-Analyst", "Bio-Lab Staff", Vector3(73.6, 0.0, -2.72), {
+		"archetype": "spire_npc_scientist", "flip_h": false,
+		"bubble_text": "Specimen LZ-04 vitals spiking...",
+		"talk_line": "Specimen LZ-04 vitals spiking... Director Vex ordered the neural tether pushed past redline."
+	})
+	_spawn_spire_personnel("spire_hazmat_biolab", "Containment Tech", "Bio-Lab Staff", Vector3(78.2, 0.0, -2.84), {
+		"archetype": "spire_npc_hazmat", "flip_h": true,
+		"bubble_text": "Containment seals at 98%.",
+		"talk_line": "Containment seals at 98%. Aegis Spec-Ops units are on full Bio-Lab patrol."
+	})
+
+	# Corporate Aegis Spec-Ops Exo-Troopers & Aegis Sentry Orbs
+	_spawn_enforcer(Vector3(56.5, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
+	_spawn_enforcer(Vector3(68.0, CATWALK_Y, -0.75), "spire_specops", "AEGIS SPEC-OPS")
+	_spawn_enforcer(Vector3(75.5, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
+	_spawn_drone(Vector3(81.2, 1.55, -0.3))
+	_spawn_enforcer(Vector3(96.5, CATWALK_Y, -0.75), "spire_specops", "AEGIS SPEC-OPS")
+	_spawn_enforcer(Vector3(104.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
 	_spawn_drone(Vector3(111.5, 2.25, -0.3))
 
 	# Heavy Hydraulic Bio-Lab Quarantine Blast Gate #2 at X = +118.0
@@ -929,9 +954,9 @@ func _build_subzone_3_reactor_bridge() -> void:
 		"title": "Vault Emergency Med-Cache", "scrap": 30, "credits": 90, "stims": 2
 	})
 
-	_spawn_enforcer(Vector3(138.0, 0.0, -0.3), "cyber_rifler")
+	_spawn_enforcer(Vector3(138.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
 	_spawn_drone(Vector3(157.5, 2.25, -0.3))
-	_spawn_enforcer(Vector3(169.5, 0.0, -0.3), "blade_dasher")
+	_spawn_enforcer(Vector3(169.5, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
 	_spawn_drone(Vector3(179.0, 2.20, -0.3))
 
 	# Colossal Heavy Hydraulic Vault Blast Gate #3 at X = +188.0
@@ -1998,9 +2023,32 @@ func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary
 	return prop
 
 
-func _spawn_enforcer(pos: Vector3, archetype: String = "heavy_trooper") -> EnemyEnforcer:
+func _spawn_spire_personnel(id: String, npc_name: String, role: String, pos: Vector3, opts: Dictionary = {}) -> NPCContact:
+	var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
+	var cfg := opts.duplicate(true)
+	cfg["ambient"] = true
+	cfg["patrol_radius"] = 0.0
+	if not cfg.has("rim_color"):
+		cfg["rim_color"] = Color("#7cf4ff")
+	_entities_root.add_child(npc)
+	npc.setup_npc(id, npc_name, role, pos, cfg)
+	npc.add_to_group("spire_ambient_npcs")
+	npc.dialogue_requested.connect(func(target_npc: Node3D) -> void:
+		if GameState.is_ui_open():
+			return
+		var parent_sc := get_parent()
+		if parent_sc != null:
+			var dui := parent_sc.get_node_or_null("DialogueUI")
+			if dui != null and dui.has_method("open_dialogue"):
+				dui.call("open_dialogue", target_npc)
+	)
+	return npc
+
+
+func _spawn_enforcer(pos: Vector3, archetype: String = "spire_specops", title: String = "AEGIS SPEC-OPS") -> EnemyEnforcer:
 	var en := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
 	en.enemy_archetype = archetype
+	en.enemy_title = title
 	_entities_root.add_child(en)
 	en.global_position = pos
 	if pos.y >= CATWALK_Y - 0.5:
@@ -2014,6 +2062,8 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "heavy_trooper") -> Enemy
 
 func _spawn_drone(pos: Vector3) -> EnemyDrone:
 	var dr := ENEMY_DRONE_SCRIPT.new() as EnemyDrone
+	dr.enemy_archetype = "spire_sentry_drone"
+	dr.enemy_title = "AEGIS SENTRY ORB"
 	_entities_root.add_child(dr)
 	dr.global_position = pos
 	return dr
