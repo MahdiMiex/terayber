@@ -116,7 +116,8 @@ static func _add_category_section(
 		btn.custom_minimum_size = Vector2(0, 32)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.disabled = not unlocked
-		btn.text = str(spec["name"]) if unlocked else ("%s [SORA SHOP]" % str(spec["name"]))
+		var unlock_tag := str(spec.get("unlock_tag", "SORA SHOP"))
+		btn.text = str(spec["name"]) if unlocked else ("%s [%s]" % [str(spec["name"]), unlock_tag])
 		btn.add_theme_font_size_override("font_size", 11)
 		_style_swatch_button(btn, spec["primary"] as Color, is_active, unlocked)
 		if unlocked:

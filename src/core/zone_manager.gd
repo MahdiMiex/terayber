@@ -146,15 +146,14 @@ const ZONES: Dictionary = {
 	"act3_syndicate_spire": {
 		"id": "act3_syndicate_spire",
 		"act": 3,
-		"implemented": false,
+		"implemented": true,
 		"metro_stop": true,
-		"scene_path": "res://scenes/zones/act3_syndicate_spire.tscn",
+		"scene_path": "res://scenes/syndicate_spire.tscn",
 		"spawn_marker": "spawn_act3_entry",
-		"default_spawn": Vector3(0.0, 0.05, -0.3),
+		"default_spawn": Vector3(-4.0, 0.05, -0.3),
 		"short": "Syndicate Spire [ACT 3]",
-		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB — COMING NEXT",
-		"subtitle": "Project Lazarus Containment Tower & Executive Penthouse",
-		"lock_tag": "COMING NEXT",
+		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB",
+		"subtitle": "High-Altitude Airlock, Lazarus Bio-Lab, Reactor Bridge & Core Chamber",
 		"map_x": 0.94,
 		"map_y": 0.24
 	}
@@ -247,6 +246,11 @@ func can_travel_to_zone(zone_id: String) -> bool:
 		if qm != null and qm.has_method("is_quest_completed"):
 			return bool(qm.call("is_quest_completed", "act1_05_tmart_breach")) or bool(qm.call("is_metro_unlocked"))
 		return true
+	if zone_id == "act3_syndicate_spire":
+		if qm != null:
+			var act2_done := bool(qm.get("act2_completed")) or (qm.has_method("is_quest_completed") and bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")))
+			return act2_done or bool(qm.get("has_spire_cipher"))
+		return false
 	var gs := get_node_or_null("/root/GameState")
 	if gs != null:
 		return gs.unlocked_districts.has(zone_id)

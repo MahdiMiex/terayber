@@ -13,6 +13,7 @@ signal died
 
 var current_hp: float = 100.0
 var is_dead: bool = false
+var damage_multiplier: float = 1.0
 var invulnerable_timer: float = 0.0
 var stun_timer: float = 0.0
 var flash_target: SpriteBase3D
@@ -71,7 +72,8 @@ func take_damage(amount: float, source: Node3D = null) -> bool:
 	if sync_with_game_state and (GameState.is_player_invulnerable() or GameState.god_mode):
 		return false
 
-	current_hp = maxf(0.0, current_hp - amount)
+	var final_amount := maxf(1.0, amount * clampf(damage_multiplier, 0.1, 4.0))
+	current_hp = maxf(0.0, current_hp - final_amount)
 	if sync_with_game_state:
 		GameState.set_hp(current_hp)
 

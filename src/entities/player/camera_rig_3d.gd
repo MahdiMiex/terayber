@@ -291,6 +291,17 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 func should_emit_outdoor_rain() -> bool:
 	if GameState.in_interior:
 		return false
+	if owner != null and owner.scene_file_path.ends_with("syndicate_spire.tscn"):
+		return false
+	if get_parent() != null and (get_parent().name == "SyndicateSpire" or get_parent().scene_file_path.ends_with("syndicate_spire.tscn")):
+		return false
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("syndicate_spire.tscn"):
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and str(zm.get("current_zone_scene")).ends_with("syndicate_spire.tscn"):
+		return false
 	var check_node: Node3D = target
 	if check_node == null and get_tree() != null:
 		check_node = get_tree().get_first_node_in_group("player") as Node3D

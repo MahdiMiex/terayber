@@ -121,6 +121,36 @@ const DISTRICTS: Dictionary = {
 		"short": "Lazarus Substation",
 		"subtitle": "High-Voltage Transformers & Overpass Boss Arena",
 		"spawn": Vector3(204.0, 0.05, -0.3)
+	},
+	"act3_syndicate_spire": {
+		"title": "ACT 3 // SYNDICATE SPIRE & BIO-LAB",
+		"short": "Syndicate Spire",
+		"subtitle": "High-Altitude Airlock, Lazarus Bio-Lab & Core Chamber",
+		"spawn": Vector3(-4.0, 0.05, -0.3)
+	},
+	"spire_airlock": {
+		"title": "SYNDICATE SPIRE // HIGH-ALTITUDE AIRLOCK",
+		"short": "Spire Airlock Dock",
+		"subtitle": "Transit Dock, Panoramic Cloud Wall & Hydraulic Blast Gate #1",
+		"spawn": Vector3(-4.0, 0.05, -0.3)
+	},
+	"spire_biolab": {
+		"title": "SYNDICATE SPIRE // PROJECT LAZARUS BIO-LAB",
+		"short": "Lazarus Bio-Lab",
+		"subtitle": "Bio-Containment Cryo-Gallery & Security Override",
+		"spawn": Vector3(52.0, 0.05, -0.3)
+	},
+	"spire_reactor_bridge": {
+		"title": "SYNDICATE SPIRE // REACTOR CHASM BRIDGE",
+		"short": "Reactor Chasm Bridge",
+		"subtitle": "Suspended Turbine Abyss & Laser Vault Corridor",
+		"spawn": Vector3(132.0, 0.05, -0.3)
+	},
+	"spire_lazarus_core": {
+		"title": "SYNDICATE SPIRE // THE LAZARUS CORE",
+		"short": "Lazarus Core Chamber",
+		"subtitle": "Emergency Lockdown Arena & Mainframe Core Terminal",
+		"spawn": Vector3(204.0, 0.05, -0.3)
 	}
 }
 
@@ -138,13 +168,14 @@ const JACKET_PRESETS: Dictionary = {
 	"teal_synth": {"name": "Teal Synth", "primary": Color("#42e3d4"), "secondary": Color("#1a7b82"), "default": true},
 	"hologram_gold": {"name": "Hologram Gold", "primary": Color("#ffe978"), "secondary": Color("#c47c18"), "default": false},
 	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false},
-	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false},
-	"overpass_crimson": {"name": "Overpass Crimson", "primary": Color("#b8293d"), "secondary": Color("#5c121f"), "default": false}
+	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false, "unlock_tag": "VANCE QUEST"},
+	"overpass_crimson": {"name": "Overpass Crimson", "primary": Color("#b8293d"), "secondary": Color("#5c121f"), "default": false, "unlock_tag": "ACT 2 REWARD"},
+	"lazarus_ghost": {"name": "Lazarus Ghost", "primary": Color("#e8f8ff"), "secondary": Color("#38dce8"), "default": false, "unlock_tag": "ACT 3 ENDING"}
 }
 
 const JACKET_ORDER: Array[String] = [
 	"weathered_olive", "weathered_charcoal", "drifter_leather", "noir_black", "tactical_olive",
-	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson"
+	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson", "lazarus_ghost"
 ]
 
 const HAIR_PRESETS: Dictionary = {
@@ -305,8 +336,20 @@ const LORE_DATABASE: Dictionary = {
 		"body": "DECRYPTED FLIGHT RECORDER: Convoy Lazarus-07 was transferring live neural canisters toward the Syndicate Spire. Command authority defaulted to EXO-COMMANDER VARKEN at the District 07 Lazarus Substation (X=+215)."
 	},
 	"lore_act3_spire_dossier": {
-		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB — COMING NEXT",
-		"body": "SPIRE ACCESS CIPHER VERIFIED: With Exo-Commander Varken neutralized and the Lazarus Substation offline, the executive lift cipher to the Syndicate Spire & Bio-Lab is decoded. Act 3 awaits beyond the eastern bulkhead."
+		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB // ACCESS GRANTED",
+		"body": "SPIRE ACCESS CIPHER VERIFIED: With Exo-Commander Varken neutralized and the Lazarus Substation offline, the executive lift cipher to the Syndicate Spire & Bio-Lab is active. Board via any Metro Terminal or the District 07 Spire Lift (X=+248)."
+	},
+	"lore_spire_airlock": {
+		"title": "SPIRE AIRLOCK LOG // ALTITUDE 1,420M",
+		"body": "FACILITY TELEMETRY: Above Sector Zero's permanent smog ceiling, SpireCorp's upper tower maintains sterile positive pressure. Circular hydraulic blast gates isolate the Bio-Lab and Lazarus Core under Protocol Zero failsafes."
+	},
+	"lore_spire_lazarus_truth": {
+		"title": "PROJECT LAZARUS // NEURAL HARVEST ARCHIVE",
+		"body": "DECRYPTED BIO-LAB OVERRIDE: The cryo-pods lining Gallery 02 aren't medical stasis units — Director Vex harvested neural patterns from quarantined Sector Zero districts to compile an immortal executive hive-mind inside the Lazarus Core."
+	},
+	"lore_protocol_zero_ending": {
+		"title": "PROTOCOL ZERO // CAMPAIGN FINALE RECORD",
+		"body": "SYNDICATE CONTROL BROKEN: With Director Vex // Lazarus Prime defeated and Protocol Zero executed at the Lazarus Mainframe Core, Sector Zero's blackout grid is permanently shattered. Free roam remains active across all districts."
 	}
 }
 
@@ -343,6 +386,8 @@ var vance_core_recovered: bool = false
 var boss_defeated: bool = false
 var boss2_defeated: bool = false
 var varken_defeated: bool = false
+var lazarus_prime_defeated: bool = false
+var campaign_ending_choice: String = ""
 var bounty_wave_count: int = 0
 
 var tutorial_parry_done: bool = false
@@ -430,6 +475,8 @@ func reset_state() -> void:
 	boss_defeated = false
 	boss2_defeated = false
 	varken_defeated = false
+	lazarus_prime_defeated = false
+	campaign_ending_choice = ""
 	bounty_wave_count = 0
 	tutorial_parry_done = false
 	tutorial_dodge_done = false
@@ -495,6 +542,8 @@ func export_campaign_state() -> Dictionary:
 		"boss_defeated": boss_defeated,
 		"boss2_defeated": boss2_defeated,
 		"varken_defeated": varken_defeated,
+		"lazarus_prime_defeated": lazarus_prime_defeated,
+		"campaign_ending_choice": campaign_ending_choice,
 		"bounty_wave_count": bounty_wave_count,
 		"current_district_id": current_district_id,
 		"unlocked_districts": unlocked_districts.duplicate(),
@@ -558,6 +607,8 @@ func apply_saved_profile(data: Dictionary) -> void:
 		boss_defeated = bool(c.get("boss_defeated", false))
 		boss2_defeated = bool(c.get("boss2_defeated", false))
 		varken_defeated = bool(c.get("varken_defeated", false))
+		lazarus_prime_defeated = bool(c.get("lazarus_prime_defeated", false))
+		campaign_ending_choice = str(c.get("campaign_ending_choice", ""))
 		bounty_wave_count = int(c.get("bounty_wave_count", 0))
 		current_district_id = str(c.get("current_district_id", "safehouse"))
 
@@ -721,7 +772,26 @@ func _is_in_district_07_scene() -> bool:
 	return zm != null and str(zm.get("current_zone_scene")).ends_with("district_07.tscn")
 
 
+func _is_in_syndicate_spire_scene() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("syndicate_spire.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("syndicate_spire.tscn")
+
+
 func get_district_for_pos(world_pos: Vector3) -> String:
+	if _is_in_syndicate_spire_scene():
+		if world_pos.x < 45.0:
+			return "spire_airlock"
+		if world_pos.x < 125.0:
+			return "spire_biolab"
+		if world_pos.x < 195.0:
+			return "spire_reactor_bridge"
+		return "spire_lazarus_core"
 	if _is_in_district_07_scene():
 		if world_pos.x < 35.0:
 			return "d07_platform"
@@ -849,6 +919,60 @@ func mark_varken_defeated() -> void:
 	if qm != null and qm.has_method("on_varken_defeated"):
 		qm.call("on_varken_defeated")
 	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func mark_lazarus_prime_defeated(world_pos: Vector3 = Vector3.INF) -> void:
+	if not lazarus_prime_defeated:
+		lazarus_prime_defeated = true
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("on_lazarus_prime_defeated"):
+		qm.call("on_lazarus_prime_defeated", world_pos)
+	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func get_campaign_stats() -> Dictionary:
+	var qm := get_node_or_null("/root/QuestManager")
+	var quests_done := 0
+	var quests_total := 0
+	if qm != null:
+		var all_q: Array = []
+		all_q.append_array(qm.MAIN_QUEST_ORDER)
+		all_q.append_array(qm.ACT2_QUEST_ORDER)
+		if qm.get("ACT3_QUEST_ORDER") != null:
+			all_q.append_array(qm.ACT3_QUEST_ORDER)
+		all_q.append_array(qm.SIDE_QUEST_ORDER)
+		quests_total = all_q.size()
+		for qid in all_q:
+			if bool(qm.call("is_quest_completed", str(qid))):
+				quests_done += 1
+	var upgrades_built := sidearm_upgrade_level + melee_upgrade_level + workbench_ram_level + ripperdoc_hp_level + ripperdoc_stim_cap_level + sora_ram_level
+	if weapon_mk2_unlocked:
+		upgrades_built += 1
+	if sora_weapon_upgraded:
+		upgrades_built += 1
+	if mara_plating_installed:
+		upgrades_built += 1
+	if mara_reflex_installed:
+		upgrades_built += 1
+	if mara_parry_installed:
+		upgrades_built += 1
+	var stations_built := 0
+	for sid in stations.keys():
+		if bool(stations[sid]):
+			stations_built += 1
+	return {
+		"quests_completed": quests_done,
+		"quests_total": quests_total,
+		"credits": credits,
+		"scrap": scrap,
+		"data_chips": data_chips,
+		"upgrades_built": upgrades_built,
+		"stations_built": stations_built,
+		"stations_total": stations.size(),
+		"lore_collected": unlocked_lore.size(),
+		"lore_total": LORE_DATABASE.size(),
+		"ending_choice": campaign_ending_choice
+	}
 
 
 func is_underground_pos(world_pos: Vector3) -> bool:

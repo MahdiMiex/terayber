@@ -12,6 +12,8 @@ signal wardrobe_requested
 signal metro_requested(station_id: String)
 signal portal_requested(target_pos: Vector3, enter_interior: bool)
 signal junction_hacked
+signal biolab_override_activated
+signal lazarus_mainframe_requested
 
 enum PropKind {
 	PUSH_CRATE = 0,
@@ -27,7 +29,10 @@ enum PropKind {
 	RELAY_CORE_TERMINAL = 10,
 	SURVEILLANCE_RELAY = 11,
 	SALVAGE_PART = 12,
-	CONVOY_BLACKBOX = 13
+	CONVOY_BLACKBOX = 13,
+	SPIRE_LIFT = 14,
+	BIOLAB_OVERRIDE = 15,
+	LAZARUS_MAINFRAME = 16
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
@@ -81,6 +86,9 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 	portal_enter_interior = bool(opts.get("enter_interior", false))
 
 	if prop_kind in [PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY]:
+		add_to_group("hackables")
+	elif prop_kind == PropKind.BIOLAB_OVERRIDE:
+		add_to_group("interactables")
 		add_to_group("hackables")
 	else:
 		add_to_group("interactables")
@@ -618,6 +626,110 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_gate_light.position = Vector3(0.0, 1.35, 0.65)
 			add_child(_gate_light)
 
+		PropKind.SPIRE_LIFT:
+			_marker_base_y = 2.95
+			var lift_metal := PixelArtFactory.get_metal_material()
+			var lift_trim := PixelArtFactory.get_crate_material()
+			_box(Vector3(1.55, 0.16, 0.72), Vector3(0.0, 0.08, -0.10), lift_metal, self)
+			_box(Vector3(1.32, 2.38, 0.36), Vector3(0.0, 1.25, -0.22), lift_metal, self)
+			_box(Vector3(1.48, 0.14, 0.48), Vector3(0.0, 2.48, -0.18), lift_trim, self)
+			_led_mat.albedo_color = Color("#ff4256")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff3548")
+			_led_mat.emission_energy_multiplier = 1.65
+			var lbar := _box(Vector3(1.08, 0.09, 0.06), Vector3(0.0, 2.28, -0.02), _led_mat, self)
+			lbar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var lmon := PixelArtFactory.get_prop_frames("monitor_face")
+			if lmon != null:
+				var lsp := AnimatedSprite3D.new()
+				lsp.sprite_frames = lmon
+				lsp.play("idle")
+				lsp.pixel_size = 0.026
+				lsp.shaded = false
+				lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				lsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				lsp.position = Vector3(0.0, 1.48, 0.02)
+				add_child(lsp)
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ff4256")
+			_gate_light.light_energy = 1.55
+			_gate_light.omni_range = 5.4
+			_gate_light.light_volumetric_fog_energy = 0.16
+			_gate_light.position = Vector3(0.0, 1.55, 0.70)
+			add_child(_gate_light)
+
+		PropKind.BIOLAB_OVERRIDE:
+			_marker_base_y = 2.85
+			hackable = HackableComponent.new()
+			hackable.ram_cost = int(opts.get("ram_cost", 1))
+			hackable.action_label = "HACK BIO-LAB OVERRIDE"
+			hackable.one_shot = true
+			add_child(hackable)
+			hackable.hacked.connect(_on_biolab_override_triggered)
+
+			var b_metal := PixelArtFactory.get_metal_material()
+			var b_trim := PixelArtFactory.get_crate_material()
+			_box(Vector3(1.52, 0.18, 0.80), Vector3(0.0, 0.09, -0.10), b_metal, self)
+			_box(Vector3(1.36, 1.55, 0.56), Vector3(0.0, 0.92, -0.12), b_trim, self)
+			_box(Vector3(1.18, 0.82, 0.14), Vector3(0.0, 1.88, -0.22), b_metal, self)
+			_led_mat.albedo_color = Color("#ffae42")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff9d2e")
+			_led_mat.emission_energy_multiplier = 1.9
+			for bx in [-0.52, 0.52]:
+				var rail := _box(Vector3(0.06, 1.95, 0.06), Vector3(bx, 1.18, 0.16), _led_mat, self)
+				rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var bmon := PixelArtFactory.get_prop_frames("monitor_face")
+			if bmon != null:
+				var bsp := AnimatedSprite3D.new()
+				bsp.sprite_frames = bmon
+				bsp.play("idle")
+				bsp.pixel_size = 0.028
+				bsp.shaded = false
+				bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				bsp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				bsp.position = Vector3(0.0, 1.88, -0.12)
+				add_child(bsp)
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ffae42")
+			_gate_light.light_energy = 2.0
+			_gate_light.omni_range = 6.2
+			_gate_light.light_volumetric_fog_energy = 0.22
+			_gate_light.position = Vector3(0.0, 1.65, 0.72)
+			add_child(_gate_light)
+
+		PropKind.LAZARUS_MAINFRAME:
+			_marker_base_y = 3.55
+			var m_metal := PixelArtFactory.get_metal_material()
+			var m_trim := PixelArtFactory.get_crate_material()
+			_box(Vector3(2.2, 0.24, 1.2), Vector3(0.0, 0.12, -0.15), m_metal, self)
+			_box(Vector3(1.65, 2.75, 0.64), Vector3(0.0, 1.55, -0.25), m_trim, self)
+			_box(Vector3(1.95, 0.18, 0.85), Vector3(0.0, 2.98, -0.20), m_metal, self)
+			_led_mat.albedo_color = Color("#5ce8ff")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#42e6ff")
+			_led_mat.emission_energy_multiplier = 2.1
+			var core_col := MeshInstance3D.new()
+			var cm2 := CylinderMesh.new()
+			cm2.top_radius = 0.28
+			cm2.bottom_radius = 0.30
+			cm2.height = 1.65
+			core_col.mesh = cm2
+			core_col.material_override = _led_mat
+			core_col.position = Vector3(0.0, 1.62, 0.12)
+			core_col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(core_col)
+			for mx in [-0.68, 0.68]:
+				var mrail := _box(Vector3(0.07, 2.45, 0.07), Vector3(mx, 1.55, 0.10), _led_mat, self)
+				mrail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#5ce8ff")
+			_gate_light.light_energy = 2.6
+			_gate_light.omni_range = 8.5
+			_gate_light.light_volumetric_fog_energy = 0.30
+			_gate_light.position = Vector3(0.0, 1.85, 0.85)
+			add_child(_gate_light)
+
 
 func _build_prop_quest_marker() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -628,12 +740,15 @@ func _build_prop_quest_marker() -> void:
 		PropKind.SALVAGE_PART,
 		PropKind.METRO_TERMINAL,
 		PropKind.DOOR_PORTAL,
-		PropKind.CONVOY_BLACKBOX
+		PropKind.CONVOY_BLACKBOX,
+		PropKind.SPIRE_LIFT,
+		PropKind.BIOLAB_OVERRIDE,
+		PropKind.LAZARUS_MAINFRAME
 	]:
 		return
 	_quest_marker = Sprite3D.new()
 	_quest_marker.name = "PropQuestMarker"
-	var is_relay := (prop_kind == PropKind.RELAY_CORE_TERMINAL or prop_kind == PropKind.CONVOY_BLACKBOX)
+	var is_relay := (prop_kind in [PropKind.RELAY_CORE_TERMINAL, PropKind.CONVOY_BLACKBOX, PropKind.BIOLAB_OVERRIDE, PropKind.LAZARUS_MAINFRAME, PropKind.SPIRE_LIFT])
 	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective_gold" if is_relay else "quest_objective")
 	_quest_marker.pixel_size = 0.032 if is_relay else 0.026
 	_quest_marker.shaded = false
@@ -694,6 +809,37 @@ func _refresh_prop_quest_state() -> void:
 			if _gate_light != null:
 				_gate_light.light_color = Color("#4ecdc4")
 				_gate_light.light_energy = 0.55
+
+	if prop_kind == PropKind.SPIRE_LIFT and qm != null:
+		var lift_open := bool(qm.get("act2_completed")) or bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("has_spire_cipher"))
+		var lcol := Color("#4ecdc4") if lift_open else Color("#ff4256")
+		if _led_mat != null:
+			_led_mat.albedo_color = lcol
+			_led_mat.emission = lcol
+		if _gate_light != null:
+			_gate_light.light_color = lcol
+
+	if prop_kind == PropKind.BIOLAB_OVERRIDE and qm != null:
+		if bool(qm.get("spire_biolab_overridden")) or bool(qm.call("is_quest_completed", "act3_01_spire_breach")):
+			is_consumed = true
+			if hackable != null:
+				hackable.is_hacked = true
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#4ecdc4")
+				_led_mat.emission = Color("#4ecdc4")
+				_led_mat.emission_energy_multiplier = 0.95
+			if _gate_light != null:
+				_gate_light.light_color = Color("#4ecdc4")
+				_gate_light.light_energy = 0.95
+
+	if prop_kind == PropKind.LAZARUS_MAINFRAME and qm != null:
+		var vex_dead := GameState.lazarus_prime_defeated or bool(qm.get("lazarus_prime_defeated"))
+		var mcol := Color("#5ce8ff") if vex_dead else Color("#ff3b52")
+		if _led_mat != null:
+			_led_mat.albedo_color = mcol
+			_led_mat.emission = mcol
+		if _gate_light != null:
+			_gate_light.light_color = mcol
 
 	if _quest_marker == null or qm == null or not qm.has_method("is_prop_quest_target"):
 		return
@@ -775,6 +921,8 @@ func get_prompt_text() -> String:
 				if is_safehouse:
 					return "[E] SAFEHOUSE TRANSIT [LOCKED — METRO KEYCARD]"
 				return "[E] METRO TRANSIT [LOCKED — METRO KEYCARD]"
+			if metro_station_id == "act3_syndicate_spire":
+				return "[E] SPIRE TRANSIT ELEVATOR / METRO TERMINAL"
 			return "[E] SAFEHOUSE TRANSIT TERMINAL" if is_safehouse else "[E] METRO TRANSIT TERMINAL"
 		PropKind.VANCE_POWER_CORE:
 			if is_consumed:
@@ -795,6 +943,24 @@ func get_prompt_text() -> String:
 			if is_consumed:
 				return ""
 			return "[E] EXTRACT CONVOY BLACKBOX KEYS"
+		PropKind.SPIRE_LIFT:
+			var qm_lift := get_node_or_null("/root/QuestManager")
+			var lift_ok := qm_lift != null and (bool(qm_lift.get("act2_completed")) or bool(qm_lift.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm_lift.get("has_spire_cipher")))
+			if lift_ok:
+				return "[E] BOARD SPIRE LIFT -> [ACT 3] SYNDICATE SPIRE"
+			return "[E] SPIRE LIFT [SEALED — REQUIRES SPIRE ACCESS CIPHER]"
+		PropKind.BIOLAB_OVERRIDE:
+			if is_consumed:
+				return ""
+			return "[E / Q] BREACH BIO-LAB SECURITY OVERRIDE"
+		PropKind.LAZARUS_MAINFRAME:
+			var qm_mf := get_node_or_null("/root/QuestManager")
+			var vex_dead := GameState.lazarus_prime_defeated or (qm_mf != null and bool(qm_mf.get("lazarus_prime_defeated")))
+			if not vex_dead:
+				return "[E] LAZARUS MAINFRAME CORE [LOCKED — DEFEAT DIRECTOR VEX]"
+			if qm_mf != null and bool(qm_mf.get("act3_completed")):
+				return "[E] LAZARUS MAINFRAME CORE [REPLAY PROTOCOL ZERO FINALE]"
+			return "[E] ACTIVATE LAZARUS MAINFRAME CORE (PROTOCOL ZERO)"
 		PropKind.DOOR_PORTAL:
 			return "[E] %s" % prop_title.to_upper()
 		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY:
@@ -895,6 +1061,33 @@ func interact(actor: Node3D) -> void:
 				_gate_light.light_energy = 0.55
 			_refresh_prop_quest_state()
 
+		PropKind.SPIRE_LIFT:
+			var qm_l := get_node_or_null("/root/QuestManager")
+			var has_cipher := qm_l != null and bool(qm_l.get("has_spire_cipher"))
+			var act2_done := qm_l != null and (bool(qm_l.get("act2_completed")) or bool(qm_l.call("is_quest_completed", "act2_03_lazarus_substation")))
+			if not act2_done and has_cipher and qm_l != null and qm_l.has_method("complete_act2_lazarus"):
+				qm_l.call("complete_act2_lazarus")
+				act2_done = true
+			if act2_done:
+				var zm_l := get_node_or_null("/root/ZoneManager")
+				if zm_l != null and zm_l.has_method("travel_to_zone"):
+					zm_l.call("travel_to_zone", "act3_syndicate_spire")
+			else:
+				GameState.push_notification("SPIRE LIFT SEALED — Defeat Exo-Commander Varken for Spire Access Cipher!")
+
+		PropKind.BIOLAB_OVERRIDE:
+			if is_consumed:
+				return
+			_on_biolab_override_triggered(actor)
+
+		PropKind.LAZARUS_MAINFRAME:
+			var qm_m := get_node_or_null("/root/QuestManager")
+			var vex_dead := GameState.lazarus_prime_defeated or (qm_m != null and bool(qm_m.get("lazarus_prime_defeated")))
+			if not vex_dead:
+				GameState.push_notification("LAZARUS MAINFRAME LOCKED — Neutralize DIRECTOR VEX // LAZARUS PRIME first!")
+				return
+			lazarus_mainframe_requested.emit()
+
 		PropKind.VANCE_POWER_CORE:
 			if is_consumed:
 				return
@@ -958,6 +1151,27 @@ func _on_junction_hacked(_by: Node3D) -> void:
 		_gate_light.light_energy = 0.85
 	GameState.spawn_floating_text(global_position + Vector3(0, 1.45, 0), "RELAY OVERRIDDEN", Color("#4ecdc4"))
 	junction_hacked.emit()
+
+
+func _on_biolab_override_triggered(_by: Node3D) -> void:
+	if is_consumed:
+		return
+	is_consumed = true
+	if hackable != null:
+		hackable.is_hacked = true
+	if _led_mat != null:
+		_led_mat.albedo_color = Color("#4ecdc4")
+		_led_mat.emission = Color("#4ecdc4")
+		_led_mat.emission_energy_multiplier = 0.95
+	if _gate_light != null:
+		_gate_light.light_color = Color("#4ecdc4")
+		_gate_light.light_energy = 1.0
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("complete_spire_biolab_override"):
+		qm.call("complete_spire_biolab_override", global_position)
+	GameState.spawn_floating_text(global_position + Vector3(0, 1.65, 0), "BLAST GATE #2 UNLOCKED", Color("#5ce8ff"))
+	biolab_override_activated.emit()
+	_refresh_prop_quest_state()
 
 
 func try_hack(actor: Node3D) -> bool:

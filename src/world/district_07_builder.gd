@@ -731,14 +731,21 @@ func _build_subzone_4_lazarus_substation() -> void:
 	_spawn_weathered_sign("Sign_LazarusSub", "LAZARUS // 440KV", Vector3(212.0, 5.1, -3.1), Vector2(5.4, 1.05), Color("#48e6ff"), Color("#09131d"))
 	_spawn_weathered_sign("Sign_SpireGate", "SPIRE LIFT [A3]", Vector3(250.5, 4.2, -2.5), Vector2(4.8, 0.92), Color("#ff5c6c"), Color("#0e1018"))
 
-	# Sealed Act 3 Spire Lift Bulkhead Door at East End (X = 253.8)
+	# Act 3 Spire Lift Bulkhead Door & Interactive Spire Lift Console (X = +248.0)
 	_create_visual_box("SpireBulkheadFrame", Vector3(0.8, 5.4, 4.2), Vector3(254.2, 2.7, -0.6), metal_mat)
-	var lock_mat := _make_emissive_mat(Color("#ff4256"), Color("#ff283c"), 1.35)
+	var qm_d07 := get_node_or_null("/root/QuestManager")
+	var spire_unlocked := qm_d07 != null and (bool(qm_d07.get("act2_completed")) or bool(qm_d07.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm_d07.get("has_spire_cipher")))
+	var lock_mat := _make_emissive_mat(Color("#4ecdc4") if spire_unlocked else Color("#ff4256"), Color("#3ce0ec") if spire_unlocked else Color("#ff283c"), 1.35)
 	_beacon_mats.append(lock_mat)
 	_create_visual_box("SpireBulkheadSeal", Vector3(0.18, 0.24, 3.2), Vector3(253.72, 3.8, -0.6), lock_mat)
 
-	# Post-Boss Substation Vault Crate
-	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(248.5, 0.0, -1.25), {
+	var spire_lift := _spawn_prop(InteractableProp.PropKind.SPIRE_LIFT, Vector3(248.0, 0.0, -1.15), {
+		"title": "Spire Executive Lift"
+	})
+	spire_lift.name = "D07SpireLiftConsole"
+
+	# Post-Boss Substation Vault Crate (placed cleanly west of Spire Lift at X = 244.5)
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(244.5, 0.0, -1.25), {
 		"title": "Lazarus Substation Vault", "scrap": 30, "credits": 100, "chips": 2, "stims": 1
 	})
 

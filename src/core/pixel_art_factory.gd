@@ -1759,6 +1759,19 @@ static func _build_enemy_and_boss_frames() -> void:
 	}, 96, 96, 144)
 	_boss_meta_map["exo_commander"] = {"pixel_size": 0.056, "frame_h": 96.0}
 
+	# Boss Variant 5 (Act 3 Climax Final Boss): DIRECTOR VEX // LAZARUS PRIME (Sci-Fi Antagonists #3 — 96x96 horned cyber-blade executive)
+	_boss_frames_map["lazarus_prime"] = _build_craftpix_unit_frames(PACK_SCIFI_ANTAGONISTS + "3/", {
+		"idle": ["Idle.png", 6.5, true],
+		"walk": ["Walk.png", 10.5, true],
+		"attack": ["Attack1.png", 13.5, false],
+		"attack_heavy": ["Attack4.png", 12.5, false],
+		"sneer": ["Special.png", 9.5, false],
+		"hurt": ["Idle.png", 6.0, false],
+		"stunned": ["Idle.png", 4.0, true],
+		"death": ["Death.png", 9.0, false],
+	}, 96, 96, 144)
+	_boss_meta_map["lazarus_prime"] = {"pixel_size": 0.058, "frame_h": 96.0}
+
 	_boss_frames = _boss_frames_map["juggernaut"] as SpriteFrames
 
 

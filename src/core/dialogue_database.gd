@@ -17,6 +17,8 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_vance_node(node_id)
 		"nyx":
 			return _get_nyx_node(node_id)
+		"lazarus_mainframe":
+			return _get_lazarus_mainframe_node(node_id)
 		_:
 			return _get_citizen_node(opts)
 
@@ -167,6 +169,12 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 				GameState.inventory_changed.emit()
 				GameState.push_notification("BROKER NYX SUPPLIED FIELD MED-STIM (+1)")
 			return {"close": false, "follow_up": _get_nyx_node("root")}
+
+		# --- ACT 3 CLIMAX: PROTOCOL ZERO ENDING CHOICE ---
+		"ending_broadcast":
+			return {"close": true, "ending_choice": "broadcast"}
+		"ending_purge":
+			return {"close": true, "ending_choice": "purge"}
 
 		_:
 			if action.begins_with("goto:"):
@@ -630,9 +638,9 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 			})
 		"act2_done":
 			return _merge(header, {
-				"text": "You actually dropped Exo-Commander Varken and pulled the Spire Access Cipher! Here's your full payout: +75 Scrap, +400 Credits, +3 Data Chips, and an Overpass Crimson jacket tint unlocked in your Wardrobe. I've uploaded the Act 3 Syndicate Spire & Bio-Lab dossier straight to your Wingman PDA.",
+				"text": "You actually dropped Exo-Commander Varken and pulled the Spire Access Cipher! Here's your full payout: +75 Scrap, +400 Credits, +3 Data Chips, and an Overpass Crimson jacket tint. [ACT 3] SYNDICATE SPIRE & BIO-LAB is now unlocked — board via any Metro Terminal or the Spire Lift east at X=+248!",
 				"options": [
-					{"label": "Next stop: the Syndicate Spire.", "action": "close"}
+					{"label": "Heading up to the Syndicate Spire now.", "action": "close"}
 				]
 			})
 
@@ -673,12 +681,50 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 		})
 	else:
 		return _merge(header, {
-			"text": "District 07's overpass is ours and the Spire Access Cipher is decrypted in your PDA. Use the Metro Terminal behind me at X=-6 anytime to travel back to Sector 04, or gear up before Act 3's Syndicate Spire breach.",
+			"text": "District 07's overpass is ours and the Spire Access Cipher is active! Take the Metro Terminal behind me at X=-6 or ride the east Spire Lift at X=+248 straight into the Syndicate Spire & Bio-Lab.",
 			"options": [
 				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
 				{"label": "Stay sharp, Nyx.", "action": "close"}
 			]
 		})
+
+
+static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:
+	match node_id:
+		"step2":
+			return {
+				"speaker_id": "nyx",
+				"speaker_name": "BROKER NYX // OVERPASS COMMS",
+				"faction_tag": "ENCRYPTED SPIRE UPLINK [2/3]",
+				"voice_pitch": 0.96,
+				"text": "[2/3] Wait, runner — Mara's right that broadcasting exposes SpireCorp, but it also puts every corporate hunter on our backs. There's a cleaner cut: trigger Protocol Zero's hard-purge right now, incinerate Project Lazarus and every Syndicate ledger, and vanish off-grid.",
+				"options": [
+					{"label": "[PROCEED TO MAINFRAME] Execute Protocol Zero ->", "action": "goto:step3"}
+				]
+			}
+		"step3":
+			return {
+				"speaker_id": "mara",
+				"speaker_name": "LAZARUS MAINFRAME // PROTOCOL ZERO",
+				"faction_tag": "EXECUTIVE CORE OVERRIDE [3/3]",
+				"voice_pitch": 1.0,
+				"text": "[3/3] PROTOCOL ZERO ARMED. Director Vex's neural locks are broken and Sector Zero's fate rests on your command:",
+				"options": [
+					{"label": "[BROADCAST THE TRUTH] Expose Syndicate globally & liberate Sector 04", "action": "ending_broadcast"},
+					{"label": "[PURGE THE GRID] Hard-wipe Project Lazarus & vanish off-grid", "action": "ending_purge"}
+				]
+			}
+		_:
+			return {
+				"speaker_id": "mara",
+				"speaker_name": "DR. MARA // ENCRYPTED COMMS",
+				"faction_tag": "ROOFTOP SAFEHOUSE LINK [1/3]",
+				"voice_pitch": 1.04,
+				"text": "[1/3] You brought down Director Vex! I'm reading live telemetry from the Lazarus Mainframe — every neural harvest file from Sector Zero is unencrypted right in front of you. Route that archive to the city relays and SpireCorp collapses tonight.",
+				"options": [
+					{"label": "[CONTINUE COMMS] Hear Broker Nyx's channel ->", "action": "goto:step2"}
+				]
+			}
 
 
 static func _get_citizen_node(opts: Dictionary) -> Dictionary:

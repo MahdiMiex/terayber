@@ -1,0 +1,205 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://src/world/syndicate_spire_builder.gd" id="1_spire"]
+[ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
+[ext_resource type="Script" path="res://src/entities/player/camera_rig_3d.gd" id="3_camera"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://src/ui/dialogue_ui.gd" id="5_dialogue"]
+[ext_resource type="Script" path="res://src/ui/safehouse_ui.gd" id="6_safehouse"]
+[ext_resource type="Script" path="res://src/ui/pda_ui.gd" id="7_pda"]
+[ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="8_wardrobe"]
+[ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="9_metro"]
+[ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="10_sky_shader"]
+[ext_resource type="Script" path="res://src/ui/pause_menu_ui.gd" id="11_pause"]
+[ext_resource type="Script" path="res://src/ui/ending_overlay_ui.gd" id="12_ending"]
+
+[sub_resource type="GDScript" id="GDScript_spire"]
+script/source = "extends Node3D
+
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var dir_light: DirectionalLight3D = $DirectionalLight3D
+@onready var spire_builder: SyndicateSpireBuilder = $SyndicateSpireBuilder
+@onready var player: Player3D = $Player3D
+@onready var camera_rig: CameraRig3D = $CameraRig3D
+@onready var hud: GameHUD = $GameHUD
+@onready var dialogue_ui: DialogueUI = $DialogueUI
+@onready var safehouse_ui: SafehouseUI = $SafehouseUI
+@onready var pda_ui: WingmanPDAUI = $WingmanPDAUI
+@onready var wardrobe_ui: WardrobeUI = $WardrobeUI
+@onready var metro_ui: MetroUI = $MetroUI
+@onready var pause_menu_ui: PauseMenuUI = $PauseMenuUI
+@onready var ending_overlay_ui: EndingOverlayUI = $EndingOverlayUI
+
+
+func _ready() -> void:
+	PixelArtFactory.ensure_initialized()
+	GameState.set_interior_active(false)
+	GameState.set_modal_open(\"main_menu\", false)
+	GameState.set_modal_open(\"metro\", false)
+	GameState.set_modal_open(\"ending_overlay\", false)
+	GameState.portal_transitioning = false
+	GameState.onboarding_street_reached = true
+
+	var spawn_pos := spire_builder.build_spire()
+	player.add_to_group(\"player\")
+	player.set_spawn_position(spawn_pos)
+	player.set_camera_rig(camera_rig)
+	camera_rig.target = player
+	camera_rig.snap_to_target()
+	hud.bind_player(player)
+
+	spire_builder.metro_requested.connect(_on_metro_requested)
+	spire_builder.lazarus_mainframe_requested.connect(_on_lazarus_mainframe_requested)
+	if pause_menu_ui != null:
+		pause_menu_ui.debug_overlay_requested.connect(hud.toggle_debug_overlay)
+		pause_menu_ui.main_menu_requested.connect(_on_return_main_menu)
+	if ending_overlay_ui != null:
+		ending_overlay_ui.continue_free_roam_requested.connect(_on_continue_free_roam)
+		ending_overlay_ui.main_menu_requested.connect(_on_return_main_menu)
+
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null:
+		if not str(zm.get(\"pending_spawn_zone_id\")).is_empty() and zm.has_method(\"complete_pending_scene_spawn\"):
+			zm.call_deferred(\"complete_pending_scene_spawn\")
+		else:
+			zm.set(\"current_zone_id\", \"act3_syndicate_spire\")
+			zm.set(\"current_zone_scene\", \"res://scenes/syndicate_spire.tscn\")
+			GameState.update_player_district(player.global_position)
+
+
+func _on_metro_requested(station_id: String) -> void:
+	if not GameState.is_ui_open() and metro_ui != null:
+		metro_ui.open_metro(station_id)
+
+
+func _on_lazarus_mainframe_requested() -> void:
+	if GameState.is_ui_open() or dialogue_ui == null:
+		return
+	dialogue_ui.open_comms_dialogue(\"lazarus_mainframe\", _on_protocol_zero_choice)
+
+
+func _on_protocol_zero_choice(choice_id: String) -> void:
+	var qm := get_node_or_null(\"/root/QuestManager\")
+	if qm != null and qm.has_method(\"complete_protocol_zero\"):
+		qm.call(\"complete_protocol_zero\", choice_id)
+	if ending_overlay_ui != null:
+		ending_overlay_ui.open_ending(choice_id)
+
+
+func _on_continue_free_roam() -> void:
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null and zm.has_method(\"travel_to_zone\"):
+		zm.call(\"travel_to_zone\", \"safehouse\")
+	else:
+		get_tree().change_scene_to_file(\"res://scenes/main.tscn\")
+
+
+func _on_return_main_menu() -> void:
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null:
+		zm.set(\"pending_spawn_zone_id\", \"\")
+	get_tree().change_scene_to_file(\"res://scenes/main.tscn\")
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spire_sky"]
+shader = ExtResource("10_sky_shader")
+shader_parameter/horizon_color = Color(0.145098, 0.266667, 0.380392, 1)
+shader_parameter/mid_color = Color(0.0823529, 0.168627, 0.266667, 1)
+shader_parameter/zenith_color = Color(0.0392157, 0.0862745, 0.152941, 1)
+shader_parameter/smog_tint = Color(0.247059, 0.431373, 0.564706, 1)
+shader_parameter/searchlight_color = Color(0.45098, 0.858824, 0.960784, 1)
+shader_parameter/searchlight_strength = 0.12
+shader_parameter/sky_energy_multiplier = 1.02
+
+[sub_resource type="Sky" id="Sky_spire"]
+sky_material = SubResource("ShaderMaterial_spire_sky")
+
+[sub_resource type="Environment" id="Environment_spire"]
+background_mode = 2
+sky = SubResource("Sky_spire")
+ambient_light_source = 3
+ambient_light_color = Color(0.105882, 0.196078, 0.27451, 1)
+ambient_light_sky_contribution = 0.42
+ambient_light_energy = 0.72
+tonemap_mode = 3
+tonemap_exposure = 1.12
+ssr_enabled = true
+ssr_max_steps = 64
+ssr_fade_in = 0.06
+ssr_fade_out = 2.0
+ssr_depth_tolerance = 0.25
+ssao_enabled = true
+ssao_radius = 1.15
+ssao_intensity = 1.45
+ssil_enabled = true
+ssil_radius = 4.5
+ssil_intensity = 0.72
+glow_enabled = true
+glow_intensity = 0.26
+glow_bloom = 0.05
+glow_hdr_threshold = 1.25
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.0470588, 0.0862745, 0.133333, 1)
+fog_light_energy = 0.95
+fog_density = 0.006
+fog_sky_affect = 0.18
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0055
+volumetric_fog_albedo = Color(0.454902, 0.713726, 0.8, 1)
+volumetric_fog_emission = Color(0, 0, 0, 1)
+volumetric_fog_emission_energy = 0.0
+volumetric_fog_anisotropy = 0.60
+volumetric_fog_length = 72.0
+volumetric_fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.02
+
+[node name="SyndicateSpire" type="Node3D"]
+script = SubResource("GDScript_spire")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_spire")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.848048, -0.340719, 0.405865, 0, 0.766044, 0.642788, -0.529919, 0.545115, -0.649642, 24, 30, -22)
+light_color = Color(0.741176, 0.909804, 1, 1)
+light_energy = 0.42
+light_volumetric_fog_energy = 0.0
+shadow_enabled = true
+shadow_bias = 0.05
+directional_shadow_max_distance = 90.0
+
+[node name="SyndicateSpireBuilder" type="Node3D" parent="."]
+script = ExtResource("1_spire")
+
+[node name="Player3D" type="CharacterBody3D" parent="."]
+script = ExtResource("2_player")
+
+[node name="CameraRig3D" type="Node3D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="GameHUD" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
+
+[node name="DialogueUI" type="CanvasLayer" parent="."]
+script = ExtResource("5_dialogue")
+
+[node name="SafehouseUI" type="CanvasLayer" parent="."]
+script = ExtResource("6_safehouse")
+
+[node name="WingmanPDAUI" type="CanvasLayer" parent="."]
+script = ExtResource("7_pda")
+
+[node name="WardrobeUI" type="CanvasLayer" parent="."]
+script = ExtResource("8_wardrobe")
+
+[node name="MetroUI" type="CanvasLayer" parent="."]
+script = ExtResource("9_metro")
+
+[node name="PauseMenuUI" type="CanvasLayer" parent="."]
+script = ExtResource("11_pause")
+
+[node name="EndingOverlayUI" type="CanvasLayer" parent="."]
+script = ExtResource("12_ending")

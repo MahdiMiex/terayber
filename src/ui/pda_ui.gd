@@ -211,6 +211,16 @@ func _refresh() -> void:
 					act2_text += "%s %s — %s\n   Reward: %s\n" % [tag2, str(spec2["title"]), desc2, str(spec2["reward_text"])]
 				_add_section("ACT 2 CAMPAIGN // PROTOCOL LAZARUS (DISTRICT 07)", act2_text.strip_edges(), Color("#ffcf87"))
 
+				var act3_text := ""
+				for qid3 in qm.ACT3_QUEST_ORDER:
+					var spec3: Dictionary = qm.QUEST_SPECS[qid3]
+					var st3 := str(qm.call("get_quest_status", qid3))
+					var tag3 := "[DONE]" if st3 == "completed" else ("[ACTIVE]" if st3 == "active" else "[LOCKED]")
+					var desc3 := str(qm.call("get_quest_step_text", qid3)) if st3 != "locked" else str(spec3["summary"])
+					act3_text += "%s %s — %s\n   Reward: %s\n" % [tag3, str(spec3["title"]), desc3, str(spec3["reward_text"])]
+				var act3_hdr := "ACT 3 CAMPAIGN // PROTOCOL ZERO [COMPLETE]" if bool(qm.get("act3_completed")) else "ACT 3 CAMPAIGN // PROTOCOL ZERO (SYNDICATE SPIRE)"
+				_add_section(act3_hdr, act3_text.strip_edges(), Color("#7af5ff"))
+
 				var side_text := ""
 				for sid in qm.SIDE_QUEST_ORDER:
 					var sspec: Dictionary = qm.QUEST_SPECS[sid]
@@ -239,6 +249,9 @@ func _refresh() -> void:
 			var gen_schem := qm != null and bool(qm.get("generator_schematics_unlocked"))
 			var has_bb := qm != null and bool(qm.get("has_convoy_blackbox"))
 			var has_cipher := qm != null and bool(qm.get("has_spire_cipher"))
+			var bio_done := qm != null and bool(qm.get("spire_biolab_overridden"))
+			var vex_done := GameState.lazarus_prime_defeated or (qm != null and bool(qm.get("lazarus_prime_defeated")))
+			var act3_done := qm != null and bool(qm.get("act3_completed"))
 			var parts_ct := int(qm.call("get_salvage_count")) if qm != null else 0
 			var relays_ct := int(qm.call("get_relay_disabled_count")) if qm != null else 0
 
@@ -250,6 +263,9 @@ func _refresh() -> void:
 				+ " - Metro Override Keycard: %s\n"
 				+ " - Convoy Blackbox Routing Keys (Act 2): %s\n"
 				+ " - Spire Access Cipher (Act 2): %s\n"
+				+ " - Bio-Lab Security Override (Act 3): %s\n"
+				+ " - Director Vex // Lazarus Prime (Act 3): %s\n"
+				+ " - Protocol Zero Finale (Act 3): %s\n"
 				+ " - Outskirts Salvage Parts (Vance): %d / 3\n"
 				+ " - Surveillance Relays Jammed (Sora): %d / 2\n\n"
 				+ "Vitals: %d / %d HP   |   RAM: %.1f / %d"
@@ -261,6 +277,9 @@ func _refresh() -> void:
 				"ACQUIRED" if has_key else "LOCKED IN T-MART",
 				"EXTRACTED" if has_bb else "CONVOY WRECKAGE (D07)",
 				"ACQUIRED" if has_cipher else "LAZARUS SUBSTATION (D07)",
+				"OVERRIDDEN" if bio_done else "SYNDICATE BIO-LAB (X=+92)",
+				"NEUTRALIZED" if vex_done else "LAZARUS CORE (X=+232)",
+				("EXECUTED [%s]" % str(GameState.campaign_ending_choice).to_upper()) if act3_done else "LAZARUS MAINFRAME (X=+252)",
 				parts_ct, relays_ct,
 				int(GameState.hp), int(GameState.max_hp), GameState.ram, GameState.max_ram
 			]

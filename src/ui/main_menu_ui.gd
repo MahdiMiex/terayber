@@ -88,8 +88,10 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 12)
 	_menu_card.add_child(vbox)
 
+	var qm_menu := get_node_or_null("/root/QuestManager")
+	var act3_done_menu := qm_menu != null and bool(qm_menu.get("act3_completed"))
 	var tag_lbl := Label.new()
-	tag_lbl.text = "// CYBERPUNK 2.5D ACTION-RPG"
+	tag_lbl.text = "// CYBERPUNK 2.5D ACTION-RPG  •  [ACT 3 COMPLETE]" if act3_done_menu else "// CYBERPUNK 2.5D ACTION-RPG"
 	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_lbl.add_theme_font_size_override("font_size", 11)
 	tag_lbl.add_theme_color_override("font_color", Color("#e8a848"))

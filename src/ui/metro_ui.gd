@@ -139,7 +139,7 @@ func _draw_transit_map() -> void:
 	for i in range(pts.size() - 1):
 		var next_id := str(stop_ids[i + 1])
 		var next_spec: Dictionary = zm.ZONES.get(next_id, {})
-		var active_line := bool(next_spec.get("implemented", false))
+		var active_line := bool(next_spec.get("implemented", false)) and (zm.has_method("can_travel_to_zone") and bool(zm.call("can_travel_to_zone", next_id)))
 		var line_col := Color("#4ecdc4") if active_line else Color("#5e472b")
 		_map_canvas.draw_line(pts[i], pts[i + 1], line_col, 3.0 if active_line else 2.0)
 
@@ -150,8 +150,13 @@ func _draw_transit_map() -> void:
 		var p := pts[i]
 		p.y = clampf(p.y, 22.0, sz.y - 22.0)
 		var impl := bool(zspec.get("implemented", false))
-		var is_here := (sid == GameState.current_district_id) or (sid == "act2_district07" and GameState.current_district_id.begins_with("d07_"))
-		var dot_col := Color("#ffe066") if is_here else (Color("#4ecdc4") if impl else Color("#6e7885"))
+		var can_go := impl and (not zm.has_method("can_travel_to_zone") or bool(zm.call("can_travel_to_zone", sid)))
+		var is_here := (
+			(sid == GameState.current_district_id)
+			or (sid == "act2_district07" and GameState.current_district_id.begins_with("d07_"))
+			or (sid == "act3_syndicate_spire" and GameState.current_district_id.begins_with("spire_"))
+		)
+		var dot_col := Color("#ffe066") if is_here else (Color("#4ecdc4") if can_go else Color("#6e7885"))
 		_map_canvas.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color("#081018"))
 		_map_canvas.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), dot_col)
 		if font != null:
@@ -173,12 +178,15 @@ func _refresh() -> void:
 	var zm := get_node_or_null("/root/ZoneManager")
 	var qm := get_node_or_null("/root/QuestManager")
 	var metro_on := qm != null and bool(qm.call("is_metro_unlocked"))
+	var act3_done := qm != null and bool(qm.get("act3_completed"))
 	var cur_spec: Dictionary = GameState.DISTRICTS.get(GameState.current_district_id, {})
 	if _status_label != null:
-		_status_label.text = "LOCATION: %s   |   TRANSIT GRID: %s   |   BOUNTY WAVES: %d" % [
+		var badge := "   |   [ACT 3 COMPLETE]" if act3_done else ""
+		_status_label.text = "LOCATION: %s   |   TRANSIT GRID: %s   |   BOUNTY WAVES: %d%s" % [
 			str(cur_spec.get("short", "Unknown")).to_upper(),
 			"ONLINE" if metro_on else "LOCKED",
-			GameState.bounty_wave_count
+			GameState.bounty_wave_count,
+			badge
 		]
 
 	if _map_canvas != null:
@@ -196,12 +204,19 @@ func _refresh() -> void:
 			continue
 		var is_impl := bool(spec.get("implemented", true))
 		var act1_done := qm != null and (bool(qm.call("is_quest_completed", "act1_05_tmart_breach")) or bool(qm.get("act1_completed")))
+		var act2_done := qm != null and (bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("act2_completed")) or bool(qm.get("has_spire_cipher")))
 		var unlocked := false
-		if did == "act2_district07":
+		if did == "act3_syndicate_spire":
+			unlocked = is_impl and act2_done
+		elif did == "act2_district07":
 			unlocked = is_impl and (metro_on or act1_done)
 		else:
 			unlocked = is_impl and metro_on and (GameState.unlocked_districts.has(did) or act1_done)
-		var is_here: bool = (did == GameState.current_district_id) or (did == "act2_district07" and GameState.current_district_id.begins_with("d07_"))
+		var is_here: bool = (
+			(did == GameState.current_district_id)
+			or (did == "act2_district07" and GameState.current_district_id.begins_with("d07_"))
+			or (did == "act3_syndicate_spire" and GameState.current_district_id.begins_with("spire_"))
+		)
 
 		var row := _make_row(unlocked and not is_here, not is_impl)
 		_stops_vbox.add_child(row)

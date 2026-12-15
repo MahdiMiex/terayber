@@ -29,6 +29,7 @@ var _stims_lbl: Label
 
 var _objective_panel: PanelContainer
 var _objective_label: Label
+var _act3_badge_label: Label
 var _objective_fade_timer: float = 5.0
 var _toast_label: Label
 var _toast_timer: float = 0.0
@@ -360,6 +361,13 @@ func _build_ui() -> void:
 	_objective_label.add_theme_font_size_override("font_size", 12)
 	_objective_label.add_theme_color_override("font_color", Color("#eaf3fc"))
 	obj_hbox.add_child(_objective_label)
+
+	_act3_badge_label = Label.new()
+	_act3_badge_label.text = "[ACT 3 COMPLETE]"
+	_act3_badge_label.visible = false
+	_act3_badge_label.add_theme_font_size_override("font_size", 11)
+	_act3_badge_label.add_theme_color_override("font_color", Color("#64f4ff"))
+	obj_hbox.add_child(_act3_badge_label)
 
 	var cam_tag := Label.new()
 	cam_tag.text = "[V] CAM"
@@ -825,9 +833,17 @@ func _refresh_all() -> void:
 	_refresh_stats()
 	_refresh_inventory()
 	_on_god_mode_changed(GameState.god_mode)
+	_sync_act3_badge()
 	if _objective_label != null:
 		_objective_label.text = GameState.get_objective_text()
 		_objective_fade_timer = 5.0
+
+
+func _sync_act3_badge() -> void:
+	if _act3_badge_label == null:
+		return
+	var qm := get_node_or_null("/root/QuestManager")
+	_act3_badge_label.visible = qm != null and bool(qm.get("act3_completed"))
 
 
 func _refresh_stats() -> void:
@@ -909,6 +925,7 @@ func _open_pda_from_hud() -> void:
 
 
 func _on_quest_updated(_stage: int, objective_text: String) -> void:
+	_sync_act3_badge()
 	if _objective_label != null:
 		_objective_label.text = objective_text
 		_objective_fade_timer = 5.0
@@ -1291,6 +1308,7 @@ func resolve_active_waypoint() -> Dictionary:
 
 	var player_pos := _player_ref.global_position
 	var in_d07 := _is_in_district_07()
+	var in_spire := _is_in_syndicate_spire()
 	var qid := str(qm.call("get_active_main_quest_id"))
 	if qid.is_empty():
 		if bool(qm.call("is_quest_active", "side_vance_salvage")):
@@ -1301,27 +1319,47 @@ func resolve_active_waypoint() -> Dictionary:
 		return {"valid": false}
 
 	var is_act2_quest: bool = qid.begins_with("act2_")
+	var is_act3_quest: bool = qid.begins_with("act3_")
 	var raw_pos := Vector3.ZERO
 	var raw_label := ""
 	var target_layer := "surface"
 	var is_metro := false
 
-	# Cross-scene redirection via Metro Terminals
+	# Cross-scene redirection via Metro Terminals & District 07 Spire Lift
+	if is_act3_quest and not in_spire:
+		if in_d07:
+			var lift := _find_prop(InteractableProp.PropKind.SPIRE_LIFT)
+			var metro_d07 := _find_nearest_metro_terminal(player_pos)
+			if lift != null and (metro_d07 == null or player_pos.distance_to(lift.global_position) <= player_pos.distance_to(metro_d07.global_position) + 35.0):
+				raw_pos = lift.global_position
+				raw_label = "SPIRE LIFT [ACT 3]"
+				is_metro = true
+			else:
+				raw_pos = metro_d07.global_position if metro_d07 != null else Vector3(-6.0, 0.0, -0.88)
+				raw_label = "[METRO] SYNDICATE SPIRE"
+				is_metro = true
+		else:
+			var metro_s04 := _find_nearest_metro_terminal(player_pos)
+			raw_pos = metro_s04.global_position if metro_s04 != null else Vector3(145.6, 0.0, -0.82)
+			raw_label = "[METRO] SYNDICATE SPIRE"
+			is_metro = true
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, "surface", in_d07 or in_spire, is_metro)
+
 	if is_act2_quest and not in_d07:
 		var metro := _find_nearest_metro_terminal(player_pos)
-		raw_pos = metro.global_position if metro != null else Vector3(145.6, 0.0, -0.82)
+		raw_pos = metro.global_position if metro != null else (Vector3(-6.0, 0.0, -0.88) if in_spire else Vector3(145.6, 0.0, -0.82))
 		raw_label = "[METRO] TURN IN" if (qid == "act2_03_lazarus_substation" and bool(qm.get("has_spire_cipher"))) else "[METRO] DISTRICT 07"
 		target_layer = "surface"
 		is_metro = true
-		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07, is_metro)
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07 or in_spire, is_metro)
 
-	if not is_act2_quest and in_d07:
-		var d07_metro := _find_nearest_metro_terminal(player_pos)
-		raw_pos = d07_metro.global_position if d07_metro != null else Vector3(-6.0, 0.0, -0.88)
+	if not is_act2_quest and not is_act3_quest and (in_d07 or in_spire):
+		var ret_metro := _find_nearest_metro_terminal(player_pos)
+		raw_pos = ret_metro.global_position if ret_metro != null else Vector3(-6.0, 0.0, -0.88)
 		raw_label = "[METRO] SECTOR 04"
 		target_layer = "surface"
 		is_metro = true
-		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07, is_metro)
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, true, is_metro)
 
 	match qid:
 		"act1_01_reconnect":
@@ -1398,6 +1436,24 @@ func resolve_active_waypoint() -> Dictionary:
 					raw_label = "BROKER NYX"
 				target_layer = "surface"
 
+		"act3_01_spire_breach":
+			var bio := _find_prop(InteractableProp.PropKind.BIOLAB_OVERRIDE)
+			raw_pos = bio.global_position if bio != null else Vector3(92.0, 0.0, -1.15)
+			raw_label = "BIO-LAB OVERRIDE"
+			target_layer = "surface"
+
+		"act3_02_reactor_descent":
+			var vex_boss := _find_boss("lazarus_prime")
+			raw_pos = vex_boss.global_position if vex_boss != null else Vector3(232.0, 0.0, -0.25)
+			raw_label = "DIRECTOR VEX"
+			target_layer = "surface"
+
+		"act3_03_protocol_zero":
+			var mf := _find_prop(InteractableProp.PropKind.LAZARUS_MAINFRAME)
+			raw_pos = mf.global_position if mf != null else Vector3(252.0, 0.0, -1.10)
+			raw_label = "LAZARUS CORE"
+			target_layer = "surface"
+
 		"side_vance_salvage":
 			if int(qm.call("get_salvage_count")) >= 3:
 				var vance := _find_named_npc("vance")
@@ -1423,7 +1479,7 @@ func resolve_active_waypoint() -> Dictionary:
 		_:
 			return {"valid": false}
 
-	return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07, is_metro)
+	return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07 or in_spire, is_metro)
 
 
 func _finalize_waypoint(
@@ -1495,6 +1551,17 @@ func _is_in_district_07() -> bool:
 			return false
 	var zm := get_node_or_null("/root/ZoneManager")
 	return zm != null and str(zm.get("current_zone_scene")).ends_with("district_07.tscn")
+
+
+func _is_in_syndicate_spire() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("syndicate_spire.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("syndicate_spire.tscn")
 
 
 func _get_layer_for_y(y_val: float) -> String:

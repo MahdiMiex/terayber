@@ -17,6 +17,8 @@ var _body_label: Label
 var _options_box: VBoxContainer
 var _hint_label: Label
 var _current_npc: NPCContact
+var _comms_id: String = ""
+var _comms_ending_cb: Callable = Callable()
 
 var _full_text: String = ""
 var _reveal_progress: float = 0.0
@@ -117,6 +119,8 @@ func _process(delta: float) -> void:
 func open_dialogue(npc: NPCContact) -> void:
 	if npc == null:
 		return
+	_comms_id = ""
+	_comms_ending_cb = Callable()
 	_current_npc = npc
 	var payload := npc.get_dialogue_payload()
 	_populate(payload)
@@ -124,10 +128,34 @@ func open_dialogue(npc: NPCContact) -> void:
 	GameState.set_modal_open("dialogue", true)
 
 
+func open_comms_dialogue(comms_id: String, on_ending_chosen: Callable = Callable()) -> void:
+	if comms_id.is_empty():
+		return
+	_current_npc = null
+	_comms_id = comms_id
+	_comms_ending_cb = on_ending_chosen
+	var payload := DialogueDatabase.get_node_payload(comms_id, "root")
+	_populate(payload)
+	visible = true
+	GameState.set_modal_open("dialogue", true)
+
+
+func select_option_by_action(action: String) -> bool:
+	if not visible:
+		return false
+	for i in range(_option_actions.size()):
+		if _option_actions[i] == action and not _option_disabled[i]:
+			_on_option_selected(action)
+			return true
+	return false
+
+
 func close_dialogue() -> void:
 	visible = false
 	_is_revealing = false
 	_current_npc = null
+	_comms_id = ""
+	_comms_ending_cb = Callable()
 	if _blip_player != null and _blip_player.playing:
 		_blip_player.stop()
 	GameState.set_modal_open("dialogue", false)
@@ -240,14 +268,24 @@ func _refresh_choice_highlights() -> void:
 
 
 func _on_option_selected(action: String) -> void:
-	if _current_npc == null:
-		close_dialogue()
+	if _current_npc != null:
+		var res := _current_npc.execute_dialogue_action(action)
+		if bool(res.get("close", true)):
+			close_dialogue()
+		elif res.has("follow_up"):
+			_populate(res["follow_up"] as Dictionary)
 		return
-	var res := _current_npc.execute_dialogue_action(action)
-	if bool(res.get("close", true)):
-		close_dialogue()
-	elif res.has("follow_up"):
-		_populate(res["follow_up"] as Dictionary)
+	if not _comms_id.is_empty():
+		var cb := _comms_ending_cb
+		var res2 := DialogueDatabase.execute_action(_comms_id, action)
+		if bool(res2.get("close", true)):
+			close_dialogue()
+			if res2.has("ending_choice") and cb.is_valid():
+				cb.call(str(res2["ending_choice"]))
+		elif res2.has("follow_up"):
+			_populate(res2["follow_up"] as Dictionary)
+		return
+	close_dialogue()
 
 
 func _play_voice_blip() -> void:

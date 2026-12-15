@@ -182,14 +182,14 @@ func reset_campaign_save() -> bool:
 func has_campaign_progress() -> bool:
 	if GameState == null:
 		return false
-	if GameState.boss_defeated or GameState.boss2_defeated or GameState.varken_defeated:
+	if GameState.boss_defeated or GameState.boss2_defeated or GameState.varken_defeated or GameState.lazarus_prime_defeated:
 		return true
 	for sid in GameState.stations.keys():
 		if bool(GameState.stations[sid]):
 			return true
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null:
-		if bool(qm.get("act1_completed")) or bool(qm.get("act2_completed")) or bool(qm.get("metro_unlocked")):
+		if bool(qm.get("act1_completed")) or bool(qm.get("act2_completed")) or bool(qm.get("act3_completed")) or bool(qm.get("metro_unlocked")):
 			return true
 		if qm.has_method("is_quest_completed") and bool(qm.call("is_quest_completed", "act1_01_reconnect")):
 			return true

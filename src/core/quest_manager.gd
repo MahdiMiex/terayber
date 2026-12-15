@@ -23,6 +23,12 @@ const ACT2_QUEST_ORDER: Array[String] = [
 	"act2_03_lazarus_substation"
 ]
 
+const ACT3_QUEST_ORDER: Array[String] = [
+	"act3_01_spire_breach",
+	"act3_02_reactor_descent",
+	"act3_03_protocol_zero"
+]
+
 const SIDE_QUEST_ORDER: Array[String] = [
 	"side_vance_salvage",
 	"side_sora_relays"
@@ -111,6 +117,36 @@ const QUEST_SPECS: Dictionary = {
 			"Report to Broker Nyx (X ≈ +24) or Metro Terminal with Spire Access Cipher"
 		]
 	},
+	"act3_01_spire_breach": {
+		"title": "ABOVE THE CLOUDS",
+		"act": "ACT 3 // PROTOCOL ZERO",
+		"giver": "Dr. Mara & Broker Nyx",
+		"summary": "Travel to Syndicate Spire & Bio-Lab, pass Airlock Blast Gate #1, and breach the Bio-Lab Security Override (X=+92.0) to unlock Blast Gate #2 and uncover the truth about Project Lazarus.",
+		"reward_text": "+60 Scrap, +300 Credits, +2 Data Chips, Project Lazarus Archive",
+		"steps": [
+			"Enter Syndicate Spire & breach Bio-Lab Security Override (X ≈ +92)"
+		]
+	},
+	"act3_02_reactor_descent": {
+		"title": "THE LAZARUS CORE",
+		"act": "ACT 3 // PROTOCOL ZERO",
+		"giver": "Broker Nyx",
+		"summary": "Cross the Reactor Chasm Bridge, breach Hexagonal Vault Blast Gate #3 (X=+188.0), and defeat DIRECTOR VEX // LAZARUS PRIME inside the Core Chamber (X=+232.0).",
+		"reward_text": "+100 Scrap, +600 Credits, +4 Data Chips",
+		"steps": [
+			"Cross Reactor Bridge & defeat DIRECTOR VEX // LAZARUS PRIME (X ≈ +232)"
+		]
+	},
+	"act3_03_protocol_zero": {
+		"title": "SECTOR ZERO",
+		"act": "ACT 3 // PROTOCOL ZERO",
+		"giver": "Dr. Mara & Broker Nyx",
+		"summary": "Activate the Lazarus Mainframe Core (X=+252.0) to execute Protocol Zero and dismantle Syndicate control over Sector Zero.",
+		"reward_text": "Lazarus Ghost Wardrobe Tint, Campaign Finale & Free Roam",
+		"steps": [
+			"Activate Lazarus Mainframe Core (X ≈ +252) to execute Protocol Zero"
+		]
+	},
 	"side_vance_salvage": {
 		"title": "HIGHWAY SALVAGE",
 		"act": "SIDE CONTRACT // OUTSKIRTS",
@@ -151,6 +187,12 @@ var has_convoy_blackbox: bool = false
 var has_spire_cipher: bool = false
 var act2_completed: bool = false
 
+# Act 3 ("Protocol Zero") narrative & climax progression flags
+var spire_biolab_overridden: bool = false
+var lazarus_prime_defeated: bool = false
+var act3_completed: bool = false
+var ending_choice: String = ""
+
 # Side-quest tracking
 var salvage_parts_collected: Array[String] = []
 var surveillance_relays_disabled: Array[String] = []
@@ -171,6 +213,9 @@ func reset_quests(emit_signals: bool = true) -> void:
 		"act2_01_slum_signal": "locked",
 		"act2_02_convoy_blackbox": "locked",
 		"act2_03_lazarus_substation": "locked",
+		"act3_01_spire_breach": "locked",
+		"act3_02_reactor_descent": "locked",
+		"act3_03_protocol_zero": "locked",
 		"side_vance_salvage": "available",
 		"side_sora_relays": "available"
 	}
@@ -183,6 +228,9 @@ func reset_quests(emit_signals: bool = true) -> void:
 		"act2_01_slum_signal": 0,
 		"act2_02_convoy_blackbox": 0,
 		"act2_03_lazarus_substation": 0,
+		"act3_01_spire_breach": 0,
+		"act3_02_reactor_descent": 0,
+		"act3_03_protocol_zero": 0,
 		"side_vance_salvage": 0,
 		"side_sora_relays": 0
 	}
@@ -195,6 +243,10 @@ func reset_quests(emit_signals: bool = true) -> void:
 	has_convoy_blackbox = false
 	has_spire_cipher = false
 	act2_completed = false
+	spire_biolab_overridden = false
+	lazarus_prime_defeated = false
+	act3_completed = false
+	ending_choice = ""
 	salvage_parts_collected.clear()
 	surveillance_relays_disabled.clear()
 	ripperdoc_discount_unlocked = false
@@ -215,6 +267,10 @@ func export_save_data() -> Dictionary:
 		"has_convoy_blackbox": has_convoy_blackbox,
 		"has_spire_cipher": has_spire_cipher,
 		"act2_completed": act2_completed,
+		"spire_biolab_overridden": spire_biolab_overridden,
+		"lazarus_prime_defeated": lazarus_prime_defeated,
+		"act3_completed": act3_completed,
+		"ending_choice": ending_choice,
 		"salvage_parts_collected": salvage_parts_collected.duplicate(),
 		"surveillance_relays_disabled": surveillance_relays_disabled.duplicate(),
 		"ripperdoc_discount_unlocked": ripperdoc_discount_unlocked
@@ -248,6 +304,10 @@ func import_save_data(data: Dictionary) -> void:
 	has_convoy_blackbox = bool(data.get("has_convoy_blackbox", false))
 	has_spire_cipher = bool(data.get("has_spire_cipher", false))
 	act2_completed = bool(data.get("act2_completed", false))
+	spire_biolab_overridden = bool(data.get("spire_biolab_overridden", false))
+	lazarus_prime_defeated = bool(data.get("lazarus_prime_defeated", false))
+	act3_completed = bool(data.get("act3_completed", false))
+	ending_choice = str(data.get("ending_choice", ""))
 	ripperdoc_discount_unlocked = bool(data.get("ripperdoc_discount_unlocked", false))
 
 	# Backward-compatibility migration: if Act 1 is already complete in an older save, auto-activate Act 2 Quest 1!
@@ -257,6 +317,14 @@ func import_save_data(data: Dictionary) -> void:
 		var gs_mig := _gs()
 		if gs_mig != null and not gs_mig.unlocked_districts.has("act2_district07"):
 			gs_mig.unlocked_districts.append("act2_district07")
+
+	# Backward-compatibility migration: if Act 2 is already complete in an older save, auto-activate Act 3 Quest 1!
+	if (act2_completed or is_quest_completed("act2_03_lazarus_substation")) and get_quest_status("act3_01_spire_breach") == "locked" and not act3_completed:
+		quest_statuses["act3_01_spire_breach"] = "active"
+		quest_steps["act3_01_spire_breach"] = 0
+		var gs_mig3 := _gs()
+		if gs_mig3 != null and not gs_mig3.unlocked_districts.has("act3_syndicate_spire"):
+			gs_mig3.unlocked_districts.append("act3_syndicate_spire")
 
 	salvage_parts_collected.clear()
 	var sp_raw: Variant = data.get("salvage_parts_collected", [])
@@ -297,6 +365,9 @@ func get_active_main_quest_id() -> String:
 	for qid2 in ACT2_QUEST_ORDER:
 		if get_quest_status(qid2) == "active":
 			return qid2
+	for qid3 in ACT3_QUEST_ORDER:
+		if get_quest_status(qid3) == "active":
+			return qid3
 	return ""
 
 
@@ -352,8 +423,10 @@ func get_hud_objective_text() -> String:
 	if is_quest_active("side_sora_relays"):
 		return "[SIGNAL JAMMER] %s" % get_quest_step_text("side_sora_relays")
 
+	if act3_completed:
+		return "ACT 3 COMPLETE // PROTOCOL ZERO EXECUTED — FREE ROAM"
 	if act2_completed:
-		return "ACT 2 COMPLETE // [ACT 3] SYNDICATE SPIRE & BIO-LAB — COMING NEXT"
+		return "[ABOVE THE CLOUDS] Travel to Syndicate Spire & Bio-Lab via Metro or D07 Spire Lift"
 	var gs := _gs()
 	if gs != null and not gs.boss_defeated:
 		return "ACT 1 COMPLETE // Travel to District 07 via Metro or defeat Sector Juggernaut"
@@ -402,6 +475,12 @@ func is_prop_quest_target(prop_kind: int, extra_id: String = "") -> bool:
 			return (is_quest_active("act1_05_tmart_breach") and has_metro_keycard and not metro_unlocked) or (is_quest_active("act2_03_lazarus_substation") and has_spire_cipher and not act2_completed)
 		InteractableProp.PropKind.CONVOY_BLACKBOX:
 			return is_quest_active("act2_02_convoy_blackbox") and not has_convoy_blackbox
+		InteractableProp.PropKind.SPIRE_LIFT:
+			return is_quest_active("act3_01_spire_breach") or (is_quest_active("act2_03_lazarus_substation") and has_spire_cipher)
+		InteractableProp.PropKind.BIOLAB_OVERRIDE:
+			return is_quest_active("act3_01_spire_breach") and not spire_biolab_overridden
+		InteractableProp.PropKind.LAZARUS_MAINFRAME:
+			return is_quest_active("act3_03_protocol_zero") and not act3_completed
 		InteractableProp.PropKind.DOOR_PORTAL:
 			if extra_id == "clinic":
 				return is_quest_active("act1_03_mara_decode") and has_relay_core and not is_mara_relocated()
@@ -629,11 +708,75 @@ func complete_act2_lazarus() -> bool:
 	_complete_quest("act2_03_lazarus_substation")
 	var gs := _gs()
 	if gs != null:
+		if not gs.unlocked_districts.has("act3_syndicate_spire"):
+			gs.unlocked_districts.append("act3_syndicate_spire")
+			gs.district_unlocked.emit("act3_syndicate_spire")
 		gs.add_loot(75, 3, 0, 0, Vector3.INF, 400)
 		gs.unlock_palette("jacket", "overpass_crimson")
 		gs.unlock_lore("lore_act3_spire_dossier")
-		gs.push_notification("ACT 2 COMPLETE: PROTOCOL LAZARUS (+75 SCRAP, +400 CREDITS, +3 CHIPS, OVERPASS CRIMSON TINT)")
+		gs.push_notification("ACT 2 COMPLETE: [ACT 3] SYNDICATE SPIRE UNLOCKED! (+75 SCRAP, +400 CREDITS, +3 CHIPS)")
+	if not act3_completed and get_quest_status("act3_01_spire_breach") == "locked":
+		_start_quest("act3_01_spire_breach", 0)
 	_notify_all("act2_03_lazarus_substation")
+	_persist()
+	return true
+
+
+# --- ACT 3 MAIN CAMPAIGN ACTIONS ("PROTOCOL ZERO") ---
+
+func complete_spire_biolab_override(world_pos: Vector3 = Vector3.INF) -> bool:
+	if spire_biolab_overridden or is_quest_completed("act3_01_spire_breach"):
+		return false
+	if get_quest_status("act3_01_spire_breach") == "locked":
+		quest_statuses["act3_01_spire_breach"] = "active"
+	spire_biolab_overridden = true
+	_complete_quest("act3_01_spire_breach")
+	var gs := _gs()
+	if gs != null:
+		gs.add_loot(60, 2, 0, 0, world_pos, 300)
+		gs.unlock_lore("lore_spire_lazarus_truth")
+		gs.push_notification("BIO-LAB OVERRIDE COMPLETE — BLAST GATE #2 OPEN! (+60 SCRAP, +300 CREDITS, +2 CHIPS)")
+	_start_quest("act3_02_reactor_descent", 0)
+	_persist()
+	return true
+
+
+func on_lazarus_prime_defeated(world_pos: Vector3 = Vector3.INF) -> void:
+	if lazarus_prime_defeated:
+		return
+	lazarus_prime_defeated = true
+	if not is_quest_completed("act3_01_spire_breach"):
+		complete_spire_biolab_override()
+	if get_quest_status("act3_02_reactor_descent") == "locked":
+		quest_statuses["act3_02_reactor_descent"] = "active"
+	_complete_quest("act3_02_reactor_descent")
+	var gs := _gs()
+	if gs != null:
+		gs.add_loot(100, 4, 0, 0, world_pos, 600)
+		gs.push_notification("DIRECTOR VEX DEFEATED! (+100 SCRAP, +600 CREDITS, +4 CHIPS) — ACCESS LAZARUS CORE!")
+	if not act3_completed:
+		_start_quest("act3_03_protocol_zero", 0)
+	_persist()
+
+
+func complete_protocol_zero(choice: String = "broadcast") -> bool:
+	var norm_choice := "purge" if choice.to_lower() == "purge" else "broadcast"
+	ending_choice = norm_choice
+	if not is_quest_completed("act3_01_spire_breach"):
+		complete_spire_biolab_override()
+	if not is_quest_completed("act3_02_reactor_descent"):
+		on_lazarus_prime_defeated()
+	act3_completed = true
+	_complete_quest("act3_03_protocol_zero")
+	var gs := _gs()
+	if gs != null:
+		gs.campaign_ending_choice = norm_choice
+		gs.lazarus_prime_defeated = true
+		gs.unlock_palette("jacket", "lazarus_ghost")
+		gs.unlock_lore("lore_protocol_zero_ending")
+		var label := "TRUTH BROADCAST" if norm_choice == "broadcast" else "GRID PURGE"
+		gs.push_notification("ACT 3 COMPLETE: PROTOCOL ZERO [%s] — LAZARUS GHOST TINT UNLOCKED!" % label)
+	_notify_all("act3_03_protocol_zero")
 	_persist()
 	return true
 
