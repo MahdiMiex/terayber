@@ -2,10 +2,10 @@ class_name District07Builder
 extends Node3D
 
 ## Builds Act 2 standalone map — "DISTRICT 07: ELEVATED HIGHWAY & NEON SLUMS" (~270m, X: -15 .. +255):
-## 1. Sub-Zone 1 (X: -15..+35): D07 Elevated Metro Platform, Return Metro Terminal (X=-6.0) & Broker Nyx (X=+24.0)
-## 2. Sub-Zone 2 (X: +35..+115): Stacked Neon Slums, Noodle Stalls & Playable Elevated Steel Catwalk Tier (Y=3.5)
-## 3. Sub-Zone 3 (X: +115..+195): Collapsed Elevated Highway, Overturned Convoy (Z<=-2.4) & Convoy Blackbox (X=+162.0)
-## 4. Sub-Zone 4 (X: +195..+255): Lazarus Substation, High-Voltage Conduits & EXO-COMMANDER VARKEN Boss Arena
+## 1. Sub-Zone 1 (X: -15..+35): D07 Elevated Metro Platform, Turnstiles, Schedule Kiosk, Return Metro Terminal (X=-6.0) & Broker Nyx (X=+24.0)
+## 2. Sub-Zone 2 (X: +35..+115): Stacked Neon Slums, Recessed PBR Windows, Bustling Noodle/Parts Market & Playable Elevated Steel Catwalk Tier (Y=3.5)
+## 3. Sub-Zone 3 (X: +115..+195): Collapsed Elevated Highway, Overturned Convoy (Z<=-2.4), Ambush Wreckage & Convoy Blackbox (X=+162.0)
+## 4. Sub-Zone 4 (X: +195..+255): Lazarus Substation, High-Voltage Conduits, Capacitor Banks & EXO-COMMANDER VARKEN Boss Arena
 
 signal npc_dialogue_requested(npc: Node3D)
 signal metro_requested(station_id: String)
@@ -21,6 +21,7 @@ const SKYLINE_BACKDROP_SCRIPT := preload("res://src/world/skyline_backdrop_build
 const WORLD_MIN_X: float = -15.0
 const WORLD_MAX_X: float = 255.0
 const CATWALK_Y: float = 3.5
+const SIDEWALK_Y: float = 0.14
 
 var _world_root: Node3D
 var _props_root: Node3D
@@ -32,6 +33,9 @@ var _flicker_lights: Array[OmniLight3D] = []
 var _arc_lights: Array[OmniLight3D] = []
 var _arc_mats: Array[StandardMaterial3D] = []
 var _beacon_mats: Array[StandardMaterial3D] = []
+var _amber_beacon_mats: Array[StandardMaterial3D] = []
+var _spinning_fans: Array[Node3D] = []
+var _arc_filaments: Array[MeshInstance3D] = []
 var _hover_traffic: Array[Dictionary] = []
 var _slum_gate: InteractableProp = null
 var _skyline_backdrop: SkylineBackdropBuilder = null
@@ -50,6 +54,9 @@ func build_district() -> Vector3:
 	_arc_lights.clear()
 	_arc_mats.clear()
 	_beacon_mats.clear()
+	_amber_beacon_mats.clear()
+	_spinning_fans.clear()
+	_arc_filaments.clear()
 	_hover_traffic.clear()
 	_slum_gate = null
 	if _skyline_backdrop == null:
@@ -78,6 +85,7 @@ func build_district() -> Vector3:
 	_build_subzone_3_collapsed_highway()
 	_build_subzone_4_lazarus_substation()
 	_build_streetlamps_and_cables()
+	_build_atmosphere_and_foreground_framing()
 	_build_parallax_skyline()
 	_register_zone_spawn_markers()
 
@@ -136,13 +144,30 @@ func _process(delta: float) -> void:
 	for i in range(_arc_mats.size()):
 		var am := _arc_mats[i]
 		if am != null:
-			am.emission_energy_multiplier = 1.25 + 0.55 * maxf(0.0, sin(_fx_time * 12.0 + float(i) * 1.7))
+			am.emission_energy_multiplier = 0.88 + 0.34 * maxf(0.0, sin(_fx_time * 12.0 + float(i) * 1.7))
 
 	for i in range(_beacon_mats.size()):
 		var bm := _beacon_mats[i]
 		if bm != null:
 			var p := 0.25 + 0.75 * maxf(0.0, sin(_fx_time * 3.2 + float(i) * 1.3))
 			bm.emission_energy_multiplier = 0.5 + 1.5 * p
+
+	for i in range(_amber_beacon_mats.size()):
+		var abm := _amber_beacon_mats[i]
+		if abm != null:
+			var blink := 1.0 if sin(_fx_time * (4.8 + float(i % 3) * 0.6) + float(i) * 1.7) > -0.1 else 0.18
+			abm.emission_energy_multiplier = 1.75 * blink
+
+	for i in range(_spinning_fans.size()):
+		var fan := _spinning_fans[i]
+		if is_instance_valid(fan):
+			fan.rotation.z -= delta * (4.4 + float(i % 3) * 1.35)
+
+	for i in range(_arc_filaments.size()):
+		var fil := _arc_filaments[i]
+		if is_instance_valid(fil):
+			var trigger := sin(_fx_time * (19.0 + float(i) * 4.3)) + sin(_fx_time * 37.0 + float(i) * 2.1)
+			fil.visible = trigger > 0.78
 
 	for item in _hover_traffic:
 		var node := item["node"] as Node3D
@@ -187,7 +212,7 @@ func _build_road_and_bounds() -> void:
 
 	# Main playable rain-slick wet asphalt street (X = -20..+260, length 280m)
 	_create_solid_block("D07WetAsphaltRoad", Vector3(280.0, 0.8, 7.6), Vector3(120.0, -0.4, 0.4), asphalt_mat)
-	# Rear sidewalk curb & overpass deck skirt
+	# Rear sidewalk curb & overpass deck skirt (top surface Y = SIDEWALK_Y = 0.14, Z = -1.95 .. -6.35)
 	_create_visual_box("D07RearSidewalk", Vector3(284.0, 0.16, 4.4), Vector3(120.0, 0.06, -4.15), conc_mat)
 	_create_visual_box("D07CurbLip", Vector3(284.0, 0.14, 0.26), Vector3(120.0, 0.07, -1.96), conc_mat)
 	# Wide background wet roadway & viaduct drop apron so camera never exposes empty void
@@ -223,16 +248,33 @@ func _build_subzone_1_metro_platform() -> void:
 	var corr_amber := PixelArtFactory.create_corrugated_container_material(Color("#544032"))
 
 	# Rear elevated metro station concourse wall & security glazing bays (X = -15 .. +20)
-	_create_visual_box("MetroBackWallMain", Vector3(36.0, 6.0, 1.2), Vector3(2.5, 3.0, -4.3), conc_mat)
-	_create_visual_box("MetroBackParapet", Vector3(18.0, 1.25, 0.45), Vector3(27.0, 0.65, -3.55), conc_mat)
-	_spawn_chain_link_fence(Vector3(27.0, 1.25, -3.55), 17.6, 1.45)
+	_create_visual_box("MetroBackWallMain", Vector3(36.0, 6.0, 1.2), Vector3(2.5, 3.0, -4.35), conc_mat)
+	_create_visual_box("MetroBackParapet", Vector3(18.0, 1.25, 0.45), Vector3(27.0, 0.65, -3.70), conc_mat)
+	_spawn_chain_link_fence(Vector3(27.0, 1.25, -3.70), 17.6, 1.45)
+
+	# Recessed architectural concourse windows & service junction boxes along rear metro wall
+	for mwx in [-9.2, -1.8, 5.6]:
+		District07Dressing.spawn_recessed_window(
+			_world_root,
+			"MetroConcourseWin_%d" % int(mwx),
+			Vector3(mwx, 3.65, -3.74),
+			2.4,
+			1.25,
+			"lit_cyan" if mwx < 0.0 else "lit_amber",
+			Color("#5caeb8") if mwx < 0.0 else Color("#d99a4e"),
+			mwx * 1.3 + 2.1
+		)
+	District07Dressing.spawn_wall_junction_box(_world_root, "MetroJBox_W", Vector3(-13.8, 1.85, -3.74), Color("#4ecdc4"))
+	District07Dressing.spawn_wall_junction_box(_world_root, "MetroJBox_E", Vector3(8.5, 1.85, -3.74), Color("#ffae52"))
+	District07Dressing.spawn_drainpipe(_world_root, "MetroDrain_W", -14.2, SIDEWALK_Y, 5.3, -3.74)
+	District07Dressing.spawn_drainpipe(_world_root, "MetroDrain_E", 19.8, SIDEWALK_Y, 5.3, -3.74)
 
 	# Overhead Ribbed Steel Metro Canopy (X = -14.5 .. +19.5, Y = 5.4)
 	_create_visual_box("MetroCanopyDeck", Vector3(34.5, 0.34, 6.4), Vector3(2.5, 5.45, -1.8), metal_mat)
 	_create_visual_box("MetroCanopyFascia", Vector3(34.8, 0.42, 0.24), Vector3(2.5, 5.32, 1.45), corr_slate)
 	for px in [-13.0, -5.5, 2.0, 9.5, 17.0]:
-		_create_visual_box("MetroCol_%d" % int(px), Vector3(0.46, 5.4, 0.46), Vector3(px, 2.7, -3.15), metal_mat)
-		_create_visual_box("MetroColFoot_%d" % int(px), Vector3(0.74, 0.45, 0.74), Vector3(px, 0.225, -3.15), conc_mat)
+		_create_visual_box("MetroCol_%d" % int(px), Vector3(0.46, 5.4, 0.46), Vector3(px, 2.7, -3.35), metal_mat)
+		_create_visual_box("MetroColFoot_%d" % int(px), Vector3(0.74, 0.45, 0.74), Vector3(px, 0.225, -3.35), conc_mat)
 		_create_visual_box("MetroRib_%d" % int(px), Vector3(0.28, 0.38, 6.2), Vector3(px, 5.18, -1.8), metal_mat)
 
 	# Overhead Metro Platform Tube Lights (warm sodium-amber + cool transit cyan)
@@ -251,21 +293,72 @@ func _build_subzone_1_metro_platform() -> void:
 		pl.position = Vector3(lx, 4.75, -0.35)
 		_world_root.add_child(pl)
 
-	# Glowing District 07 Arrival Signage (mounted cleanly in front of columns at Z=-2.82 so zero obstruction)
-	_spawn_weathered_sign("Sign_D07Overpass", "D07 // OVERPASS", Vector3(0.8, 4.35, -2.82), Vector2(6.4, 1.15), Color("#ffae52"), Color("#0d1520"))
-	_spawn_weathered_sign("Sign_MetroReturn", "METRO -> SEC 04", Vector3(-6.0, 3.15, -2.82), Vector2(5.2, 0.90), Color("#4ecdc4"), Color("#0a141e"))
-	_spawn_weathered_sign("Sign_Checkpoint", "CHECKPOINT 07-A", Vector3(24.0, 4.05, -2.55), Vector2(5.0, 0.88), Color("#5ce8e0"), Color("#0b131d"))
+	# Glowing District 07 Arrival Signage (mounted cleanly clear of columns & kiosks)
+	_spawn_weathered_sign("Sign_D07Overpass", "D07 // OVERPASS", Vector3(0.8, 4.35, -3.02), Vector2(6.4, 1.15), Color("#ffae52"), Color("#0d1520"))
+	_spawn_weathered_sign("Sign_MetroReturn", "METRO -> SEC 04", Vector3(-6.0, 3.15, -3.02), Vector2(5.2, 0.90), Color("#4ecdc4"), Color("#0a141e"))
+	_spawn_weathered_sign("Sign_Checkpoint", "CHECKPOINT 07-A", Vector3(24.0, 4.15, -2.75), Vector2(5.0, 0.88), Color("#5ce8e0"), Color("#0b131d"))
 
-	# Security Checkpoint Booth (X = 11.5, Z = -3.0)
-	_create_visual_box("CheckpointBoothBody", Vector3(3.4, 2.85, 1.8), Vector3(11.5, 1.425, -3.05), corr_slate)
-	_create_visual_box("CheckpointBoothRoof", Vector3(3.9, 0.24, 2.2), Vector3(11.5, 2.95, -2.95), metal_mat)
-	var booth_win := PixelArtFactory.create_recessed_window_interior_material(true, Color("#e8a85a"), 1.7, 0.58)
-	_create_visual_box("CheckpointBoothWin", Vector3(2.4, 1.1, 0.08), Vector3(11.5, 1.85, -2.14), booth_win)
+	# === NEW SUB-ZONE 1 LIVING METRO PLATFORM DRESSING (STRICTLY Z <= -2.40, GROUNDED AT SIDEWALK_Y) ===
+	# Weathered Ticket Turnstiles framing the west metro boarding gate
+	District07Dressing.spawn_ticket_turnstiles(_world_root, Vector3(-9.2, SIDEWALK_Y, -2.85), 3)
+	# Glowing Transit Departure Schedule Kiosk
+	District07Dressing.spawn_departure_kiosk(_world_root, Vector3(0.8, SIDEWALK_Y, -3.08))
+	# Commuter Benches along platform rear sidewalk
+	District07Dressing.spawn_street_bench(_world_root, "PlatformBench_W", Vector3(-2.6, SIDEWALK_Y, -2.92))
+	District07Dressing.spawn_street_bench(_world_root, "PlatformBench_M", Vector3(5.6, SIDEWALK_Y, -3.10))
+	District07Dressing.spawn_street_bench(_world_root, "PlatformBench_E", Vector3(19.6, SIDEWALK_Y, -2.88))
+	# Vending Machines with subtle warm/cyan hum lights
+	District07Dressing.spawn_vending_machine(_world_root, "PlatformVending_W", Vector3(-11.8, SIDEWALK_Y, -3.28), Color("#5ce8e0"), "METRO-CAFE")
+	District07Dressing.spawn_vending_machine(_world_root, "PlatformVending_E", Vector3(15.4, SIDEWALK_Y, -3.28), Color("#ffae52"), "SYNTH-BREW")
 
-	# Broker Nyx's Info Kiosk Awning Shelter (X = 24.0, Z = -2.85)
-	_create_visual_box("NyxKioskBody", Vector3(4.6, 3.1, 1.8), Vector3(24.2, 1.55, -3.05), corr_amber)
-	_create_visual_box("NyxKioskRoof", Vector3(5.2, 0.22, 2.8), Vector3(24.2, 3.18, -2.45), metal_mat)
-	var nyx_awning := _create_visual_box("NyxAwning", Vector3(4.8, 0.14, 1.25), Vector3(24.2, 2.86, -1.65), PixelArtFactory.get_striped_awning_material(Color("#1f4d57"), Color("#121a24")))
+	# Umbrella-Sheltered Security Checkpoint Booth (X = 11.5, Z = -3.35 -> front face Z = -2.55 <= -2.4!)
+	_create_visual_box("CheckpointBoothBody", Vector3(3.4, 2.85, 1.6), Vector3(11.5, 1.425, -3.35), corr_slate)
+	_create_visual_box("CheckpointBoothRoof", Vector3(3.9, 0.22, 2.1), Vector3(11.5, 2.95, -3.22), metal_mat)
+	District07Dressing.spawn_recessed_window(
+		_world_root,
+		"CheckpointBoothWin",
+		Vector3(11.5, 1.85, -2.55),
+		2.35,
+		1.05,
+		"lit_amber",
+		Color("#e8a85a"),
+		1.7
+	)
+	District07Dressing.spawn_facade_awning(
+		_world_root,
+		"CheckpointUmbrellaShelter",
+		Vector3(11.5, 2.88, -2.55),
+		3.8,
+		0.86,
+		Color("#243947"),
+		Color("#141c24"),
+		false
+	)
+	District07Dressing.spawn_wall_ac_unit(_world_root, "CheckpointBoothAC", Vector3(13.65, 2.15, -3.74), _spinning_fans)
+
+	# Stacked Courier Crates, Coiled Cables & Reflective Curb Puddles (Z <= -2.55)
+	_spawn_clutter_prop("Clutter_StrappedCrates", Vector3(-4.0, SIDEWALK_Y, -3.05), 8.0)
+	_spawn_clutter_prop("Clutter_CoiledCable", Vector3(13.7, SIDEWALK_Y, -2.72), -15.0)
+	_spawn_clutter_prop("Clutter_StrappedCrates", Vector3(17.8, SIDEWALK_Y, -3.02), -10.0)
+	_spawn_clutter_prop("Clutter_StrappedCrates", Vector3(27.8, SIDEWALK_Y, -2.85), 14.0)
+	District07Dressing.spawn_curb_clutter_cluster(_world_root, "PlatformCurbClutter_E", Vector3(33.2, SIDEWALK_Y, -2.85), 1)
+	District07Dressing.spawn_curb_puddle(_world_root, "MetroPuddle_1", Vector3(2.5, 0.015, -2.45), Vector2(3.2, 0.72), Color("#264652"))
+	District07Dressing.spawn_curb_puddle(_world_root, "MetroPuddle_2", Vector3(21.5, 0.015, -2.45), Vector2(2.8, 0.68), Color("#3d3124"))
+
+	# Broker Nyx's Info Kiosk Awning Shelter (X = 24.2, Z = -3.30 -> front face Z = -2.50 <= -2.4!)
+	_create_visual_box("NyxKioskBody", Vector3(4.6, 3.1, 1.6), Vector3(24.2, 1.55, -3.30), corr_amber)
+	_create_visual_box("NyxKioskRoof", Vector3(5.2, 0.22, 2.5), Vector3(24.2, 3.18, -2.85), metal_mat)
+	District07Dressing.spawn_recessed_window(
+		_world_root,
+		"NyxKioskWin",
+		Vector3(24.2, 1.78, -2.50),
+		2.8,
+		1.08,
+		"lit_cyan",
+		Color("#56b8c4"),
+		4.3
+	)
+	var nyx_awning := _create_visual_box("NyxAwning", Vector3(4.8, 0.12, 0.95), Vector3(24.2, 2.86, -2.18), PixelArtFactory.get_striped_awning_material(Color("#1f4d57"), Color("#121a24")))
 	nyx_awning.rotation_degrees.x = 18.0
 	var nyx_light := OmniLight3D.new()
 	nyx_light.light_color = Color("#74e8e0")
@@ -290,25 +383,33 @@ func _build_subzone_1_metro_platform() -> void:
 		"title": "Platform Emergency Cache", "scrap": 18, "credits": 45, "stims": 1
 	})
 
-	_spawn_burning_drum(Vector3(14.8, 0.0, -1.92))
-	_spawn_burning_drum(Vector3(29.8, 0.0, -1.92))
+	_spawn_burning_drum(Vector3(14.0, SIDEWALK_Y, -2.60))
+	_spawn_burning_drum(Vector3(29.4, SIDEWALK_Y, -2.60))
 
-	# Informant NPC: Broker Nyx at X = +24.0 (crisp TEXTURE_FILTER_NEAREST CraftPix sprite!)
+	# Named Informant NPC: Broker Nyx at X = +24.0 (crisp TEXTURE_FILTER_NEAREST CraftPix sprite!)
 	_spawn_npc("nyx", "Broker Nyx", "D07 Signal Broker", Vector3(24.0, 0.0, -1.05), {
 		"archetype": "broker_nyx",
 		"flip_h": true
 	})
 
-	# Ambient platform commuters
-	_spawn_npc("d07_cit_1", "Overpass Commuter", "D07 Resident", Vector3(7.5, 0.0, -1.35), {
-		"ambient": true, "variant": 0, "patrol_radius": 2.4,
+	# Crisp TEXTURE_FILTER_NEAREST Ambient Commuters & Platform Vendor (strictly Z <= -2.48, grounded on sidewalk)
+	_spawn_npc("d07_platform_vendor", "Platform Vendor", "D07 Vendor", Vector3(-1.8, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "cafe_patron", "patrol_radius": 0.0, "flip_h": false,
+		"bubble_text": "Hot synth-caf! Last cup before the slums!",
+		"talk_line": "Metro Line 04 only started pulling in an hour ago. Grab a warm drink before heading east."
+	})
+	_spawn_npc("d07_cit_1", "Overpass Commuter", "D07 Resident", Vector3(5.2, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 1.6,
 		"bubble_text": "Trains finally running to Sector 04 again...",
 		"talk_line": "Didn't think Metro Line 04 would ever open up here. Watch yourself east past the slums."
 	})
-	_spawn_npc("d07_cit_2", "Slum Scavenger", "D07 Resident", Vector3(31.5, 0.0, -1.35), {
-		"ambient": true, "variant": 1, "patrol_radius": 2.0,
+	_spawn_npc("d07_cit_2", "Slum Scavenger", "D07 Resident", Vector3(31.8, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "street_punk", "patrol_radius": 1.6,
 		"bubble_text": "Syndicate convoy went down past the highway!",
 		"talk_line": "Heard sirens and plasma blasts on the Collapsed Highway all night. Stay on the catwalk if you want the high ground."
+	})
+	_spawn_bg_citizen(Vector3(2.85, SIDEWALK_Y, -2.62), 2, false, {
+		"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "armored_guard"
 	})
 
 
@@ -326,25 +427,28 @@ func _build_subzone_2_neon_slums() -> void:
 	var corr_slate := PixelArtFactory.create_corrugated_container_material(Color("#323a46"))
 	var corr_ochre := PixelArtFactory.create_corrugated_container_material(Color("#5e4b30"))
 
-	# Stacked multi-story corrugated shacks & tenements behind the street (Z = -3.4 .. -7.5)
+	# Stacked multi-story corrugated shacks & tenements stepped back to Z = -5.15..-5.70
+	# (front wall face at Z = -3.45..-4.00, creating a clean 1.0m..1.4m deep market arcade behind Z <= -2.40!)
+	# ZERO flat pink/magenta window colors anywhere — exclusively warm sodium-amber, dim cyan-slate, unlit, shuttered & boarded!
 	var shack_specs := [
-		{"x": 42.0, "w": 11.5, "h": 8.6, "z": -4.6, "mat": brick_mat, "win_col": Color("#ffb668")},
-		{"x": 54.0, "w": 10.5, "h": 7.2, "z": -4.3, "mat": corr_teal, "win_col": Color("#5ce8e0")},
-		{"x": 54.5, "w": 8.2, "h": 4.2, "z": -4.8, "y_off": 7.2, "mat": corr_rust, "win_col": Color("#ff9654")},
-		{"x": 66.0, "w": 11.8, "h": 9.8, "z": -4.8, "mat": conc_mat, "win_col": Color("#ffb668")},
-		{"x": 78.5, "w": 10.8, "h": 7.8, "z": -4.4, "mat": corr_slate, "win_col": Color("#e86ca8")},
-		{"x": 78.0, "w": 7.6, "h": 4.0, "z": -4.9, "y_off": 7.8, "mat": corr_ochre, "win_col": Color("#ffbf68")},
-		{"x": 91.0, "w": 12.2, "h": 9.2, "z": -4.6, "mat": brick_mat, "win_col": Color("#5ce8e0")},
-		{"x": 104.0, "w": 11.4, "h": 8.4, "z": -4.5, "mat": corr_rust, "win_col": Color("#ffb668")},
-		{"x": 104.5, "w": 8.0, "h": 3.8, "z": -5.1, "y_off": 8.4, "mat": corr_teal, "win_col": Color("#5ce8e0")},
+		{"x": 42.0,  "w": 11.5, "h": 8.6, "z": -5.35, "mat": brick_mat,  "palette": "amber"},
+		{"x": 54.0,  "w": 10.5, "h": 7.4, "z": -5.15, "mat": corr_teal,  "palette": "cyan"},
+		{"x": 54.5,  "w": 8.2,  "h": 4.2, "z": -5.55, "y_off": 7.4, "mat": corr_rust,  "palette": "amber"},
+		{"x": 66.0,  "w": 11.8, "h": 9.8, "z": -5.50, "mat": conc_mat,   "palette": "amber"},
+		{"x": 78.5,  "w": 10.8, "h": 7.8, "z": -5.20, "mat": corr_slate, "palette": "mixed"},
+		{"x": 78.0,  "w": 7.6,  "h": 4.0, "z": -5.65, "y_off": 7.8, "mat": corr_ochre, "palette": "amber"},
+		{"x": 91.0,  "w": 12.2, "h": 9.2, "z": -5.40, "mat": brick_mat,  "palette": "cyan"},
+		{"x": 104.0, "w": 11.4, "h": 8.4, "z": -5.25, "mat": corr_rust,  "palette": "amber"},
+		{"x": 104.5, "w": 8.0,  "h": 3.8, "z": -5.70, "y_off": 8.4, "mat": corr_teal,  "palette": "cyan"},
 	]
+
 	# Cleanly separated Neon Signs mounted strictly onto their own shack facades (zero wall/window/lantern overlap)
 	var neon_signs := [
-		{"name": "Sign_SlumRamen",  "text": "RAMEN 24H",      "pos": Vector3(42.0, 6.25, -2.64), "sz": Vector2(4.4, 0.90), "col": Color("#ff9e4a")},
-		{"name": "Sign_SlumTech",   "text": "NEON SLUMS D07", "pos": Vector3(54.0, 5.85, -2.34), "sz": Vector2(4.6, 0.92), "col": Color("#4ecdc4")},
-		{"name": "Sign_SlumSynth",  "text": "SYNTH PAWN",     "pos": Vector3(66.0, 6.45, -2.84), "sz": Vector2(4.4, 0.92), "col": Color("#e85ca4")},
-		{"name": "Sign_SlumClinic", "text": "CYBER OPTICS",   "pos": Vector3(78.5, 6.25, -2.44), "sz": Vector2(4.5, 0.92), "col": Color("#ffae52")},
-		{"name": "Sign_SlumGate",   "text": "HIGHWAY ->",     "pos": Vector3(103.5, 5.95, -2.54), "sz": Vector2(4.2, 0.88), "col": Color("#4ecdc4")},
+		{"name": "Sign_SlumRamen",  "text": "RAMEN 24H",      "pos": Vector3(42.0, 5.72, -3.50), "sz": Vector2(4.4, 0.86), "col": Color("#ff9e4a")},
+		{"name": "Sign_SlumTech",   "text": "NEON SLUMS D07", "pos": Vector3(54.0, 5.58, -3.30), "sz": Vector2(4.6, 0.88), "col": Color("#4ecdc4")},
+		{"name": "Sign_SlumSynth",  "text": "SYNTH PAWN",     "pos": Vector3(66.0, 5.75, -3.65), "sz": Vector2(4.4, 0.88), "col": Color("#e87a48")},
+		{"name": "Sign_SlumClinic", "text": "CYBER OPTICS",   "pos": Vector3(78.5, 5.65, -3.35), "sz": Vector2(4.5, 0.88), "col": Color("#ffae52")},
+		{"name": "Sign_SlumGate",   "text": "HIGHWAY ->",     "pos": Vector3(103.5, 5.62, -3.40), "sz": Vector2(4.2, 0.86), "col": Color("#4ecdc4")},
 	]
 
 	for si in range(shack_specs.size()):
@@ -354,51 +458,156 @@ func _build_subzone_2_neon_slums() -> void:
 		var sh: float = float(s["h"])
 		var sz: float = float(s["z"])
 		var y0: float = float(s.get("y_off", 0.0))
+		var front_z: float = sz + 1.70
+		var palette: String = str(s.get("palette", "amber"))
+
 		_create_visual_box("SlumShack_%d" % si, Vector3(sw, sh, 3.4), Vector3(sx, y0 + sh * 0.5, sz), s["mat"] as Material)
-		# Roof trim & corrugated lip
+		# Roof trim, corrugated lip & rooftop silhouette water tank / vent stacks
 		_create_visual_box("SlumRoofLip_%d" % si, Vector3(sw + 0.35, 0.20, 3.65), Vector3(sx, y0 + sh + 0.10, sz + 0.05), metal_mat)
-		# Recessed glowing slum windows (automatically skip any window overlapping a front neon sign)
-		var w_col: Color = s["win_col"]
-		var w_mat := PixelArtFactory.create_recessed_window_interior_material(true, w_col, float(si) * 3.1 + 0.7, 0.58)
-		var rows := 2 if sh >= 7.0 else 1
-		for r in range(rows):
-			var wy := y0 + 2.2 + float(r) * 3.1
-			for wx_off: float in [-sw * 0.28, 0.0, sw * 0.28]:
-				if (si + r + int(wx_off)) % 4 == 0:
-					continue
+		if y0 > 0.1 or sh >= 9.0:
+			_create_cylinder("SlumRoofTank_%d" % si, 0.62, 1.25, Vector3(sx + sw * 0.24, y0 + sh + 0.82, sz - 0.15), Vector3.ZERO, corr_slate)
+			_create_visual_box("SlumRoofVent_%d" % si, Vector3(0.75, 0.55, 0.68), Vector3(sx - sw * 0.22, y0 + sh + 0.38, sz + 0.10), metal_mat)
+
+		# Ground-floor recessed corrugated shutter bays & awnings to break up lower facades
+		if y0 < 0.1:
+			District07Dressing.spawn_drainpipe(_world_root, "SlumDrain_%d" % si, sx - sw * 0.46, SIDEWALK_Y, y0 + sh - 0.15, front_z)
+			District07Dressing.spawn_wall_junction_box(_world_root, "SlumJBox_%d" % si, Vector3(sx + sw * 0.43, 1.85, front_z), Color("#ffae52") if si % 2 == 0 else Color("#4ecdc4"))
+			if si == 0 or si == 3 or si == 4 or si == 7:
+				District07Dressing.spawn_recessed_shutter_bay(_world_root, "SlumShutter_%d" % si, Vector3(sx - sw * 0.24, SIDEWALK_Y, front_z), 2.35, 2.35)
+				District07Dressing.spawn_facade_awning(
+					_world_root,
+					"SlumAwning_%d" % si,
+					Vector3(sx - sw * 0.24, 2.62, front_z),
+					2.85,
+					0.62,
+					Color("#3c4a54") if si % 2 == 0 else Color("#5e3c2e"),
+					Color("#182028"),
+					true
+				)
+
+		# Recessed dark-framed multi-pane windows (warm amber, dim cyan-slate, unlit, shuttered & boarded mix)
+		var win_ys: Array[float] = []
+		if y0 > 0.1:
+			win_ys = [y0 + 2.05]
+		else:
+			win_ys = [4.32, 6.95]
+			if sh >= 9.0:
+				win_ys.append(8.35)
+
+		for r in range(win_ys.size()):
+			var wy: float = win_ys[r]
+			if wy + 0.85 > y0 + sh:
+				continue
+			var x_offs: Array[float] = [-sw * 0.34, 0.0, sw * 0.34]
+			for ci in range(x_offs.size()):
+				var wx_off: float = x_offs[ci]
 				var wx: float = sx + wx_off
+				# Skip any window overlapping a neon sign
 				var overlaps_sign := false
 				for ns_chk in neon_signs:
 					var sp: Vector3 = ns_chk["pos"]
 					var ssz: Vector2 = ns_chk["sz"]
-					if absf(wx - sp.x) < (ssz.x * 0.5 + 0.78) and absf(wy - sp.y) < (ssz.y * 0.5 + 0.85):
+					if absf(wx - sp.x) < (ssz.x * 0.5 + 0.92) and absf(wy - sp.y) < (ssz.y * 0.5 + 0.95):
 						overlaps_sign = true
 						break
 				if overlaps_sign:
 					continue
-				_create_visual_box("SlumWinFrame_%d_%d_%d" % [si, r, int(wx_off * 10)], Vector3(1.18, 1.38, 0.12), Vector3(wx, wy, sz + 1.72), metal_mat)
-				var pane := _create_visual_box("SlumWinPane_%d_%d_%d" % [si, r, int(wx_off * 10)], Vector3(0.96, 1.16, 0.04), Vector3(wx, wy, sz + 1.77), w_mat)
-				pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# Keep clear behind upper catwalk stalls at X=56.5 and X=90.0 (Y = 3.5..6.0)
+				if wy < 6.0 and (absf(wx - 56.5) < 1.85 or absf(wx - 90.0) < 1.85):
+					continue
 
-	# Noodle Stall Kiosks (Blender .glb) + Glowing Amber / Cyan / Magenta Neon Signs
-	for kspec in [
-		{"x": 55.5, "col": Color("#ff9e4a")},
-		{"x": 88.5, "col": Color("#4ecdc4")},
-	]:
-		var kx: float = float(kspec["x"])
-		var kcol: Color = kspec["col"]
-		var kiosk := PixelArtFactory.load_model_instance("shop_kiosk_detailed")
-		if kiosk != null:
-			kiosk.name = "SlumNoodleKiosk_%d" % int(kx)
-			kiosk.position = Vector3(kx, 0.0, -2.68)
-			_world_root.add_child(kiosk)
-		var kl := OmniLight3D.new()
-		kl.light_color = kcol
-		kl.light_energy = 1.95
-		kl.omni_range = 8.2
-		kl.light_volumetric_fog_energy = 0.14
-		kl.position = Vector3(kx, 2.35, -0.75)
-		_world_root.add_child(kl)
+				var mode := _pick_slum_window_mode(si, r, ci, palette)
+				var wtint := Color("#e8a454") if mode == "lit_amber" else Color("#52a4b6")
+				var w_w := 1.26 if (r == 0 and ci == 1) else 1.16
+				var w_h := 1.32
+				District07Dressing.spawn_recessed_window(
+					_world_root,
+					"SlumRecessedWin_%d_%d_%d" % [si, r, ci],
+					Vector3(wx, wy, front_z),
+					w_w,
+					w_h,
+					mode,
+					wtint,
+					float(si) * 3.7 + float(r) * 1.9 + float(ci) * 5.3
+				)
+				# Add corrugated window hood awnings on select mid-story windows
+				if r == 0 and ci == 0 and y0 < 0.1 and (si == 0 or si == 4 or si == 6):
+					District07Dressing.spawn_facade_awning(
+						_world_root,
+						"SlumWinAwning_%d_%d" % [si, ci],
+						Vector3(wx, wy + w_h * 0.5 + 0.16, front_z),
+						w_w + 0.45,
+						0.44,
+						Color("#34444e"),
+						Color("#182028"),
+						true
+					)
+
+	# Exterior AC Compressor Boxes with Spinning Fans mounted cleanly on shack facades
+	var ac_positions := [
+		Vector3(37.8, 5.45, -3.65),
+		Vector3(49.8, 4.95, -3.45),
+		Vector3(61.5, 5.25, -3.80),
+		Vector3(73.8, 5.10, -3.50),
+		Vector3(86.0, 5.40, -3.70),
+		Vector3(99.2, 4.90, -3.55),
+		Vector3(108.5, 6.20, -3.55),
+	]
+	for ai in range(ac_positions.size()):
+		District07Dressing.spawn_wall_ac_unit(_world_root, "SlumWallAC_%d" % ai, ac_positions[ai], _spinning_fans)
+
+	# === STREET-LEVEL BUSTLING SLUM MARKET STALLS & KIOSKS (STRICTLY Z <= -2.40, GROUNDED AT SIDEWALK_Y) ===
+	# 1. Ramen & Bao Street Food Stall (X = 43.0)
+	District07Dressing.spawn_slum_food_stall(
+		_world_root, "SlumStall_Ramen43", Vector3(43.0, SIDEWALK_Y, -3.02),
+		Color("#e88c3e"), ["RAMEN_A", "RAMEN_B"], "NOODLES", true, true, false
+	)
+	_spawn_bg_citizen(Vector3(43.0, SIDEWALK_Y, -3.32), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "vendor_sora"})
+
+	# 2. Detailed Synth-Parts / Noodle Kiosk (Blender .glb) at X = 55.5
+	_spawn_slum_kiosk_glb(Vector3(55.5, SIDEWALK_Y, -3.22), Color("#ff9e4a"), true)
+	_spawn_bg_citizen(Vector3(55.5, SIDEWALK_Y, -3.15), 1, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "cafe_patron"})
+
+	# 3. Wok & Skewers Night-Market Food Stall (X = 68.5)
+	District07Dressing.spawn_slum_food_stall(
+		_world_root, "SlumStall_Wok68", Vector3(68.5, SIDEWALK_Y, -3.02),
+		Color("#d95b43"), ["NOODLE_A", "NOODLE_B"], "WOK BAR", true, true, false
+	)
+	_spawn_bg_citizen(Vector3(68.5, SIDEWALK_Y, -3.32), 3, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "vendor_sora"})
+
+	# 4. Detailed Cyber-Mods Kiosk (Blender .glb) at X = 88.5
+	_spawn_slum_kiosk_glb(Vector3(88.5, SIDEWALK_Y, -3.22), Color("#4ecdc4"), false)
+	_spawn_bg_citizen(Vector3(88.5, SIDEWALK_Y, -3.15), 0, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "fixer_kael"})
+
+	# 5. East Overpass Synth-Tea & Noodle Cart (X = 101.8)
+	District07Dressing.spawn_slum_food_stall(
+		_world_root, "SlumStall_Tea101", Vector3(101.8, SIDEWALK_Y, -3.02),
+		Color("#54c4bc"), ["RAMEN_A", "NOODLE_B"], "SYNTH TEA", true, true, false
+	)
+
+	# === CURBSIDE SLUM CLUTTER, VENDING MACHINES, PALLETS, DUMPSTERS & PUDDLES (STRICTLY Z <= -2.45) ===
+	District07Dressing.spawn_vending_machine(_world_root, "SlumVending_47", Vector3(47.4, SIDEWALK_Y, -3.22), Color("#ffae52"), "RAMEN-CUP")
+	District07Dressing.spawn_vending_machine(_world_root, "SlumVending_74", Vector3(74.8, SIDEWALK_Y, -3.16), Color("#4ecdc4"), "CYBER-COLA")
+	District07Dressing.spawn_vending_machine(_world_root, "SlumVending_95", Vector3(95.2, SIDEWALK_Y, -3.22), Color("#e87a48"), "STIM-VEND")
+
+	District07Dressing.spawn_curb_clutter_cluster(_world_root, "SlumCurbClutter_39", Vector3(38.8, SIDEWALK_Y, -2.78), 0)
+	District07Dressing.spawn_curb_clutter_cluster(_world_root, "SlumCurbClutter_61", Vector3(61.0, SIDEWALK_Y, -2.82), 1)
+	District07Dressing.spawn_curb_clutter_cluster(_world_root, "SlumCurbClutter_82", Vector3(82.2, SIDEWALK_Y, -2.78), 2)
+	District07Dressing.spawn_curb_clutter_cluster(_world_root, "SlumCurbClutter_106", Vector3(106.8, SIDEWALK_Y, -2.82), 0)
+
+	var dumpster := PixelArtFactory.load_model_instance("alley_dumpster")
+	if dumpster != null:
+		dumpster.name = "SlumDumpster_84"
+		dumpster.position = Vector3(84.4, SIDEWALK_Y, -3.18)
+		dumpster.rotation_degrees.y = 6.0
+		dumpster.add_to_group("d07_decorative_props")
+		_world_root.add_child(dumpster)
+
+	# Reflective Curb Puddles mirroring overhead market stalls & neon signs
+	District07Dressing.spawn_curb_puddle(_world_root, "SlumPuddle_43", Vector3(43.2, 0.015, -2.44), Vector2(3.4, 0.76), Color("#3f2e1f"))
+	District07Dressing.spawn_curb_puddle(_world_root, "SlumPuddle_56", Vector3(56.0, 0.015, -2.44), Vector2(3.6, 0.74), Color("#1e3d44"))
+	District07Dressing.spawn_curb_puddle(_world_root, "SlumPuddle_69", Vector3(68.8, 0.015, -2.44), Vector2(3.2, 0.78), Color("#422822"))
+	District07Dressing.spawn_curb_puddle(_world_root, "SlumPuddle_89", Vector3(88.8, 0.015, -2.44), Vector2(3.6, 0.74), Color("#1d3e48"))
 
 	# Spawn clean, unobstructed Neon Signs
 	for ns in neon_signs:
@@ -406,9 +615,6 @@ func _build_subzone_2_neon_slums() -> void:
 		var ncol: Color = ns["col"]
 		var ssz_v: Vector2 = ns["sz"]
 		var snode := _spawn_weathered_sign(str(ns["name"]), str(ns["text"]), npos, ssz_v, ncol, Color("#0b121c"))
-		snode.add_to_group("d07_neon_signs")
-		snode.set_meta("sign_size", ssz_v)
-		snode.set_meta("sign_text", str(ns["text"]))
 		var nl := OmniLight3D.new()
 		nl.light_color = ncol
 		nl.light_energy = 1.45
@@ -417,10 +623,21 @@ func _build_subzone_2_neon_slums() -> void:
 		nl.position = npos + Vector3(0.0, -0.45, 1.35)
 		_world_root.add_child(nl)
 
-	# Hanging Lantern Wires positioned strictly in open high-overhead gaps clear of all sign lettering
-	_spawn_hanging_lantern_wire(Vector3(48.2, 8.05, -2.20), 4.0)
-	_spawn_hanging_lantern_wire(Vector3(72.2, 8.20, -2.20), -5.0)
-	_spawn_hanging_lantern_wire(Vector3(91.0, 7.90, -2.20), 3.0)
+	# === OVERHEAD SAGGING BUNDLED POWER CABLES & GLOWING LANTERN STRINGS (CLEAR OF SIGNS & CATWALK) ===
+	District07Dressing.spawn_bundled_power_cables(_world_root, Vector3(36.5, 6.95, -3.20), Vector3(54.0, 6.75, -3.05), 0.45, 3)
+	District07Dressing.spawn_bundled_power_cables(_world_root, Vector3(54.0, 7.05, -3.10), Vector3(78.5, 6.95, -3.10), 0.52, 3)
+	District07Dressing.spawn_bundled_power_cables(_world_root, Vector3(78.5, 7.00, -3.10), Vector3(109.0, 6.85, -3.15), 0.55, 3)
+
+	# Upper market lantern strings (above catwalk headroom & clear of neon signs)
+	District07Dressing.spawn_lantern_string(_world_root, "D07LanternString_W", Vector3(37.5, 6.65, -2.65), Vector3(48.5, 6.55, -2.55), 6, 0.36)
+	District07Dressing.spawn_lantern_string(_world_root, "D07LanternString_M1", Vector3(58.5, 6.72, -2.65), Vector3(72.5, 6.78, -2.65), 7, 0.40)
+	District07Dressing.spawn_lantern_string(_world_root, "D07LanternString_M2", Vector3(83.5, 6.70, -2.65), Vector3(97.5, 6.65, -2.65), 7, 0.38)
+	# Under-catwalk warm market arcade lantern strings (Y = 3.08, strictly Z = -2.65 behind combat lane, illuminating street-level market gaps!)
+	District07Dressing.spawn_lantern_string(_world_root, "D07ArcadeLanterns_W", Vector3(57.5, 3.12, -2.68), Vector3(66.5, 3.12, -2.68), 5, 0.22)
+	District07Dressing.spawn_lantern_string(_world_root, "D07ArcadeLanterns_E", Vector3(71.2, 3.12, -2.68), Vector3(85.5, 3.12, -2.68), 7, 0.24)
+	_spawn_hanging_lantern_wire(Vector3(48.2, 7.35, -2.65), 4.0)
+	_spawn_hanging_lantern_wire(Vector3(72.2, 7.45, -2.65), -5.0)
+	_spawn_hanging_lantern_wire(Vector3(96.5, 7.25, -2.65), 3.0)
 
 	# === PLAYABLE ELEVATED STEEL CATWALK TIER (Y = 3.5, X = 48.0 .. 104.0) ===
 	# Left half (48.0..73.0), Ladder pass-through landing (73.0..75.0), Right half (75.0..104.0)
@@ -434,13 +651,35 @@ func _build_subzone_2_neon_slums() -> void:
 		_create_visual_box("CatwalkFoot_%d" % int(cx), Vector3(0.42, 0.18, 0.42), Vector3(cx, 0.09, -1.85), conc_mat)
 	_spawn_chain_link_fence(Vector3(76.0, CATWALK_Y, -1.94), 56.0, 0.96)
 
-	for ulx in [54.0, 68.0, 82.0, 96.0]:
+	# Upper Catwalk-Edge Market Stalls on cantilevered rear steel ledges strictly behind Z <= -2.40 (ZERO catwalk collision!)
+	for u_stall in [
+		{"x": 56.5, "name": "CatwalkStall_Ramen", "col": Color("#e88c3e"), "glyphs": ["RAMEN_A", "RAMEN_B"], "lbl": "SKY RAMEN", "steam": true, "arch": "vendor_sora"},
+		{"x": 90.0, "name": "CatwalkStall_Parts", "col": Color("#4ecdc4"), "glyphs": ["NOODLE_A", "RAMEN_B"], "lbl": "SYNTH TECH", "steam": false, "arch": "fixer_kael"},
+	]:
+		var ux: float = float(u_stall["x"])
+		_create_visual_box(str(u_stall["name"]) + "_Ledge", Vector3(3.6, 0.18, 1.35), Vector3(ux, CATWALK_Y - 0.09, -2.98), grating_mat)
+		District07Dressing.spawn_slum_food_stall(
+			_world_root,
+			str(u_stall["name"]),
+			Vector3(ux, CATWALK_Y, -2.95),
+			u_stall["col"] as Color,
+			u_stall["glyphs"] as Array,
+			str(u_stall["lbl"]),
+			false,
+			bool(u_stall["steam"]),
+			true
+		)
+		_spawn_bg_citizen(Vector3(ux, CATWALK_Y, -3.26), int(ux) % 4, false, {
+			"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": str(u_stall["arch"])
+		})
+
+	for ulx in [52.0, 61.5, 71.0, 80.5, 90.0, 99.0]:
 		var ul := OmniLight3D.new()
 		ul.light_color = Color("#ffae52")
-		ul.light_energy = 1.45
-		ul.omni_range = 8.4
+		ul.light_energy = 1.65
+		ul.omni_range = 8.6
 		ul.light_volumetric_fog_energy = 0.08
-		ul.position = Vector3(ulx, CATWALK_Y - 0.42, -0.35)
+		ul.position = Vector3(ulx, CATWALK_Y - 0.42, -0.95)
 		_world_root.add_child(ul)
 
 	# Playable Walkable Stairs/Ramps up to Catwalk Tier (Y = 0.0 -> 3.5) at West (X=41..48) and East (X=104..111)
@@ -478,24 +717,75 @@ func _build_subzone_2_neon_slums() -> void:
 	catwalk_relay.name = "D07CatwalkSecurityRelay"
 	catwalk_relay.junction_hacked.connect(_on_catwalk_relay_hacked)
 
-	# Street-level Slum Loot Crate & Burning Drum
+	# Street-level Slum Loot Crate & Burning Drums (strictly Z <= -2.55!)
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(64.5, 0.0, -1.30), {
 		"title": "Alley Salvage Crate", "scrap": 18, "credits": 40
 	})
-	_spawn_burning_drum(Vector3(46.0, 0.0, -1.92))
-	_spawn_burning_drum(Vector3(79.0, 0.0, -1.92))
+	_spawn_burning_drum(Vector3(46.2, SIDEWALK_Y, -2.58))
+	_spawn_burning_drum(Vector3(79.2, SIDEWALK_Y, -2.58))
 
-	# Slum Ambient Citizen + Syndicate Street & Catwalk Patrols
-	_spawn_npc("d07_noodle_patron", "Noodle Patron", "D07 Resident", Vector3(56.5, 0.0, -1.45), {
-		"ambient": true, "variant": 3, "patrol_radius": 0.0,
+	# === 6 AMBIENT SLUM RESIDENTS / SCAVENGERS (STRICTLY Z = -2.48..-2.62, ZERO COMBAT INTERFERENCE) ===
+	_spawn_npc("d07_noodle_patron", "Noodle Patron", "D07 Resident", Vector3(43.2, SIDEWALK_Y, -2.50), {
+		"ambient": true, "archetype": "cafe_patron", "patrol_radius": 0.0,
 		"bubble_text": "Syndicate sealed the street gate at X=94. Relay's upstairs!",
 		"talk_line": "Take the steel stairs onto the catwalk if you don't want to burn 2 RAM on that laser gantry."
 	})
+	_spawn_npc("d07_slum_res_1", "Market Scavenger", "D07 Resident", Vector3(51.2, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "street_punk", "patrol_radius": 2.0,
+		"bubble_text": "Fresh synth-parts on the catwalk if you can dodge the patrols.",
+		"talk_line": "Keep your head down — Syndicate enforcers sweep the main lane every hour."
+	})
+	_spawn_npc("d07_slum_res_2", "Night Shift Tech", "D07 Resident", Vector3(63.2, SIDEWALK_Y, -2.52), {
+		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 2.2,
+		"bubble_text": "Acid rain's chewing right through the viaduct cables...",
+		"talk_line": "If you're heading toward the Collapsed Highway, check behind the overturned carrier."
+	})
+	_spawn_bg_citizen(Vector3(76.2, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 1.6, "speed": 0.85, "warm_lit": true, "archetype": "cafe_patron"})
+	_spawn_bg_citizen(Vector3(84.6, SIDEWALK_Y, -2.56), 1, false, {"axis": "x", "span": 1.8, "speed": 0.95, "warm_lit": true, "archetype": "street_punk"})
+	_spawn_bg_citizen(Vector3(97.6, SIDEWALK_Y, -2.56), 3, true, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "armored_guard"})
+
+	# Syndicate Street & Catwalk Patrols (unchanged safe clamped catwalk enemy!)
 	_spawn_enforcer(Vector3(50.5, 0.0, -0.3), "bat_brawler")
 	_spawn_enforcer(Vector3(69.5, 0.0, -0.3), "pistol_gunner")
 	_spawn_enforcer(Vector3(80.5, CATWALK_Y, -0.75), "cyber_rifler")
 	_spawn_enforcer(Vector3(86.0, 0.0, -0.3), "skater_dasher")
 	_spawn_drone(Vector3(105.0, 2.05, -0.3))
+
+
+func _pick_slum_window_mode(si: int, row: int, col: int, palette: String) -> String:
+	var h := (si * 7 + row * 13 + col * 5) % 10
+	if h == 0 or h == 1:
+		return "unlit"
+	if h == 2:
+		return "shuttered"
+	if h == 3:
+		return "boarded"
+	if palette == "cyan":
+		return "lit_cyan" if (h % 3 != 0) else "lit_amber"
+	if palette == "mixed":
+		return "lit_amber" if (h % 2 == 0) else "lit_cyan"
+	return "lit_amber" if (h % 4 != 0) else "lit_cyan"
+
+
+func _spawn_slum_kiosk_glb(pos: Vector3, light_col: Color, with_steam: bool) -> void:
+	var kiosk := PixelArtFactory.load_model_instance("shop_kiosk_detailed")
+	if kiosk != null:
+		kiosk.name = "SlumNoodleKiosk_%d" % int(pos.x)
+		kiosk.position = pos
+		kiosk.add_to_group("d07_decorative_props")
+		kiosk.add_to_group("d07_market_stalls")
+		_world_root.add_child(kiosk)
+	if with_steam:
+		var steam := VfxFactory.create_steam_particles("noodle_steam")
+		steam.position = pos + Vector3(-0.65, 1.05, 0.45)
+		_world_root.add_child(steam)
+	var kl := OmniLight3D.new()
+	kl.light_color = light_col
+	kl.light_energy = 1.85
+	kl.omni_range = 7.8
+	kl.light_volumetric_fog_energy = 0.14
+	kl.position = Vector3(pos.x, 2.35, -0.85)
+	_world_root.add_child(kl)
 
 
 func _on_catwalk_relay_hacked() -> void:
@@ -512,14 +802,15 @@ func _build_subzone_3_collapsed_highway() -> void:
 	var conc_mat := PixelArtFactory.get_concrete_material()
 	var metal_mat := PixelArtFactory.get_metal_material()
 	var dark_armor := PixelArtFactory.create_corrugated_container_material(Color("#36414f"))
+	var rubble_mat := District07Dressing.make_matte_mat(Color("#2e353d"), 0.90, 0.08)
 
-	# Massive Weathered Concrete Overpass Pillars rising into the smoky sky (Z = -4.2 & -9.8)
+	# Massive Weathered Concrete Overpass Pillars rising into the smoky sky (Z = -4.45 & -10.5)
 	for px in [120.0, 138.0, 156.0, 174.0, 190.0]:
 		_create_visual_box("HighwayPierF_%d" % int(px), Vector3(2.3, 17.0, 2.2), Vector3(px, 8.5, -4.45), conc_mat)
 		_create_visual_box("HighwayPierCapF_%d" % int(px), Vector3(3.6, 0.95, 2.8), Vector3(px, 8.4, -4.45), conc_mat)
 		_create_visual_box("HighwayPierB_%d" % int(px), Vector3(2.6, 19.0, 2.6), Vector3(px + 3.0, 9.5, -10.5), conc_mat, _backdrop_root)
 
-	# Upper Intact & Collapsed/Tilted Concrete Highway Deck Spans (Y = 7.8 .. 9.6, Z = -5.6)
+	# Upper Intact & Collapsed/Tilted Concrete Highway Deck Spans (Y = 7.65 .. 8.85, Z = -5.6)
 	_create_visual_box("HighwayDeckWest", Vector3(26.0, 1.05, 6.2), Vector3(128.0, 8.85, -5.8), conc_mat)
 	var broken_slab_a := _create_visual_box("HighwayDeckCollapseA", Vector3(20.0, 0.95, 5.6), Vector3(151.0, 7.65, -5.5), conc_mat)
 	broken_slab_a.rotation_degrees = Vector3(4.0, 0.0, -11.5)
@@ -527,16 +818,50 @@ func _build_subzone_3_collapsed_highway() -> void:
 	broken_slab_b.rotation_degrees = Vector3(-3.0, 0.0, 8.5)
 	_create_visual_box("HighwayDeckEast", Vector3(18.0, 1.05, 6.2), Vector3(189.0, 8.85, -5.8), conc_mat)
 
-	# Exposed bent steel I-beams & concrete jersey barriers (kept cleanly behind Z <= -2.35!)
-	for rx in [145.0, 157.0, 166.0]:
+	# Exposed bent steel I-beams & dense cracked concrete jersey barriers (strictly behind Z <= -2.42!)
+	for rx in [145.0, 157.0, 166.0, 175.0]:
 		var rebar := _create_visual_box("HighwayRebar_%d" % int(rx), Vector3(3.4, 0.14, 0.14), Vector3(rx, 6.4, -3.25), metal_mat)
 		rebar.rotation_degrees = Vector3(0.0, 12.0, -28.0)
 
-	for jx in [118.0, 126.0, 144.0, 169.0, 183.0]:
-		var jb := _create_visual_box("JerseyBarrier_%d" % int(jx), Vector3(2.8, 0.88, 0.52), Vector3(jx, 0.44, -2.42), conc_mat)
-		jb.rotation_degrees.y = 6.0 if (int(jx) % 2 == 0) else -8.0
+	var chevron_mat := District07Dressing.make_matte_mat(Color("#b87c2a"), 0.78, 0.12)
+	for jx in [117.5, 122.0, 127.5, 131.5, 143.5, 148.0, 165.0, 169.5, 176.5, 183.0, 188.0]:
+		var jb := _create_visual_box("JerseyBarrier_%d" % int(jx * 10), Vector3(2.8, 0.88, 0.50), Vector3(jx, SIDEWALK_Y + 0.44, -2.55), conc_mat)
+		jb.rotation_degrees.y = 7.0 if (int(jx) % 2 == 0) else -9.0
+		jb.add_to_group("d07_decorative_props")
+		if int(jx) % 3 == 0:
+			var chev := _create_visual_box("JerseyStripe_%d" % int(jx * 10), Vector3(2.1, 0.14, 0.54), Vector3(0.0, 0.22, 0.0), chevron_mat, jb)
+			chev.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Cracked concrete rubble chunks tucked at base
+		var rub := _create_visual_box("HighwayRubble_%d" % int(jx * 10), Vector3(0.75, 0.30, 0.55), Vector3(jx + 1.45, SIDEWALK_Y + 0.14, -2.68), rubble_mat)
+		rub.rotation_degrees = Vector3(8.0, float(int(jx) % 5) * 14.0, -6.0)
+		rub.add_to_group("d07_decorative_props")
 
-	# Flickering Sodium Highway Floodlights (warm dramatic highway illumination)
+	# Flashing Amber Road-Hazard Flares / Beacons across the ambush zone (strictly Z <= -2.45)
+	for bi in range(7):
+		var bx := 119.5 + float(bi) * 11.2
+		District07Dressing.spawn_road_hazard_beacon(
+			_world_root,
+			"HighwayHazardBeacon_%d" % bi,
+			Vector3(bx, SIDEWALK_Y, -2.48 if bi % 2 == 0 else -2.68),
+			_amber_beacon_mats,
+			(bi % 2 == 0)
+		)
+
+	# Scattered Syndicate Supply Cases & Tactical Ambush Clutter (strictly Z <= -2.60)
+	District07Dressing.spawn_syndicate_supply_cases(_world_root, "SyndicateCases_150", Vector3(150.2, SIDEWALK_Y, -2.88), 11.0)
+	District07Dressing.spawn_syndicate_supply_cases(_world_root, "SyndicateCases_161", Vector3(161.2, SIDEWALK_Y, -2.92), -14.0)
+	District07Dressing.spawn_syndicate_supply_cases(_world_root, "SyndicateCases_171", Vector3(171.5, SIDEWALK_Y, -2.85), 6.0)
+	_spawn_clutter_prop("Clutter_StrappedCrates", Vector3(129.5, SIDEWALK_Y, -2.95), -12.0)
+	_spawn_clutter_prop("Clutter_CoiledCable", Vector3(153.2, SIDEWALK_Y, -2.62), 20.0)
+	_spawn_clutter_prop("Clutter_StrappedCrates", Vector3(185.5, SIDEWALK_Y, -2.92), 9.0)
+
+	# Burning / Smoking Wreckage Barrels filling the ambush zone (strictly Z <= -2.60)
+	_spawn_burning_drum(Vector3(124.2, SIDEWALK_Y, -2.68), true)
+	_spawn_burning_drum(Vector3(146.5, SIDEWALK_Y, -2.68), true)
+	_spawn_burning_drum(Vector3(167.8, SIDEWALK_Y, -2.68), true)
+	_spawn_burning_drum(Vector3(184.2, SIDEWALK_Y, -2.68), true)
+
+	# Flickering Sodium Highway Floodlights + Volumetric Warm Beams
 	for fi in range(5):
 		var fx := 123.0 + float(fi) * 16.5
 		_create_visual_box("HighwayFloodPole_%d" % fi, Vector3(0.24, 6.8, 0.24), Vector3(fx, 3.4, -2.85), metal_mat)
@@ -554,14 +879,23 @@ func _build_subzone_3_collapsed_highway() -> void:
 		if fi == 1 or fi == 3:
 			_flicker_lights.append(fl)
 
-	# Wrecked Escort Cruiser strictly behind combat lane (Z = -3.45 <= -2.4!)
-	_spawn_wrecked_car(Vector3(135.5, 0.10, -3.45), Color("#1e2733"), 14.0)
+	# Drifting Ash & Ember Particles floating in the Sodium Floodlight Beams
+	District07Dressing.spawn_highway_ash_embers(_world_root, "HighwayAshEmbers_W", Vector3(135.0, 2.8, -2.6), 26.0)
+	District07Dressing.spawn_highway_ash_embers(_world_root, "HighwayAshEmbers_C", Vector3(158.0, 2.9, -2.6), 28.0)
+	District07Dressing.spawn_highway_ash_embers(_world_root, "HighwayAshEmbers_E", Vector3(181.0, 2.8, -2.6), 24.0)
 
-	# Overturned Smoking Syndicate Armored Convoy Vehicle strictly behind combat lane (Z = -3.55 <= -2.4!)
-	_spawn_overturned_convoy(Vector3(156.5, 0.0, -3.55), dark_armor, metal_mat)
+	# Abandoned Civilian Hover-Sedan Wrecks & Escort Cruiser strictly in back lane (Z <= -3.45!)
+	_spawn_wrecked_car(Vector3(125.5, SIDEWALK_Y, -3.85), Color("#4a3228"), -18.0, true)
+	_spawn_wrecked_car(Vector3(135.5, SIDEWALK_Y, -3.55), Color("#1e2733"), 14.0, false)
+	_spawn_wrecked_car(Vector3(179.0, SIDEWALK_Y, -3.75), Color("#263842"), 16.0, true)
 
-	_spawn_weathered_sign("Sign_HighwayWarn", "ROUTE 07 // OUT", Vector3(128.0, 5.1, -3.25), Vector2(4.6, 0.90), Color("#ff9e4a"), Color("#0c131c"))
-	_spawn_weathered_sign("Sign_ConvoyTag", "CONVOY LAZARUS", Vector3(162.0, 4.6, -3.25), Vector2(5.0, 0.92), Color("#ff5c6c"), Color("#0d121a"))
+	# Overturned Smoking Syndicate Armored Convoy Vehicle strictly behind combat lane (Z = -3.65 <= -2.4!)
+	_spawn_overturned_convoy(Vector3(156.5, 0.0, -3.65), dark_armor, metal_mat)
+
+	# Cleanly Spaced Highway Signage + Tilted Overhead Directional Gantry ("EXIT 07 // LAZARUS GRID")
+	_spawn_weathered_sign("Sign_HighwayWarn", "ROUTE 07 // OUT", Vector3(126.5, 5.10, -3.35), Vector2(4.6, 0.90), Color("#ff9e4a"), Color("#0c131c"))
+	District07Dressing.spawn_tilted_highway_gantry_sign(_world_root, Vector3(148.5, 4.95, -3.45))
+	_spawn_weathered_sign("Sign_ConvoyTag", "CONVOY LAZARUS", Vector3(162.0, 4.60, -3.35), Vector2(5.0, 0.92), Color("#ff5c6c"), Color("#0d121a"))
 
 	# Glowing Interactive Convoy Blackbox Terminal at X = +162.0 (Act 2 Quest 2 Target!)
 	var blackbox := _spawn_prop(InteractableProp.PropKind.CONVOY_BLACKBOX, Vector3(162.0, 0.0, -1.15), {
@@ -589,9 +923,10 @@ func _spawn_overturned_convoy(pos: Vector3, armor_mat: Material, metal_mat: Mate
 	convoy.name = "OverturnedSyndicateConvoy"
 	convoy.position = pos
 	convoy.add_to_group("d07_vehicles")
+	convoy.add_to_group("d07_decorative_props")
 	_world_root.add_child(convoy)
 
-	# Rolled armored carrier hull tilted 24 deg, staying strictly behind Z <= -2.4
+	# Rolled armored carrier hull tilted 22 deg, staying strictly behind Z <= -2.4
 	var hull_pivot := Node3D.new()
 	hull_pivot.position = Vector3(0.0, 1.15, 0.0)
 	hull_pivot.rotation_degrees = Vector3(22.0, -7.0, -9.0)
@@ -600,7 +935,6 @@ func _spawn_overturned_convoy(pos: Vector3, armor_mat: Material, metal_mat: Mate
 	_create_visual_box("ConvoyChassis", Vector3(8.6, 2.2, 2.1), Vector3.ZERO, armor_mat, hull_pivot)
 	_create_visual_box("ConvoyCab", Vector3(2.4, 1.7, 1.95), Vector3(4.9, -0.15, 0.0), metal_mat, hull_pivot)
 	_create_visual_box("ConvoyRoofTurret", Vector3(1.6, 0.45, 1.2), Vector3(-1.2, 1.25, 0.0), metal_mat, hull_pivot)
-	# Matte weathered tactical hull stripe (non-emissive PBR paint) + warm sodium wreckage fill
 	var hazard_mat := StandardMaterial3D.new()
 	hazard_mat.albedo_color = Color("#735330")
 	hazard_mat.roughness = 0.84
@@ -670,38 +1004,54 @@ func _build_subzone_4_lazarus_substation() -> void:
 	var conc_mat := PixelArtFactory.get_concrete_material()
 	var metal_mat := PixelArtFactory.get_metal_material()
 	var dark_steel := PixelArtFactory.create_corrugated_container_material(Color("#1d2630"))
-	var hv_cyan_mat := _make_emissive_mat(Color("#7cf7ff"), Color("#38e4ff"), 1.55)
+	var hv_cyan_mat := _make_emissive_mat(Color("#5ce6f5"), Color("#28c8ea"), 1.05)
 	_arc_mats.append(hv_cyan_mat)
 
-	# Substation Perimeter Concrete Wall & Security Fencing (X = 196 .. 255, Z = -5.2)
+	# Substation Perimeter Concrete Wall & Reinforced Chain-Link Security Fencing (strictly Z = -2.65 <= -2.6!)
 	_create_visual_box("SubstationBackWall", Vector3(60.0, 9.2, 1.2), Vector3(225.5, 4.6, -5.8), conc_mat)
-	_spawn_chain_link_fence(Vector3(225.5, 0.0, -2.55), 58.0, 2.8)
+	_spawn_chain_link_fence(Vector3(225.5, SIDEWALK_Y, -2.65), 58.0, 2.8)
+	# Intermediate steel fence posts, top rail & angled security wire arms every 6m
+	var top_rail := _create_visual_box("SubFenceTopRail", Vector3(58.0, 0.07, 0.07), Vector3(225.5, SIDEWALK_Y + 2.82, -2.65), metal_mat)
+	top_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for fpx in range(198, 255, 6):
+		_create_cylinder("SubFencePost_%d" % fpx, 0.048, 2.85, Vector3(float(fpx), SIDEWALK_Y + 1.42, -2.65), Vector3.ZERO, metal_mat)
+		var arm := _create_visual_box("SubFenceArm_%d" % fpx, Vector3(0.05, 0.46, 0.05), Vector3(float(fpx), SIDEWALK_Y + 3.00, -2.52), metal_mat)
+		arm.rotation_degrees.x = 34.0
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Entrance Steel Gantry Arch at X = 198.0
+	# Entrance Steel Gantry Arch at X = 198.5 (spans cleanly over combat lane with 5.3m headroom)
 	var gantry := PixelArtFactory.load_model_instance("gantry_arch_gears")
 	if gantry != null:
 		gantry.name = "SubstationEntryGantry"
-		gantry.position = Vector3(198.5, 0.0, -1.85)
+		gantry.position = Vector3(198.5, 0.0, -1.55)
 		_world_root.add_child(gantry)
 
-	# 4 Towering Industrial Power Transformers with Mid-Frame Cyan High-Voltage Insulator Coils
-	for ti in range(4):
-		var tx := 206.0 + float(ti) * 12.0
-		_create_visual_box("TransformerPlinth_%d" % ti, Vector3(6.2, 0.50, 2.6), Vector3(tx, 0.25, -3.95), conc_mat)
-		_create_visual_box("TransformerCore_%d" % ti, Vector3(5.2, 3.6, 2.1), Vector3(tx, 2.30, -4.05), dark_steel)
+	# 4 Towering Industrial Power Transformers with Mid-Frame Cyan High-Voltage Insulator Coils & Crackling Arc Sparks
+	var transformer_xs := [206.0, 218.0, 230.0, 242.0]
+	for ti in range(transformer_xs.size()):
+		var tx: float = float(transformer_xs[ti])
+		_create_visual_box("TransformerPlinth_%d" % ti, Vector3(6.2, 0.50, 2.6), Vector3(tx, 0.25, -4.05), conc_mat)
+		_create_visual_box("TransformerCore_%d" % ti, Vector3(5.2, 3.6, 2.1), Vector3(tx, 2.30, -4.15), dark_steel)
 		# Cooling radiator fins
 		for fi in range(-2, 3):
-			_create_visual_box("TransFin_%d_%d" % [ti, fi], Vector3(0.18, 3.0, 2.45), Vector3(tx + float(fi) * 0.95, 2.3, -4.0), metal_mat)
+			_create_visual_box("TransFin_%d_%d" % [ti, fi], Vector3(0.18, 3.0, 2.45), Vector3(tx + float(fi) * 0.95, 2.3, -4.10), metal_mat)
 		# Ceramic insulator stacks & glowing cyan high-voltage coils framed cleanly at Y = 4.2..5.5!
 		for cx_off in [-1.5, 0.0, 1.5]:
-			_create_cylinder("Insulator_%d_%d" % [ti, int(cx_off * 10)], 0.22, 1.15, Vector3(tx + cx_off, 4.65, -4.0), Vector3.ZERO, metal_mat)
-			var coil := _create_cylinder("HVCoil_%d_%d" % [ti, int(cx_off * 10)], 0.16, 0.65, Vector3(tx + cx_off, 5.45, -4.0), Vector3.ZERO, hv_cyan_mat)
+			_create_cylinder("Insulator_%d_%d" % [ti, int(cx_off * 10)], 0.22, 1.15, Vector3(tx + cx_off, 4.65, -4.10), Vector3.ZERO, metal_mat)
+			var coil := _create_cylinder("HVCoil_%d_%d" % [ti, int(cx_off * 10)], 0.16, 0.65, Vector3(tx + cx_off, 5.45, -4.10), Vector3.ZERO, hv_cyan_mat)
 			coil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Flickering cyan arc filament jumping between left/center and center/right upper insulators
+		var fil := _create_visual_box("HVArcFilament_%d" % ti, Vector3(2.95, 0.06, 0.06), Vector3(tx, 5.56, -4.10), hv_cyan_mat)
+		fil.rotation_degrees.z = 3.5 if (ti % 2 == 0) else -3.5
+		fil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_arc_filaments.append(fil)
+		# Crackling cyan arc spark particles at upper insulators
+		District07Dressing.create_hv_arc_sparks(_world_root, Vector3(tx, 5.55, -4.05))
 		# Glowing vertical cyan power core bar on front of transformer housing
-		var core_bar := _create_visual_box("TransCoreBar_%d" % ti, Vector3(0.18, 2.2, 0.08), Vector3(tx, 2.35, -2.96), hv_cyan_mat)
+		var core_bar := _create_visual_box("TransCoreBar_%d" % ti, Vector3(0.18, 2.2, 0.08), Vector3(tx, 2.35, -3.06), hv_cyan_mat)
 		core_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-		# Crackling Cyan High-Voltage Arc Light + Dramatic Warm Arena Counter-Fill
+		# Crackling Cyan High-Voltage Arc Light
 		var arc_l := OmniLight3D.new()
 		arc_l.light_color = Color("#48e6ff")
 		arc_l.light_energy = 2.45
@@ -711,12 +1061,20 @@ func _build_subzone_4_lazarus_substation() -> void:
 		_world_root.add_child(arc_l)
 		_arc_lights.append(arc_l)
 
-	# Continuous Mid-Frame Cyan High-Voltage Conduit Buses across the Boss Arena (Y = 4.8 & 5.5)
+	# Humming Capacitor Banks tucked neatly between transformers (strictly Z = -3.45 <= -2.6!)
+	for cbi in range(4):
+		var cbx := 200.5 + float(cbi) * 11.8
+		District07Dressing.spawn_capacitor_bank(_world_root, "SubstationCapBank_%d" % cbi, Vector3(cbx, SIDEWALK_Y, -3.45), _arc_mats)
+
+	# Bundled Floor Power Conduits leading from perimeter fence back into each transformer (Z = -2.65..-3.90)
+	District07Dressing.spawn_substation_floor_conduits(_world_root, transformer_xs)
+
+	# Continuous Mid-Frame Cyan High-Voltage Conduit Buses across the Boss Arena (Y = 4.85 & 5.55)
 	for cy in [4.85, 5.55]:
-		var bus := _create_visual_box("HVConduitBus_%d" % int(cy * 10), Vector3(52.0, 0.14, 0.14), Vector3(226.0, cy, -3.55), hv_cyan_mat)
+		var bus := _create_visual_box("HVConduitBus_%d" % int(cy * 10), Vector3(52.0, 0.085, 0.085), Vector3(226.0, cy, -3.65), hv_cyan_mat)
 		bus.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Arena Floodlight Pools illuminating Varken & combat lane cleanly
+	# Arena Floodlight Pools illuminating Varken & wide unobstructed combat lane cleanly
 	for ax in [208.0, 224.0, 240.0]:
 		var arena_spot := SpotLight3D.new()
 		arena_spot.light_color = Color("#ffd59c") if int(ax) == 224 else Color("#8cd8ff")
@@ -728,8 +1086,13 @@ func _build_subzone_4_lazarus_substation() -> void:
 		arena_spot.rotation_degrees = Vector3(-84.0, 0.0, 0.0)
 		_world_root.add_child(arena_spot)
 
-	_spawn_weathered_sign("Sign_LazarusSub", "LAZARUS // 440KV", Vector3(212.0, 5.1, -3.1), Vector2(5.4, 1.05), Color("#48e6ff"), Color("#09131d"))
-	_spawn_weathered_sign("Sign_SpireGate", "SPIRE LIFT [A3]", Vector3(250.5, 4.2, -2.5), Vector2(4.8, 0.92), Color("#ff5c6c"), Color("#0e1018"))
+	# High-Voltage Warning Signs mounted cleanly on perimeter fencing (zero text clipping, zero sign overlap!)
+	_spawn_weathered_sign("Sign_HVWarn_1", "DANGER // 440KV", Vector3(201.5, 2.05, -2.58), Vector2(1.95, 0.62), Color("#ffd04a"), Color("#14120c"), 128)
+	_spawn_weathered_sign("Sign_HVWarn_2", "HIGH VOLTAGE", Vector3(220.5, 2.05, -2.58), Vector2(1.85, 0.60), Color("#ffd04a"), Color("#14120c"), 112)
+	_spawn_weathered_sign("Sign_HVWarn_3", "AUTHORIZED ONLY", Vector3(245.5, 2.05, -2.58), Vector2(1.95, 0.62), Color("#ff685c"), Color("#140d10"), 128)
+
+	_spawn_weathered_sign("Sign_LazarusSub", "LAZARUS // 440KV", Vector3(212.0, 5.10, -3.15), Vector2(5.4, 1.05), Color("#48e6ff"), Color("#09131d"), 128)
+	_spawn_weathered_sign("Sign_SpireGate", "SPIRE LIFT [A3]", Vector3(250.5, 4.20, -2.65), Vector2(4.8, 0.92), Color("#ff5c6c"), Color("#0e1018"), 128)
 
 	# Act 3 Spire Lift Bulkhead Door & Interactive Spire Lift Console (X = +248.0)
 	_create_visual_box("SpireBulkheadFrame", Vector3(0.8, 5.4, 4.2), Vector3(254.2, 2.7, -0.6), metal_mat)
@@ -749,22 +1112,23 @@ func _build_subzone_4_lazarus_substation() -> void:
 		"title": "Lazarus Substation Vault", "scrap": 30, "credits": 100, "chips": 2, "stims": 1
 	})
 
-	# Act 2 Climax Boss: EXO-COMMANDER VARKEN (X = +228.0)
+	# Act 2 Climax Boss: EXO-COMMANDER VARKEN (X = +228.0) — boss floor X=205..245 completely clear!
 	if not GameState.varken_defeated:
 		_spawn_boss(Vector3(228.0, 0.0, -0.25), "exo_commander", "EXO-COMMANDER VARKEN")
 
 
 # ==============================================================================
-# STREETLAMPS, OVERHEAD CABLES & PARALLAX MEGACITY SKYLINE
+# STREETLAMPS, STEAM VENTS, MIST, FOREGROUND PARALLAX & MEGACITY SKYLINE
 # ==============================================================================
 
 func _build_streetlamps_and_cables() -> void:
-	# Keep streetlamp poles clear of arrival signs (X=0.8), catwalk deck (X=48..104) & Substation sign (X=212)
-	for lx in [7.5, 29.0, 38.0, 113.0, 148.0, 188.0, 203.0, 242.0]:
+	# Keep streetlamp poles strictly at Z = -2.48 <= -2.4 and clear of arrival signs, catwalk deck & substation signs
+	for lx in [7.5, 28.5, 38.0, 113.0, 148.0, 188.0, 203.0, 241.5]:
 		var lamp := PixelArtFactory.load_model_instance("streetlamp_double")
 		if lamp != null:
 			lamp.name = "D07StreetLamp_%d" % int(lx)
-			lamp.position = Vector3(lx, 0.0, -2.28)
+			lamp.position = Vector3(lx, SIDEWALK_Y, -2.48)
+			lamp.add_to_group("d07_decorative_props")
 			_world_root.add_child(lamp)
 		var l := OmniLight3D.new()
 		l.light_color = Color("#ffae52") if lx < 195.0 else Color("#66dcff")
@@ -773,6 +1137,22 @@ func _build_streetlamps_and_cables() -> void:
 		l.light_volumetric_fog_energy = 0.14
 		l.position = Vector3(lx, 5.1, -0.8)
 		_world_root.add_child(l)
+
+
+func _build_atmosphere_and_foreground_framing() -> void:
+	# Rising Street-Grate Steam Vents along curb (strictly Z = -2.48 <= -2.4)
+	for sx in [9.8, 28.0, 45.5, 62.5, 83.2, 98.5, 130.0, 164.0, 200.0]:
+		_spawn_steam_vent(Vector3(sx, SIDEWALK_Y, -2.48))
+
+	# Subtle Drifting Neon-Lit Mist Wisps across Slums, Highway & Substation (Z = -3.4..-4.2)
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Mist_Metro", Vector3(10.0, 1.85, -3.4), 32.0, Color("#5ad8e0"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Mist_SlumsW", Vector3(56.0, 2.05, -3.2), 34.0, Color("#ffb066"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Mist_SlumsE", Vector3(92.0, 2.10, -3.2), 34.0, Color("#5cd8d4"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Mist_Highway", Vector3(154.0, 2.25, -3.5), 54.0, Color("#ff9c4c"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Mist_Substation", Vector3(224.0, 2.20, -3.6), 44.0, Color("#54dcff"))
+
+	# Sparse Dark Matte Steel Foreground Parallax Silhouettes (Z = +4.95..+5.20, ZERO collision, ZERO combat obstruction)
+	District07Dressing.build_foreground_parallax_framing(_backdrop_root)
 
 
 func _build_parallax_skyline() -> void:
@@ -847,7 +1227,6 @@ func _build_walkable_catwalk_stairs(prefix: String, x_start: float, x_end: float
 	var dy := height / float(step_count)
 	var step_w := absf(dx) + 0.08
 
-	# Visual industrial stair treads + stringer beam
 	for si in range(step_count):
 		var sx := x_start + dx * (float(si) + 0.5)
 		var sy := y_bottom + dy * float(si + 1)
@@ -863,7 +1242,6 @@ func _build_walkable_catwalk_stairs(prefix: String, x_start: float, x_end: float
 		var rail := _create_visual_box("%s_Rail_%d" % [prefix, int(sz_off * 100)], Vector3(slope_len, 0.08, 0.08), Vector3(mid_x, mid_y + 0.88, z_center + sz_off), metal_mat)
 		rail.rotation.z = slope_angle
 
-	# Smooth sloped StaticBody3D ramp collider so CharacterBody3D glides effortlessly up/down Y=0..3.5
 	var ramp_body := StaticBody3D.new()
 	ramp_body.name = prefix + "_RampCollider"
 	ramp_body.collision_layer = 1
@@ -878,12 +1256,13 @@ func _build_walkable_catwalk_stairs(prefix: String, x_start: float, x_end: float
 	ramp_body.add_child(rcol)
 
 
-func _spawn_wrecked_car(pos: Vector3, paint_col: Color, yaw_deg: float = 0.0) -> void:
+func _spawn_wrecked_car(pos: Vector3, paint_col: Color, yaw_deg: float = 0.0, with_smoke: bool = false) -> void:
 	var car := Node3D.new()
 	car.name = "D07WreckedVehicle_%d" % int(pos.x)
 	car.position = pos
 	car.rotation_degrees.y = yaw_deg
 	car.add_to_group("d07_vehicles")
+	car.add_to_group("d07_decorative_props")
 	_world_root.add_child(car)
 
 	var model := PixelArtFactory.load_model_instance("retro_car_80s")
@@ -898,6 +1277,11 @@ func _spawn_wrecked_car(pos: Vector3, paint_col: Color, yaw_deg: float = 0.0) ->
 	tail.position = Vector3(-1.85, 0.65, 0.35)
 	car.add_child(tail)
 	_flicker_lights.append(tail)
+
+	if with_smoke:
+		var smoke := VfxFactory.create_steam_particles("fire_smoke")
+		smoke.position = Vector3(1.15, 0.95, 0.0)
+		car.add_child(smoke)
 
 
 func _tint_car_paint(node: Node, paint_col: Color) -> void:
@@ -916,10 +1300,12 @@ func _tint_car_paint(node: Node, paint_col: Color) -> void:
 		_tint_car_paint(child, paint_col)
 
 
-func _spawn_burning_drum(pos: Vector3) -> void:
+func _spawn_burning_drum(pos: Vector3, extra_smoke: bool = false) -> void:
 	var drum := PixelArtFactory.load_model_instance("oil_drum_fire")
 	if drum != null:
+		drum.name = "D07BurningDrum_%d" % int(pos.x)
 		drum.position = pos
+		drum.add_to_group("d07_decorative_props")
 		_world_root.add_child(drum)
 	var fl := OmniLight3D.new()
 	fl.light_color = Color("#ff8a3d")
@@ -929,6 +1315,33 @@ func _spawn_burning_drum(pos: Vector3) -> void:
 	fl.position = pos + Vector3(0.0, 1.15, 0.35)
 	_world_root.add_child(fl)
 	_fire_lights.append(fl)
+	if extra_smoke:
+		var smoke := VfxFactory.create_steam_particles("fire_smoke")
+		smoke.position = pos + Vector3(0.0, 1.05, 0.0)
+		_world_root.add_child(smoke)
+		var sparks := VfxFactory.create_fire_embers_particles()
+		sparks.position = pos + Vector3(0.0, 0.95, 0.0)
+		_world_root.add_child(sparks)
+
+
+func _spawn_clutter_prop(part_name: String, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var part := PixelArtFactory.load_model_part("street_clutter_kit", part_name)
+	if part != null:
+		part.position = pos
+		part.rotation_degrees.y = rot_y_deg
+		part.add_to_group("d07_decorative_props")
+		_world_root.add_child(part)
+		return part
+	return null
+
+
+func _spawn_steam_vent(pos: Vector3) -> void:
+	var grate := _create_visual_box("SteamGrate_%d" % int(pos.x), Vector3(0.75, 0.06, 0.50), pos + Vector3(0.0, 0.03, 0.0), PixelArtFactory.get_metal_material())
+	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grate.add_to_group("d07_decorative_props")
+	var steam := VfxFactory.create_steam_particles("sewer_grate")
+	steam.position = pos + Vector3(0.0, 0.14, 0.0)
+	_world_root.add_child(steam)
 
 
 func _spawn_hanging_lantern_wire(pos: Vector3, yaw_deg: float) -> void:
@@ -948,21 +1361,25 @@ func _spawn_chain_link_fence(pos: Vector3, width: float, height: float) -> void:
 	_create_cylinder("FencePostR", 0.045, height, pos + Vector3(width * 0.5, height * 0.5, 0), Vector3.ZERO, PixelArtFactory.get_metal_material())
 
 
-func _spawn_weathered_sign(node_name: String, label: String, pos: Vector3, size_m: Vector2, accent: Color, bg: Color = Color("#0c141d")) -> Node3D:
+func _spawn_weathered_sign(node_name: String, label: String, pos: Vector3, size_m: Vector2, accent: Color, bg: Color = Color("#0c141d"), width_px: int = 0) -> Node3D:
 	var sign_root := Node3D.new()
 	sign_root.name = node_name
 	sign_root.position = pos
+	sign_root.add_to_group("d07_neon_signs")
+	sign_root.set_meta("sign_size", size_m)
+	sign_root.set_meta("sign_text", label)
 	_world_root.add_child(sign_root)
 
 	var cabinet := _create_visual_box("Cabinet", Vector3(size_m.x + 0.12, size_m.y + 0.12, 0.14), Vector3.ZERO, PixelArtFactory.get_metal_material(), sign_root)
 	cabinet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	var resolved_w := width_px if width_px > 0 else maxi(112, label.length() * 6 + 18)
 	var face := MeshInstance3D.new()
 	face.name = "SignFace"
 	var qm := QuadMesh.new()
 	qm.size = size_m
 	face.mesh = qm
-	face.material_override = PixelArtFactory.create_weathered_sign_material(label, accent, bg)
+	face.material_override = PixelArtFactory.create_weathered_sign_material(label, accent, bg, resolved_w, 28, 0.74)
 	face.position = Vector3(0.0, 0.0, 0.075)
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sign_root.add_child(face)
@@ -987,8 +1404,19 @@ func _spawn_npc(id: String, npc_name: String, role: String, pos: Vector3, opts: 
 	var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
 	_entities_root.add_child(npc)
 	npc.setup_npc(id, npc_name, role, pos, opts)
+	if bool(opts.get("ambient", false)):
+		npc.add_to_group("d07_ambient_npcs")
 	npc.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
 	return npc
+
+
+func _spawn_bg_citizen(pos: Vector3, variant_idx: int, with_umbrella: bool, opts: Dictionary = {}) -> BackgroundCitizen:
+	var cit := BG_CITIZEN_SCRIPT.new() as BackgroundCitizen
+	cit.name = "D07BgCitizen_%d_%d" % [int(pos.x), variant_idx]
+	_entities_root.add_child(cit)
+	cit.setup_bg_citizen(pos, variant_idx, with_umbrella, opts)
+	cit.add_to_group("d07_ambient_npcs")
+	return cit
 
 
 func _spawn_enforcer(pos: Vector3, archetype: String = "bat_brawler") -> EnemyEnforcer:
