@@ -16,6 +16,7 @@ const ENEMY_DRONE_SCRIPT := preload("res://src/entities/enemies/enemy_drone.gd")
 const NPC_CONTACT_SCRIPT := preload("res://src/entities/npcs/npc_contact.gd")
 const BG_CITIZEN_SCRIPT := preload("res://src/entities/npcs/background_citizen.gd")
 const LADDER_SCRIPT := preload("res://src/world/ladder_3d.gd")
+const SKYLINE_BACKDROP_SCRIPT := preload("res://src/world/skyline_backdrop_builder.gd")
 
 const WORLD_MIN_X: float = -15.0
 const WORLD_MAX_X: float = 255.0
@@ -33,6 +34,7 @@ var _arc_mats: Array[StandardMaterial3D] = []
 var _beacon_mats: Array[StandardMaterial3D] = []
 var _hover_traffic: Array[Dictionary] = []
 var _slum_gate: InteractableProp = null
+var _skyline_backdrop: SkylineBackdropBuilder = null
 var _fx_time: float = 0.0
 
 
@@ -50,6 +52,9 @@ func build_district() -> Vector3:
 	_beacon_mats.clear()
 	_hover_traffic.clear()
 	_slum_gate = null
+	if _skyline_backdrop == null:
+		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
+	_skyline_backdrop.clear()
 
 	_world_root = Node3D.new()
 	_world_root.name = "Architecture"
@@ -151,6 +156,9 @@ func _process(delta: float) -> void:
 			node.position.x = min_x
 		elif spd < 0.0 and node.position.x < min_x:
 			node.position.x = max_x
+
+	if _skyline_backdrop != null:
+		_skyline_backdrop.update_fx(delta)
 
 
 # ==============================================================================
@@ -316,6 +324,15 @@ func _build_subzone_2_neon_slums() -> void:
 		{"x": 104.0, "w": 11.4, "h": 8.4, "z": -4.5, "mat": corr_rust, "win_col": Color("#ffb668")},
 		{"x": 104.5, "w": 8.0, "h": 3.8, "z": -5.1, "y_off": 8.4, "mat": corr_teal, "win_col": Color("#5ce8e0")},
 	]
+	# Cleanly separated Neon Signs mounted strictly onto their own shack facades (zero wall/window/lantern overlap)
+	var neon_signs := [
+		{"name": "Sign_SlumRamen",  "text": "RAMEN 24H",      "pos": Vector3(42.0, 6.25, -2.64), "sz": Vector2(4.4, 0.90), "col": Color("#ff9e4a")},
+		{"name": "Sign_SlumTech",   "text": "NEON SLUMS D07", "pos": Vector3(54.0, 5.85, -2.34), "sz": Vector2(4.6, 0.92), "col": Color("#4ecdc4")},
+		{"name": "Sign_SlumSynth",  "text": "SYNTH PAWN",     "pos": Vector3(66.0, 6.45, -2.84), "sz": Vector2(4.4, 0.92), "col": Color("#e85ca4")},
+		{"name": "Sign_SlumClinic", "text": "CYBER OPTICS",   "pos": Vector3(78.5, 6.25, -2.44), "sz": Vector2(4.5, 0.92), "col": Color("#ffae52")},
+		{"name": "Sign_SlumGate",   "text": "HIGHWAY ->",     "pos": Vector3(103.5, 5.95, -2.54), "sz": Vector2(4.2, 0.88), "col": Color("#4ecdc4")},
+	]
+
 	for si in range(shack_specs.size()):
 		var s: Dictionary = shack_specs[si]
 		var sx: float = float(s["x"])
@@ -326,17 +343,27 @@ func _build_subzone_2_neon_slums() -> void:
 		_create_visual_box("SlumShack_%d" % si, Vector3(sw, sh, 3.4), Vector3(sx, y0 + sh * 0.5, sz), s["mat"] as Material)
 		# Roof trim & corrugated lip
 		_create_visual_box("SlumRoofLip_%d" % si, Vector3(sw + 0.35, 0.20, 3.65), Vector3(sx, y0 + sh + 0.10, sz + 0.05), metal_mat)
-		# Recessed glowing slum windows
+		# Recessed glowing slum windows (automatically skip any window overlapping a front neon sign)
 		var w_col: Color = s["win_col"]
 		var w_mat := PixelArtFactory.create_recessed_window_interior_material(true, w_col, float(si) * 3.1 + 0.7, 0.58)
 		var rows := 2 if sh >= 7.0 else 1
 		for r in range(rows):
 			var wy := y0 + 2.2 + float(r) * 3.1
-			for wx_off in [-sw * 0.28, 0.0, sw * 0.28]:
+			for wx_off: float in [-sw * 0.28, 0.0, sw * 0.28]:
 				if (si + r + int(wx_off)) % 4 == 0:
 					continue
-				_create_visual_box("SlumWinFrame_%d_%d_%d" % [si, r, int(wx_off * 10)], Vector3(1.18, 1.38, 0.12), Vector3(sx + wx_off, wy, sz + 1.72), metal_mat)
-				var pane := _create_visual_box("SlumWinPane_%d_%d_%d" % [si, r, int(wx_off * 10)], Vector3(0.96, 1.16, 0.04), Vector3(sx + wx_off, wy, sz + 1.77), w_mat)
+				var wx: float = sx + wx_off
+				var overlaps_sign := false
+				for ns_chk in neon_signs:
+					var sp: Vector3 = ns_chk["pos"]
+					var ssz: Vector2 = ns_chk["sz"]
+					if absf(wx - sp.x) < (ssz.x * 0.5 + 0.78) and absf(wy - sp.y) < (ssz.y * 0.5 + 0.85):
+						overlaps_sign = true
+						break
+				if overlaps_sign:
+					continue
+				_create_visual_box("SlumWinFrame_%d_%d_%d" % [si, r, int(wx_off * 10)], Vector3(1.18, 1.38, 0.12), Vector3(wx, wy, sz + 1.72), metal_mat)
+				var pane := _create_visual_box("SlumWinPane_%d_%d_%d" % [si, r, int(wx_off * 10)], Vector3(0.96, 1.16, 0.04), Vector3(wx, wy, sz + 1.77), w_mat)
 				pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Noodle Stall Kiosks (Blender .glb) + Glowing Amber / Cyan / Magenta Neon Signs
@@ -359,18 +386,15 @@ func _build_subzone_2_neon_slums() -> void:
 		kl.position = Vector3(kx, 2.35, -0.75)
 		_world_root.add_child(kl)
 
-	# Hanging Amber / Cyan / Magenta Neon Signs along the Stacked Slums (concise <=16 chars)
-	var neon_signs := [
-		{"name": "Sign_SlumRamen", "text": "RAMEN 24H // D07", "pos": Vector3(44.5, 5.2, -2.75), "sz": Vector2(4.6, 0.90), "col": Color("#ff9e4a")},
-		{"name": "Sign_SlumTech", "text": "NEON SLUMS D07", "pos": Vector3(58.0, 6.2, -2.55), "sz": Vector2(4.8, 0.95), "col": Color("#4ecdc4")},
-		{"name": "Sign_SlumSynth", "text": "SYNTH PAWN", "pos": Vector3(72.0, 5.8, -2.85), "sz": Vector2(4.4, 0.92), "col": Color("#e85ca4")},
-		{"name": "Sign_SlumClinic", "text": "CYBER OPTICS", "pos": Vector3(86.0, 6.4, -2.75), "sz": Vector2(4.5, 0.92), "col": Color("#ffae52")},
-		{"name": "Sign_SlumGate", "text": "HIGHWAY ->", "pos": Vector3(102.0, 5.4, -2.65), "sz": Vector2(4.0, 0.88), "col": Color("#4ecdc4")},
-	]
+	# Spawn clean, unobstructed Neon Signs
 	for ns in neon_signs:
 		var npos: Vector3 = ns["pos"]
 		var ncol: Color = ns["col"]
-		_spawn_weathered_sign(str(ns["name"]), str(ns["text"]), npos, ns["sz"] as Vector2, ncol, Color("#0b121c"))
+		var ssz_v: Vector2 = ns["sz"]
+		var snode := _spawn_weathered_sign(str(ns["name"]), str(ns["text"]), npos, ssz_v, ncol, Color("#0b121c"))
+		snode.add_to_group("d07_neon_signs")
+		snode.set_meta("sign_size", ssz_v)
+		snode.set_meta("sign_text", str(ns["text"]))
 		var nl := OmniLight3D.new()
 		nl.light_color = ncol
 		nl.light_energy = 1.45
@@ -379,10 +403,10 @@ func _build_subzone_2_neon_slums() -> void:
 		nl.position = npos + Vector3(0.0, -0.45, 1.35)
 		_world_root.add_child(nl)
 
-	# Hanging Lantern Wires for rich cyber-noir overhead depth
-	_spawn_hanging_lantern_wire(Vector3(49.0, 5.85, -2.1), 4.0)
-	_spawn_hanging_lantern_wire(Vector3(75.0, 6.10, -2.1), -5.0)
-	_spawn_hanging_lantern_wire(Vector3(98.0, 5.95, -2.1), 3.0)
+	# Hanging Lantern Wires positioned strictly in open high-overhead gaps clear of all sign lettering
+	_spawn_hanging_lantern_wire(Vector3(48.2, 8.05, -2.20), 4.0)
+	_spawn_hanging_lantern_wire(Vector3(72.2, 8.20, -2.20), -5.0)
+	_spawn_hanging_lantern_wire(Vector3(91.0, 7.90, -2.20), 3.0)
 
 	# === PLAYABLE ELEVATED STEEL CATWALK TIER (Y = 3.5, X = 48.0 .. 104.0) ===
 	# Left half (48.0..73.0), Ladder pass-through landing (73.0..75.0), Right half (75.0..104.0)
@@ -455,7 +479,7 @@ func _build_subzone_2_neon_slums() -> void:
 	})
 	_spawn_enforcer(Vector3(50.5, 0.0, -0.3), "bat_brawler")
 	_spawn_enforcer(Vector3(69.5, 0.0, -0.3), "pistol_gunner")
-	_spawn_enforcer(Vector3(77.5, CATWALK_Y, -0.75), "cyber_rifler")
+	_spawn_enforcer(Vector3(80.5, CATWALK_Y, -0.75), "cyber_rifler")
 	_spawn_enforcer(Vector3(86.0, 0.0, -0.3), "skater_dasher")
 	_spawn_drone(Vector3(105.0, 2.05, -0.3))
 
@@ -731,37 +755,40 @@ func _build_streetlamps_and_cables() -> void:
 
 
 func _build_parallax_skyline() -> void:
-	var conc_mat := PixelArtFactory.get_concrete_material()
-	# Distant Elevated Viaduct Rail Deck across the entire smoggy horizon
-	_create_visual_box("DistantViaductDeck", Vector3(360.0, 1.1, 2.6), Vector3(120.0, 11.2, -18.5), conc_mat, _backdrop_root)
-	for vx in range(-40, 290, 24):
-		_create_visual_box("DistantViaductPier_%d" % vx, Vector3(1.6, 13.0, 1.6), Vector3(float(vx), 5.0, -18.5), conc_mat, _backdrop_root)
+	if _skyline_backdrop == null:
+		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
 
-	# Mid & Far Megacity Skyline Towers (X = -55 .. +295) using locked weathered tower materials
-	var x_cursor := -55.0
-	var idx := 0
-	while x_cursor < 298.0:
-		var tw := 8.5 + fmod(float(idx * 37), 9.5)
-		var th := 22.0 + fmod(float(idx * 53), 26.0)
-		var tz := -24.0 - fmod(float(idx * 19), 18.0)
-		var tmat := PixelArtFactory.get_skyline_tower_variant(idx, tz)
-		_create_visual_box("D07SkyTower_%d" % idx, Vector3(tw, th, 8.0), Vector3(x_cursor, th * 0.5 - 2.0, tz), tmat, _backdrop_root)
-		# Red aviation rooftop warning beacons on tall towers
-		if th >= 34.0:
-			var bmat := _make_emissive_mat(Color("#ff4252"), Color("#ff2838"), 1.4)
-			_beacon_mats.append(bmat)
-			var b := _create_visual_box("TowerBeacon_%d" % idx, Vector3(0.45, 0.45, 0.45), Vector3(x_cursor, th - 1.6, tz + 3.8), bmat, _backdrop_root)
-			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		x_cursor += tw * 0.85 + 2.2
-		idx += 1
+	# Detailed Steel Truss Elevated Viaduct & Articulated 4-Car Cyber-Metro Trains across the D07 overpass horizon
+	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
+		"x_min": -58.0,
+		"x_max": 304.0,
+		"y_level": 11.2,
+		"z_pos": -20.4,
+		"add_west_portal": false,
+		"trains": [
+			{"x0": 48.0,  "dir": 1.0,  "spd": 17.0, "z_off": 0.48},
+			{"x0": 182.0, "dir": 1.0,  "spd": 17.0, "z_off": 0.48},
+			{"x0": 120.0, "dir": -1.0, "spd": 18.0, "z_off": -0.48},
+		],
+	})
 
-	# Passing background hover-cruisers gliding across the smoky overpass sky
+	# Upgraded Layers 3 & 4 Stepped Cyberpunk Megastructures, Vertical Holo Billboards & Mist Bands (Z = -23.8 .. -68.0)
+	_skyline_backdrop.build_skyline_layers(_backdrop_root, {
+		"x_min": -56.0,
+		"x_max": 300.0,
+		"haze_color": Color("#1d2432"),
+		"mist_color": Color("#242a3a"),
+		"seed_offset": 23,
+		"include_smoke": true,
+	})
+
+	# Passing background hover-cruisers gliding cleanly above the viaduct catenary gantries
 	for hi in range(6):
 		var hc := Node3D.new()
 		hc.name = "D07HoverTraffic_%d" % hi
 		var dir := 1.0 if (hi % 2 == 0) else -1.0
-		var y_lvl := 13.4 + float(hi % 3) * 3.8
-		var z_lvl := -17.0 - float(hi % 3) * 4.5
+		var y_lvl := 16.4 + float(hi % 3) * 3.4
+		var z_lvl := -17.5 - float(hi % 3) * 4.5
 		hc.position = Vector3(-20.0 + float(hi) * 48.0, y_lvl, z_lvl)
 		_backdrop_root.add_child(hc)
 		var head_m := _make_emissive_mat(Color("#ffd99c"), Color("#ffae52"), 1.6)
@@ -878,8 +905,10 @@ func _spawn_burning_drum(pos: Vector3) -> void:
 func _spawn_hanging_lantern_wire(pos: Vector3, yaw_deg: float) -> void:
 	var wire := PixelArtFactory.load_model_instance("hanging_lantern_wire")
 	if wire != null:
+		wire.name = "D07LanternWire_%d" % int(pos.x)
 		wire.position = pos
 		wire.rotation_degrees.y = yaw_deg
+		wire.add_to_group("d07_lantern_wires")
 		_world_root.add_child(wire)
 
 
@@ -938,6 +967,14 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "bat_brawler") -> EnemyEn
 	en.enemy_archetype = archetype
 	_entities_root.add_child(en)
 	en.global_position = pos
+	# Strictly clamp every enemy spawned on the Y=3.5 elevated steel catwalk inside walkable deck bounds
+	# (>= 1.5m margin from west/east stair edges at X=48 / X=104 and ladder opening at X=73..75)
+	if pos.y >= CATWALK_Y - 0.5:
+		var is_west_deck := pos.x < 74.0
+		var deck_min_x := 49.5 if is_west_deck else 76.5
+		var deck_max_x := 71.5 if is_west_deck else 102.5
+		en.set_patrol_bounds(deck_min_x, deck_max_x, -1.55, -0.05)
+		en.add_to_group("d07_catwalk_enemies")
 	return en
 
 

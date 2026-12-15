@@ -174,31 +174,40 @@ func _update_ai(delta: float) -> void:
 		state = AIState.CHASE
 		var dir_x := 1 if (_player_ref.global_position.x >= global_position.x) else -1
 		_facing_dir = dir_x
-		var dz := _player_ref.global_position.z - global_position.z
+		var desired_z := clampf(_player_ref.global_position.z, patrol_min_z, patrol_max_z)
+		var dz := desired_z - global_position.z
 		var is_ranged := bool(_cfg.get("ranged", false))
 		var min_dist := float(_cfg.get("min_dist", 0.0))
 
 		if is_ranged and dist_x < min_dist * 0.72:
-			# Kite backward to maintain firing line
+			# Kite backward to maintain firing line (never step outside clamped deck bounds)
 			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 0.92)
-			velocity.x = move_toward(velocity.x, float(-dir_x) * spd, 16.0 * delta)
+			var kite_vx := float(-dir_x) * spd
+			if use_patrol_bounds and ((kite_vx < 0.0 and global_position.x <= patrol_min_x + 0.12) or (kite_vx > 0.0 and global_position.x >= patrol_max_x - 0.12)):
+				kite_vx = 0.0
+			velocity.x = move_toward(velocity.x, kite_vx, 16.0 * delta)
 			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
 		elif dist_x <= attack_range and absf(dz) <= (1.65 if is_ranged else 1.30):
 			_start_attack_telegraph()
 		else:
 			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
-			velocity.x = move_toward(velocity.x, float(dir_x) * spd, 18.0 * delta)
+			var chase_vx := float(dir_x) * spd
+			if use_patrol_bounds and ((chase_vx < 0.0 and global_position.x <= patrol_min_x + 0.12) or (chase_vx > 0.0 and global_position.x >= patrol_max_x - 0.12)):
+				chase_vx = 0.0
+			velocity.x = move_toward(velocity.x, chase_vx, 18.0 * delta)
 			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
 	elif state == AIState.CHASE or absf(global_position.x - _spawn_x) > 4.0:
 		_retreat_to_patrol_leash(delta)
 	else:
 		state = AIState.PATROL
+		var eff_min_x := maxf(_spawn_x - 3.2, patrol_min_x) if use_patrol_bounds else (_spawn_x - 3.2)
+		var eff_max_x := minf(_spawn_x + 3.2, patrol_max_x) if use_patrol_bounds else (_spawn_x + 3.2)
 		var near_patrol_npc := _get_blocking_named_npc(global_position + Vector3(float(_patrol_dir) * 0.6, 0.0, 0.0), NPC_SAFE_CHASE_RADIUS + 0.3)
 		if near_patrol_npc != null:
 			_patrol_dir = 1 if global_position.x >= near_patrol_npc.global_position.x else -1
-		elif global_position.x > _spawn_x + 3.2:
+		elif global_position.x >= eff_max_x:
 			_patrol_dir = -1
-		elif global_position.x < _spawn_x - 3.2:
+		elif global_position.x <= eff_min_x:
 			_patrol_dir = 1
 		_facing_dir = _patrol_dir
 		velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.55), 14.0 * delta)

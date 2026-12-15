@@ -20,6 +20,7 @@ const ENEMY_DRONE_SCRIPT := preload("res://src/entities/enemies/enemy_drone.gd")
 const NPC_CONTACT_SCRIPT := preload("res://src/entities/npcs/npc_contact.gd")
 const BG_CITIZEN_SCRIPT := preload("res://src/entities/npcs/background_citizen.gd")
 const LADDER_SCRIPT := preload("res://src/world/ladder_3d.gd")
+const SKYLINE_BACKDROP_SCRIPT := preload("res://src/world/skyline_backdrop_builder.gd")
 
 const SKY_SPAN_MIN: float = -118.0
 const SKY_SPAN_MAX: float = 296.0
@@ -62,6 +63,7 @@ var _elevated_clearances: Array[AABB] = []
 var _streetlamp_records: Array[Dictionary] = []
 var _foreground_buildings: Array[Dictionary] = []
 var _metro_rumble_stream: AudioStreamWAV = null
+var _skyline_backdrop: SkylineBackdropBuilder = null
 
 
 func build_district() -> Vector3:
@@ -94,6 +96,9 @@ func build_district() -> Vector3:
 	_elevated_clearances.clear()
 	_streetlamp_records.clear()
 	_foreground_buildings.clear()
+	if _skyline_backdrop == null:
+		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
+	_skyline_backdrop.clear()
 
 	_world_root = Node3D.new()
 	_world_root.name = "Architecture"
@@ -255,6 +260,9 @@ func _process(delta: float) -> void:
 			mnode.position.x = m_min
 		elif mspd < 0.0 and mnode.position.x < m_min:
 			mnode.position.x = m_max
+
+	if _skyline_backdrop != null:
+		_skyline_backdrop.update_fx(delta)
 
 	for fan in _rooftop_fans:
 		if is_instance_valid(fan):
@@ -2160,136 +2168,19 @@ func _spawn_bounty_wave() -> void:
 
 
 func _build_parallax_megacity() -> void:
-	# Tier 3 — Towering Colossal Megacity Skyline (Z = -42 .. -80, Height = 24 .. 48m)
-	# 4 distinct megastructure silhouettes (Pyramidal Arcology, Twin-Spire Tower, Industrial Smokestack Refinery, Stepped Monolith)
-	# with varied irregular low-contrast window grids blended into deep twilight-teal atmospheric distance haze.
-	var dark_roof_mat := StandardMaterial3D.new()
-	dark_roof_mat.albedo_color = Color("#0f1b28")
-	dark_roof_mat.roughness = 0.88
-	var truss_mat := StandardMaterial3D.new()
-	truss_mat.albedo_color = Color("#132232")
-	truss_mat.roughness = 0.80
-	truss_mat.metallic = 0.35
-	var beacon_mat := _make_emissive_mat(Color("#e03846"), Color("#e03846"), 1.15)
-	_beacon_mats.append(beacon_mat)
-
-	# Row 3A (Z = -48 .. -60): Pure 3D Towering Megastructures (Pyramids, Twin Spires, Cooling Silos/Smokestacks, Monoliths)
-	var cursor_a := -40.0
-	var idx_a := 0
-	while cursor_a < SKY_SPAN_MAX + 18.0:
-		var arch_kind := idx_a % 5
-		var w := 9.8 + float((idx_a * 37) % 5) * 1.55
-		var h := 24.0 + float((idx_a * 53) % 7) * 2.05
-		var d := 8.5 + float((idx_a * 19) % 3) * 1.6
-		var z_pos := -49.5 - float((idx_a * 29) % 4) * 3.0
-		var cx := cursor_a + w * 0.5
-		var base_y := -4.0
-		var tower_mat := PixelArtFactory.get_skyline_tower_variant(idx_a, z_pos)
-
-		if arch_kind == 0:
-			var base_h := h * 0.48
-			var p_base := _create_visual_box("SkyArcBase_%d" % idx_a, Vector3(w, base_h, d), Vector3(cx, base_y + base_h * 0.5, z_pos), tower_mat, _backdrop_root)
-			p_base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var mid_h := h * 0.34
-			var p_mid := _create_visual_box("SkyArcMid_%d" % idx_a, Vector3(w * 0.72, mid_h, d * 0.76), Vector3(cx, base_y + base_h + mid_h * 0.5, z_pos), tower_mat, _backdrop_root)
-			p_mid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var top_h := h * 0.24
-			var p_top := _create_visual_box("SkyArcTop_%d" % idx_a, Vector3(w * 0.42, top_h, d * 0.48), Vector3(cx, base_y + base_h + mid_h + top_h * 0.5, z_pos), tower_mat, _backdrop_root)
-			p_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var peak_y := base_y + base_h + mid_h + top_h
-			var spire := _create_cylinder("SkyArcSpire_%d" % idx_a, 0.12, 6.2, Vector3(cx, peak_y + 3.1, z_pos), Vector3.ZERO, truss_mat, _backdrop_root)
-			spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var bcn := _create_visual_box("SkyBeacon3A_%d" % idx_a, Vector3(0.24, 0.24, 0.24), Vector3(cx, peak_y + 6.25, z_pos), beacon_mat, _backdrop_root)
-			bcn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif arch_kind == 1:
-			var pod_h := h * 0.30
-			var pod := _create_visual_box("SkyTwinPod_%d" % idx_a, Vector3(w, pod_h, d), Vector3(cx, base_y + pod_h * 0.5, z_pos), tower_mat, _backdrop_root)
-			pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var sh_h := h * 0.78
-			var sh_w := w * 0.34
-			for sx_dir in [-1.0, 1.0]:
-				var sx: float = cx + float(sx_dir) * w * 0.26
-				var shaft := _create_visual_box("SkyTwinShaft_%d_%d" % [idx_a, int(sx_dir)], Vector3(sh_w, sh_h, d * 0.68), Vector3(sx, base_y + pod_h + sh_h * 0.5, z_pos), tower_mat, _backdrop_root)
-				shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var sp := _create_cylinder("SkyTwinSpire_%d_%d" % [idx_a, int(sx_dir)], 0.09, 5.4, Vector3(sx, base_y + pod_h + sh_h + 2.7, z_pos), Vector3.ZERO, truss_mat, _backdrop_root)
-				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var link := _create_visual_box("SkyTwinBridge_%d" % idx_a, Vector3(w * 0.42, 1.45, d * 0.42), Vector3(cx, base_y + pod_h + sh_h * 0.72, z_pos), truss_mat, _backdrop_root)
-			link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var bcn2 := _create_visual_box("SkyBeacon3A_%d" % idx_a, Vector3(0.24, 0.24, 0.24), Vector3(cx - w * 0.26, base_y + pod_h + sh_h + 5.45, z_pos), beacon_mat, _backdrop_root)
-			bcn2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif arch_kind == 2:
-			var ref_h := h * 0.62
-			var ref := _create_visual_box("SkyRefinery_%d" % idx_a, Vector3(w * 1.08, ref_h, d), Vector3(cx, base_y + ref_h * 0.5, z_pos), tower_mat, _backdrop_root)
-			ref.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var tank := _create_visual_box("SkyRefAnnex_%d" % idx_a, Vector3(w * 0.58, 3.4, d * 0.65), Vector3(cx - w * 0.16, base_y + ref_h + 1.7, z_pos), dark_roof_mat, _backdrop_root)
-			tank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			for st_i in range(2):
-				var st_x := cx + float(st_i) * 2.35 - 1.15
-				var stack := _create_cylinder("SkySmokestack_%d_%d" % [idx_a, st_i], 0.52, 9.2, Vector3(st_x, base_y + ref_h + 4.6, z_pos - 0.8), Vector3.ZERO, truss_mat, _backdrop_root)
-				stack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var lip := _create_visual_box("SkyStackBeacon_%d_%d" % [idx_a, st_i], Vector3(0.22, 0.22, 0.22), Vector3(st_x + 0.45, base_y + ref_h + 9.0, z_pos - 0.8), beacon_mat, _backdrop_root)
-				lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var smoke := VfxFactory.create_steam_particles("fire_smoke")
-				smoke.scale = Vector3(2.4, 2.8, 2.4)
-				smoke.position = Vector3(st_x, base_y + ref_h + 9.3, z_pos - 0.8)
-				_backdrop_root.add_child(smoke)
-		elif arch_kind == 3:
-			# Industrial Tapered Cooling Towers & Chemical Silos with slow rising mist
-			for si in range(2):
-				var silo_x := cx + (float(si) - 0.5) * (w * 0.46)
-				var silo_h := h * (0.64 if si == 0 else 0.52)
-				var silo_cyl := CylinderMesh.new()
-				silo_cyl.top_radius = 1.95
-				silo_cyl.bottom_radius = 3.15
-				silo_cyl.height = silo_h
-				silo_cyl.radial_segments = 12
-				var silo_mi := MeshInstance3D.new()
-				silo_mi.name = "SkyCoolingSilo_%d_%d" % [idx_a, si]
-				silo_mi.mesh = silo_cyl
-				silo_mi.material_override = tower_mat
-				silo_mi.position = Vector3(silo_x, base_y + silo_h * 0.5, z_pos)
-				silo_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_backdrop_root.add_child(silo_mi)
-				var mist := VfxFactory.create_steam_particles("fire_smoke")
-				mist.scale = Vector3(3.2, 3.2, 3.2)
-				mist.position = Vector3(silo_x, base_y + silo_h + 0.4, z_pos)
-				_backdrop_root.add_child(mist)
-		else:
-			var mono := _create_visual_box("SkyMonolith_%d" % idx_a, Vector3(w * 0.82, h, d * 0.82), Vector3(cx, base_y + h * 0.5, z_pos), tower_mat, _backdrop_root)
-			mono.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var cant := _create_visual_box("SkyCantilever_%d" % idx_a, Vector3(w * 0.96, 4.2, d * 0.72), Vector3(cx + w * 0.18, base_y + h * 0.68, z_pos), truss_mat, _backdrop_root)
-			cant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		cursor_a += w + 3.4 + float((idx_a * 17) % 3) * 1.4
-		idx_a += 1
-
-	# Row 3B (Z = -65 .. -84): Distant Giant Arcology Silhouettes (28..48m tall) softly fused into horizon haze
-	var cursor_b := -42.0
-	var idx_b := 0
-	while cursor_b < SKY_SPAN_MAX + 24.0:
-		var fw := 12.5 + float((idx_b * 41) % 5) * 2.1
-		var fh := 28.0 + float((idx_b * 61) % 7) * 2.8
-		var fd := 10.0 + float((idx_b * 23) % 3) * 2.0
-		var fz := -64.0 - float((idx_b * 31) % 4) * 4.4
-		var fcx := cursor_b + fw * 0.5
-		var f_base := -6.0
-		var far_mat := PixelArtFactory.get_skyline_tower_variant(idx_b + 2, fz)
-
-		var ft := _create_visual_box("SkyMegatowerC2_%d" % idx_b, Vector3(fw, fh, fd), Vector3(fcx, f_base + fh * 0.5, fz), far_mat, _backdrop_root)
-		ft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var f_top := f_base + fh
-
-		if idx_b % 2 == 0:
-			var s_h := 4.8 + float(idx_b % 3) * 1.6
-			var setback := _create_visual_box("SkyMegaSetback_%d" % idx_b, Vector3(fw * 0.56, s_h, fd * 0.60), Vector3(fcx, f_top + s_h * 0.5, fz), far_mat, _backdrop_root)
-			setback.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var spire_f := _create_cylinder("SkyMegaSpire_%d" % idx_b, 0.14, 7.2, Vector3(fcx, f_top + s_h + 3.6, fz), Vector3.ZERO, dark_roof_mat, _backdrop_root)
-			spire_f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var fb := _create_visual_box("SkyBeacon3B_%d" % idx_b, Vector3(0.28, 0.28, 0.28), Vector3(fcx, f_top + s_h + 7.25, fz), beacon_mat, _backdrop_root)
-			fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		cursor_b += fw + 3.6 + float((idx_b * 13) % 3) * 1.8
-		idx_b += 1
+	# Layers 3 & 4 — Upgraded High-Detail Stepped Cyberpunk Megastructures (Z = -23.4 .. -68.0)
+	# with architectural strip-windows, cantilevered decks, rooftop HVAC/cranes, blinking red
+	# spire aviation beacons, vertical holographic cyber-billboards, and translucent mist bands.
+	if _skyline_backdrop == null:
+		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
+	_skyline_backdrop.build_skyline_layers(_backdrop_root, {
+		"x_min": -34.0,
+		"x_max": SKY_SPAN_MAX + 12.0,
+		"haze_color": Color("#16283c"),
+		"mist_color": Color("#1a3148"),
+		"seed_offset": 0,
+		"include_smoke": true,
+	})
 
 	# Soft atmospheric vertical holographic sky pillars (Z = -66..-78) rendered with smooth volumetric gradient fade (ZERO hard bars)
 	var pillar_specs := [
@@ -3813,90 +3704,9 @@ func _build_midground_city_layer() -> void:
 	for svx in [21.5, 40.0, 68.5, 85.5, 94.0, 118.0, 148.0, 178.0]:
 		_spawn_steam_vent(Vector3(svx, 0.06, -10.85), "sewer_grate")
 
-	# 6. Layer 4A — Hazy Stepped Mid-Rise District Silhouettes (Z = -21.8 .. -25.8, tiny sparse dim windows, ZERO Lego wall!)
-	var eave_mat := StandardMaterial3D.new()
-	eave_mat.albedo_color = Color("#1e2f38")
-	eave_mat.roughness = 0.52
-
-	var bx := -32.0
-	var b_idx := 0
-	var prev_top_y := 11.0
-	while bx < 248.0:
-		var bw := 8.4 + float((b_idx * 29) % 5) * 1.15
-		var bh := 10.6 + float((b_idx * 43) % 7) * 1.48
-		var bd := 5.0 + float(b_idx % 3) * 0.85
-		var front_face_z := -21.8
-		var b_cz := front_face_z - bd * 0.5
-		var bcx := bx + bw * 0.5
-		var wmat: Material = PixelArtFactory.get_skyline_tower_variant(b_idx, front_face_z)
-		var bldg := _create_visual_box("MidRowBldg_%d" % b_idx, Vector3(bw, bh, bd), Vector3(bcx, bh * 0.5 - 0.2, b_cz), wmat, _backdrop_root)
-		bldg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var cap := _create_visual_box("MidRowCap_%d" % b_idx, Vector3(bw + 0.30, 0.34, bd + 0.30), Vector3(bcx, bh - 0.05, b_cz), metal_mat, _backdrop_root)
-		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		if bh >= 11.2:
-			for by_balc in [4.55, 8.15]:
-				if by_balc + 1.4 < bh:
-					var balc := _create_visual_box("MidBalcony_%d_%d" % [b_idx, int(by_balc)], Vector3(bw * 0.44, 0.14, 0.38), Vector3(bcx - bw * 0.16, by_balc, front_face_z + 0.19), metal_mat, _backdrop_root)
-					balc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					var balc_rail := _create_visual_box("MidBalcRail_%d_%d" % [b_idx, int(by_balc)], Vector3(bw * 0.44, 0.36, 0.04), Vector3(bcx - bw * 0.16, by_balc + 0.24, front_face_z + 0.36), metal_mat, _backdrop_root)
-					balc_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var roof_y := bh + 0.12
-		if b_idx % 3 == 0:
-			var tier_w := bw * 0.72
-			var tier_h := 2.6
-			var pag_tier := _create_visual_box("MidPagodaTier_%d" % b_idx, Vector3(tier_w, tier_h, bd * 0.74), Vector3(bcx, roof_y + tier_h * 0.5, b_cz), PixelArtFactory.get_midground_material(b_idx + 2), _backdrop_root)
-			pag_tier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var eave_l := _create_visual_box("MidEaveLower_%d" % b_idx, Vector3(bw + 0.75, 0.18, bd + 0.55), Vector3(bcx, roof_y + 0.04, b_cz + 0.08), eave_mat, _backdrop_root)
-			eave_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var eave_u := _create_visual_box("MidEaveUpper_%d" % b_idx, Vector3(tier_w + 0.75, 0.20, bd * 0.74 + 0.55), Vector3(bcx, roof_y + tier_h + 0.06, b_cz + 0.08), eave_mat, _backdrop_root)
-			eave_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif b_idx % 2 == 0:
-			var pent := _create_visual_box("MidRowPenthouse_%d" % b_idx, Vector3(bw * 0.52, 2.2, bd * 0.56), Vector3(bcx + bw * 0.1, roof_y + 1.0, b_cz), PixelArtFactory.get_midground_material(b_idx + 1), _backdrop_root)
-			pent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_spawn_rooftop_fan("MidRooftopFan_%d" % b_idx, Vector3(bcx - bw * 0.24, roof_y + 0.25, b_cz + 0.4), 0.75, _backdrop_root)
-		else:
-			_spawn_rooftop_fan("MidRooftopFan_%d" % b_idx, Vector3(bcx + bw * 0.22, roof_y + 0.25, b_cz + 0.3), 0.68, _backdrop_root)
-
-		var gap_w := 2.2 + float(b_idx % 3) * 0.75
-		var gap_cx := bx + bw + gap_w * 0.5
-		var cross_floor := _create_visual_box("MidCrossFloor_%d" % b_idx, Vector3(gap_w + 0.5, 0.16, 8.6), Vector3(gap_cx, -0.08, front_face_z - 3.2), bg_asphalt, _backdrop_root)
-		cross_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if b_idx % 2 == 0:
-			var bridge_y := minf(bh, prev_top_y) - 1.6
-			if bridge_y >= 9.6:
-				_spawn_skybridge("MidSkybridge_%d" % b_idx, bx + bw - 0.35, bx + bw + gap_w + 0.35, bridge_y, -24.0, Color("#46a8ad"))
-
-		prev_top_y = bh
-		bx += bw + gap_w
-		b_idx += 1
-
-	# 7. Layer 4B (Z = -31.0 .. -38.5): Stepped Deeper Mid-Rise District Silhouettes behind Monorail
-	var bx2 := -38.0
-	var b2_idx := 0
-	while bx2 < 256.0:
-		var bw2 := 10.2 + float((b2_idx * 37) % 5) * 1.45
-		var bh2 := 16.5 + float((b2_idx * 53) % 7) * 1.85
-		var bd2 := 7.4 + float(b2_idx % 3) * 1.15
-		var front_2b := -31.2 - float(b2_idx % 3) * 1.4
-		var cz2 := front_2b - bd2 * 0.5
-		var cx2 := bx2 + bw2 * 0.5
-		var wmat2: Material = PixelArtFactory.get_skyline_tower_variant(b2_idx + 2, front_2b)
-		var b2 := _create_visual_box("MidRow2B_%d" % b2_idx, Vector3(bw2, bh2, bd2), Vector3(cx2, bh2 * 0.5 - 0.5, cz2), wmat2, _backdrop_root)
-		b2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var cap2 := _create_visual_box("MidRow2BCap_%d" % b2_idx, Vector3(bw2 + 0.34, 0.38, bd2 + 0.34), Vector3(cx2, bh2 - 0.32, cz2), metal_mat, _backdrop_root)
-		cap2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var top2 := bh2 - 0.12
-		var pent2 := _create_visual_box("Mid2BPent_%d" % b2_idx, Vector3(bw2 * 0.48, 2.6, bd2 * 0.52), Vector3(cx2, top2 + 1.3, cz2), PixelArtFactory.get_midground_material(b2_idx + 1), _backdrop_root)
-		pent2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		bx2 += bw2 + (2.0 + float(b2_idx % 3) * 0.85)
-		b2_idx += 1
-
-	# 8. Subtle Brushed-Steel Elevated Monorail Gliding Smoothly Behind Hazy Layer 4A Towers (Y = +10.6, Z = -27.8)
-	_spawn_monorail_viaduct(10.6, -27.8)
+	# 6. Detailed Steel Truss Elevated Metro Viaduct & Articulated 4-Car Cyber-Metro Trains (Y = +10.2, Z = -20.4)
+	# Positioned cleanly behind Far Sidewalk (-18.6) and in front of Layer 3 Megastructures (-23.8..-35.8)
+	_spawn_monorail_viaduct(10.2, -20.4)
 
 
 func _build_background_promenade_life() -> void:
@@ -4337,154 +4147,22 @@ func _spawn_skybridge(bridge_name: String, x0: float, x1: float, y_pos: float, z
 
 
 func _spawn_monorail_viaduct(y_level: float, z_pos: float) -> void:
-	var root := Node3D.new()
-	root.name = "MonorailViaduct"
-	root.set_meta("viaduct_y", y_level)
-	root.set_meta("viaduct_z", z_pos)
-	_backdrop_root.add_child(root)
-
-	var conc_mat := PixelArtFactory.get_midground_material(1)
-	var metal_mat := PixelArtFactory.get_metal_material()
-	var span_w := SKY_SPAN_MAX - SKY_SPAN_MIN + 24.0
-	var mid_x := (SKY_SPAN_MIN + SKY_SPAN_MAX) * 0.5
-
-	# Solid elevated box-girder viaduct + steel track deck + twin rails
-	var girder := _create_visual_box("MonorailGirder", Vector3(span_w, 1.15, 2.10), Vector3(mid_x, y_level - 0.58, z_pos), conc_mat, root)
-	girder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var deck := _create_visual_box("MonorailDeck", Vector3(span_w, 0.26, 2.45), Vector3(mid_x, y_level + 0.08, z_pos), metal_mat, root)
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var f_rail := _create_visual_box("MonorailGuardFront", Vector3(span_w, 0.08, 0.08), Vector3(mid_x, y_level + 0.72, z_pos + 1.18), metal_mat, root)
-	f_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var b_rail := _create_visual_box("MonorailGuardBack", Vector3(span_w, 0.08, 0.08), Vector3(mid_x, y_level + 0.72, z_pos - 1.18), metal_mat, root)
-	b_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Rhythmic dim amber guide-lights along front rail bed every 4.5m
-	var guide_mat := _make_emissive_mat(Color("#d9944e"), Color("#c87c38"), 0.55)
-	var gx := SKY_SPAN_MIN
-	while gx <= SKY_SPAN_MAX:
-		var marker := _create_visual_box("ViaductGuideLight_%d" % int((gx - SKY_SPAN_MIN) * 2.0), Vector3(0.22, 0.08, 0.08), Vector3(gx, y_level - 0.14, z_pos + 1.07), guide_mat, root)
-		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gx += 4.5
-
-	var px := SKY_SPAN_MIN
-	while px <= SKY_SPAN_MAX:
-		var pylon := _create_visual_box("MonorailPylon_%d" % int(px), Vector3(1.18, y_level + 2.5, 1.38), Vector3(px, (y_level - 1.5) * 0.5 - 1.2, z_pos), conc_mat, root)
-		pylon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var cap := _create_visual_box("MonorailCap_%d" % int(px), Vector3(1.70, 0.55, 2.38), Vector3(px, y_level - 1.22, z_pos), metal_mat, root)
-		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		px += 22.0
-
-	# Natural Brushed-Steel 4-Car Monorail Trains with warm recessed cabin windows (gliding behind Row 4A hazy towers!)
-	var hull_mat := StandardMaterial3D.new()
-	hull_mat.albedo_color = Color("#1a222d")
-	hull_mat.roughness = 0.42
-	hull_mat.metallic = 0.68
-	var win_frame_mat := StandardMaterial3D.new()
-	win_frame_mat.albedo_color = Color("#0b0f14")
-	win_frame_mat.roughness = 0.60
-	var cab_win_mat := _make_emissive_mat(Color("#543d24"), Color("#f0b36a"), 1.40)
-	var bellow_mat := StandardMaterial3D.new()
-	bellow_mat.albedo_color = Color("#0e1319")
-	bellow_mat.roughness = 0.85
-	var train_head_mat := _make_emissive_mat(Color("#e8c89b"), Color("#f0b36a"), 1.35)
-	var train_tail_mat := _make_emissive_mat(Color("#a82c3a"), Color("#d63848"), 1.15)
-	var head_cone_mesh := CylinderMesh.new()
-	head_cone_mesh.top_radius = 0.08
-	head_cone_mesh.bottom_radius = 1.05
-	head_cone_mesh.height = 4.6
-	head_cone_mesh.radial_segments = 14
-	head_cone_mesh.cap_top = false
-	head_cone_mesh.cap_bottom = false
-	var head_cone_mat := PixelArtFactory.create_volumetric_beam_material(Color("#f0c68c"), 0.14, 0.95, 2.3, 1.9)
-	var rumble_stream := _get_metro_rumble_stream()
-
-	var loop_min := -106.0
-	var loop_max := 292.0
-	var train_specs := [
-		{"x0": -64.0, "dir": 1.0,  "spd": 17.5, "z_off": 0.46},
-		{"x0": 48.0,  "dir": 1.0,  "spd": 17.5, "z_off": 0.46},
-		{"x0": 188.0, "dir": 1.0,  "spd": 17.5, "z_off": 0.46},
-		{"x0": 112.0, "dir": -1.0, "spd": 18.2, "z_off": -0.46},
-	]
-	for ti in range(train_specs.size()):
-		var ts: Dictionary = train_specs[ti]
-		var dir_x := float(ts["dir"])
-		var train := Node3D.new()
-		train.name = "MonorailTrain_%d" % ti
-		train.position = Vector3(float(ts["x0"]), y_level + 0.94, z_pos + float(ts["z_off"]))
-		train.rotation_degrees.y = 0.0 if dir_x >= 0.0 else 180.0
-		train.add_to_group("monorail_trains")
-		root.add_child(train)
-
-		for ci in range(4):
-			var cx_off := (float(ci) - 1.5) * 4.45
-			var car := _create_visual_box("CarHull_%d" % ci, Vector3(4.15, 1.44, 1.04), Vector3(cx_off, 0.0, 0.0), hull_mat, train)
-			car.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var roof_pod := _create_visual_box("CarRoofPod_%d" % ci, Vector3(2.85, 0.16, 0.72), Vector3(cx_off, 0.78, 0.0), metal_mat, train)
-			roof_pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# 4 discrete recessed warm interior cabin windows per car (NO glaring white strip!)
-			for wi in range(4):
-				var wx := cx_off + (float(wi) - 1.5) * 0.88
-				for side_w in [1.0, -1.0]:
-					var frame := _create_visual_box("CarWinFrame_%d_%d_%d" % [ci, wi, int(side_w)], Vector3(0.68, 0.42, 0.04), Vector3(wx, 0.14, side_w * 0.525), win_frame_mat, train)
-					frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					var pane := _create_visual_box("CarWinPane_%d_%d_%d" % [ci, wi, int(side_w)], Vector3(0.56, 0.30, 0.025), Vector3(wx, 0.14, side_w * 0.535), cab_win_mat, train)
-					pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if ci < 3:
-				var bellow := _create_visual_box("GapBellow_%d" % ci, Vector3(0.36, 1.24, 0.88), Vector3(cx_off + 2.225, -0.02, 0.0), bellow_mat, train)
-				bellow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var nose := _create_visual_box("TrainHeadLamp", Vector3(0.16, 0.24, 0.72), Vector3(8.82, -0.18, 0.0), train_head_mat, train)
-		nose.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var head_cone := MeshInstance3D.new()
-		head_cone.name = "TrainHeadBeamCone"
-		head_cone.mesh = head_cone_mesh
-		head_cone.material_override = head_cone_mat
-		head_cone.rotation_degrees = Vector3(0.0, 0.0, 86.0)
-		head_cone.position = Vector3(11.15, -0.35, 0.0)
-		head_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		train.add_child(head_cone)
-
-		var tail := _create_visual_box("TrainTailLamp", Vector3(0.14, 0.22, 0.70), Vector3(-8.82, -0.18, 0.0), train_tail_mat, train)
-		tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var spill := OmniLight3D.new()
-		spill.name = "TrainMotionSpill"
-		spill.light_color = Color("#f0b36a")
-		spill.light_energy = 0.85
-		spill.omni_range = 10.0
-		spill.light_volumetric_fog_energy = 0.20
-		spill.shadow_enabled = false
-		spill.position = Vector3(0.0, 0.25, -0.25)
-		train.add_child(spill)
-
-		var head_spill := OmniLight3D.new()
-		head_spill.name = "TrainHeadSpill"
-		head_spill.light_color = Color("#ffe7b8")
-		head_spill.light_energy = 1.9
-		head_spill.omni_range = 11.5
-		head_spill.light_volumetric_fog_energy = 0.30
-		head_spill.shadow_enabled = false
-		head_spill.position = Vector3(10.6, -0.2, 0.0)
-		train.add_child(head_spill)
-
-		# Quiet distant rail rumble (skipped in headless mode to prevent AudioServer warnings)
-		var rumble := AudioStreamPlayer3D.new()
-		rumble.name = "MetroRailRumble"
-		rumble.stream = rumble_stream
-		rumble.unit_size = 18.0
-		rumble.max_distance = 44.0
-		rumble.volume_db = -17.0
-		train.add_child(rumble)
-		if DisplayServer.get_name() != "headless":
-			rumble.play()
-
-		_monorail_traffic.append({
-			"node": train,
-			"speed": dir_x * float(ts["spd"]),
-			"loop_min": loop_min,
-			"loop_max": loop_max,
-		})
+	if _skyline_backdrop == null:
+		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
+	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
+		"x_min": -40.0,
+		"x_max": SKY_SPAN_MAX + 6.0,
+		"y_level": y_level,
+		"z_pos": z_pos,
+		"add_west_portal": true,
+		"rumble_stream": _get_metro_rumble_stream(),
+		"trains": [
+			{"x0": 6.0,   "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
+			{"x0": 92.0,  "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
+			{"x0": 184.0, "dir": 1.0,  "spd": 17.5, "z_off": 0.48},
+			{"x0": 134.0, "dir": -1.0, "spd": 18.2, "z_off": -0.48},
+		],
+	})
 
 
 func _spawn_rooftop_fan(fan_name: String, pos: Vector3, radius: float, parent: Node) -> void:

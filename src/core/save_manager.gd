@@ -24,12 +24,40 @@ const DEFAULT_DATA: Dictionary = {
 	"last_zone_id": "safehouse"
 }
 
+const HEADLESS_ISOLATED_SAVE_PATH: String = "user://sector_zero_headless_test.json"
+
 var _data: Dictionary = DEFAULT_DATA.duplicate(true)
 var _save_path_override: String = ""
 
 
 func _ready() -> void:
+	_resolve_initial_save_path_override()
 	load_data()
+
+
+func _resolve_initial_save_path_override() -> void:
+	if not _save_path_override.is_empty():
+		return
+	var env_path := OS.get_environment("SECTOR_ZERO_SAVE_PATH").strip_edges()
+	if not env_path.is_empty():
+		_save_path_override = env_path
+		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--save-path="):
+			var p := arg.substr("--save-path=".length()).strip_edges()
+			if not p.is_empty():
+				_save_path_override = p
+				return
+		elif arg == "--isolated-save":
+			_save_path_override = HEADLESS_ISOLATED_SAVE_PATH
+			return
+	# Never allow headless verification/smoke runs to mutate the player's live user:// campaign save
+	if DisplayServer.get_name() == "headless" and OS.get_environment("SECTOR_ZERO_ALLOW_LIVE_SAVE") != "1":
+		_save_path_override = HEADLESS_ISOLATED_SAVE_PATH
+
+
+func is_using_isolated_save() -> bool:
+	return get_active_save_path() != SAVE_PATH
 
 
 func get_active_save_path() -> String:
@@ -133,10 +161,39 @@ func _sync_from_game_state() -> void:
 func reset_campaign_save() -> bool:
 	if GameState != null:
 		GameState.reset_state()
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("reset_quests"):
+		qm.call("reset_quests", false)
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and zm.has_method("reset_zones"):
+		zm.call("reset_zones")
 	var tm := get_node_or_null("/root/TutorialManager")
 	if tm != null and tm.has_method("reset_hints"):
 		tm.call("reset_hints", false)
+	_data["campaign_state"] = {}
+	_data["quest_state"] = {}
+	_data["zone_state"] = {}
+	_data["seen_tutorial_hints"] = []
+	_data["current_zone_scene"] = "res://scenes/main.tscn"
+	_data["last_zone_id"] = "safehouse"
 	return save_data()
+
+
+func has_campaign_progress() -> bool:
+	if GameState == null:
+		return false
+	if GameState.boss_defeated or GameState.boss2_defeated or GameState.varken_defeated:
+		return true
+	for sid in GameState.stations.keys():
+		if bool(GameState.stations[sid]):
+			return true
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null:
+		if bool(qm.get("act1_completed")) or bool(qm.get("act2_completed")) or bool(qm.get("metro_unlocked")):
+			return true
+		if qm.has_method("is_quest_completed") and bool(qm.call("is_quest_completed", "act1_01_reconnect")):
+			return true
+	return false
 
 
 func _apply_to_game_state() -> void:

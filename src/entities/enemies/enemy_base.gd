@@ -33,6 +33,11 @@ var _facing_dir: int = -1
 var _spawn_x: float = 0.0
 var _spawn_y: float = 0.0
 var _patrol_dir: int = 1
+var use_patrol_bounds: bool = false
+var patrol_min_x: float = -10000.0
+var patrol_max_x: float = 10000.0
+var patrol_min_z: float = -1.65
+var patrol_max_z: float = 0.90
 var _state_timer: float = 0.0
 var _hurt_timer: float = 0.0
 var _slow_timer: float = 0.0
@@ -227,11 +232,35 @@ func _update_ai(_delta: float) -> void:
 	pass
 
 
+func set_patrol_bounds(min_x: float, max_x: float, min_z: float = -1.65, max_z: float = 0.90) -> void:
+	use_patrol_bounds = true
+	patrol_min_x = minf(min_x, max_x)
+	patrol_max_x = maxf(min_x, max_x)
+	patrol_min_z = minf(min_z, max_z)
+	patrol_max_z = maxf(min_z, max_z)
+	global_position.x = clampf(global_position.x, patrol_min_x, patrol_max_x)
+	global_position.z = clampf(global_position.z, patrol_min_z, patrol_max_z)
+	_spawn_x = clampf(_spawn_x, patrol_min_x, patrol_max_x)
+
+
 func _apply_gravity_and_move(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y = maxf(velocity.y - 26.0 * delta, -16.0)
+	if use_patrol_bounds:
+		if global_position.x <= patrol_min_x + 0.04 and velocity.x < 0.0:
+			velocity.x = 0.0
+			_patrol_dir = 1
+		elif global_position.x >= patrol_max_x - 0.04 and velocity.x > 0.0:
+			velocity.x = 0.0
+			_patrol_dir = -1
 	move_and_slide()
-	global_position.z = clampf(global_position.z, -1.65, 0.90)
+	global_position.z = clampf(global_position.z, patrol_min_z, patrol_max_z)
+	if use_patrol_bounds:
+		var clamped_x := clampf(global_position.x, patrol_min_x, patrol_max_x)
+		if clamped_x != global_position.x:
+			global_position.x = clamped_x
+			velocity.x = 0.0
+			_patrol_dir = 1 if clamped_x <= patrol_min_x + 0.05 else -1
 
 
 func _get_target_animation() -> String:

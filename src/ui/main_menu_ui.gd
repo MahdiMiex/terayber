@@ -17,7 +17,10 @@ func _ready() -> void:
 		GameState.customization_changed.connect(_refresh_archetype_buttons)
 	_refresh_archetype_buttons()
 	var zm := get_node_or_null("/root/ZoneManager")
-	if zm != null and not str(zm.get("pending_spawn_zone_id")).is_empty():
+	if GameState.has_meta("auto_start_new_game"):
+		GameState.remove_meta("auto_start_new_game")
+		start_game()
+	elif zm != null and not str(zm.get("pending_spawn_zone_id")).is_empty():
 		visible = false
 		GameState.set_modal_open("main_menu", false)
 	else:
@@ -42,6 +45,22 @@ func start_game() -> void:
 	GameState.start_game_from_menu()
 
 
+func start_new_game() -> void:
+	var sm := get_node_or_null("/root/SaveManager")
+	if sm != null and sm.has_method("reset_campaign_save"):
+		sm.call("reset_campaign_save")
+	else:
+		GameState.reset_state()
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null:
+		zm.set("pending_spawn_zone_id", "")
+	GameState.set_modal_open("main_menu", false)
+	GameState.set_meta("auto_start_new_game", true)
+	visible = false
+	if get_tree() != null:
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
 func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -61,7 +80,7 @@ func _build_ui() -> void:
 
 	# --- MAIN MENU CARD ---
 	_menu_card = _make_pixel_panel(Color("#4ecdc4"))
-	_menu_card.custom_minimum_size = Vector2(440, 355)
+	_menu_card.custom_minimum_size = Vector2(440, 405)
 	center.add_child(_menu_card)
 
 	var vbox := VBoxContainer.new()
@@ -111,9 +130,17 @@ func _build_ui() -> void:
 		arch_row.add_child(abtn)
 		_arch_buttons[arch_id] = abtn
 
-	var play_btn := _make_menu_button("PLAY", Color("#4ecdc4"))
+	var sm_check := get_node_or_null("/root/SaveManager")
+	var has_save := sm_check != null and sm_check.has_method("has_campaign_progress") and bool(sm_check.call("has_campaign_progress"))
+	var play_btn := _make_menu_button("CONTINUE" if has_save else "PLAY", Color("#4ecdc4"))
+	play_btn.name = "MenuPlayButton"
 	play_btn.pressed.connect(start_game)
 	vbox.add_child(play_btn)
+
+	var new_game_btn := _make_menu_button("NEW GAME", Color("#ff8f5c"))
+	new_game_btn.name = "MenuNewGameButton"
+	new_game_btn.pressed.connect(start_new_game)
+	vbox.add_child(new_game_btn)
 
 	var ctrl_btn := _make_menu_button("CONTROLS", Color("#e8a848"))
 	ctrl_btn.pressed.connect(_show_controls)

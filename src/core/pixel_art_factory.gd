@@ -804,8 +804,8 @@ static func get_skyline_tower_material(is_far: bool = false) -> Material:
 static func get_skyline_tower_variant(idx: int, z_pos: float) -> Material:
 	ensure_initialized()
 	if _skyline_variants.is_empty():
-		return get_skyline_tower_material(z_pos < -36.0)
-	if z_pos < -50.0 and not _far_skyline_variants.is_empty():
+		return get_skyline_tower_material(z_pos < -40.0)
+	if z_pos < -40.0 and not _far_skyline_variants.is_empty():
 		return _far_skyline_variants[posmod(idx, _far_skyline_variants.size())]
 	return _skyline_variants[posmod(idx, _skyline_variants.size())]
 
@@ -2384,7 +2384,7 @@ static func _build_surface_materials() -> void:
 	_mat_midground_tile = make_mid_mat.call(0, Color("#37444f"), Color("#25303a"), 0.60, 0.84, 0.08)
 	_mat_midground_plaster = make_mid_mat.call(1, Color("#453b41"), Color("#30282f"), 0.68, 0.88, 0.04)
 
-	# Atmospheric Layer 4/5 Skyline Materials (tiny, sparse, low-contrast windows — 3x smaller & 50% dimmer!)
+	# Atmospheric Layer 3 & Layer 4 Megastructure Skyline Materials (architectural strip-windows + cool depth separation)
 	_skyline_variants.clear()
 	_far_skyline_variants.clear()
 	for s_idx in range(4):
@@ -2392,18 +2392,22 @@ static func _build_surface_materials() -> void:
 		sm.shader = SKYLINE_TOWER_SHADER
 		sm.set_shader_parameter("tower_style", s_idx)
 		sm.set_shader_parameter("tower_seed", float(s_idx) * 7.3 + 1.5)
-		sm.set_shader_parameter("tower_dark", Color("#111f2f").lerp(Color("#17273b"), float(s_idx % 2) * 0.35))
-		sm.set_shader_parameter("tower_light", Color("#1b2d43").lerp(Color("#223850"), float(s_idx) * 0.22))
+		sm.set_shader_parameter("tower_dark", Color("#101d2d").lerp(Color("#152538"), float(s_idx % 2) * 0.35))
+		sm.set_shader_parameter("tower_light", Color("#1a2c42").lerp(Color("#223852"), float(s_idx) * 0.22))
 		sm.set_shader_parameter("haze_color", Color("#182c42"))
-		sm.set_shader_parameter("window_density", 0.11 + float(s_idx % 3) * 0.025)
-		sm.set_shader_parameter("window_emission_energy", 0.20 if s_idx != 2 else 0.14)
-		sm.set_shader_parameter("near_z", -22.0)
-		sm.set_shader_parameter("far_z", -84.0)
+		sm.set_shader_parameter("window_density", 0.16 + float(s_idx % 3) * 0.03)
+		sm.set_shader_parameter("window_emission_energy", 0.24 if s_idx != 2 else 0.16)
+		sm.set_shader_parameter("near_z", -20.0)
+		sm.set_shader_parameter("far_z", -74.0)
+		sm.set_shader_parameter("far_cool_shift", 0.0)
 		_skyline_variants.append(sm)
 
 		var fm := sm.duplicate() as ShaderMaterial
-		fm.set_shader_parameter("window_density", 0.07 + float(s_idx % 2) * 0.02)
-		fm.set_shader_parameter("window_emission_energy", 0.11)
+		fm.set_shader_parameter("tower_dark", Color("#0a1422").lerp(Color("#0e1c2e"), float(s_idx % 2) * 0.3))
+		fm.set_shader_parameter("tower_light", Color("#122136").lerp(Color("#182b44"), float(s_idx) * 0.2))
+		fm.set_shader_parameter("window_density", 0.09 + float(s_idx % 2) * 0.025)
+		fm.set_shader_parameter("window_emission_energy", 0.12)
+		fm.set_shader_parameter("far_cool_shift", 0.85)
 		_far_skyline_variants.append(fm)
 
 	_mat_skyline_near = _skyline_variants[0]
