@@ -16,26 +16,33 @@ extends Node
 signal audio_settings_changed
 signal music_track_changed(track_id: String)
 signal ambience_track_changed(ambience_id: String)
+signal sfx_played(sfx_id: String, volume_db: float, bus_name: String)
 
 const AUDIO_CFG_PATH: String = "user://sector_zero_audio.cfg"
 const HEADLESS_AUDIO_CFG_PATH: String = "user://sector_zero_audio_headless_test.cfg"
 
 const BUS_NAMES: Array[String] = ["Master", "Music", "Ambience", "SFX"]
 const DEFAULT_VOLUMES: Dictionary = {
-	"Master": 0.85,
-	"Music": 0.72,
-	"Ambience": 0.75,
+	"Master": 0.88,
+	"Music": 0.78,
+	"Ambience": 0.78,
 	"SFX": 0.85,
 }
 
 const MUSIC_CROSSFADE_SEC: float = 1.8
 const AMBIENCE_CROSSFADE_SEC: float = 1.4
-const MUSIC_BASE_DB: float = -6.0
-const AMBIENCE_BASE_DB: float = -10.5
+const MUSIC_BASE_DB: float = -8.0
+const AMBIENCE_BASE_DB: float = -14.5
 const SILENCE_DB: float = -80.0
 const DUCK_CUTOFF_HZ: float = 1150.0
-const NORMAL_CUTOFF_HZ: float = 20500.0
-const DUCK_GAIN_DB: float = -4.5
+const NORMAL_CUTOFF_HZ: float = 18500.0
+const DUCK_GAIN_DB: float = -4.0
+
+const FOOTSTEP_MIN_COOLDOWN_SEC: float = 0.30
+const FOOTSTEP_DEFAULT_DB: float = -16.5
+const FOOTSTEP_MAX_DB: float = -15.0
+const FOOTSTEP_MIN_DB: float = -18.5
+const SFX_DEDUPE_WINDOW_SEC: float = 0.045
 
 const METRO_PASSBY_RANGE_X: float = 28.0
 const METRO_PASSBY_COOLDOWN_SEC: float = 7.5
@@ -105,7 +112,13 @@ var _current_ambience_id: String = ""
 
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
+var _footstep_player: AudioStreamPlayer = null
+var _footstep_cooldown_timer: float = 0.0
 var _last_step_variant: int = 0
+var _sfx_last_trigger_sec: Dictionary = {}
+var _audio_clock_sec: float = 0.0
+var _telemetry_enabled: bool = false
+var _telemetry_events: Array[Dictionary] = []
 
 var _last_scene_path: String = ""
 var _boss_combat_active: bool = false
@@ -155,11 +168,33 @@ func _ensure_audio_buses() -> void:
 			if bus_name != "Master":
 				AudioServer.set_bus_send(idx, "Master")
 
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx != -1:
+		var has_eq := false
+		var has_lim := false
+		for i in range(AudioServer.get_bus_effect_count(master_idx)):
+			var eff := AudioServer.get_bus_effect(master_idx, i)
+			if eff is AudioEffectEQ6:
+				has_eq = true
+			elif eff is AudioEffectLimiter:
+				has_lim = true
+		if not has_eq:
+			var eq := AudioEffectEQ6.new()
+			eq.set("band_db/3200_hz", -1.2)
+			eq.set("band_db/10000_hz", -3.5)
+			AudioServer.add_bus_effect(master_idx, eq, 0)
+		if not has_lim:
+			var lim := AudioEffectLimiter.new()
+			lim.ceiling_db = -0.5
+			lim.threshold_db = -1.5
+			lim.soft_clip_db = 2.0
+			AudioServer.add_bus_effect(master_idx, lim)
+
 	var music_idx := AudioServer.get_bus_index("Music")
 	if music_idx != -1 and _find_music_lowpass() == null:
 		var lpf := AudioEffectLowPassFilter.new()
 		lpf.cutoff_hz = NORMAL_CUTOFF_HZ
-		lpf.resonance = 0.55
+		lpf.resonance = 0.50
 		AudioServer.add_bus_effect(music_idx, lpf)
 
 
@@ -200,6 +235,13 @@ func _build_players() -> void:
 		sp.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(sp)
 		_sfx_pool.append(sp)
+
+	# Dedicated single footstep voice so footsteps NEVER stack or overlap
+	_footstep_player = AudioStreamPlayer.new()
+	_footstep_player.name = "FootstepVoice"
+	_footstep_player.bus = "SFX"
+	_footstep_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_footstep_player)
 
 
 func _connect_game_signals() -> void:
@@ -311,12 +353,36 @@ func _load_stream(res_path: String, expect_loop: bool) -> AudioStream:
 # SCENE, BOSS, AMBIENCE, DUCKING & METRO PASS-BY TRACKING
 # ==============================================================================
 
+func _physics_process(delta: float) -> void:
+	_audio_clock_sec += delta
+	if _footstep_cooldown_timer > 0.0:
+		_footstep_cooldown_timer = maxf(0.0, _footstep_cooldown_timer - delta)
+
+
 func _process(delta: float) -> void:
 	_sync_scene_audio_context()
 	_update_music_crossfade(delta)
 	_update_ambience_crossfade(delta)
 	_update_modal_ducking(delta)
 	_update_metro_train_passby(delta)
+
+
+func set_telemetry_enabled(enabled: bool, clear_existing: bool = true) -> void:
+	_telemetry_enabled = enabled
+	if clear_existing:
+		_telemetry_events.clear()
+
+
+func get_telemetry_events() -> Array[Dictionary]:
+	return _telemetry_events.duplicate(true)
+
+
+func clear_telemetry_events() -> void:
+	_telemetry_events.clear()
+
+
+func reset_footstep_gate() -> void:
+	_footstep_cooldown_timer = 0.0
 
 
 func _get_active_scene_path() -> String:
@@ -600,7 +666,7 @@ func _update_metro_train_passby(delta: float) -> void:
 			continue
 		if absf(tr.global_position.x - cam_x) < METRO_PASSBY_RANGE_X:
 			_metro_passby_cooldown = METRO_PASSBY_COOLDOWN_SEC
-			play_sfx("metro_passby", -5.5, 0.05, 1.0, "Ambience")
+			play_sfx("metro_passby", -9.5, 0.05, 1.0, "Ambience")
 			break
 
 
@@ -610,16 +676,32 @@ func _update_metro_train_passby(delta: float) -> void:
 
 func play_sfx(
 	sfx_id: String,
-	volume_db: float = 0.0,
+	volume_db: float = -3.5,
 	pitch_jitter: float = 0.06,
 	base_pitch: float = 1.0,
 	bus_override: String = "SFX"
 ) -> bool:
 	if not SFX_PATHS.has(sfx_id):
 		return false
+	# Prevent duplicate simultaneous triggers of the exact same cue within 45ms
+	var prev_t: float = float(_sfx_last_trigger_sec.get(sfx_id, -999.0))
+	if (_audio_clock_sec - prev_t) < SFX_DEDUPE_WINDOW_SEC:
+		return false
 	var stream := _load_stream(str(SFX_PATHS[sfx_id]), false)
 	if stream == null:
 		return false
+	_sfx_last_trigger_sec[sfx_id] = _audio_clock_sec
+
+	var resolved_bus := bus_override if AudioServer.get_bus_index(bus_override) != -1 else "SFX"
+	if _telemetry_enabled:
+		_telemetry_events.append({
+			"sfx_id": sfx_id,
+			"volume_db": volume_db,
+			"bus": resolved_bus,
+			"time": _audio_clock_sec,
+		})
+	sfx_played.emit(sfx_id, volume_db, resolved_bus)
+
 	if DisplayServer.get_name() == "headless":
 		return true
 
@@ -632,7 +714,7 @@ func play_sfx(
 		voice = _sfx_pool[_sfx_cursor % _sfx_pool.size()]
 		_sfx_cursor += 1
 
-	voice.bus = bus_override if AudioServer.get_bus_index(bus_override) != -1 else "SFX"
+	voice.bus = resolved_bus
 	voice.stream = stream
 	voice.volume_db = volume_db
 	var jitter := randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
@@ -641,14 +723,46 @@ func play_sfx(
 	return true
 
 
-func play_footstep(world_pos: Vector3, scene_path: String = "", volume_db: float = -8.0) -> String:
+func play_footstep(world_pos: Vector3, scene_path: String = "", volume_db: float = FOOTSTEP_DEFAULT_DB) -> String:
+	# Hard stride cooldown gate (>= 0.30s) prevents frame-spam or seam jitter bursts
+	if _footstep_cooldown_timer > 0.0:
+		return ""
 	var sp := scene_path if not scene_path.is_empty() else _get_active_scene_path()
 	var surface := resolve_footstep_surface(sp, world_pos)
 	var idx := randi_range(1, 3)
 	if idx == _last_step_variant:
 		idx = (idx % 3) + 1
 	_last_step_variant = idx
-	play_sfx("step_%s_%d" % [surface, idx], volume_db, 0.06, 1.0, "SFX")
+	var sfx_id := "step_%s_%d" % [surface, idx]
+	if not SFX_PATHS.has(sfx_id):
+		return ""
+	var stream := _load_stream(str(SFX_PATHS[sfx_id]), false)
+	if stream == null:
+		return ""
+
+	var clamped_db := clampf(volume_db, FOOTSTEP_MIN_DB, FOOTSTEP_MAX_DB)
+	_footstep_cooldown_timer = FOOTSTEP_MIN_COOLDOWN_SEC
+	if _telemetry_enabled:
+		_telemetry_events.append({
+			"sfx_id": sfx_id,
+			"volume_db": clamped_db,
+			"bus": "SFX",
+			"time": _audio_clock_sec,
+		})
+	sfx_played.emit(sfx_id, clamped_db, "SFX")
+
+	if DisplayServer.get_name() == "headless":
+		return surface
+
+	if _footstep_player != null:
+		# Single dedicated voice: stop any previous step tail so footsteps never stack
+		if _footstep_player.playing:
+			_footstep_player.stop()
+		_footstep_player.bus = "SFX"
+		_footstep_player.stream = stream
+		_footstep_player.volume_db = clamped_db
+		_footstep_player.pitch_scale = clampf(randf_range(0.94, 1.06), 0.5, 2.0)
+		_footstep_player.play()
 	return surface
 
 

@@ -324,9 +324,7 @@ func travel_to_zone(zone_id: String, force_instant: bool = false) -> bool:
 	_ensure_fade_overlay()
 	if _fade_rect != null:
 		_fade_rect.color = Color(_active_fade_rgb.r, _active_fade_rgb.g, _active_fade_rgb.b, _fade_rect.color.a)
-	if bool(spec.get("sanctuary_chime", false)):
-		_play_sanctuary_cue()
-	else:
+	if not force_instant and not bool(spec.get("sanctuary_chime", false)):
 		_play_train_cue()
 
 	if target_scene != current_scene_path and ResourceLoader.exists(target_scene):

@@ -49,7 +49,14 @@ var _climbing_ladder: Ladder3D = null
 var _nearby_ladder: Ladder3D = null
 var _ladder_regrab_timer: float = 0.0
 var _pass_through_ignored: Array[Dictionary] = []
+const FOOTSTEP_MIN_COOLDOWN: float = 0.33
+const FOOTSTEP_MIN_SPEED: float = 1.2
+const FOOTSTEP_RUN_DB: float = -16.5
+const FOOTSTEP_LAND_DB: float = -15.5
+const LANDING_MIN_AIRBORNE_SEC: float = 0.14
+
 var _footstep_cooldown: float = 0.0
+var _airborne_time: float = 0.0
 var _last_footstep_frame: int = -1
 
 var _sprite: AnimatedSprite3D
@@ -474,14 +481,20 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
 
-	# Landing dust & squash feedback
-	if is_on_floor() and not _was_on_floor:
-		_spawn_dust_puff(global_position, 6)
-		if _sprite != null:
-			_sprite.scale = Vector3(1.12, 0.88, 1.0)
-		var am_land := get_node_or_null("/root/AudioManager")
-		if am_land != null and am_land.has_method("play_footstep"):
-			am_land.call("play_footstep", global_position, "", -5.5)
+	# Landing dust & squash feedback (only trigger landing step after genuine airtime, never on terrain micro-seams)
+	if is_on_floor():
+		if not _was_on_floor:
+			_spawn_dust_puff(global_position, 6)
+			if _sprite != null:
+				_sprite.scale = Vector3(1.12, 0.88, 1.0)
+			if _airborne_time >= LANDING_MIN_AIRBORNE_SEC and _footstep_cooldown <= 0.0:
+				_footstep_cooldown = FOOTSTEP_MIN_COOLDOWN
+				var am_land := get_node_or_null("/root/AudioManager")
+				if am_land != null and am_land.has_method("play_footstep"):
+					am_land.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
+		_airborne_time = 0.0
+	else:
+		_airborne_time += delta
 	_was_on_floor = is_on_floor()
 
 	if _footstep_cooldown > 0.0:
@@ -919,26 +932,21 @@ func _notify_tutorial_action(action_tag: String) -> void:
 
 
 func _update_run_cycle_footsteps() -> void:
-	if _sprite == null or not is_on_floor() or _climbing_ladder != null:
+	if not is_on_floor() or _climbing_ladder != null or (combat != null and combat.is_dodging()):
 		_last_footstep_frame = -1
 		return
-	var anim := str(_sprite.animation)
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
-	if (anim != "run" and anim != "walk") or horiz_speed < 0.75:
+	if horiz_speed <= FOOTSTEP_MIN_SPEED:
 		_last_footstep_frame = -1
 		return
-	var fcount := _sprite.sprite_frames.get_frame_count(anim) if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(anim)) else 6
-	var cur_frame := _sprite.frame
-	var step_a := 1
-	var step_b := maxi(2, fcount / 2 + 1) % maxi(1, fcount)
-	if (cur_frame == step_a or cur_frame == step_b) and cur_frame != _last_footstep_frame and _footstep_cooldown <= 0.0:
-		_last_footstep_frame = cur_frame
-		_footstep_cooldown = 0.22
-		var am := get_node_or_null("/root/AudioManager")
-		if am != null and am.has_method("play_footstep"):
-			am.call("play_footstep", global_position, "", -8.5)
-	elif cur_frame != step_a and cur_frame != step_b:
-		_last_footstep_frame = -1
+	if _footstep_cooldown > 0.0:
+		return
+	# Physical stride cadence (~2.6..3.0 steps/sec when running, strictly >= 0.33s cooldown)
+	var stride_interval := clampf(2.15 / horiz_speed, FOOTSTEP_MIN_COOLDOWN, 0.44)
+	_footstep_cooldown = stride_interval
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_footstep"):
+		am.call("play_footstep", global_position, "", FOOTSTEP_RUN_DB)
 
 
 func _on_player_died() -> void:

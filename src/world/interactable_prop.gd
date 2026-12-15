@@ -1411,7 +1411,7 @@ func interact(actor: Node3D) -> void:
 				qm_p.call("activate_eden_plinth", quest_item_id, global_position)
 			var am_p := get_node_or_null("/root/AudioManager")
 			if am_p != null and am_p.has_method("play_sfx"):
-				am_p.call("play_sfx", "eden_chime", -1.5, 0.03)
+				am_p.call("play_sfx", "eden_chime", -5.0, 0.03)
 			_refresh_prop_quest_state()
 
 		PropKind.EDEN_RESONANCE_ALTAR:
@@ -1422,7 +1422,7 @@ func interact(actor: Node3D) -> void:
 				if ok:
 					var am_a := get_node_or_null("/root/AudioManager")
 					if am_a != null and am_a.has_method("play_sfx"):
-						am_a.call("play_sfx", "eden_chime", -1.0, 0.02)
+						am_a.call("play_sfx", "eden_chime", -4.5, 0.02)
 					eden_altar_pulsed.emit(global_position, not was_done)
 			_refresh_prop_quest_state()
 
