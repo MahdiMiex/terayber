@@ -66,6 +66,8 @@ var _sweep_time: float = 0.0
 var _quest_marker: Sprite3D
 var _marker_base_y: float = 1.9
 var _salvage_visual: Node3D
+var _mainframe_holo_pivot: Node3D
+var _mainframe_status_label: Label3D
 
 
 func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> void:
@@ -699,35 +701,110 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			add_child(_gate_light)
 
 		PropKind.LAZARUS_MAINFRAME:
-			_marker_base_y = 3.55
+			_marker_base_y = 4.15
 			var m_metal := PixelArtFactory.get_metal_material()
 			var m_trim := PixelArtFactory.get_crate_material()
-			_box(Vector3(2.2, 0.24, 1.2), Vector3(0.0, 0.12, -0.15), m_metal, self)
-			_box(Vector3(1.65, 2.75, 0.64), Vector3(0.0, 1.55, -0.25), m_trim, self)
-			_box(Vector3(1.95, 0.18, 0.85), Vector3(0.0, 2.98, -0.20), m_metal, self)
-			_led_mat.albedo_color = Color("#5ce8ff")
+			# Heavy stepped pedestal & armored rear spine housing the Holographic Data Core Pillar
+			_box(Vector3(2.55, 0.24, 1.35), Vector3(0.0, 0.12, -0.18), m_metal, self)
+			_box(Vector3(1.88, 0.34, 0.96), Vector3(0.0, 0.40, -0.25), m_trim, self)
+			_box(Vector3(1.85, 3.25, 0.36), Vector3(0.0, 2.02, -0.58), m_trim, self)
+			_box(Vector3(2.15, 0.24, 1.02), Vector3(0.0, 3.70, -0.22), m_metal, self)
+
+			# Flanking vertical titanium containment pylons
+			for px in [-0.88, 0.88]:
+				_box(Vector3(0.22, 3.15, 0.30), Vector3(px, 2.02, -0.15), m_metal, self)
+
+			# Sculpted angled [E] Operator Console Deck in front of the core pillar
+			_box(Vector3(1.56, 0.92, 0.56), Vector3(0.0, 0.54, 0.44), m_trim, self)
+			var deck_top := _box(Vector3(1.66, 0.12, 0.72), Vector3(0.0, 1.06, 0.50), m_metal, self)
+			deck_top.rotation_degrees.x = 18.0
+			var holo_desk := _box(Vector3(1.26, 0.04, 0.44), Vector3(0.0, 1.13, 0.52), _led_mat, self)
+			holo_desk.rotation_degrees.x = 18.0
+			holo_desk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			_led_mat.albedo_color = Color("#ff3b52")
 			_led_mat.emission_enabled = true
-			_led_mat.emission = Color("#42e6ff")
-			_led_mat.emission_energy_multiplier = 2.1
+			_led_mat.emission = Color("#ff2842")
+			_led_mat.emission_energy_multiplier = 1.65
+
+			# Translucent Containment Glass Column surrounding the Holographic Data Core Pillar
+			var glass_col := MeshInstance3D.new()
+			var gcm := CylinderMesh.new()
+			gcm.top_radius = 0.54
+			gcm.bottom_radius = 0.54
+			gcm.height = 2.68
+			gcm.radial_segments = 20
+			glass_col.mesh = gcm
+			var gmat := StandardMaterial3D.new()
+			gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gmat.albedo_color = Color(0.42, 0.88, 1.0, 0.18)
+			gmat.metallic = 0.25
+			gmat.roughness = 0.05
+			glass_col.material_override = gmat
+			glass_col.position = Vector3(0.0, 2.22, -0.14)
+			glass_col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(glass_col)
+
+			# Rotating Faceted Holographic Data Core Pillar & Orbiting Data Rings
+			_mainframe_holo_pivot = Node3D.new()
+			_mainframe_holo_pivot.name = "MainframeHoloCorePivot"
+			_mainframe_holo_pivot.position = Vector3(0.0, 2.22, -0.14)
+			add_child(_mainframe_holo_pivot)
+
 			var core_col := MeshInstance3D.new()
 			var cm2 := CylinderMesh.new()
-			cm2.top_radius = 0.28
-			cm2.bottom_radius = 0.30
-			cm2.height = 1.65
+			cm2.top_radius = 0.18
+			cm2.bottom_radius = 0.22
+			cm2.height = 2.20
+			cm2.radial_segments = 8
 			core_col.mesh = cm2
 			core_col.material_override = _led_mat
-			core_col.position = Vector3(0.0, 1.62, 0.12)
 			core_col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(core_col)
-			for mx in [-0.68, 0.68]:
-				var mrail := _box(Vector3(0.07, 2.45, 0.07), Vector3(mx, 1.55, 0.10), _led_mat, self)
+			_mainframe_holo_pivot.add_child(core_col)
+
+			for ry in [-0.62, 0.0, 0.62]:
+				var hring := MeshInstance3D.new()
+				var ht := TorusMesh.new()
+				ht.inner_radius = 0.34
+				ht.outer_radius = 0.40
+				ht.rings = 16
+				ht.ring_segments = 6
+				hring.mesh = ht
+				hring.material_override = _led_mat
+				hring.position = Vector3(0.0, ry, 0.0)
+				hring.rotation_degrees = Vector3(14.0 if ry > 0.0 else -14.0, 0.0, 12.0 * signf(ry))
+				hring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_mainframe_holo_pivot.add_child(hring)
+
+			for mx in [-0.74, 0.74]:
+				var mrail := _box(Vector3(0.06, 2.85, 0.06), Vector3(mx, 2.05, 0.02), _led_mat, self)
 				mrail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+			# Clear Dark-Backed Status Strip on the Mainframe Console (switches LOCKED -> [E] UNLOCKED with crisp contrast!)
+			var status_bg := StandardMaterial3D.new()
+			status_bg.albedo_color = Color("#061018")
+			status_bg.roughness = 0.28
+			status_bg.metallic = 0.55
+			var status_plate := _box(Vector3(1.62, 0.26, 0.04), Vector3(0.0, 1.38, 0.72), status_bg, self)
+			status_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_mainframe_status_label = Label3D.new()
+			_mainframe_status_label.name = "MainframeStatusLabel"
+			_mainframe_status_label.text = "LOCKED // VEX ACTIVE"
+			_mainframe_status_label.font_size = 30
+			_mainframe_status_label.pixel_size = 0.0046
+			_mainframe_status_label.modulate = Color("#ff5a6e")
+			_mainframe_status_label.outline_size = 5
+			_mainframe_status_label.outline_modulate = Color(0.02, 0.04, 0.06, 0.98)
+			_mainframe_status_label.shaded = false
+			_mainframe_status_label.position = Vector3(0.0, 1.38, 0.755)
+			add_child(_mainframe_status_label)
+
 			_gate_light = OmniLight3D.new()
-			_gate_light.light_color = Color("#5ce8ff")
+			_gate_light.light_color = Color("#ff3b52")
 			_gate_light.light_energy = 2.6
-			_gate_light.omni_range = 8.5
-			_gate_light.light_volumetric_fog_energy = 0.30
-			_gate_light.position = Vector3(0.0, 1.85, 0.85)
+			_gate_light.omni_range = 9.0
+			_gate_light.light_volumetric_fog_energy = 0.28
+			_gate_light.position = Vector3(0.0, 2.10, 0.92)
 			add_child(_gate_light)
 
 
@@ -832,14 +909,19 @@ func _refresh_prop_quest_state() -> void:
 				_gate_light.light_color = Color("#4ecdc4")
 				_gate_light.light_energy = 0.95
 
-	if prop_kind == PropKind.LAZARUS_MAINFRAME and qm != null:
-		var vex_dead := GameState.lazarus_prime_defeated or bool(qm.get("lazarus_prime_defeated"))
-		var mcol := Color("#5ce8ff") if vex_dead else Color("#ff3b52")
+	if prop_kind == PropKind.LAZARUS_MAINFRAME:
+		var vex_dead := GameState.lazarus_prime_defeated or (qm != null and bool(qm.get("lazarus_prime_defeated")))
+		var mcol := Color("#4cf2ff") if vex_dead else Color("#ff3b52")
 		if _led_mat != null:
-			_led_mat.albedo_color = mcol
+			_led_mat.albedo_color = mcol.lightened(0.16)
 			_led_mat.emission = mcol
+			_led_mat.emission_energy_multiplier = 1.75 if vex_dead else 1.25
 		if _gate_light != null:
 			_gate_light.light_color = mcol
+			_gate_light.light_energy = 3.2 if vex_dead else 2.0
+		if _mainframe_status_label != null and is_instance_valid(_mainframe_status_label):
+			_mainframe_status_label.text = "[E] PROTOCOL ZERO READY" if vex_dead else "LOCKED // VEX ACTIVE"
+			_mainframe_status_label.modulate = Color("#6cf8ff") if vex_dead else Color("#ff5a6e")
 
 	if _quest_marker == null or qm == null or not qm.has_method("is_prop_quest_target"):
 		return
@@ -852,8 +934,15 @@ func _refresh_prop_quest_state() -> void:
 	_quest_marker.visible = bool(qm.call("is_prop_quest_target", prop_kind, extra_id)) and not is_consumed
 
 
+func refresh_quest_visuals() -> void:
+	_refresh_prop_quest_state()
+
+
 func _physics_process(delta: float) -> void:
 	_sweep_time += delta
+	if prop_kind == PropKind.LAZARUS_MAINFRAME and _mainframe_holo_pivot != null and is_instance_valid(_mainframe_holo_pivot):
+		_mainframe_holo_pivot.rotation.y += delta * 1.15
+		_mainframe_holo_pivot.position.y = 2.22 + sin(_sweep_time * 2.4) * 0.05
 	if _quest_marker != null and _quest_marker.visible:
 		_quest_marker.position.y = _marker_base_y + sin(_sweep_time * 3.8) * 0.09
 		if prop_kind == PropKind.RELAY_CORE_TERMINAL:

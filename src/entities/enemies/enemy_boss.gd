@@ -25,6 +25,24 @@ var _shield_drones: Array[EnemyDrone] = []
 var _shield_ring_mesh: MeshInstance3D = null
 var _orbital_warn_node: Node3D = null
 var _orbital_target_x: float = 0.0
+var _has_arena_containment: bool = false
+var arena_trigger_min_x: float = -100000.0
+var arena_trigger_max_x: float = 100000.0
+var arena_clamp_min_x: float = -100000.0
+var arena_clamp_max_x: float = 100000.0
+
+
+func configure_arena_containment(trigger_min_x: float, clamp_min_x: float, clamp_max_x: float, trigger_max_x: float = 100000.0) -> void:
+	_has_arena_containment = true
+	arena_trigger_min_x = trigger_min_x
+	arena_trigger_max_x = trigger_max_x
+	arena_clamp_min_x = minf(clamp_min_x, clamp_max_x)
+	arena_clamp_max_x = maxf(clamp_min_x, clamp_max_x)
+	set_patrol_bounds(arena_clamp_min_x, arena_clamp_max_x, -1.65, 0.90)
+
+
+func is_arena_engaged() -> bool:
+	return _arena_engaged
 
 
 func _ready() -> void:
@@ -88,11 +106,43 @@ func _ready() -> void:
 	if health != null:
 		health.damaged.connect(_on_boss_damaged)
 
+	# Guarantee Director Vex // Lazarus Prime is ALWAYS strictly contained inside the Lazarus Core Chamber
+	if boss_variant == "lazarus_prime" and not _has_arena_containment:
+		configure_arena_containment(194.0, 198.0, 256.0)
+
+
+func _apply_gravity_and_move(delta: float) -> void:
+	if _has_arena_containment:
+		if global_position.x <= arena_clamp_min_x + 0.04 and velocity.x < 0.0:
+			velocity.x = 0.0
+		elif global_position.x >= arena_clamp_max_x - 0.04 and velocity.x > 0.0:
+			velocity.x = 0.0
+	super._apply_gravity_and_move(delta)
+	if _has_arena_containment:
+		var clamped_x := clampf(global_position.x, arena_clamp_min_x, arena_clamp_max_x)
+		if clamped_x != global_position.x:
+			global_position.x = clamped_x
+			velocity.x = 0.0
+			_patrol_dir = 1 if clamped_x <= arena_clamp_min_x + 0.05 else -1
+
 
 func _update_ai(delta: float) -> void:
 	if boss_variant == "lazarus_prime":
 		_update_lazarus_shield_state(delta)
-	if _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position):
+
+	var valid_player := _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position)
+	var player_inside_trigger := valid_player
+	if _has_arena_containment:
+		player_inside_trigger = valid_player and _player_ref.global_position.x >= arena_trigger_min_x and _player_ref.global_position.x <= arena_trigger_max_x
+
+	if _has_arena_containment:
+		if player_inside_trigger and not _arena_engaged:
+			_arena_engaged = true
+			GameState.boss_status_changed.emit(true, health.current_hp, health.max_hp, boss_title)
+		elif not player_inside_trigger and _arena_engaged:
+			_arena_engaged = false
+			GameState.boss_status_changed.emit(false, health.current_hp, health.max_hp, boss_title)
+	elif valid_player:
 		var dx_arena := absf(_player_ref.global_position.x - global_position.x)
 		if dx_arena <= 22.0 and not _arena_engaged:
 			_arena_engaged = true
@@ -103,6 +153,31 @@ func _update_ai(delta: float) -> void:
 	elif _arena_engaged:
 		_arena_engaged = false
 		GameState.boss_status_changed.emit(false, health.current_hp, health.max_hp, boss_title)
+
+	# Strict Trigger Gate: when player has NOT entered the chamber, stay dormant/patrolling peacefully inside!
+	if _has_arena_containment and not player_inside_trigger:
+		if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+			_hide_telegraph()
+			_clear_orbital_telegraph()
+		if state == AIState.STUNNED:
+			velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
+			velocity.z = 0.0
+			_state_timer -= delta
+			if _state_timer <= 0.0:
+				_hide_telegraph()
+				state = AIState.PATROL
+			return
+		state = AIState.PATROL
+		var p_min := maxf(_spawn_x - 3.5, arena_clamp_min_x + 1.0)
+		var p_max := minf(_spawn_x + 3.5, arena_clamp_max_x - 1.0)
+		if global_position.x > p_max:
+			_patrol_dir = -1
+		elif global_position.x < p_min:
+			_patrol_dir = 1
+		_facing_dir = _patrol_dir
+		velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.42), 10.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+		return
 
 	if state == AIState.STUNNED:
 		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
@@ -129,13 +204,13 @@ func _update_ai(delta: float) -> void:
 			_execute_strike()
 		return
 
-	var has_player := _player_ref != null and is_instance_valid(_player_ref) and _is_same_world_layer(global_position, _player_ref.global_position)
-	if has_player:
+	if valid_player:
 		var dx := _player_ref.global_position.x - global_position.x
 		var adx := absf(dx)
 		var ady := absf(_player_ref.global_position.y - global_position.y)
 		var dz := _player_ref.global_position.z - global_position.z
-		if adx <= detect_range and ady <= MAX_AGGRO_DELTA_Y and global_position.distance_to(_player_ref.global_position) <= 28.0:
+		var aggro_ok := (player_inside_trigger and ady <= MAX_AGGRO_DELTA_Y) if _has_arena_containment else (adx <= detect_range and ady <= MAX_AGGRO_DELTA_Y and global_position.distance_to(_player_ref.global_position) <= 28.0)
+		if aggro_ok:
 			if state != AIState.CHASE:
 				var tm := get_node_or_null("/root/TutorialManager")
 				if tm != null and tm.has_method("trigger_hint"):
@@ -183,6 +258,8 @@ func _start_attack_telegraph() -> void:
 				state = AIState.TELEGRAPH_RED
 				_state_timer = 0.78
 				_orbital_target_x = _player_ref.global_position.x if (_player_ref != null and is_instance_valid(_player_ref)) else (global_position.x + float(_facing_dir) * 3.5)
+				if _has_arena_containment:
+					_orbital_target_x = clampf(_orbital_target_x, arena_clamp_min_x, arena_clamp_max_x)
 				_spawn_orbital_telegraph_column(_orbital_target_x)
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 				GameState.start_combat_tutorial("dodge")
@@ -680,6 +757,8 @@ func _enter_lazarus_phase2() -> void:
 		sd.name = "VexShieldDrone_%d" % (idx + 1)
 		get_parent().add_child(sd)
 		sd.global_position = Vector3(clampf(global_position.x + offset_x, 202.0, 248.0), 2.45, -0.25)
+		if sd.has_method("set_patrol_bounds"):
+			sd.call("set_patrol_bounds", 200.0, 254.0, -1.5, 0.8)
 		if sd.hackable != null:
 			sd.hackable.action_label = "HACK SHIELD DRONE"
 		sd.add_to_group("vex_shield_drones")
