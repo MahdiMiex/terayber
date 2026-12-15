@@ -1930,7 +1930,7 @@ func resolve_active_waypoint() -> Dictionary:
 
 	if is_act2_quest and not in_d07:
 		var metro := _find_nearest_metro_terminal(player_pos)
-		raw_pos = metro.global_position if metro != null else (Vector3(-6.0, 0.0, -0.88) if in_spire else Vector3(145.6, 0.0, -0.82))
+		raw_pos = metro.global_position if metro != null else (Vector3(-8.5, 0.0, -0.88) if in_spire else Vector3(145.6, 0.0, -0.82))
 		raw_label = "[METRO] TURN IN" if (qid == "act2_03_lazarus_substation" and bool(qm.get("has_spire_cipher"))) else "[METRO] DISTRICT 07"
 		target_layer = "surface"
 		is_metro = true
@@ -2039,19 +2039,19 @@ func resolve_active_waypoint() -> Dictionary:
 
 		"act3_01_spire_breach":
 			var bio := _find_prop(InteractableProp.PropKind.BIOLAB_OVERRIDE)
-			raw_pos = bio.global_position if bio != null else Vector3(92.0, 0.0, -1.15)
-			raw_label = "BIO-LAB OVERRIDE"
+			raw_pos = bio.global_position if bio != null else Vector3(206.0, 0.0, -1.15)
+			raw_label = "NEURAL OVERRIDE"
 			target_layer = "surface"
 
 		"act3_02_reactor_descent":
 			var vex_boss := _find_boss("lazarus_prime")
-			raw_pos = vex_boss.global_position if vex_boss != null else Vector3(232.0, 0.0, -0.25)
+			raw_pos = vex_boss.global_position if vex_boss != null else Vector3(352.0, 0.0, -0.25)
 			raw_label = "DIRECTOR VEX"
 			target_layer = "surface"
 
 		"act3_03_protocol_zero":
 			var mf := _find_prop(InteractableProp.PropKind.LAZARUS_MAINFRAME)
-			raw_pos = mf.global_position if mf != null else Vector3(252.0, 0.0, -1.10)
+			raw_pos = mf.global_position if mf != null else Vector3(372.0, 0.0, -1.10)
 			raw_label = "LAZARUS CORE"
 			target_layer = "surface"
 

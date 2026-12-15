@@ -9,6 +9,10 @@ var hackable: HackableComponent
 var _hover_base_y: float = 2.5
 var _hover_time: float = 0.0
 var _shadow_ray: RayCast3D
+var _aim_sightline: MeshInstance3D = null
+var _aim_sightline_mat: StandardMaterial3D = null
+var _aim_locked_target: Vector3 = Vector3.ZERO
+var _aim_lock_active: bool = false
 
 
 const VALID_DRONE_ARCHETYPES: Array[String] = [
@@ -133,6 +137,7 @@ func try_hack(actor: Node3D) -> bool:
 
 
 func _on_drone_hacked(_by: Node3D) -> void:
+	_clear_aim_sightline()
 	state = AIState.STUNNED
 	_state_timer = 4.0
 	health.apply_stun(4.0)
@@ -174,15 +179,26 @@ func _update_ai(delta: float) -> void:
 
 	var safe_npc := _should_yield_for_npc_safe_zone()
 	if safe_npc != null:
+		_clear_aim_sightline()
 		_retreat_to_patrol_leash(delta, safe_npc)
 		return
 
 	if state == AIState.TELEGRAPH_RED:
+		if not _is_target_within_aggro_leash(3.5, MAX_AGGRO_DISTANCE):
+			_clear_aim_sightline()
+			_hide_telegraph()
+			state = AIState.PATROL
+			return
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 		_state_timer -= delta
+		if enemy_archetype == "spire_sentry_drone":
+			_update_aim_sightline()
 		if _state_timer <= 0.0:
+			_clear_aim_sightline()
 			_fire_laser_burst()
 		return
+	elif _aim_lock_active:
+		_clear_aim_sightline()
 
 	var has_player := _is_target_within_aggro_leash(3.0, MAX_AGGRO_DISTANCE)
 	if has_player:
@@ -193,7 +209,11 @@ func _update_ai(delta: float) -> void:
 			_facing_dir = 1 if dx >= 0.0 else -1
 			if adx <= attack_range:
 				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.60
+				_state_timer = 0.65 if enemy_archetype == "spire_sentry_drone" else 0.60
+				if enemy_archetype == "spire_sentry_drone" and _player_ref != null and is_instance_valid(_player_ref):
+					_aim_locked_target = _player_ref.global_position + Vector3(0.0, 1.0, 0.0)
+					_aim_lock_active = true
+					_update_aim_sightline()
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 				GameState.start_combat_tutorial("dodge")
 			else:
@@ -228,18 +248,70 @@ func _update_ai(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.65), 8.0 * delta)
 
 
+func is_laser_sightline_active() -> bool:
+	return _aim_lock_active
+
+
+func _update_aim_sightline() -> void:
+	if not _aim_lock_active:
+		return
+	# Track target smoothly for first 0.45s, then hard-lock final 0.20s so player can cleanly dodge!
+	if _state_timer > 0.20 and _player_ref != null and is_instance_valid(_player_ref):
+		_aim_locked_target = _player_ref.global_position + Vector3(0.0, 1.0, 0.0)
+	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
+		return
+	if _aim_sightline == null or not is_instance_valid(_aim_sightline):
+		_aim_sightline = MeshInstance3D.new()
+		_aim_sightline.name = "SentryLaserSightline"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.0, 0.022, 0.022)
+		_aim_sightline.mesh = bm
+		_aim_sightline_mat = StandardMaterial3D.new()
+		_aim_sightline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_aim_sightline_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_aim_sightline_mat.albedo_color = Color(1.0, 0.16, 0.28, 0.72)
+		_aim_sightline_mat.emission_enabled = true
+		_aim_sightline_mat.emission = Color("#ff2442")
+		_aim_sightline_mat.emission_energy_multiplier = 1.65
+		_aim_sightline.material_override = _aim_sightline_mat
+		_aim_sightline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		get_tree().current_scene.add_child(_aim_sightline)
+	var start_p := global_position + Vector3(float(_facing_dir) * 0.36, 0.48, 0.0)
+	var dist := maxf(0.15, start_p.distance_to(_aim_locked_target))
+	_aim_sightline.global_position = (start_p + _aim_locked_target) * 0.5
+	_aim_sightline.look_at(_aim_locked_target, Vector3.UP)
+	_aim_sightline.rotate_object_local(Vector3.UP, PI * 0.5)
+	var pulse_thick := 1.8 if _state_timer <= 0.18 else 1.0
+	_aim_sightline.scale = Vector3(dist, pulse_thick, pulse_thick)
+	if _aim_sightline_mat != null:
+		_aim_sightline_mat.albedo_color.a = 0.92 if _state_timer <= 0.18 else 0.58
+
+
+func _clear_aim_sightline() -> void:
+	_aim_lock_active = false
+	if _aim_sightline != null and is_instance_valid(_aim_sightline):
+		_aim_sightline.queue_free()
+	_aim_sightline = null
+	_aim_sightline_mat = null
+
+
 func _fire_laser_burst() -> void:
 	_hide_telegraph()
+	_clear_aim_sightline()
 	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
 		state = AIState.PATROL
 		return
 	if _player_ref != null and is_instance_valid(_player_ref):
 		var start_p := global_position + Vector3(float(_facing_dir) * 0.35, 0.48, 0.0)
-		var end_p := _player_ref.global_position + Vector3(0.0, 1.0, 0.0)
+		var end_p := _aim_locked_target if (enemy_archetype == "spire_sentry_drone" and _aim_locked_target != Vector3.ZERO) else (_player_ref.global_position + Vector3(0.0, 1.0, 0.0))
 		_spawn_laser_beam(start_p, end_p)
 
 		var dist_xy := Vector2(end_p.x - start_p.x, end_p.y - start_p.y).length()
-		if dist_xy <= attack_range + 2.0:
+		var player_near_beam := true
+		if enemy_archetype == "spire_sentry_drone":
+			var p_torso := _player_ref.global_position + Vector3(0.0, 1.0, 0.0)
+			player_near_beam = Vector2(p_torso.x - end_p.x, p_torso.y - end_p.y).length() <= 1.45
+		if dist_xy <= attack_range + 2.2 and player_near_beam:
 			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
 			if combat_comp != null:
 				combat_comp.receive_enemy_attack(self, 22.0, true)
@@ -251,25 +323,30 @@ func _fire_laser_burst() -> void:
 func _spawn_laser_beam(start_p: Vector3, end_p: Vector3) -> void:
 	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
 		return
+	var is_spire := (enemy_archetype == "spire_sentry_drone")
 	var beam := MeshInstance3D.new()
 	var dist := maxf(0.1, start_p.distance_to(end_p))
 	var box := BoxMesh.new()
-	box.size = Vector3(dist, 0.07, 0.07)
+	box.size = Vector3(dist, 0.11 if is_spire else 0.07, 0.11 if is_spire else 0.07)
 	beam.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var is_wisp := (enemy_archetype == "spirit_wisp")
 	var is_d07 := (enemy_archetype == "d07_industrial_drone")
-	mat.albedo_color = Color("#ff4fa3") if is_wisp else (Color("#ffae42") if is_d07 else Color("#ff3b4e"))
+	mat.albedo_color = Color("#ff4fa3") if is_wisp else (Color("#ffae42") if is_d07 else (Color("#ff98a8") if is_spire else Color("#ff3b4e")))
 	mat.emission_enabled = true
-	mat.emission = Color("#d92bff") if is_wisp else (Color("#ff8822") if is_d07 else Color("#ff2038"))
-	mat.emission_energy_multiplier = 2.0
+	mat.emission = Color("#d92bff") if is_wisp else (Color("#ff8822") if is_d07 else Color("#ff2042"))
+	mat.emission_energy_multiplier = 2.4 if is_spire else 2.0
 	beam.material_override = mat
 	get_tree().current_scene.add_child(beam)
 	beam.global_position = (start_p + end_p) * 0.5
 	beam.look_at(end_p, Vector3.UP)
 	beam.rotate_object_local(Vector3.UP, PI * 0.5)
-	get_tree().create_timer(0.12, true, false, true).timeout.connect(beam.queue_free)
+	if is_spire:
+		var cfx := get_node_or_null("/root/CombatFXManager")
+		if cfx != null and cfx.has_method("spawn_impact_sparks"):
+			cfx.call("spawn_impact_sparks", end_p, Vector3(-float(_facing_dir), 0.3, 0.0), Color("#ff425c"), 10, 0.9)
+	get_tree().create_timer(0.15 if is_spire else 0.12, true, false, true).timeout.connect(beam.queue_free)
 
 
 func _get_target_animation() -> String:
@@ -300,6 +377,7 @@ func _update_sprite_visuals(delta: float) -> void:
 
 
 func _on_died() -> void:
+	_clear_aim_sightline()
 	state = AIState.DEAD
 	_hide_telegraph()
 	collision_layer = 0

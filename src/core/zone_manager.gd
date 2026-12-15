@@ -150,10 +150,10 @@ const ZONES: Dictionary = {
 		"metro_stop": true,
 		"scene_path": "res://scenes/syndicate_spire.tscn",
 		"spawn_marker": "spawn_act3_entry",
-		"default_spawn": Vector3(-4.0, 0.05, -0.3),
+		"default_spawn": Vector3(1.8, 0.05, -0.3),
 		"short": "Syndicate Spire [ACT 3]",
 		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB",
-		"subtitle": "High-Altitude Airlock, Lazarus Bio-Lab, Reactor Bridge & Core Chamber",
+		"subtitle": "Sky-Lift Atrium, Lazarus Bio-Lab, Neural Server Spire, Gallery & Reactor Core",
 		"map_x": 0.94,
 		"map_y": 0.24
 	},

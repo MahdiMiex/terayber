@@ -234,6 +234,7 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"dash_speed": 10.6,
 		"heavy_dash_speed": 11.8,
 		"melee_combo_hits": 2,
+		"phase_blink": true,
 		"shockwave": true,
 		"arc_color_gold": Color("#58f4ff"),
 		"arc_color_red": Color("#ff3b6b"),
@@ -245,6 +246,32 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"telegraph_y": 2.38,
 		"rim_color": Color("#5ce8ff"),
 	},
+	"spire_aegis_shieldbearer": {
+		"hp": 136.0,
+		"speed": 3.55,
+		"rush_speed": 5.0,
+		"detect": 13.8,
+		"range": 2.75,
+		"scrap": 22,
+		"dmg_yellow": 18.0,
+		"dmg_red": 30.0,
+		"windup_yellow": 0.46,
+		"windup_red": 0.60,
+		"dash_speed": 8.6,
+		"heavy_dash_speed": 10.4,
+		"melee_combo_hits": 2,
+		"has_hardlight_shield": true,
+		"shockwave": true,
+		"arc_color_gold": Color("#48f4ff"),
+		"arc_color_red": Color("#ff3558"),
+		"kb_scale": 0.40,
+		"shadow_rx": 0.52,
+		"shadow_rz": 0.25,
+		"recover": 0.82,
+		"title": "AEGIS SHIELDBEARER",
+		"telegraph_y": 2.45,
+		"rim_color": Color("#5cf4ff"),
+	},
 }
 
 var _attack_counter: int = 0
@@ -252,6 +279,17 @@ var _cfg: Dictionary = {}
 var _is_boss_unit: bool = false
 var _weave_phase: float = 0.0
 var _weave_dir: float = 1.0
+
+# Phase 11D Sci-Fi Combat Systems (Spire Spec-Ops Phase-Blink + Aegis Shieldbearer Hard-Light Shield)
+var _phase_blink_cd: float = 0.0
+var _phase_blink_charging: bool = false
+var _phase_blink_timer: float = 0.0
+var _phase_blink_target_x: float = 0.0
+var _hardlight_shield_active: bool = false
+var _hardlight_shield_regen_timer: float = 0.0
+var _hardlight_shield_node: Node3D = null
+var _hardlight_shield_hint_cd: float = 0.0
+var _shield_hackable: HackableComponent = null
 
 
 func _ready() -> void:
@@ -286,9 +324,232 @@ func _ready() -> void:
 			_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.14)
 		if enemy_archetype == "heavy_trooper" and _sprite_mat != null:
 			_sprite_mat.set_shader_parameter("modulate_tint", Color(1.06, 0.88, 0.74, 1.0))
+		if bool(_cfg.get("has_hardlight_shield", false)):
+			_init_hardlight_shield()
+
+
+func _init_hardlight_shield() -> void:
+	_hardlight_shield_active = true
+	_hardlight_shield_regen_timer = 0.0
+	add_to_group("hackables")
+	_shield_hackable = HackableComponent.new()
+	_shield_hackable.name = "HardLightShieldHackable"
+	_shield_hackable.ram_cost = 1
+	_shield_hackable.action_label = "SHATTER HARD-LIGHT SHIELD"
+	_shield_hackable.one_shot = false
+	_shield_hackable.reset_cooldown = 3.5
+	add_child(_shield_hackable)
+	_shield_hackable.hacked.connect(_on_hardlight_shield_hacked)
+	_build_hardlight_shield_visual()
+
+
+func _build_hardlight_shield_visual() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var root := Node3D.new()
+	root.name = "HexHardLightShield"
+	root.position = Vector3(0.68, 1.08, 0.08)
+	add_child(root)
+
+	# Translucent Cyan Hexagonal Energy Barrier Shader
+	var hex_sh := Shader.new()
+	hex_sh.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+uniform vec4 base_col : source_color = vec4(0.18, 0.88, 1.0, 0.34);
+uniform vec4 edge_col : source_color = vec4(0.74, 0.99, 1.0, 0.95);
+void fragment() {
+	vec2 p = (UV - 0.5) * 2.0;
+	// Hexagonal clip boundary
+	vec2 ap = abs(p);
+	float hex_d = max(ap.x * 0.866025 + ap.y * 0.5, ap.y);
+	if (hex_d > 0.96) {
+		discard;
+	}
+	float rim = smoothstep(0.76, 0.95, hex_d);
+	// Internal hexagonal lattice shimmer
+	vec2 g = fract(UV * vec2(5.0, 6.0)) - 0.5;
+	float cell = 1.0 - smoothstep(0.36, 0.46, max(abs(g.x) * 0.866 + abs(g.y) * 0.5, abs(g.y)));
+	float scan = 0.5 + 0.5 * sin(UV.y * 28.0 - TIME * 5.2);
+	vec3 col = mix(base_col.rgb, edge_col.rgb, clamp(rim * 0.9 + (1.0 - cell) * 0.32 + scan * 0.14, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = clamp(base_col.a + rim * 0.56 + (1.0 - cell) * 0.24 + scan * 0.08, 0.16, 0.92);
+}
+"""
+	var smat := ShaderMaterial.new()
+	smat.shader = hex_sh
+
+	var plane := MeshInstance3D.new()
+	plane.name = "HexShieldBarrier"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.88, 1.56)
+	plane.mesh = qm
+	plane.material_override = smat
+	plane.rotation_degrees.y = 74.0
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(plane)
+
+	# Glowing outer hex rim emitter bar
+	var rim_mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.06, 1.32, 0.10)
+	rim_mi.mesh = bm
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.albedo_color = Color("#7cf8ff")
+	rmat.emission_enabled = true
+	rmat.emission = Color("#3cf0ff")
+	rmat.emission_energy_multiplier = 1.65
+	rim_mi.material_override = rmat
+	rim_mi.position = Vector3(-0.08, 0.0, 0.0)
+	rim_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(rim_mi)
+
+	_hardlight_shield_node = root
+
+
+func has_active_hardlight_shield() -> bool:
+	return _hardlight_shield_active
+
+
+func get_hack_prompt_text() -> String:
+	if not is_alive() or _shield_hackable == null or not _hardlight_shield_active:
+		return ""
+	return _shield_hackable.get_prompt()
+
+
+func try_hack(actor: Node3D) -> bool:
+	if not is_alive() or _shield_hackable == null or not _hardlight_shield_active:
+		return false
+	return _shield_hackable.try_hack(actor)
+
+
+func _on_hardlight_shield_hacked(_by: Node3D) -> void:
+	shatter_hardlight_shield("HACK SHATTER!")
+
+
+func shatter_hardlight_shield(callout: String = "SHIELD SHATTERED!") -> bool:
+	if not _hardlight_shield_active:
+		return false
+	_hardlight_shield_active = false
+	_hardlight_shield_regen_timer = 8.5
+	if _hardlight_shield_node != null and is_instance_valid(_hardlight_shield_node):
+		_hardlight_shield_node.visible = false
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	var burst_pos := global_position + Vector3(float(_facing_dir) * 0.65, 1.08, 0.14)
+	if cfx != null:
+		if cfx.has_method("spawn_impact_sparks"):
+			cfx.call("spawn_impact_sparks", burst_pos, Vector3(float(_facing_dir), 0.35, 0.0), Color("#6cf8ff"), 24, 1.35)
+		if cfx.has_method("request_shake"):
+			cfx.call("request_shake", 0.22, Vector2(float(_facing_dir), 0.15))
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "hack_pulse", -1.5, 0.05)
+	trigger_stagger_window(2.2, callout, true)
+	GameState.push_notification("HARD-LIGHT SHIELD SHATTERED — AEGIS SHIELDBEARER VULNERABLE!")
+	return true
+
+
+func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) -> void:
+	if not is_alive():
+		return
+	if _hardlight_shield_active and not _is_boss_unit:
+		var attacker_in_front := ((from_pos.x - global_position.x) * float(_facing_dir)) >= -0.25
+		if attacker_in_front:
+			# Frontal attacks glance off the Hard-Light Energy Shield!
+			health.take_damage(damage * 0.22)
+			var cfx := get_node_or_null("/root/CombatFXManager")
+			if cfx != null and cfx.has_method("spawn_impact_sparks"):
+				cfx.call("spawn_impact_sparks", global_position + Vector3(float(_facing_dir) * 0.62, 1.08, 0.14), Vector3(-float(_facing_dir), 0.25, 0.0), Color("#58f4ff"), 10, 0.9)
+			if _hardlight_shield_hint_cd <= 0.0:
+				_hardlight_shield_hint_cd = 1.6
+				GameState.spawn_floating_text(global_position + Vector3(0.0, 2.35, 0.0), "SHIELDED! [Q] HACK / [C] KAIRO / PARRY", Color("#6cf8ff"))
+			velocity.x = knockback.x * 0.18
+			return
+	super.receive_player_hit(damage, from_pos, knockback)
+
+
+func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3) -> void:
+	if _hardlight_shield_active and not _is_boss_unit:
+		shatter_hardlight_shield("PARRY SHATTER!")
+	super.apply_parry_counter(damage, stun_duration, from_pos)
+
+
+func _on_died() -> void:
+	_hardlight_shield_active = false
+	if _hardlight_shield_node != null and is_instance_valid(_hardlight_shield_node):
+		_hardlight_shield_node.visible = false
+	super._on_died()
+
+
+func _spawn_phase_blink_ghost(at_pos: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or _sprite == null or _sprite.sprite_frames == null:
+		return
+	var host := _get_vfx_host()
+	if host == null:
+		return
+	var anim := _sprite.animation
+	if not _sprite.sprite_frames.has_animation(anim):
+		anim = "idle"
+	var fcnt := _sprite.sprite_frames.get_frame_count(anim)
+	if fcnt <= 0:
+		return
+	var tex := _sprite.sprite_frames.get_frame_texture(anim, clampi(_sprite.frame, 0, fcnt - 1))
+	if tex == null:
+		return
+	var ghost := Sprite3D.new()
+	ghost.name = "SpecOpsPhaseBlinkGhost"
+	ghost.add_to_group("combat_vfx")
+	ghost.texture = tex
+	ghost.pixel_size = _sprite.pixel_size
+	ghost.flip_h = _sprite.flip_h
+	ghost.shaded = false
+	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	ghost.modulate = Color(0.32, 0.96, 1.0, 0.62)
+	host.add_child(ghost)
+	ghost.global_position = at_pos + Vector3(0.0, _sprite.position.y, -0.04)
+	var tw := ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.28)
+	tw.finished.connect(ghost.queue_free)
 
 
 func _update_ai(delta: float) -> void:
+	if _phase_blink_cd > 0.0:
+		_phase_blink_cd = maxf(0.0, _phase_blink_cd - delta)
+	if _hardlight_shield_hint_cd > 0.0:
+		_hardlight_shield_hint_cd = maxf(0.0, _hardlight_shield_hint_cd - delta)
+	if bool(_cfg.get("has_hardlight_shield", false)) and not _hardlight_shield_active and state != AIState.STUNNED:
+		_hardlight_shield_regen_timer -= delta
+		if _hardlight_shield_regen_timer <= 0.0:
+			_hardlight_shield_active = true
+			if _hardlight_shield_node != null and is_instance_valid(_hardlight_shield_node):
+				_hardlight_shield_node.visible = true
+			GameState.spawn_floating_text(global_position + Vector3(0.0, 2.30, 0.0), "HARD-LIGHT SHIELD ONLINE", Color("#6cf8ff"))
+
+	if _phase_blink_charging:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_phase_blink_timer -= delta
+		if _sprite_mat != null:
+			_sprite_mat.set_shader_parameter("hit_flash_amount", 0.34 if int(_phase_blink_timer * 40.0) % 2 == 0 else 0.08)
+		if _phase_blink_timer <= 0.0:
+			_phase_blink_charging = false
+			if _sprite_mat != null:
+				_sprite_mat.set_shader_parameter("hit_flash_amount", 0.0)
+			_spawn_phase_blink_ghost(global_position)
+			var dest_x := _phase_blink_target_x
+			if use_patrol_bounds:
+				dest_x = clampf(dest_x, patrol_min_x + 0.25, patrol_max_x - 0.25)
+			global_position.x = dest_x
+			var cfx_b := get_node_or_null("/root/CombatFXManager")
+			if cfx_b != null and cfx_b.has_method("spawn_impact_sparks"):
+				cfx_b.call("spawn_impact_sparks", global_position + Vector3(0.0, 1.05, 0.10), Vector3(float(_facing_dir), 0.25, 0.0), Color("#58f4ff"), 12, 0.95)
+			if _player_ref != null and is_instance_valid(_player_ref):
+				_facing_dir = 1 if _player_ref.global_position.x >= global_position.x else -1
+			if _try_claim_melee_token((_attack_counter + 1) % 3 == 0):
+				_start_attack_telegraph()
+		return
+
 	if state == AIState.STUNNED:
 		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
 		velocity.z = 0.0
@@ -363,6 +624,16 @@ func _update_ai(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, weave_vx, 18.0 * delta)
 			velocity.z = move_toward(velocity.z, clampf((weave_z - global_position.z) * 2.6, -2.0, 2.0), 12.0 * delta)
 		else:
+			# Spire Spec-Ops Cyber-Blade Assassin: Phase-Blink Strike into ~2.0m melee spacing!
+			if bool(_cfg.get("phase_blink", false)) and _phase_blink_cd <= 0.0 and dist_x >= 3.8 and dist_x <= 9.5 and absf(dz) <= 1.55 and _can_claim_melee_slot_peek():
+				var desired_blink_x := _player_ref.global_position.x - float(dir_x) * 2.05
+				if not use_patrol_bounds or (desired_blink_x >= patrol_min_x + 0.35 and desired_blink_x <= patrol_max_x - 0.35):
+					_phase_blink_charging = true
+					_phase_blink_timer = 0.18
+					_phase_blink_cd = 3.4
+					_phase_blink_target_x = desired_blink_x
+					GameState.spawn_floating_text(global_position + Vector3(0.0, 2.25, 0.0), "PHASE-BLINK!", Color("#58f4ff"))
+					return
 			var rush_spd := float(_cfg.get("rush_speed", move_speed * 1.45))
 			var base_spd := rush_spd if (rush_spd > 0.1 and dist_x > attack_range + 0.9) else move_speed
 			var spd := base_spd * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
@@ -524,6 +795,11 @@ func _spawn_faction_slash_arc(arc_col: Color, scale_mult: float, step_idx: int =
 
 func _update_sprite_visuals(delta: float) -> void:
 	super._update_sprite_visuals(delta)
+	if _hardlight_shield_node != null and is_instance_valid(_hardlight_shield_node):
+		_hardlight_shield_node.visible = _hardlight_shield_active and is_alive() and state != AIState.STUNNED
+		if _hardlight_shield_node.visible:
+			_hardlight_shield_node.position.x = float(_facing_dir) * 0.68
+			_hardlight_shield_node.scale.x = float(_facing_dir)
 	if _sprite == null or state == AIState.DEAD:
 		return
 

@@ -23,6 +23,8 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_lyra_node(node_id)
 		"kairo":
 			return _get_kairo_node(node_id)
+		"elena":
+			return _get_elena_node(node_id)
 		"lazarus_mainframe":
 			return _get_lazarus_mainframe_node(node_id)
 		_:
@@ -34,6 +36,13 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 	match action:
 		"close":
 			return {"close": true}
+
+		# --- DR. ELENA VANCE (ACT 3 ROGUE LAZARUS WHISTLEBLOWER) ---
+		"elena_share_intel":
+			if qm != null and qm.has_method("mark_spire_elena_spoken"):
+				qm.call("mark_spire_elena_spoken")
+			GameState.unlock_lore("lore_spire_lazarus_truth")
+			return {"close": false, "follow_up": _get_elena_node("override_brief")}
 
 		# --- FIXER KAEL (ACT 1 QUEST 1) ---
 		"complete_act1_01":
@@ -889,6 +898,60 @@ static func _get_kairo_node(node_id: String) -> Dictionary:
 					{"label": "You're hunting Syndicate leads too? ->", "action": "goto:line2"},
 					{"label": "[RECRUIT KAIRO] Skip the pitch — watch my six.", "action": "recruit_kairo"},
 					{"label": "Stay in the shadows.", "action": "close"}
+				]
+			})
+
+
+static func _get_elena_node(node_id: String) -> Dictionary:
+	var qm := _qm()
+	var override_done := qm != null and (bool(qm.get("spire_biolab_overridden")) or bool(qm.call("is_quest_completed", "act3_01_spire_breach")))
+	var vex_dead := GameState.lazarus_prime_defeated or (qm != null and bool(qm.get("lazarus_prime_defeated")))
+	var header := {
+		"speaker_id": "elena",
+		"speaker_name": "DR. ELENA VANCE // WHISTLEBLOWER",
+		"faction_tag": "PROJECT LAZARUS BIO-LAB",
+		"voice_pitch": 1.08
+	}
+
+	if vex_dead:
+		return _merge(header, {
+			"text": "You actually brought down Director Vex! The neural tether across the Cryo-Pods just dropped to safe standby — head east to the Mainframe Core (X=+372) and execute Protocol Zero before SpireCorp tries to reboot it.",
+			"options": [
+				{"label": "I'll finish Protocol Zero right now.", "action": "close"}
+			]
+		})
+
+	if override_done:
+		return _merge(header, {
+			"text": "Blast Gate #2 is wide open! Stay sharp through the Director's Observation Gallery — Aegis Shieldbearers guard the Reactor Blast Vault (X=+308). Shatter their hard-light shields with [Q] Hack, Kairo's [C] Blitz Dash, or a Perfect Parry.",
+			"options": [
+				{"label": "We'll cut straight through to Director Vex.", "action": "close"}
+			]
+		})
+
+	match node_id:
+		"truth":
+			return _merge(header, {
+				"text": "[2/3] District 07's rolling blackouts weren't just power theft. Vex wired District 07's entire grid into these Cryo-Pods to run a continuous neural-upload compiler — harvesting minds from Sector 04's 'quarantined' missing citizens to build an immortal corporate hive-mind inside the Reactor Core.",
+				"options": [
+					{"label": "How do I reach the Reactor Core and shut it down? ->", "action": "elena_share_intel"},
+					{"label": "Step back — I'll handle Aegis.", "action": "close"}
+				]
+			})
+		"override_brief":
+			return _merge(header, {
+				"text": "[3/3] Push east into the Neural Server Spire and breach the Neural Override Console (X=+206) using [E] or [Q] Hack. That drops the laser bridge grid and unlocks Blast Gate #2 (X=+238) leading straight to Vex's Observation Gallery and the Reactor Blast Vault. I've uploaded my Lazarus Bio-Archive keys to your PDA.",
+				"options": [
+					{"label": "Got it — heading for the Neural Override Console (X=+206).", "action": "close"}
+				]
+			})
+		_:
+			return _merge(header, {
+				"text": "[1/3] Don't shoot — I'm Dr. Elena Vance, former Lead Neural Architect on Project Lazarus. I cracked this observation alcove when I saw where the freight manifests from Sector 04 and District 07 were actually coming from.",
+				"options": [
+					{"label": "What is Director Vex really doing inside these pods? ->", "action": "goto:truth"},
+					{"label": "Give me the bypass route to the Reactor Core.", "action": "elena_share_intel"},
+					{"label": "Stay out of sight.", "action": "close"}
 				]
 			})
 

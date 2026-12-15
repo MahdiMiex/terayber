@@ -69,6 +69,8 @@ func _default_archetype_for_id(id_str: String, variant_idx: int) -> String:
 			return "d07_npc_mechanic"
 		"lyra":
 			return "archivist_lyra"
+		"elena":
+			return "spire_npc_elena"
 		"kairo":
 			return "kairo"
 		_:
@@ -92,6 +94,8 @@ func _default_rim_color(id_str: String) -> Color:
 			return Color("#ffaa5c")
 		"lyra":
 			return Color("#d8ffbf")
+		"elena":
+			return Color("#72f6ff")
 		"kairo":
 			return Color("#ffbe62")
 		_:

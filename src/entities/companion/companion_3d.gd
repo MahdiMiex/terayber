@@ -242,6 +242,14 @@ func get_active_bark_text() -> String:
 	return _active_bark_text
 
 
+func trigger_story_bark(text: String, duration: float = 4.8) -> void:
+	if text.is_empty():
+		return
+	_active_bark_text = text
+	_active_bark_remaining = duration
+	_bark_timer = maxf(_bark_timer, duration + 14.0)
+
+
 func take_companion_damage(amount: float, from_pos: Vector3) -> bool:
 	if state == CompanionState.DOWNED or state == CompanionState.ASSIST_DASH or amount <= 0.0:
 		return false
@@ -358,8 +366,8 @@ func _physics_process(delta: float) -> void:
 		_update_contact_shadow()
 		return
 
-	# Director Vex chamber gate synchronization: if player crossed into Vex's chamber [198..256], enter cleanly with player!
-	if _is_in_spire_boss_chamber(player_ref.global_position) and global_position.x < 197.5:
+	# Director Vex chamber gate synchronization: if player crossed into Vex's expanded Reactor Chamber [320..376], enter cleanly with player!
+	if _is_in_spire_boss_chamber(player_ref.global_position) and global_position.x < 319.5:
 		warp_near_player(true)
 
 	# Out-of-combat passive regeneration
@@ -385,7 +393,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
 		if _is_in_spire_boss_chamber(player_ref.global_position):
-			global_position.x = clampf(global_position.x, 198.2, 255.6)
+			global_position.x = clampf(global_position.x, 320.2, 375.6)
 
 	_check_anti_stuck_and_catchup(delta)
 	_tick_contextual_barks(delta)
@@ -460,6 +468,8 @@ func _apply_assist_dash_impact() -> void:
 			cfx.call("request_shake", 0.18, Vector2(float(_assist_dir), 0.14))
 
 	_play_sfx("melee_hit_heavy", -2.5, 0.05, 1.12)
+	if target.has_method("shatter_hardlight_shield"):
+		target.call("shatter_hardlight_shield", "KAIRO BLITZ SHATTER!")
 	if target.has_method("receive_player_hit"):
 		target.call("receive_player_hit", dmg, global_position, Vector3(float(_assist_dir) * 3.8, 1.2, 0.0))
 	if target.has_method("trigger_stagger_window"):
@@ -718,12 +728,12 @@ func _is_in_spire_boss_chamber(pos: Vector3) -> bool:
 	if get_tree() == null or get_tree().current_scene == null:
 		return false
 	var sc_path := str(get_tree().current_scene.scene_file_path)
-	return sc_path.ends_with("syndicate_spire.tscn") and pos.x >= 194.0
+	return sc_path.ends_with("syndicate_spire.tscn") and pos.x >= 316.0
 
 
 func _clamp_for_boss_arena(x_val: float) -> float:
 	if player_ref != null and _is_in_spire_boss_chamber(player_ref.global_position):
-		return clampf(x_val, 198.4, 255.4)
+		return clampf(x_val, 320.4, 375.4)
 	return x_val
 
 

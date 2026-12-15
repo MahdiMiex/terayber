@@ -67,6 +67,7 @@ const NPC_ARCHETYPES: Array[String] = [
 	"spire_npc_scientist",
 	"spire_npc_hazmat",
 	"spire_npc_tech_officer",
+	"spire_npc_elena",
 	"kairo"
 ]
 const PEDESTRIAN_ARCHETYPES: Array[String] = [
@@ -493,6 +494,8 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_overr
 			return _npc_frames_map.get("d07_npc_mechanic", _kael_frames) as SpriteFrames
 		"lyra", "archivist_lyra":
 			return _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames
+		"elena", "spire_npc_elena":
+			return _npc_frames_map.get("spire_npc_elena", _kael_frames) as SpriteFrames
 		"kairo":
 			return _companion_kairo_frames if _companion_kairo_frames != null else (_npc_frames_map.get("kairo", _kael_frames) as SpriteFrames)
 		"commuter":
@@ -1113,6 +1116,8 @@ static func _build_sprite_frames() -> void:
 		["spire_npc_scientist", _npc_frames_map.get("spire_npc_scientist", _kael_frames) as SpriteFrames],
 		["spire_npc_hazmat", _npc_frames_map.get("spire_npc_hazmat", _kael_frames) as SpriteFrames],
 		["spire_npc_tech_officer", _npc_frames_map.get("spire_npc_tech_officer", _kael_frames) as SpriteFrames],
+		["spire_npc_elena", _npc_frames_map.get("spire_npc_elena", _kael_frames) as SpriteFrames],
+		["elena", _npc_frames_map.get("spire_npc_elena", _kael_frames) as SpriteFrames],
 		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
 		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
 		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
@@ -1982,6 +1987,19 @@ static func _build_enemy_and_boss_frames() -> void:
 	_add_spritesheet_strip(spire_ops_sf, "death", FACTION_SPIRE_DIR + "spire_specops_death.png", 71, 67, 8.5, false)
 	_enemy_frames_map["spire_specops"] = spire_ops_sf
 	_enemy_meta_map["spire_specops"] = {"pixel_size": 0.033, "frame_h": 67.0}
+
+	var spire_shield_sf := SpriteFrames.new()
+	if spire_shield_sf.has_animation("default"):
+		spire_shield_sf.remove_animation("default")
+	_add_spritesheet_strip(spire_shield_sf, "idle", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_idle.png", 71, 67, 5.2, true)
+	_add_spritesheet_strip(spire_shield_sf, "walk", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_walk.png", 71, 67, 8.8, true)
+	_add_spritesheet_strip(spire_shield_sf, "attack", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_attack.png", 71, 67, 12.5, false)
+	_add_spritesheet_strip(spire_shield_sf, "attack_heavy", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_attack_heavy.png", 71, 67, 11.5, false)
+	_add_spritesheet_strip(spire_shield_sf, "hurt", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_hurt.png", 71, 67, 8.0, false)
+	_add_spritesheet_strip(spire_shield_sf, "stunned", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_stunned.png", 71, 67, 4.5, true)
+	_add_spritesheet_strip(spire_shield_sf, "death", FACTION_SPIRE_DIR + "spire_aegis_shieldbearer_death.png", 71, 67, 8.5, false)
+	_enemy_frames_map["spire_aegis_shieldbearer"] = spire_shield_sf
+	_enemy_meta_map["spire_aegis_shieldbearer"] = {"pixel_size": 0.035, "frame_h": 67.0}
 
 	var spire_orb_sf := SpriteFrames.new()
 	if spire_orb_sf.has_animation("default"):

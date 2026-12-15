@@ -133,32 +133,38 @@ const DISTRICTS: Dictionary = {
 	"act3_syndicate_spire": {
 		"title": "ACT 3 // SYNDICATE SPIRE & BIO-LAB",
 		"short": "Syndicate Spire",
-		"subtitle": "High-Altitude Airlock, Lazarus Bio-Lab & Core Chamber",
-		"spawn": Vector3(-4.0, 0.05, -0.3)
+		"subtitle": "Sky-Lift Atrium, Lazarus Bio-Lab, Neural Server Spire, Gallery & Reactor Core",
+		"spawn": Vector3(1.8, 0.05, -0.3)
 	},
 	"spire_airlock": {
-		"title": "SYNDICATE SPIRE // HIGH-ALTITUDE AIRLOCK",
-		"short": "Spire Airlock Dock",
-		"subtitle": "Transit Dock, Panoramic Cloud Wall & Hydraulic Blast Gate #1",
-		"spawn": Vector3(-4.0, 0.05, -0.3)
+		"title": "SYNDICATE SPIRE // PANORAMIC SKY-LIFT ATRIUM",
+		"short": "Sky-Lift Atrium",
+		"subtitle": "Spire Lift A3, Panoramic Megacity Glass & Sterilization Gate #1",
+		"spawn": Vector3(1.8, 0.05, -0.3)
 	},
 	"spire_biolab": {
 		"title": "SYNDICATE SPIRE // PROJECT LAZARUS BIO-LAB",
 		"short": "Lazarus Bio-Lab",
-		"subtitle": "Bio-Containment Cryo-Gallery & Security Override",
-		"spawn": Vector3(52.0, 0.05, -0.3)
+		"subtitle": "Cryo-Containment Gallery, Dr. Elena Vance & Bio-Archive Terminal",
+		"spawn": Vector3(74.0, 0.05, -0.3)
 	},
-	"spire_reactor_bridge": {
-		"title": "SYNDICATE SPIRE // REACTOR CHASM BRIDGE",
-		"short": "Reactor Chasm Bridge",
-		"subtitle": "Suspended Turbine Abyss & Laser Vault Corridor",
-		"spawn": Vector3(132.0, 0.05, -0.3)
+	"spire_server_spire": {
+		"title": "SYNDICATE SPIRE // NEURAL SERVER SPIRE",
+		"short": "Neural Server Spire",
+		"subtitle": "Quantum Monoliths, Sky-Bridge Abyss & Neural Override Console",
+		"spawn": Vector3(162.0, 0.05, -0.3)
+	},
+	"spire_tactical_gallery": {
+		"title": "SYNDICATE SPIRE // DIRECTOR'S OBSERVATION GALLERY",
+		"short": "Observation Gallery",
+		"subtitle": "Aegis Armor Displays, Tactical Grid Table & Reactor Blast Vault",
+		"spawn": Vector3(248.0, 0.05, -0.3)
 	},
 	"spire_lazarus_core": {
-		"title": "SYNDICATE SPIRE // THE LAZARUS CORE",
-		"short": "Lazarus Core Chamber",
-		"subtitle": "Emergency Lockdown Arena & Mainframe Core Terminal",
-		"spawn": Vector3(204.0, 0.05, -0.3)
+		"title": "SYNDICATE SPIRE // CRIMSON REACTOR CORE",
+		"short": "Lazarus Reactor Core",
+		"subtitle": "Rotating Plasma Reactor Column, Director Vex Arena & Mainframe Core",
+		"spawn": Vector3(322.0, 0.05, -0.3)
 	},
 	"eden_sanctuary": {
 		"title": "CLOUDHAVEN SANCTUARY // SKY-CITY ABOVE THE CLOUDS",
@@ -399,7 +405,11 @@ const LORE_DATABASE: Dictionary = {
 	},
 	"lore_spire_lazarus_truth": {
 		"title": "PROJECT LAZARUS // NEURAL HARVEST ARCHIVE",
-		"body": "DECRYPTED BIO-LAB OVERRIDE: The cryo-pods lining Gallery 02 aren't medical stasis units — Director Vex harvested neural patterns from quarantined Sector Zero districts to compile an immortal executive hive-mind inside the Lazarus Core."
+		"body": "DR. ELENA VANCE & BIO-ARCHIVE TERMINAL (X=+126): The cryo-pods lining Gallery 02 aren't medical stasis tanks — Director Vex siphoned District 07's entire civilian power grid to continuously upload neural patterns harvested from Sector 04's missing citizens into an immortal corporate consciousness inside the Spire Core."
+	},
+	"lore_spire_neural_upload": {
+		"title": "EXECUTIVE MANIFEST // NEURAL UPLOAD MATRIX",
+		"body": "DIRECTOR'S OBSERVATION GALLERY (X=+280): Phase II upload synchronization is 99.4% complete. Power draw from District 07 Siphon Relays A & B routed directly into the Rotating Plasma Reactor Column. Director Vex's Lazarus Prime exo-frame is hard-linked to the Core's magnetic gyro-rings."
 	},
 	"lore_protocol_zero_ending": {
 		"title": "PROTOCOL ZERO // CAMPAIGN FINALE RECORD",
@@ -889,12 +899,14 @@ func get_district_for_pos(world_pos: Vector3) -> String:
 			return "eden_dojo_citadel"
 		return "eden_skytree"
 	if _is_in_syndicate_spire_scene():
-		if world_pos.x < 45.0:
+		if world_pos.x < 68.0:
 			return "spire_airlock"
-		if world_pos.x < 125.0:
+		if world_pos.x < 155.0:
 			return "spire_biolab"
-		if world_pos.x < 195.0:
-			return "spire_reactor_bridge"
+		if world_pos.x < 242.0:
+			return "spire_server_spire"
+		if world_pos.x < 312.0:
+			return "spire_tactical_gallery"
 		return "spire_lazarus_core"
 	if _is_in_district_07_scene():
 		if world_pos.x < 60.0:

@@ -121,31 +121,31 @@ const QUEST_SPECS: Dictionary = {
 	"act3_01_spire_breach": {
 		"title": "ABOVE THE CLOUDS",
 		"act": "ACT 3 // PROTOCOL ZERO",
-		"giver": "Dr. Mara & Broker Nyx",
-		"summary": "Travel to Syndicate Spire & Bio-Lab, pass Airlock Blast Gate #1, and breach the Bio-Lab Security Override (X=+92.0) to unlock Blast Gate #2 and uncover the truth about Project Lazarus.",
+		"giver": "Dr. Mara & Dr. Elena Vance",
+		"summary": "Ascend into Syndicate Spire, pass the Panoramic Sky-Lift Atrium & Lazarus Bio-Lab (speak with Dr. Elena Vance at X=+104), and hack the Neural Override Console (X=+206) inside the Neural Server Spire to drop Blast Gate #2.",
 		"reward_text": "+60 Scrap, +300 Credits, +2 Data Chips, Project Lazarus Archive",
 		"steps": [
-			"Enter Syndicate Spire & breach Bio-Lab Security Override (X ≈ +92)"
+			"Enter Syndicate Spire, meet Dr. Elena Vance (X=+104) & hack Neural Override (X=+206)"
 		]
 	},
 	"act3_02_reactor_descent": {
 		"title": "THE LAZARUS CORE",
 		"act": "ACT 3 // PROTOCOL ZERO",
-		"giver": "Broker Nyx",
-		"summary": "Cross the Reactor Chasm Bridge, breach Hexagonal Vault Blast Gate #3 (X=+188.0), and defeat DIRECTOR VEX // LAZARUS PRIME inside the Core Chamber (X=+232.0).",
+		"giver": "Dr. Elena Vance & Broker Nyx",
+		"summary": "Fight through the Director's Observation Gallery, breach the Reactor Blast Vault (X=+308), and defeat DIRECTOR VEX // LAZARUS PRIME inside the Crimson Reactor Core (X=+352).",
 		"reward_text": "+100 Scrap, +600 Credits, +4 Data Chips",
 		"steps": [
-			"Cross Reactor Bridge & defeat DIRECTOR VEX // LAZARUS PRIME (X ≈ +232)"
+			"Breach Reactor Blast Vault (X=+308) & defeat DIRECTOR VEX // LAZARUS PRIME (X=+352)"
 		]
 	},
 	"act3_03_protocol_zero": {
 		"title": "SECTOR ZERO",
 		"act": "ACT 3 // PROTOCOL ZERO",
 		"giver": "Dr. Mara & Broker Nyx",
-		"summary": "Activate the Lazarus Mainframe Core (X=+252.0) to execute Protocol Zero and dismantle Syndicate control over Sector Zero.",
+		"summary": "Activate the Lazarus Mainframe Core (X=+372.0) to execute Protocol Zero and dismantle Syndicate control over Sector Zero.",
 		"reward_text": "Lazarus Ghost Wardrobe Tint, Campaign Finale & Free Roam",
 		"steps": [
-			"Activate Lazarus Mainframe Core (X ≈ +252) to execute Protocol Zero"
+			"Activate Lazarus Mainframe Core (X ≈ +372) to execute Protocol Zero"
 		]
 	},
 	"side_vance_salvage": {
@@ -204,6 +204,7 @@ var has_spire_cipher: bool = false
 var act2_completed: bool = false
 
 # Act 3 ("Protocol Zero") narrative & climax progression flags
+var spire_elena_spoken: bool = false
 var spire_biolab_overridden: bool = false
 var lazarus_prime_defeated: bool = false
 var act3_completed: bool = false
@@ -270,6 +271,7 @@ func reset_quests(emit_signals: bool = true) -> void:
 	has_convoy_blackbox = false
 	has_spire_cipher = false
 	act2_completed = false
+	spire_elena_spoken = false
 	spire_biolab_overridden = false
 	lazarus_prime_defeated = false
 	act3_completed = false
@@ -301,6 +303,7 @@ func export_save_data() -> Dictionary:
 		"has_convoy_blackbox": has_convoy_blackbox,
 		"has_spire_cipher": has_spire_cipher,
 		"act2_completed": act2_completed,
+		"spire_elena_spoken": spire_elena_spoken,
 		"spire_biolab_overridden": spire_biolab_overridden,
 		"lazarus_prime_defeated": lazarus_prime_defeated,
 		"act3_completed": act3_completed,
@@ -354,6 +357,7 @@ func import_save_data(data: Dictionary) -> void:
 		for rid_def in ["d07_siphon_1", "d07_siphon_2"]:
 			if not d07_siphon_relays_sabotaged.has(rid_def):
 				d07_siphon_relays_sabotaged.append(rid_def)
+	spire_elena_spoken = bool(data.get("spire_elena_spoken", false))
 	spire_biolab_overridden = bool(data.get("spire_biolab_overridden", false))
 	lazarus_prime_defeated = bool(data.get("lazarus_prime_defeated", false))
 	act3_completed = bool(data.get("act3_completed", false))
@@ -575,6 +579,10 @@ func get_npc_marker(npc_id: String) -> String:
 				return ""
 			if not eden_lyra_spoken:
 				return "available"
+		"elena":
+			if spire_elena_spoken or spire_biolab_overridden or act3_completed:
+				return ""
+			return "available"
 	return ""
 
 
@@ -899,6 +907,18 @@ func complete_act2_lazarus() -> bool:
 
 
 # --- ACT 3 MAIN CAMPAIGN ACTIONS ("PROTOCOL ZERO") ---
+
+func mark_spire_elena_spoken() -> void:
+	if spire_elena_spoken:
+		return
+	spire_elena_spoken = true
+	var gs := _gs()
+	if gs != null:
+		gs.unlock_lore("lore_spire_lazarus_truth")
+		gs.push_notification("DR. ELENA VANCE INTEL LOGGED — HACK NEURAL OVERRIDE CONSOLE (X=+206)!")
+	quests_changed.emit()
+	_persist()
+
 
 func complete_spire_biolab_override(world_pos: Vector3 = Vector3.INF) -> bool:
 	if spire_biolab_overridden or is_quest_completed("act3_01_spire_breach"):

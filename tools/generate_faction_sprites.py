@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 import struct
+import sys
 import zlib
 from pathlib import Path
 from typing import List, Tuple
@@ -896,6 +897,266 @@ def draw_spire_sentry_drone_frame(anim: str, fi: int, total: int) -> Canvas:
 
 
 # ==============================================================================
+# 4B. SYNDICATE SPIRE — AEGIS HARD-LIGHT SHIELDBEARER EXO-KNIGHT (71x67)
+# ==============================================================================
+def draw_spire_aegis_shieldbearer_frame(anim: str, fi: int, total: int) -> Canvas:
+    """
+    71x67 Aegis Shieldbearer Exo-Knight (Phase 11D Elite):
+    Broad white-titanium heavy exo-armor with tall angular crested visor helmet,
+    cyan plasma halberd in rear/right hand, and forward armored shield-gauntlet
+    projecting a translucent hexagonal cyan Hard-Light Energy Shield.
+    """
+    c = Canvas(71, 67)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+
+    white_hi = hex_col("#f4f9ff")
+    white_mid = hex_col("#d2dce8")
+    white_sh = hex_col("#8f9fb3")
+    tit_dk = hex_col("#19212d")
+    tit_mid = hex_col("#334257")
+    carbon = hex_col("#101620")
+    cyan_glow = hex_col("#38f4ff")
+    cyan_hot = hex_col("#dcffff")
+    cyan_glass = hex_col("#48f2ff", 145)
+    cyan_hex = hex_col("#9cfbff", 215)
+    crimson_ov = hex_col("#ff3558")
+
+    if anim == "death":
+        fall = min(1.0, t * 1.25)
+        cx = 34
+        by = int(round(47 + fall * 14))
+        c.ellipse(cx - 2, by, 15, 6.0, carbon)
+        c.rect(cx - 12, by - 5, cx + 8, by + 2, white_mid)
+        c.rect(cx - 9, by - 4, cx + 5, by - 1, white_hi)
+        c.ellipse(cx + 10, by - 2, 5.2, 4.4, white_sh)
+        c.line(cx - 16, by + 3, cx + 14, by + 4, tit_mid, 2.2)
+        if t < 0.50:
+            c.line(cx + 8, by + 3, cx + 16, by + 4, cyan_glow, 1.6)
+        c.apply_outline(OUTLINE)
+        c.clamp_feet_to_baseline(65)
+        return c
+
+    bob = int(round(math.sin(phase) * (1.0 if anim == "walk" else 0.5)))
+    stride = math.sin(phase) * (4.4 if anim == "walk" else 0.0)
+    lean = 0
+    if anim in ("attack", "attack_heavy"):
+        lean = -2 if t < 0.38 else int(round(math.sin(t * math.pi) * 6.0))
+    elif anim == "hurt":
+        lean = -4 if fi == 0 else -2
+        bob += 1
+    elif anim == "stunned":
+        lean = -3 + (1 if fi % 2 == 0 else -1)
+        bob += 3
+
+    cx = 31 + lean
+
+    # Heavy white-titanium armored exo-legs
+    l_fx = cx - 5 + stride
+    r_fx = cx + 6 - stride
+    l_lift = max(0.0, -math.cos(phase) * 1.8) if anim == "walk" else 0.0
+    r_lift = max(0.0, math.cos(phase) * 1.8) if anim == "walk" else 0.0
+    for fx, lift, is_front in ((l_fx, l_lift, False), (r_fx, r_lift, True)):
+        hip_x = cx + (2 if is_front else -3)
+        fy = 64 - lift
+        c.poly([(hip_x - 4, 41 + bob), (hip_x + 4, 41 + bob), (fx + 4, fy - 4), (fx - 4, fy - 4)], carbon)
+        plate_c = white_mid if is_front else white_sh
+        c.rect(fx - 3, 43 + bob // 2, fx + 4, 50 + bob // 2, plate_c)
+        c.rect(fx - 3, 52 + bob // 2, fx + 4, fy - 4, plate_c)
+        if is_front:
+            c.line(fx + 3, 52 + bob // 2, fx + 3, fy - 5, white_hi, 1.2)
+            c.set(fx + 1, 50 + bob // 2, cyan_glow)
+        c.rect(fx - 4, fy - 4, fx + 5, fy, tit_dk)
+        c.rect(fx + 1, fy - 3, fx + 6, fy - 1, white_sh)
+
+    # Broad heavy exo-knight torso cuirass & glowing hexagonal reactor crest
+    c.poly([(cx - 9, 22 + bob), (cx + 9, 22 + bob), (cx + 7, 42 + bob), (cx - 7, 42 + bob)], carbon)
+    c.poly([(cx - 9, 22 + bob), (cx + 9, 22 + bob), (cx + 8, 36 + bob), (cx - 8, 36 + bob)], white_mid)
+    c.rect(cx - 7, 23 + bob, cx + 3, 33 + bob, white_hi)
+    c.rect(cx + 4, 24 + bob, cx + 8, 35 + bob, white_sh)
+    c.rect(cx - 2, 25 + bob, cx + 3, 34 + bob, tit_dk)
+    c.poly([(cx, 27 + bob), (cx + 2, 29 + bob), (cx, 31 + bob), (cx - 2, 29 + bob)], cyan_glow if anim != "stunned" else tit_mid)
+    c.rect(cx - 8, 37 + bob, cx + 8, 41 + bob, tit_dk)
+    c.rect(cx - 4, 37 + bob, cx + 4, 40 + bob, white_sh)
+    c.set(cx, 38 + bob, cyan_glow)
+
+    # Oversized angular winged shoulder pauldrons
+    c.poly([(cx - 13, 22 + bob), (cx - 6, 19 + bob), (cx - 5, 30 + bob), (cx - 12, 31 + bob)], white_sh)
+    c.line(cx - 12, 22 + bob, cx - 6, 20 + bob, white_hi, 1.4)
+    c.poly([(cx + 5, 19 + bob), (cx + 13, 22 + bob), (cx + 12, 31 + bob), (cx + 5, 30 + bob)], white_hi)
+    c.line(cx + 6, 26 + bob, cx + 12, 26 + bob, tit_dk, 1.4)
+    c.set(cx + 9, 24 + bob, cyan_glow)
+
+    # Tall crested white-titanium exo-knight helmet with glowing visor chevron
+    hy = 14 + bob
+    c.rect(cx - 4, 20 + bob, cx + 4, 23 + bob, carbon)
+    c.ellipse(cx, hy, 6.2, 6.0, white_mid)
+    c.ellipse(cx - 1.2, hy - 2.2, 4.0, 2.8, white_hi)
+    # Angular helmet crest fin
+    c.poly([(cx - 3, hy - 6), (cx + 1, hy - 9), (cx + 4, hy - 5), (cx - 2, hy - 4)], white_hi)
+    c.rect(cx - 5, hy - 3, cx - 3, hy + 2, tit_dk)
+    c.rect(cx - 1, hy - 2, cx + 7, hy + 2, carbon)
+    vcol = crimson_ov if anim == "attack_heavy" else cyan_glow
+    if anim == "stunned" and fi % 2 == 1:
+        vcol = tit_mid
+    c.line(cx, hy, cx + 7, hy, vcol, 2.0)
+    if anim != "stunned":
+        c.set(cx + 5, hy, cyan_hot)
+
+    # Plasma Halberd weapon (high-tech cyan/crimson energy axe-spear)
+    blade_col = crimson_ov if anim == "attack_heavy" else cyan_glow
+    if anim in ("attack", "attack_heavy"):
+        hilt_x, hilt_y = cx + 10, 29 + bob
+        c.line(cx + 6, 26 + bob, hilt_x, hilt_y, white_mid, 3.0)
+        if t < 0.38:
+            c.line(hilt_x - 14, hilt_y + 10, hilt_x + 10, hilt_y - 14, tit_dk, 2.4)
+            c.poly([
+                (hilt_x + 6, hilt_y - 10),
+                (hilt_x + 15, hilt_y - 18),
+                (hilt_x + 18, hilt_y - 10),
+                (hilt_x + 11, hilt_y - 6),
+            ], blade_col)
+            c.line(hilt_x + 8, hilt_y - 11, hilt_x + 15, hilt_y - 17, cyan_hot, 1.1)
+        else:
+            c.line(hilt_x - 10, hilt_y - 1, hilt_x + 18, hilt_y + 2, tit_dk, 2.4)
+            c.poly([
+                (hilt_x + 10, hilt_y - 4),
+                (hilt_x + 25, hilt_y + 1),
+                (hilt_x + 20, hilt_y + 9),
+                (hilt_x + 11, hilt_y + 5),
+            ], blade_col)
+            c.line(hilt_x + 12, hilt_y + 1, hilt_x + 24, hilt_y + 2, cyan_hot, 1.3)
+            for ai in range(6):
+                ang0 = math.radians(-52 + ai * 20)
+                ang1 = math.radians(-52 + (ai + 1) * 20)
+                c.line(cx + 12 + math.cos(ang0) * 20, 30 + bob + math.sin(ang0) * 14, cx + 12 + math.cos(ang1) * 20, 30 + bob + math.sin(ang1) * 14, blade_col, 2.8)
+    else:
+        # Halberd held upright-diagonal behind shield arm
+        c.line(cx - 9, 49 + bob, cx + 5, 11 + bob, tit_dk, 2.2)
+        c.poly([
+            (cx + 2, 16 + bob),
+            (cx + 9, 8 + bob),
+            (cx + 12, 16 + bob),
+            (cx + 6, 20 + bob),
+        ], cyan_glow)
+        c.line(cx + 4, 15 + bob, cx + 9, 9 + bob, cyan_hot, 1.1)
+
+    # Forward Gauntlet + Translucent Hexagonal Hard-Light Energy Shield (lowered when stunned!)
+    if anim != "stunned":
+        sh_x = cx + 14 + (3 if anim == "walk" else 0)
+        sh_y = 34 + bob
+        c.line(cx + 6, 27 + bob, sh_x - 3, sh_y, white_hi, 3.0)
+        c.rect(sh_x - 4, sh_y - 4, sh_x - 1, sh_y + 4, tit_dk)
+        c.set(sh_x - 2, sh_y, cyan_hot)
+        # Translucent hexagonal shield silhouette with glowing edge rim
+        hex_pts = [
+            (sh_x, sh_y - 13),
+            (sh_x + 6, sh_y - 8),
+            (sh_x + 6, sh_y + 8),
+            (sh_x, sh_y + 13),
+            (sh_x - 3, sh_y + 8),
+            (sh_x - 3, sh_y - 8),
+        ]
+        c.poly(hex_pts, cyan_glass)
+        for hi in range(len(hex_pts)):
+            p0 = hex_pts[hi]
+            p1 = hex_pts[(hi + 1) % len(hex_pts)]
+            c.line(p0[0], p0[1], p1[0], p1[1], cyan_hex, 1.5)
+        # Inner hex-grid energy lines
+        c.line(sh_x - 1, sh_y - 5, sh_x + 4, sh_y - 5, cyan_hot, 1.0)
+        c.line(sh_x - 1, sh_y + 5, sh_x + 4, sh_y + 5, cyan_hot, 1.0)
+        c.line(sh_x + 2, sh_y - 10, sh_x + 2, sh_y + 10, cyan_glow, 1.0)
+    else:
+        c.line(cx - 8, 22 + bob, cx + 10, 28 + bob, cyan_glow, 1.3)
+
+    if anim == "hurt":
+        c.line(cx + 7, 25 + bob, cx + 14, 21 + bob, cyan_hot, 1.4)
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(65)
+    return c
+
+
+# ==============================================================================
+# 4C. SYNDICATE SPIRE — DR. ELENA VANCE (ROGUE LAZARUS WHISTLEBLOWER, 71x67)
+# ==============================================================================
+def draw_spire_elena_frame(anim: str, fi: int, total: int) -> Canvas:
+    """
+    71x67 Dr. Elena Vance (Rogue Lazarus Whistleblower NPC):
+    Crisp open sterile white lab coat with subtle teal bio-lab trim over a dark
+    slate tactical turtleneck, windswept auburn-chestnut hair, glowing cyan
+    encrypted holo-tablet, and urgent whistleblower posture.
+    """
+    c = Canvas(71, 67)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    bob = int(round(math.sin(phase) * (0.9 if anim == "walk" else 0.45)))
+    stride = math.sin(phase) * (3.8 if anim == "walk" else 0.0)
+    cx = 35
+
+    skin = hex_col("#ebbfa0")
+    skin_sh = hex_col("#c79374")
+    hair_dk = hex_col("#4d221c")
+    hair_mid = hex_col("#7d382c")
+    hair_hi = hex_col("#ad5440")
+    coat_hi = hex_col("#f5f9fc")
+    coat_mid = hex_col("#d9e4ee")
+    coat_sh = hex_col("#9fb0c2")
+    shirt_dk = hex_col("#192836")
+    shirt_mid = hex_col("#273e52")
+    teal_trim = hex_col("#34e8d4")
+    cyan_glow = hex_col("#54f6ff")
+    cyan_hot = hex_col("#dcffff")
+    boot_dk = hex_col("#1e2530")
+
+    # Legs & boots
+    for fx, is_front in ((cx - 3 + stride, False), (cx + 3 - stride, True)):
+        pcol = shirt_mid if is_front else shirt_dk
+        c.rect(fx - 2, 42 + bob // 2, fx + 2, 60, pcol)
+        c.rect(fx - 2, 60, fx + 3, 64, boot_dk)
+
+    # Open white Lazarus lab coat over dark tactical turtleneck
+    c.poly([(cx - 8, 25 + bob), (cx + 8, 25 + bob), (cx + 9, 53 + bob), (cx - 9, 53 + bob)], coat_mid)
+    c.rect(cx - 7, 26 + bob, cx - 2, 52 + bob, coat_hi)
+    c.rect(cx + 3, 26 + bob, cx + 7, 52 + bob, coat_sh)
+    # Dark inner turtleneck & teal whistleblower security lanyard
+    c.rect(cx - 3, 24 + bob, cx + 3, 44 + bob, shirt_dk)
+    c.rect(cx - 2, 25 + bob, cx + 2, 39 + bob, shirt_mid)
+    c.line(cx - 1, 25 + bob, cx + 1, 34 + bob, teal_trim, 1.3)
+    c.rect(cx - 1, 34 + bob, cx + 2, 37 + bob, cyan_glow)
+    # Coat lapel collar & teal shoulder cuff stripe
+    c.line(cx - 4, 26 + bob, cx - 3, 35 + bob, coat_hi, 1.6)
+    c.line(cx + 4, 26 + bob, cx + 3, 35 + bob, coat_hi, 1.6)
+    c.line(cx - 8, 49 + bob, cx + 8, 49 + bob, teal_trim, 1.1)
+
+    # Head & windswept auburn-chestnut hair
+    hy = 17 + bob
+    c.ellipse(cx - 2.5, hy + 1.5, 6.2, 6.8, hair_dk)
+    c.ellipse(cx, hy, 5.0, 5.4, skin)
+    c.ellipse(cx + 2, hy + 0.8, 2.5, 3.6, skin_sh)
+    c.set(cx + 2, hy, hex_col("#141a24"))
+    c.set(cx + 4, hy, hex_col("#141a24"))
+    c.ellipse(cx - 1.5, hy - 3.6, 5.8, 3.2, hair_mid)
+    c.line(cx - 6, hy - 4, cx + 4, hy - 5, hair_hi, 1.5)
+    c.poly([(cx - 7, hy - 1), (cx - 4, hy - 3), (cx - 4, hy + 8), (cx - 8, hy + 6)], hair_mid)
+
+    # Front arm holding illuminated cyan holo-tablet with holographic projection flare
+    ax, ay = cx + 6, 35 + bob
+    c.line(cx + 4, 27 + bob, ax, ay, coat_hi, 3.0)
+    c.ellipse(ax + 1, ay + 1, 1.8, 1.8, skin)
+    c.rect(ax + 1, ay - 3, ax + 6, ay + 3, boot_dk)
+    c.rect(ax + 2, ay - 2, ax + 5, ay + 2, cyan_glow)
+    # Subtle glowing holographic projection lines above tablet
+    holo_pulse = int(round(math.sin(phase) * 1.0))
+    c.line(ax + 3, ay - 4, ax + 8, ay - 9 + holo_pulse, cyan_glow, 1.2)
+    c.line(ax + 5, ay - 6, ax + 9, ay - 7 + holo_pulse, cyan_hot, 1.0)
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(65)
+    return c
+
+
+# ==============================================================================
 # 5. AMBIENT FACTION NPCs (71x67, baseline y=65, 1px #050912 outline)
 # ==============================================================================
 def draw_d07_npc_frame(role: str, anim: str, fi: int, total: int) -> Canvas:
@@ -1257,6 +1518,7 @@ def draw_spire_npc_frame(role: str, anim: str, fi: int, total: int) -> Canvas:
 
 
 def main() -> None:
+    spire_only = "--spire-only" in sys.argv
     D07_DIR.mkdir(parents=True, exist_ok=True)
     SPIRE_DIR.mkdir(parents=True, exist_ok=True)
     generated: List[str] = []
@@ -1279,34 +1541,41 @@ def main() -> None:
         "death": 5,
     }
 
-    # --- District 07 Enemies ---
-    for aname, fcount in humanoid_enemy_anims.items():
-        frames = [draw_d07_marauder_frame(aname, i, fcount) for i in range(fcount)]
-        out_p = D07_DIR / f"d07_marauder_{aname}.png"
-        save_strip(out_p, frames)
-        generated.append(str(out_p.relative_to(ROOT_DIR)))
+    if not spire_only:
+        # --- District 07 Enemies ---
+        for aname, fcount in humanoid_enemy_anims.items():
+            frames = [draw_d07_marauder_frame(aname, i, fcount) for i in range(fcount)]
+            out_p = D07_DIR / f"d07_marauder_{aname}.png"
+            save_strip(out_p, frames)
+            generated.append(str(out_p.relative_to(ROOT_DIR)))
 
-    for aname, fcount in drone_anims.items():
-        frames = [draw_d07_industrial_drone_frame(aname, i, fcount) for i in range(fcount)]
-        out_p = D07_DIR / f"d07_industrial_drone_{aname}.png"
-        save_strip(out_p, frames)
-        generated.append(str(out_p.relative_to(ROOT_DIR)))
+        for aname, fcount in drone_anims.items():
+            frames = [draw_d07_industrial_drone_frame(aname, i, fcount) for i in range(fcount)]
+            out_p = D07_DIR / f"d07_industrial_drone_{aname}.png"
+            save_strip(out_p, frames)
+            generated.append(str(out_p.relative_to(ROOT_DIR)))
 
-    # --- District 07 Ambient NPCs ---
-    for role in ("d07_npc_mechanic", "d07_npc_ramen_chef", "d07_npc_scavenger", "d07_npc_commuter_mask"):
-        idle_frames = [draw_d07_npc_frame(role, "idle", i, 4) for i in range(4)]
-        walk_frames = [draw_d07_npc_frame(role, "walk", i, 6) for i in range(6)]
-        save_strip(D07_DIR / f"{role}_idle.png", idle_frames)
-        save_strip(D07_DIR / f"{role}_walk.png", walk_frames)
-        generated.extend([
-            str((D07_DIR / f"{role}_idle.png").relative_to(ROOT_DIR)),
-            str((D07_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
-        ])
+        # --- District 07 Ambient NPCs ---
+        for role in ("d07_npc_mechanic", "d07_npc_ramen_chef", "d07_npc_scavenger", "d07_npc_commuter_mask"):
+            idle_frames = [draw_d07_npc_frame(role, "idle", i, 4) for i in range(4)]
+            walk_frames = [draw_d07_npc_frame(role, "walk", i, 6) for i in range(6)]
+            save_strip(D07_DIR / f"{role}_idle.png", idle_frames)
+            save_strip(D07_DIR / f"{role}_walk.png", walk_frames)
+            generated.extend([
+                str((D07_DIR / f"{role}_idle.png").relative_to(ROOT_DIR)),
+                str((D07_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
+            ])
 
     # --- Syndicate Spire Enemies ---
     for aname, fcount in humanoid_enemy_anims.items():
         frames = [draw_spire_specops_frame(aname, i, fcount) for i in range(fcount)]
         out_p = SPIRE_DIR / f"spire_specops_{aname}.png"
+        save_strip(out_p, frames)
+        generated.append(str(out_p.relative_to(ROOT_DIR)))
+
+    for aname, fcount in humanoid_enemy_anims.items():
+        frames = [draw_spire_aegis_shieldbearer_frame(aname, i, fcount) for i in range(fcount)]
+        out_p = SPIRE_DIR / f"spire_aegis_shieldbearer_{aname}.png"
         save_strip(out_p, frames)
         generated.append(str(out_p.relative_to(ROOT_DIR)))
 
@@ -1316,7 +1585,16 @@ def main() -> None:
         save_strip(out_p, frames)
         generated.append(str(out_p.relative_to(ROOT_DIR)))
 
-    # --- Syndicate Spire Background Personnel NPCs ---
+    # --- Syndicate Spire Named Whistleblower (Dr. Elena Vance) & Background Personnel NPCs ---
+    elena_idle = [draw_spire_elena_frame("idle", i, 4) for i in range(4)]
+    elena_walk = [draw_spire_elena_frame("walk", i, 6) for i in range(6)]
+    save_strip(SPIRE_DIR / "spire_npc_elena_idle.png", elena_idle)
+    save_strip(SPIRE_DIR / "spire_npc_elena_walk.png", elena_walk)
+    generated.extend([
+        str((SPIRE_DIR / "spire_npc_elena_idle.png").relative_to(ROOT_DIR)),
+        str((SPIRE_DIR / "spire_npc_elena_walk.png").relative_to(ROOT_DIR)),
+    ])
+
     for role in ("spire_npc_scientist", "spire_npc_hazmat", "spire_npc_tech_officer"):
         idle_frames = [draw_spire_npc_frame(role, "idle", i, 4) for i in range(4)]
         walk_frames = [draw_spire_npc_frame(role, "walk", i, 6) for i in range(6)]
@@ -1327,7 +1605,7 @@ def main() -> None:
             str((SPIRE_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
         ])
 
-    print(f"Generated {len(generated)} Phase 9B faction sprite assets under {OUT_ROOT}")
+    print(f"Generated {len(generated)} faction sprite assets under {OUT_ROOT}")
 
 
 if __name__ == "__main__":

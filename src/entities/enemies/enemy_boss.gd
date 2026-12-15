@@ -23,8 +23,10 @@ var _arena_engaged: bool = false
 var _pending_move_kind: String = "cleave"
 var _shield_drones: Array[EnemyDrone] = []
 var _shield_ring_mesh: MeshInstance3D = null
-var _orbital_warn_node: Node3D = null
-var _orbital_target_x: float = 0.0
+var _vex_shield_hack_disrupt_timer: float = 0.0
+var _vex_shield_hackable: HackableComponent = null
+var _orbital_warn_nodes: Array[Node3D] = []
+var _orbital_target_xs: Array[float] = []
 var _has_arena_containment: bool = false
 var arena_trigger_min_x: float = -100000.0
 var arena_trigger_max_x: float = 100000.0
@@ -95,6 +97,15 @@ func _ready() -> void:
 		elif boss_variant == "lazarus_prime" and _sprite_mat != null:
 			_sprite_mat.set_shader_parameter("modulate_tint", Color(1.08, 0.92, 0.98, 1.0))
 			_build_lazarus_shield_ring()
+			add_to_group("hackables")
+			_vex_shield_hackable = HackableComponent.new()
+			_vex_shield_hackable.name = "VexExoShieldHackable"
+			_vex_shield_hackable.ram_cost = 1
+			_vex_shield_hackable.action_label = "DISRUPT VEX EXO-SHIELD"
+			_vex_shield_hackable.one_shot = false
+			_vex_shield_hackable.reset_cooldown = 7.0
+			add_child(_vex_shield_hackable)
+			_vex_shield_hackable.hacked.connect(_on_vex_shield_hacked)
 		if health != null:
 			health.set_flash_sprite(_sprite)
 
@@ -106,9 +117,9 @@ func _ready() -> void:
 	if health != null:
 		health.damaged.connect(_on_boss_damaged)
 
-	# Guarantee Director Vex // Lazarus Prime is ALWAYS strictly contained inside the Lazarus Core Chamber
+	# Guarantee Director Vex // Lazarus Prime is ALWAYS strictly contained inside the expanded Reactor Chamber
 	if boss_variant == "lazarus_prime" and not _has_arena_containment:
-		configure_arena_containment(194.0, 198.0, 256.0)
+		configure_arena_containment(316.0, 320.0, 376.0)
 
 
 func _apply_gravity_and_move(delta: float) -> void:
@@ -244,65 +255,67 @@ func _start_attack_telegraph() -> void:
 		if _phase2_active:
 			var p2_cycle := _attack_counter % 4
 			if p2_cycle == 1:
-				_pending_move_kind = "vex_3bolt_lunge"
+				_pending_move_kind = "vex_plasma_lance_combo"
 				_pending_unblockable = false
-				_pending_damage = 18.0
-				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.48
-				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
-				GameState.start_combat_tutorial("parry")
-			elif p2_cycle == 2:
-				_pending_move_kind = "vex_orbital_beam"
-				_pending_unblockable = true
-				_pending_damage = 34.0
-				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.78
-				_orbital_target_x = _player_ref.global_position.x if (_player_ref != null and is_instance_valid(_player_ref)) else (global_position.x + float(_facing_dir) * 3.5)
-				if _has_arena_containment:
-					_orbital_target_x = clampf(_orbital_target_x, arena_clamp_min_x, arena_clamp_max_x)
-				_spawn_orbital_telegraph_column(_orbital_target_x)
-				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
-				GameState.start_combat_tutorial("dodge")
-			elif p2_cycle == 3:
-				_pending_move_kind = "vex_plasma_blade"
-				_pending_unblockable = false
-				_pending_damage = 22.0
+				_pending_damage = 19.0
 				state = AIState.TELEGRAPH_YELLOW
 				_state_timer = 0.44
 				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 				GameState.start_combat_tutorial("parry")
+			elif p2_cycle == 2:
+				_pending_move_kind = "vex_dual_laser_pylons"
+				_pending_unblockable = true
+				_pending_damage = 32.0
+				state = AIState.TELEGRAPH_RED
+				_state_timer = 0.90
+				var base_x := _player_ref.global_position.x if (_player_ref != null and is_instance_valid(_player_ref)) else (global_position.x + float(_facing_dir) * 3.5)
+				var offset_sign := 1.0 if base_x < (arena_clamp_min_x + arena_clamp_max_x) * 0.5 else -1.0
+				var tx1 := clampf(base_x, arena_clamp_min_x + 2.0, arena_clamp_max_x - 2.0) if _has_arena_containment else base_x
+				var tx2 := clampf(base_x + offset_sign * 5.2, arena_clamp_min_x + 2.0, arena_clamp_max_x - 2.0) if _has_arena_containment else (base_x + 5.2)
+				_orbital_target_xs = [tx1, tx2]
+				_spawn_dual_laser_pylon_telegraphs(_orbital_target_xs)
+				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
+				GameState.start_combat_tutorial("dodge")
+			elif p2_cycle == 3:
+				_pending_move_kind = "vex_3bolt_lunge"
+				_pending_unblockable = false
+				_pending_damage = 18.0
+				state = AIState.TELEGRAPH_YELLOW
+				_state_timer = 0.46
+				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
+				GameState.start_combat_tutorial("parry")
 			else:
-				_pending_move_kind = "vex_shockwave_dash"
+				_pending_move_kind = "vex_hover_leap_shockwave"
 				_pending_unblockable = true
 				_pending_damage = 30.0
 				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.64
+				_state_timer = 0.62
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 				GameState.start_combat_tutorial("dodge")
 		else:
 			var p1_cycle := _attack_counter % 3
 			if p1_cycle == 1:
+				_pending_move_kind = "vex_plasma_lance_combo"
+				_pending_unblockable = false
+				_pending_damage = 18.0
+				state = AIState.TELEGRAPH_YELLOW
+				_state_timer = 0.46
+				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
+				GameState.start_combat_tutorial("parry")
+			elif p1_cycle == 2:
+				_pending_move_kind = "vex_hover_leap_shockwave"
+				_pending_unblockable = true
+				_pending_damage = 28.0
+				state = AIState.TELEGRAPH_RED
+				_state_timer = 0.64
+				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
+				GameState.start_combat_tutorial("dodge")
+			else:
 				_pending_move_kind = "vex_3bolt_lunge"
 				_pending_unblockable = false
 				_pending_damage = 17.0
 				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.50
-				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
-				GameState.start_combat_tutorial("parry")
-			elif p1_cycle == 2:
-				_pending_move_kind = "vex_shockwave_dash"
-				_pending_unblockable = true
-				_pending_damage = 28.0
-				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.66
-				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
-				GameState.start_combat_tutorial("dodge")
-			else:
-				_pending_move_kind = "vex_plasma_blade"
-				_pending_unblockable = false
-				_pending_damage = 20.0
-				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.46
+				_state_timer = 0.48
 				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 				GameState.start_combat_tutorial("parry")
 		return
@@ -389,55 +402,93 @@ func _execute_strike() -> void:
 		return
 
 	if boss_variant == "lazarus_prime":
-		if _pending_move_kind == "vex_3bolt_lunge":
+		if _pending_move_kind == "vex_plasma_lance_combo":
 			var p_dir := _facing_dir
-			velocity.x = float(p_dir) * 9.5
+			velocity.x = float(p_dir) * (15.5 if _phase2_active else 13.8)
+			_spawn_faction_slash_arc(Color("#4ef4ff"), 1.38, 0)
+			var first_res := _try_melee_hit(4.4)
+			if first_res == "PARRIED":
+				return
+			# Second rapid crimson-cyan plasma-lance thrust follow-up!
+			if get_tree() != null:
+				var f_dmg := _pending_damage * 0.80
+				get_tree().create_timer(0.24).timeout.connect(func() -> void:
+					if not is_instance_valid(self) or not is_alive() or state == AIState.STUNNED or GameState.is_ui_open():
+						return
+					_facing_dir = p_dir
+					velocity.x = float(p_dir) * 12.2
+					_attack_anim_timer = 0.30
+					_spawn_faction_slash_arc(Color("#ff3558"), 1.46, 1)
+					var prev_dmg := _pending_damage
+					_pending_damage = f_dmg
+					_try_melee_hit(4.4)
+					_pending_damage = prev_dmg
+				)
+			state = AIState.RECOVER
+			_state_timer = 0.72 if _phase2_active else 0.84
+			return
+		elif _pending_move_kind == "vex_3bolt_lunge":
+			var p_dir := _facing_dir
+			velocity.x = float(p_dir) * 10.5
+			_spawn_faction_slash_arc(Color("#5cf4ff"), 1.28, 0)
 			for bi in range(3):
 				var delay := float(bi) * 0.11
-				var b_vel := Vector3(float(p_dir) * (13.4 + float(bi) * 1.1), 0.0, 0.0)
+				var b_vel := Vector3(float(p_dir) * (13.8 + float(bi) * 1.1), 0.0, 0.0)
 				if bi == 0:
-					_spawn_enemy_projectile(global_position + Vector3(float(p_dir) * 0.9, 1.48, 0.0), b_vel, _pending_damage, false, "scifi_bolt", Color("#ffd86b"))
+					_spawn_enemy_projectile(global_position + Vector3(float(p_dir) * 0.9, 1.48, 0.0), b_vel, _pending_damage, false, "scifi_bolt", Color("#5cf4ff"))
 				elif get_tree() != null:
 					get_tree().create_timer(delay).timeout.connect(func() -> void:
 						if is_instance_valid(self) and is_alive() and not GameState.is_ui_open():
-							_spawn_enemy_projectile(global_position + Vector3(float(p_dir) * 0.9, 1.48, 0.0), b_vel, _pending_damage, false, "scifi_bolt", Color("#ffd86b"))
+							_spawn_enemy_projectile(global_position + Vector3(float(p_dir) * 0.9, 1.48, 0.0), b_vel, _pending_damage, false, "scifi_bolt", Color("#ff4666"))
 					)
 			state = AIState.RECOVER
-			_state_timer = 0.78 if _phase2_active else 0.88
+			_state_timer = 0.76 if _phase2_active else 0.86
 			return
-		elif _pending_move_kind == "vex_shockwave_dash":
-			velocity.x = float(_facing_dir) * 15.5
-			_spawn_heavy_slam_fx(global_position + Vector3(float(_facing_dir) * 1.5, 0.0, 0.0), 4.8, Color("#ff304c"))
-			var dash_res := _try_melee_hit(4.6)
+		elif _pending_move_kind == "vex_hover_leap_shockwave":
+			# Exo-Thruster Hover-Leap Ground Plasma Shockwave (RED unblockable!)
+			velocity.x = float(_facing_dir) * 13.5
+			if is_on_floor():
+				velocity.y = 6.8
+			_spawn_faction_slash_arc(Color("#ff304c"), 1.55, 2)
+			var slam_origin := global_position + Vector3(float(_facing_dir) * 1.8, 0.0, 0.0)
+			_spawn_heavy_slam_fx(slam_origin, 5.2, Color("#ff304c"))
+			_spawn_shockwave_ring(slam_origin, 5.2, Color("#4ef2ff"))
+			var dash_res := _try_melee_hit(4.9)
 			if dash_res == "EVADED" or dash_res == "MISS":
-				if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 9.0:
+				if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 9.5:
 					trigger_stagger_window(1.55, "STAGGERED! 1.5s")
 					return
 			state = AIState.RECOVER
 			_state_timer = 0.82
 			return
-		elif _pending_move_kind == "vex_orbital_beam":
+		elif _pending_move_kind == "vex_dual_laser_pylons":
 			_clear_orbital_telegraph()
-			var strike_pos := Vector3(_orbital_target_x, global_position.y, -0.25)
-			_spawn_orbital_beam_impact(strike_pos)
-			var orb_outcome := "MISS"
-			if _player_ref != null and is_instance_valid(_player_ref):
-				var dx_orb := absf(_player_ref.global_position.x - _orbital_target_x)
-				var dy_orb := absf(_player_ref.global_position.y - global_position.y)
-				if dx_orb <= 2.35 and dy_orb <= 2.2:
-					var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
-					if combat_comp != null:
-						orb_outcome = combat_comp.receive_enemy_attack(self, _pending_damage, true)
-			if orb_outcome == "EVADED" or orb_outcome == "MISS":
-				if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 12.0:
-					trigger_stagger_window(1.55, "ORBITAL DODGED! STAGGER 1.5s")
-					return
+			var any_hit := false
+			var any_evaded := false
+			for tx in _orbital_target_xs:
+				var strike_pos := Vector3(tx, global_position.y, -0.25)
+				_spawn_orbital_beam_impact(strike_pos)
+				if _player_ref != null and is_instance_valid(_player_ref):
+					var dx_orb := absf(_player_ref.global_position.x - tx)
+					var dy_orb := absf(_player_ref.global_position.y - global_position.y)
+					if dx_orb <= 2.10 and dy_orb <= 2.2:
+						var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+						if combat_comp != null:
+							var res := combat_comp.receive_enemy_attack(self, _pending_damage, true)
+							if res == "EVADED":
+								any_evaded = true
+							elif res == "HIT":
+								any_hit = true
+			if not any_hit and (any_evaded or (_player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(global_position) <= 13.0)):
+				trigger_stagger_window(1.55, "PYLONS DODGED! STAGGER 1.5s")
+				return
 			state = AIState.RECOVER
-			_state_timer = 0.90
+			_state_timer = 0.88
 			return
 		else:
 			velocity.x = float(_facing_dir) * 14.0
-			_try_melee_hit(4.0)
+			_spawn_faction_slash_arc(Color("#4ef4ff"), 1.35, 0)
+			_try_melee_hit(4.2)
 			return
 
 	if boss_variant == "exo_commander":
@@ -734,12 +785,43 @@ func _build_lazarus_shield_ring() -> void:
 	_shield_ring_mesh = ring
 
 
+func get_hack_prompt_text() -> String:
+	if boss_variant == "lazarus_prime" and is_alive() and _phase2_active and _vex_shield_hackable != null and is_exo_shield_active():
+		return _vex_shield_hackable.get_prompt()
+	return super.get_hack_prompt_text()
+
+
+func try_hack(actor: Node3D) -> bool:
+	if boss_variant == "lazarus_prime" and is_alive() and _phase2_active and _vex_shield_hackable != null and is_exo_shield_active():
+		return _vex_shield_hackable.try_hack(actor)
+	return super.try_hack(actor)
+
+
+func _on_vex_shield_hacked(_by: Node3D) -> void:
+	_vex_shield_hack_disrupt_timer = 6.5
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("spawn_impact_sparks"):
+		cfx.call("spawn_impact_sparks", global_position + Vector3(0.0, 1.35, 0.14), Vector3(0.0, 0.45, 0.0), Color("#58f4ff"), 24, 1.35)
+	trigger_stagger_window(1.8, "EXO-SHIELD HACKED!", true)
+	GameState.push_notification("VEX HARD-LIGHT EXO-SHIELD DISRUPTED FOR 6.5s!")
+
+
+func is_exo_shield_active() -> bool:
+	if boss_variant != "lazarus_prime" or not _phase2_active:
+		return false
+	if _vex_shield_hack_disrupt_timer > 0.0:
+		return false
+	return get_active_shield_drone_count() > 0
+
+
 func _update_lazarus_shield_state(delta: float) -> void:
-	var active_shields := get_active_shield_drone_count()
+	if _vex_shield_hack_disrupt_timer > 0.0:
+		_vex_shield_hack_disrupt_timer = maxf(0.0, _vex_shield_hack_disrupt_timer - delta)
+	var shield_up := is_exo_shield_active()
 	if health != null:
-		health.damage_multiplier = 0.45 if active_shields > 0 else 1.0
+		health.damage_multiplier = 0.42 if shield_up else 1.0
 	if _shield_ring_mesh != null and is_instance_valid(_shield_ring_mesh):
-		_shield_ring_mesh.visible = active_shields > 0
+		_shield_ring_mesh.visible = shield_up
 		if _shield_ring_mesh.visible:
 			_shield_ring_mesh.rotation.y += delta * 2.8
 
@@ -750,7 +832,6 @@ func _enter_lazarus_phase2() -> void:
 	_phase2_active = true
 	move_speed = 4.25
 
-	# Brief dramatic reactor surge flash strictly capped <= MAX_BOSS_HIT_FLASH (0.42) so zero bloom blow-out!
 	if health != null:
 		health.trigger_subtle_flash(minf(0.40, MAX_BOSS_HIT_FLASH), 0.08)
 	if _sprite_mat != null:
@@ -761,18 +842,20 @@ func _enter_lazarus_phase2() -> void:
 	if am_p2 != null and am_p2.has_method("play_sfx"):
 		am_p2.call("play_sfx", "enemy_stagger", -1.0, 0.03)
 
-	# Summon 2 hackable Aegis Sentry Orb shield drones flanking Director Vex inside the Core Arena (X = 202..248)
+	# Summon 2 hackable Aegis Sentry Orb Shield Drones flanking Director Vex inside expanded Reactor Arena [324..372]
 	_shield_drones.clear()
+	var d_min_x := arena_clamp_min_x + 4.0 if _has_arena_containment else 324.0
+	var d_max_x := arena_clamp_max_x - 4.0 if _has_arena_containment else 372.0
 	for idx in range(2):
-		var offset_x := -5.0 if idx == 0 else 5.0
+		var offset_x := -5.2 if idx == 0 else 5.2
 		var sd := DRONE_SCRIPT.new() as EnemyDrone
 		sd.name = "VexShieldDrone_%d" % (idx + 1)
 		sd.enemy_archetype = "spire_sentry_drone"
-		sd.enemy_title = "AEGIS SENTRY ORB"
+		sd.enemy_title = "AEGIS SHIELD ORB"
 		get_parent().add_child(sd)
-		sd.global_position = Vector3(clampf(global_position.x + offset_x, 202.0, 248.0), 2.45, -0.25)
+		sd.global_position = Vector3(clampf(global_position.x + offset_x, d_min_x, d_max_x), 2.45, -0.25)
 		if sd.has_method("set_patrol_bounds"):
-			sd.call("set_patrol_bounds", 200.0, 254.0, -1.5, 0.8)
+			sd.call("set_patrol_bounds", d_min_x - 2.0, d_max_x + 2.0, -1.5, 0.8)
 		if sd.hackable != null:
 			sd.hackable.action_label = "HACK AEGIS SHIELD ORB"
 		sd.add_to_group("vex_shield_drones")
@@ -780,57 +863,71 @@ func _enter_lazarus_phase2() -> void:
 
 	phase2_triggered.emit()
 	GameState.spawn_floating_text(global_position + Vector3(0, 3.2, 0), "PHASE 2 // LAZARUS OVERDRIVE!", Color("#ff3b52"))
-	GameState.push_notification("DIRECTOR VEX ENTERED PHASE 2 — HACK [Q] SHIELD DRONES & DODGE ORBITAL BEAMS!")
+	GameState.push_notification("DIRECTOR VEX ENTERED LAZARUS OVERDRIVE — HACK [Q] SHIELD ORBS / EXO-SHIELD & DODGE LASER PYLONS!")
 
 
-func _spawn_orbital_telegraph_column(target_x: float) -> void:
+func _spawn_dual_laser_pylon_telegraphs(target_xs: Array[float]) -> void:
 	_clear_orbital_telegraph()
 	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
 		return
-	var root := Node3D.new()
-	root.name = "OrbitalBeamTelegraph"
-	root.position = Vector3(target_x, global_position.y, -0.25)
-	get_tree().current_scene.add_child(root)
+	for idx in range(target_xs.size()):
+		var tx: float = target_xs[idx]
+		var root := Node3D.new()
+		root.name = "ReactorLaserPylonWarn_%d" % idx
+		root.position = Vector3(tx, global_position.y, -0.25)
+		get_tree().current_scene.add_child(root)
 
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.22, 0.30, 0.38)
-	mat.emission_enabled = true
-	mat.emission = Color("#ff2842")
-	mat.emission_energy_multiplier = 1.45
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(1.0, 0.22, 0.30, 0.44)
+		mat.emission_enabled = true
+		mat.emission = Color("#ff2842")
+		mat.emission_energy_multiplier = 1.55
 
-	var col_mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.28
-	cm.bottom_radius = 0.55
-	cm.height = 11.5
-	cm.radial_segments = 14
-	col_mi.mesh = cm
-	col_mi.material_override = mat
-	col_mi.position = Vector3(0.0, 5.75, 0.0)
-	col_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(col_mi)
+		# Clear glowing floor warning strip spanning depth lane
+		var strip_mi := MeshInstance3D.new()
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(2.4, 0.04, 3.6)
+		strip_mi.mesh = sbox
+		strip_mi.material_override = mat
+		strip_mi.position = Vector3(0.0, 0.04, 0.0)
+		strip_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(strip_mi)
 
-	var ring_mi := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 1.85
-	tm.outer_radius = 2.20
-	tm.rings = 24
-	tm.ring_segments = 6
-	ring_mi.mesh = tm
-	ring_mi.material_override = mat
-	ring_mi.position = Vector3(0.0, 0.08, 0.0)
-	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(ring_mi)
+		# Vertical targeting guide beam
+		var col_mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.22
+		cm.bottom_radius = 0.46
+		cm.height = 11.5
+		cm.radial_segments = 14
+		col_mi.mesh = cm
+		col_mi.material_override = mat
+		col_mi.position = Vector3(0.0, 5.75, 0.0)
+		col_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(col_mi)
 
-	_orbital_warn_node = root
+		var ring_mi := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 1.65
+		tm.outer_radius = 1.98
+		tm.rings = 24
+		tm.ring_segments = 6
+		ring_mi.mesh = tm
+		ring_mi.material_override = mat
+		ring_mi.position = Vector3(0.0, 0.09, 0.0)
+		ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(ring_mi)
+
+		_orbital_warn_nodes.append(root)
 
 
 func _clear_orbital_telegraph() -> void:
-	if _orbital_warn_node != null and is_instance_valid(_orbital_warn_node):
-		_orbital_warn_node.queue_free()
-	_orbital_warn_node = null
+	for wn in _orbital_warn_nodes:
+		if wn != null and is_instance_valid(wn):
+			wn.queue_free()
+	_orbital_warn_nodes.clear()
 
 
 func _spawn_orbital_beam_impact(strike_pos: Vector3) -> void:

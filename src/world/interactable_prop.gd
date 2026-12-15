@@ -1096,8 +1096,9 @@ func _refresh_prop_quest_state() -> void:
 				_gate_light.light_energy = 0.55
 
 	if prop_kind == PropKind.SPIRE_LIFT and qm != null:
-		var lift_open := GameState.varken_defeated or bool(qm.get("act2_completed")) or bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("has_spire_cipher"))
-		var lcol := Color("#43f08c") if lift_open else Color("#ff4256")
+		var is_return_lift := (target_zone_id == "act2_district07")
+		var lift_open := is_return_lift or GameState.varken_defeated or bool(qm.get("act2_completed")) or bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("has_spire_cipher"))
+		var lcol := Color("#54f0ff") if is_return_lift else (Color("#43f08c") if lift_open else Color("#ff4256"))
 		if _led_mat != null:
 			_led_mat.albedo_color = lcol
 			_led_mat.emission = lcol
@@ -1177,6 +1178,9 @@ func _refresh_prop_quest_state() -> void:
 			extra_id = "tmart"
 		elif portal_target.y <= -18.0:
 			extra_id = "clinic"
+	if prop_kind == PropKind.SPIRE_LIFT and target_zone_id == "act2_district07":
+		_quest_marker.visible = false
+		return
 	_quest_marker.visible = bool(qm.call("is_prop_quest_target", prop_kind, extra_id)) and not is_consumed
 
 
@@ -1284,6 +1288,8 @@ func get_prompt_text() -> String:
 				return ""
 			return "[E] EXTRACT CONVOY BLACKBOX KEYS"
 		PropKind.SPIRE_LIFT:
+			if target_zone_id == "act2_district07":
+				return "[E] BOARD SPIRE LIFT A3 -> RETURN TO DISTRICT 07"
 			var qm_lift := get_node_or_null("/root/QuestManager")
 			var lift_ok := GameState.varken_defeated or (qm_lift != null and (bool(qm_lift.get("act2_completed")) or bool(qm_lift.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm_lift.get("has_spire_cipher"))))
 			if lift_ok:
@@ -1296,7 +1302,8 @@ func get_prompt_text() -> String:
 		PropKind.BIOLAB_OVERRIDE:
 			if is_consumed:
 				return ""
-			return "[E / Q] BREACH BIO-LAB SECURITY OVERRIDE"
+			var ov_label := prop_title.to_upper() if not prop_title.is_empty() else "NEURAL OVERRIDE CONSOLE"
+			return "[E / Q] HACK %s" % ov_label
 		PropKind.LAZARUS_MAINFRAME:
 			var qm_mf := get_node_or_null("/root/QuestManager")
 			var vex_dead := GameState.lazarus_prime_defeated or (qm_mf != null and bool(qm_mf.get("lazarus_prime_defeated")))
@@ -1419,6 +1426,11 @@ func interact(actor: Node3D) -> void:
 			_refresh_prop_quest_state()
 
 		PropKind.SPIRE_LIFT:
+			if target_zone_id == "act2_district07":
+				var zm_ret := get_node_or_null("/root/ZoneManager")
+				if zm_ret != null and zm_ret.has_method("travel_to_zone"):
+					zm_ret.call("travel_to_zone", "act2_district07")
+				return
 			var qm_l := get_node_or_null("/root/QuestManager")
 			var has_cipher := GameState.varken_defeated or (qm_l != null and bool(qm_l.get("has_spire_cipher")))
 			var act2_done := qm_l != null and (bool(qm_l.get("act2_completed")) or bool(qm_l.call("is_quest_completed", "act2_03_lazarus_substation")))
