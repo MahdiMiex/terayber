@@ -156,6 +156,40 @@ const ZONES: Dictionary = {
 		"subtitle": "High-Altitude Airlock, Lazarus Bio-Lab, Reactor Bridge & Core Chamber",
 		"map_x": 0.94,
 		"map_y": 0.24
+	},
+	"eden_sanctuary": {
+		"id": "eden_sanctuary",
+		"act": 1,
+		"implemented": true,
+		"metro_stop": false,
+		"scene_path": "res://scenes/eden_sanctuary.tscn",
+		"spawn_marker": "spawn_eden_entry",
+		"default_spawn": Vector3(-3.2, 0.05, -0.3),
+		"short": "Verdant Sanctuary",
+		"title": "VERDANT SANCTUARY // LOST BIOSPHERE",
+		"subtitle": "Blossom Gate, Floating Crystal Grove, Spirit Pond & Luminous Sky-Tree",
+		"fade_color": Color(0.98, 0.94, 0.80, 0.0),
+		"arrival_banner": "ENTERED: VERDANT SANCTUARY",
+		"sanctuary_chime": true,
+		"map_x": 0.02,
+		"map_y": 0.48
+	},
+	"outskirts_sanctuary_gate": {
+		"id": "outskirts_sanctuary_gate",
+		"act": 1,
+		"implemented": true,
+		"metro_stop": false,
+		"scene_path": "res://scenes/main.tscn",
+		"spawn_marker": "spawn_outskirts_sanctuary_gate",
+		"default_spawn": Vector3(-76.8, 0.05, -0.3),
+		"short": "Golden-Hour Outskirts",
+		"title": "DISTRICT 00 // GOLDEN-HOUR OUTSKIRTS",
+		"subtitle": "Western Sanctuary Trailhead",
+		"fade_color": Color(0.98, 0.92, 0.76, 0.0),
+		"arrival_banner": "RETURNED: GOLDEN-HOUR OUTSKIRTS",
+		"sanctuary_chime": true,
+		"map_x": 0.06,
+		"map_y": 0.56
 	}
 }
 
@@ -169,6 +203,8 @@ var _fade_layer: CanvasLayer
 var _fade_rect: ColorRect
 var _train_player: AudioStreamPlayer
 var _train_stream: AudioStreamWAV
+var _sanctuary_stream: AudioStreamWAV
+var _active_fade_rgb: Color = Color(0.012, 0.018, 0.032, 0.0)
 
 
 func _ready() -> void:
@@ -283,7 +319,15 @@ func travel_to_zone(zone_id: String, force_instant: bool = false) -> bool:
 		sm.call("save_data")
 
 	zone_travel_started.emit(zone_id)
-	_play_train_cue()
+	var fade_col: Color = spec.get("fade_color", Color(0.012, 0.018, 0.032, 0.0))
+	_active_fade_rgb = Color(fade_col.r, fade_col.g, fade_col.b, 0.0)
+	_ensure_fade_overlay()
+	if _fade_rect != null:
+		_fade_rect.color = Color(_active_fade_rgb.r, _active_fade_rgb.g, _active_fade_rgb.b, _fade_rect.color.a)
+	if bool(spec.get("sanctuary_chime", false)):
+		_play_sanctuary_cue()
+	else:
+		_play_train_cue()
 
 	if target_scene != current_scene_path and ResourceLoader.exists(target_scene):
 		pending_spawn_zone_id = zone_id
@@ -380,7 +424,11 @@ func _apply_local_teleport(zone_id: String, target_pos: Vector3, gs: Node) -> vo
 				mood.call("snap_to_pos", target_pos)
 	var spec: Dictionary = ZONES.get(zone_id, {})
 	if gs != null:
-		gs.push_notification("METRO ARRIVAL: %s" % str(spec.get("short", zone_id)).to_upper())
+		var custom_banner := str(spec.get("arrival_banner", ""))
+		if not custom_banner.is_empty():
+			gs.push_notification(custom_banner)
+		else:
+			gs.push_notification("METRO ARRIVAL: %s" % str(spec.get("short", zone_id)).to_upper())
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null and sm.has_method("save_data"):
 		sm.call("save_data")
@@ -399,6 +447,47 @@ func _ensure_fade_overlay() -> void:
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade_rect.color = Color(0.012, 0.018, 0.032, 0.0)
 	_fade_layer.add_child(_fade_rect)
+
+
+func _play_sanctuary_cue() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _train_player == null or not is_instance_valid(_train_player):
+		_train_player = AudioStreamPlayer.new()
+		_train_player.volume_db = -12.0
+		add_child(_train_player)
+	if _sanctuary_stream == null:
+		_sanctuary_stream = _synthesize_sanctuary_chime()
+	_train_player.stream = _sanctuary_stream
+	_train_player.play()
+
+
+func _synthesize_sanctuary_chime() -> AudioStreamWAV:
+	var mix_rate := 16000
+	var duration := 0.72
+	var samples := int(float(mix_rate) * duration)
+	var data := PackedByteArray()
+	data.resize(samples * 2)
+	var freqs := [523.25, 659.25, 783.99, 1046.50]
+	for i in range(samples):
+		var t := float(i) / float(mix_rate)
+		var v := 0.0
+		for ni in range(freqs.size()):
+			var onset := float(ni) * 0.07
+			if t >= onset:
+				var dt := t - onset
+				var env := exp(-dt * 4.8) * minf(1.0, dt * 45.0)
+				v += (sin(TAU * freqs[ni] * dt) * 0.65 + sin(TAU * freqs[ni] * 2.0 * dt) * 0.18) * env * 0.22
+		v = clampf(v, -0.92, 0.92)
+		var s16 := int(round(v * 32767.0))
+		data[i * 2] = s16 & 0xff
+		data[i * 2 + 1] = (s16 >> 8) & 0xff
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = mix_rate
+	wav.stereo = false
+	wav.data = data
+	return wav
 
 
 func _play_train_cue() -> void:

@@ -17,6 +17,8 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_vance_node(node_id)
 		"nyx":
 			return _get_nyx_node(node_id)
+		"lyra":
+			return _get_lyra_node(node_id)
 		"lazarus_mainframe":
 			return _get_lazarus_mainframe_node(node_id)
 		_:
@@ -169,6 +171,12 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 				GameState.inventory_changed.emit()
 				GameState.push_notification("BROKER NYX SUPPLIED FIELD MED-STIM (+1)")
 			return {"close": false, "follow_up": _get_nyx_node("root")}
+
+		# --- ARCHIVIST LYRA (VERDANT SANCTUARY // ECHOES OF EDEN) ---
+		"lyra_complete_intro":
+			if qm != null and qm.has_method("complete_lyra_intro"):
+				qm.call("complete_lyra_intro")
+			return {"close": false, "follow_up": _get_lyra_node("vault_lore")}
 
 		# --- ACT 3 CLIMAX: PROTOCOL ZERO ENDING CHOICE ---
 		"ending_broadcast":
@@ -687,6 +695,63 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 				{"label": "Stay sharp, Nyx.", "action": "close"}
 			]
 		})
+
+
+static func _get_lyra_node(node_id: String) -> Dictionary:
+	var qm := _qm()
+	var lyra_spoken := qm != null and bool(qm.get("eden_lyra_spoken"))
+	var eden_done := qm != null and bool(qm.call("is_quest_completed", "side_eden_01_lost_garden"))
+	var pond_done := qm != null and bool(qm.call("is_eden_pond_cleared"))
+	var purged := int(qm.call("get_eden_trespasser_count")) if qm != null else 0
+	var plinths := int(qm.call("get_eden_plinth_count")) if qm != null else 0
+	var header := {
+		"speaker_id": "lyra",
+		"speaker_name": "ARCHIVIST LYRA",
+		"faction_tag": "BIOSPHERE VAULT EDEN-01 // KEEPER",
+		"voice_pitch": 1.08
+	}
+
+	if node_id == "vault_lore":
+		return _merge(header, {
+			"text": "Before SpireCorp drowned Sector Zero in acid smog, pre-Syndicate ecologists sealed this valley behind a resonant solar-crystal veil. The waterfalls, floating quartz pylons, and the Sky-Tree ahead keep the air clear and the soil alive. Now three rogue Syndicate trespassers have breached Spirit Pond to the east (X=+112..+148). Purge them, awaken both Old World Memory Plinths (X=+116 & X=+142), and attune at the Sky-Tree Resonance Altar (X=+172).",
+			"options": [
+				{"label": "I'll clear Spirit Pond and restore the Sanctuary.", "action": "close"}
+			]
+		})
+
+	if eden_done:
+		return _merge(header, {
+			"text": "Look how bright the Sky-Tree canopy burns now, traveler. With the Syndicate scouts gone and the Resonance Altar singing again, the Verdant Sanctuary will endure for another century. Return to the Altar whenever you need your vitals and neural RAM restored.",
+			"options": [
+				{"label": "Tell me again how this hidden valley survived.", "action": "goto:vault_lore"},
+				{"label": "Thank you, Lyra. I'll protect this place.", "action": "close"}
+			]
+		})
+
+	if not lyra_spoken:
+		return _merge(header, {
+			"text": "Peace to you, traveler — few souls from beyond Highway 09 ever find the stone archway through the dust. I am Lyra, keeper of Biosphere Vault Eden-01. Our living sanctuary survived the Syndicate's blackout untouched... until rogue recon units slipped past the veil and corrupted Spirit Pond east of this grove.",
+			"options": [
+				{"label": "[ECHOES OF EDEN] Tell me about the Vault and how to restore it.", "action": "lyra_complete_intro"},
+				{"label": "I'll look around first.", "action": "close"}
+			]
+		})
+
+	if pond_done:
+		return _merge(header, {
+			"text": "The reflections on Spirit Pond are calm again, and the Old World archive is awake! Walk east beneath the Colossal Sky-Tree and touch the Resonance Altar at X=+172 to receive the Sanctuary's blessing.",
+			"options": [
+				{"label": "Heading to the Resonance Altar now.", "action": "close"}
+			]
+		})
+
+	return _merge(header, {
+		"text": "Spirit Pond lies just east of these ruins (X=+112..+148). Purge the rogue Syndicate trespassers (%d/3) and activate both Old World Memory Plinths (%d/2) so the Sky-Tree Resonance Altar can awaken." % [mini(3, purged), mini(2, plinths)],
+		"options": [
+			{"label": "Tell me about Biosphere Vault Eden-01.", "action": "goto:vault_lore"},
+			{"label": "I'm on it, Lyra.", "action": "close"}
+		]
+	})
 
 
 static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:

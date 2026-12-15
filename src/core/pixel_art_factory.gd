@@ -39,6 +39,7 @@ const NPC_ARCHETYPES: Array[String] = [
 	"dr_mara",
 	"scavenger_vance",
 	"broker_nyx",
+	"archivist_lyra",
 	"commuter_umbrella",
 	"street_punk",
 	"armored_guard",
@@ -438,6 +439,8 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_overr
 			return _vance_frames
 		"nyx", "broker_nyx":
 			return _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames
+		"lyra", "archivist_lyra":
+			return _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames
 		"commuter":
 			return _npc_frames_map.get("commuter_umbrella", _kael_frames) as SpriteFrames
 		"punk":
@@ -572,6 +575,11 @@ static func get_outskirts_pine_texture(variant_idx: int) -> Texture2D:
 	if _outskirts_pine_texs.is_empty():
 		return null
 	return _outskirts_pine_texs[posmod(variant_idx, _outskirts_pine_texs.size())]
+
+
+static func get_outskirts_grass_texture(variant_idx: int) -> Texture2D:
+	ensure_initialized()
+	return load_pack_texture(OUTSKIRTS_SPRITES_DIR + "grass_tuft_%d.png" % posmod(variant_idx, 4))
 
 
 static func get_outskirts_grass_material(variant_idx: int, dark_variant: bool = false) -> Material:
@@ -1019,6 +1027,8 @@ static func _build_sprite_frames() -> void:
 		["scavenger_vance", _vance_frames],
 		["nyx", _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames],
 		["broker_nyx", _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames],
+		["lyra", _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames],
+		["archivist_lyra", _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames],
 		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
 		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
 		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
@@ -1358,6 +1368,10 @@ static func _craftpix_npc_paths(arch_name: String) -> Dictionary:
 		"broker_nyx": {
 			"idle": PACK_TOWNSPEOPLE + "2/Idle.png",
 			"walk": PACK_TOWNSPEOPLE + "2/Walk.png",
+		},
+		"archivist_lyra": {
+			"idle": PACK_TOWNSPEOPLE + "12/Idle.png",
+			"walk": PACK_TOWNSPEOPLE + "12/Walk.png",
 		},
 		"commuter_umbrella": {
 			"idle": PACK_TOWNSPEOPLE + "3/Idle.png",

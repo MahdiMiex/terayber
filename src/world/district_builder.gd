@@ -153,6 +153,7 @@ func _register_zone_spawn_markers() -> void:
 		zm.call("clear_spawn_markers")
 	var markers := {
 		"outskirts": Vector3(-68.0, 0.05, -0.3),
+		"outskirts_sanctuary_gate": Vector3(-76.8, 0.05, -0.3),
 		"safehouse": Vector3(0.4, 4.05, -0.3),
 		"alley": Vector3(11.0, 0.05, -0.3),
 		"market": Vector3(78.2, 0.05, 0.1),
@@ -736,6 +737,9 @@ func _build_biome_1_outskirts() -> void:
 	_spawn_enforcer(Vector3(-39.2, 0.0, -0.3), "skater_dasher")
 	_spawn_enforcer(Vector3(-62.0, 0.0, -0.3), "pistol_gunner")
 	_spawn_enforcer(Vector3(-74.0, 0.0, -0.3), "bat_brawler")
+
+	# Far-West Trailhead Gateway to the Luminous Fantasy-Paradise Zone ("Verdant Sanctuary")
+	_spawn_sanctuary_trailhead_archway()
 
 	# Organic Silhouetted Conifer Pine Rows & Golden-Hour Horizon Hills (Layers 3-5, X: -116..-36, Z: -10..-86)
 	var pine_near_mats := _make_outskirts_pine_materials(Color("#2e2117"))
@@ -4470,3 +4474,241 @@ func _get_metro_rumble_stream() -> AudioStreamWAV:
 	wav.data = data
 	_metro_rumble_stream = wav
 	return _metro_rumble_stream
+
+
+func _spawn_sanctuary_trailhead_archway() -> void:
+	## Far-west Golden-Hour Outskirts gateway to scenes/eden_sanctuary.tscn.
+	## Purely additive weathered limestone & glowing-vine archway; zero changes to Outskirts shaders/lighting.
+	var gate_root := Node3D.new()
+	gate_root.name = "SanctuaryTrailheadArchway"
+	gate_root.position = Vector3(-79.2, 0.0, -2.55)
+	gate_root.rotation_degrees = Vector3(0.0, 16.0, 0.0)
+	_world_root.add_child(gate_root)
+
+	var stone_mat := ShaderMaterial.new()
+	stone_mat.shader = preload("res://shaders/sanctuary_stone.gdshader")
+	stone_mat.set_shader_parameter("limestone_color", Color("#e6dfcc"))
+	stone_mat.set_shader_parameter("weathered_color", Color("#8a826f"))
+	stone_mat.set_shader_parameter("moss_color", Color("#2d6938"))
+	stone_mat.set_shader_parameter("moss_amount", 0.58)
+	stone_mat.set_shader_parameter("rune_intensity", 0.72)
+
+	var vine_mat := ShaderMaterial.new()
+	vine_mat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
+	vine_mat.set_shader_parameter("base_color", Color("#1d5932"))
+	vine_mat.set_shader_parameter("tip_color", Color("#56d97e"))
+	vine_mat.set_shader_parameter("blossom_tint", Color("#ffe38f"))
+	vine_mat.set_shader_parameter("blossom_amount", 0.34)
+	vine_mat.set_shader_parameter("sway_amount", 0.065)
+	vine_mat.set_shader_parameter("warm_emissive", 0.14)
+
+	var emerald_glow_mat := _make_emissive_mat(Color("#72ffad"), Color("#43f08c"), 1.35)
+	var lantern_mat := _make_emissive_mat(Color("#fff1bd"), Color("#ffd36e"), 1.65)
+
+	# Carved stone plinth bases & flanking fluted limestone columns
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		var px: float = side * 1.95
+		_create_visual_box("ArchPlinth_%d" % int(side), Vector3(1.18, 0.44, 1.18), Vector3(px, 0.22, 0.0), stone_mat, gate_root)
+		_create_visual_box("ArchPillar_%d" % int(side), Vector3(0.84, 3.35, 0.86), Vector3(px, 2.08, 0.0), stone_mat, gate_root)
+		_create_visual_box("ArchCapital_%d" % int(side), Vector3(1.12, 0.34, 1.08), Vector3(px, 3.88, 0.0), stone_mat, gate_root)
+
+		# Flanking ancient stone lanterns with warm golden glow
+		var lx: float = side * 2.85
+		_create_visual_box("LanternBase_%d" % int(side), Vector3(0.46, 0.75, 0.46), Vector3(lx, 0.375, 0.42), stone_mat, gate_root)
+		_create_visual_box("LanternCore_%d" % int(side), Vector3(0.28, 0.34, 0.28), Vector3(lx, 0.94, 0.42), lantern_mat, gate_root)
+		_create_visual_box("LanternCap_%d" % int(side), Vector3(0.56, 0.18, 0.56), Vector3(lx, 1.18, 0.42), stone_mat, gate_root)
+
+		# Entwined glowing emerald vines wrapping upward around both pillars (organic clusters, no big spheres)
+		for vi in range(7):
+			var vy: float = 0.55 + float(vi) * 0.50
+			var ang: float = float(vi) * 1.15 * side
+			var vpos := Vector3(px + cos(ang) * 0.44, vy, sin(ang) * 0.44)
+			var stalk := _create_cylinder("VineStalk_%d_%d" % [int(side), vi], 0.042, 0.58, vpos, Vector3(14.0, 0.0, side * 24.0), vine_mat, gate_root)
+			stalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var leaf_card := MeshInstance3D.new()
+			var lqm := QuadMesh.new()
+			lqm.size = Vector2(0.56, 0.42)
+			leaf_card.mesh = lqm
+			var lmat := ShaderMaterial.new()
+			lmat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
+			lmat.set_shader_parameter("use_texture", true)
+			lmat.set_shader_parameter("foliage_tex", PixelArtFactory.get_outskirts_grass_texture(vi % 4))
+			lmat.set_shader_parameter("base_color", Color("#1e6136"))
+			lmat.set_shader_parameter("tip_color", Color("#64e890"))
+			lmat.set_shader_parameter("blossom_tint", Color("#ffe48c"))
+			lmat.set_shader_parameter("blossom_amount", 0.35)
+			lmat.set_shader_parameter("warm_emissive", 0.14)
+			leaf_card.material_override = lmat
+			leaf_card.position = vpos + Vector3(0.0, 0.06, 0.14)
+			leaf_card.rotation_degrees = Vector3(0.0, float(vi * 25 - 30), side * 18.0)
+			leaf_card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gate_root.add_child(leaf_card)
+
+			if vi % 2 == 0:
+				var bud := _create_visual_box("VineBud_%d_%d" % [int(side), vi], Vector3(0.09, 0.09, 0.09), vpos + Vector3(0.0, 0.08, 0.18), emerald_glow_mat, gate_root)
+				bud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Sculpted 9-voussoir semicircular stone arch spanning between the pillars
+	var arch_center_y := 3.88
+	var arch_radius := 1.95
+	for ai in range(9):
+		var t := float(ai) / 8.0
+		var theta := lerpf(PI, 0.0, t)
+		var ax := cos(theta) * arch_radius
+		var ay := arch_center_y + sin(theta) * (arch_radius * 0.78)
+		var vblock := _create_visual_box("ArchVoussoir_%d" % ai, Vector3(0.82, 0.58, 0.94), Vector3(ax, ay, 0.0), stone_mat, gate_root)
+		vblock.rotation_degrees.z = rad_to_deg(theta) - 90.0
+
+	# Organic swaying leaf & blossom tufts crowning the archway (textured alpha-cut foliage)
+	var crown_offsets := [
+		Vector3(-1.65, 5.05, 0.22), Vector3(-0.92, 5.52, 0.24), Vector3(0.0, 5.75, 0.20),
+		Vector3(0.92, 5.52, 0.24), Vector3(1.65, 5.05, 0.20)
+	]
+	for ci in range(crown_offsets.size()):
+		var cmat := ShaderMaterial.new()
+		cmat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
+		cmat.set_shader_parameter("use_texture", true)
+		cmat.set_shader_parameter("foliage_tex", PixelArtFactory.get_outskirts_grass_texture(ci % 4))
+		cmat.set_shader_parameter("base_color", Color("#1b5932"))
+		cmat.set_shader_parameter("tip_color", Color("#5ee085"))
+		cmat.set_shader_parameter("blossom_tint", Color("#ffdf8a"))
+		cmat.set_shader_parameter("blossom_amount", 0.42)
+		cmat.set_shader_parameter("warm_emissive", 0.12)
+		var cq := MeshInstance3D.new()
+		var cqm := QuadMesh.new()
+		cqm.size = Vector2(1.45, 1.05)
+		cq.mesh = cqm
+		cq.material_override = cmat
+		cq.position = crown_offsets[ci]
+		cq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gate_root.add_child(cq)
+
+	# Hanging vine garlands under the arch curve
+	for hx_v in [-1.15, -0.45, 0.45, 1.15]:
+		var hx: float = float(hx_v)
+		var glen := 0.72 + absf(hx) * 0.28
+		var gy := 5.05 - absf(hx) * 0.34 - glen * 0.5
+		_create_cylinder("ArchVineStrand_%d" % int(hx * 100), 0.045, glen, Vector3(hx, gy, 0.42), Vector3.ZERO, vine_mat, gate_root)
+
+	# Crisp carved stone header plaque ("VERDANT SANCTUARY") cleanly backed and unclipped
+	var plaque_bg := StandardMaterial3D.new()
+	plaque_bg.albedo_color = Color("#18211b")
+	plaque_bg.roughness = 0.55
+	_create_visual_box("ArchPlaqueFrame", Vector3(2.95, 0.52, 0.12), Vector3(0.0, 4.58, 0.52), stone_mat, gate_root)
+	_create_visual_box("ArchPlaquePlate", Vector3(2.74, 0.36, 0.06), Vector3(0.0, 4.58, 0.58), plaque_bg, gate_root)
+	var arch_lbl := Label3D.new()
+	arch_lbl.name = "SanctuaryArchLabel"
+	arch_lbl.text = "VERDANT SANCTUARY"
+	arch_lbl.font_size = 34
+	arch_lbl.pixel_size = 0.0056
+	arch_lbl.modulate = Color("#fff0b5")
+	arch_lbl.outline_size = 6
+	arch_lbl.outline_modulate = Color(0.04, 0.08, 0.06, 0.98)
+	arch_lbl.shaded = false
+	arch_lbl.position = Vector3(0.0, 4.58, 0.635)
+	gate_root.add_child(arch_lbl)
+
+	# Subtle radiant sunbeam halo pouring through the archway opening (volumetric_beam.gdshader cone)
+	var halo_mat := ShaderMaterial.new()
+	halo_mat.shader = preload("res://shaders/volumetric_beam.gdshader")
+	halo_mat.set_shader_parameter("beam_color", Color("#ffe89e"))
+	halo_mat.set_shader_parameter("beam_opacity", 0.28)
+	halo_mat.set_shader_parameter("beam_intensity", 1.25)
+	halo_mat.set_shader_parameter("half_height", 2.4)
+	halo_mat.set_shader_parameter("fresnel_power", 1.65)
+	var halo_cone := MeshInstance3D.new()
+	var hcm := CylinderMesh.new()
+	hcm.top_radius = 0.78
+	hcm.bottom_radius = 1.68
+	hcm.height = 4.8
+	hcm.radial_segments = 16
+	hcm.cap_top = false
+	hcm.cap_bottom = false
+	halo_cone.mesh = hcm
+	halo_cone.material_override = halo_mat
+	halo_cone.position = Vector3(0.0, 2.38, -0.05)
+	halo_cone.rotation_degrees = Vector3(0.0, 0.0, -14.0)
+	halo_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gate_root.add_child(halo_cone)
+
+	# Soft warm-gold & emerald portal illumination (no harsh blowout)
+	var arch_light := OmniLight3D.new()
+	arch_light.name = "SanctuaryArchGlow"
+	arch_light.light_color = Color("#ffe59c")
+	arch_light.light_energy = 1.85
+	arch_light.omni_range = 9.0
+	arch_light.light_volumetric_fog_energy = 0.14
+	arch_light.position = Vector3(0.0, 2.65, 0.75)
+	gate_root.add_child(arch_light)
+
+	# Lush sunlit emerald-gold swaying grass & shrub glimpse framed cleanly behind the arch (ZERO big balloon spheres!)
+	for bi in range(6):
+		var bx := -1.8 + float(bi) * 0.72
+		var bmat := ShaderMaterial.new()
+		bmat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
+		bmat.set_shader_parameter("use_texture", true)
+		bmat.set_shader_parameter("foliage_tex", PixelArtFactory.get_outskirts_grass_texture(bi % 4))
+		bmat.set_shader_parameter("base_color", Color("#1b522e"))
+		bmat.set_shader_parameter("tip_color", Color("#58c973"))
+		bmat.set_shader_parameter("blossom_tint", Color("#ffdf8c"))
+		bmat.set_shader_parameter("blossom_amount", 0.32)
+		bmat.set_shader_parameter("warm_emissive", 0.10)
+		var bq := MeshInstance3D.new()
+		var bqm := QuadMesh.new()
+		bqm.size = Vector2(1.55, 1.35 + float(bi % 2) * 0.35)
+		bq.mesh = bqm
+		bq.material_override = bmat
+		bq.position = Vector3(bx, 0.68 + float(bi % 2) * 0.15, -1.65 - float(bi % 3) * 0.45)
+		bq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gate_root.add_child(bq)
+
+	# Mossy limestone stepping stones leading from playable trail into the archway
+	for si in range(4):
+		var st := float(si) / 3.0
+		var sx := lerpf(-77.8, -79.0, st)
+		var sz := lerpf(-0.45, -1.95, st)
+		var sstep := _create_visual_box("ArchStepStone_%d" % si, Vector3(0.86 - st * 0.08, 0.06, 0.56), Vector3(sx, 0.025, sz), stone_mat)
+		sstep.rotation_degrees.y = float(si * 11 - 12)
+		sstep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Warm floating golden fireflies drifting around the stone archway
+	if DisplayServer.get_name() != "headless":
+		var ff := GPUParticles3D.new()
+		ff.name = "SanctuaryArchFireflies"
+		ff.amount = 34
+		ff.lifetime = 3.2
+		ff.preprocess = 2.0
+		ff.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 7, 8))
+		var proc := ParticleProcessMaterial.new()
+		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		proc.emission_box_extents = Vector3(2.4, 2.2, 1.4)
+		proc.direction = Vector3(0.15, 0.55, 0.05)
+		proc.spread = 48.0
+		proc.gravity = Vector3(0.0, 0.08, 0.0)
+		proc.initial_velocity_min = 0.16
+		proc.initial_velocity_max = 0.42
+		proc.scale_min = 0.65
+		proc.scale_max = 1.25
+		ff.process_material = proc
+		var fmesh := SphereMesh.new()
+		fmesh.radius = 0.042
+		fmesh.height = 0.084
+		fmesh.radial_segments = 6
+		fmesh.rings = 3
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color("#fff3b0")
+		fmat.emission_enabled = true
+		fmat.emission = Color("#ffd86b")
+		fmat.emission_energy_multiplier = 2.2
+		fmesh.material = fmat
+		ff.draw_pass_1 = fmesh
+		ff.position = Vector3(0.0, 2.2, 0.6)
+		gate_root.add_child(ff)
+
+	# Interactive trigger wired cleanly through ZoneManager + SaveManager
+	_spawn_prop(InteractableProp.PropKind.SANCTUARY_PORTAL, Vector3(-78.5, 0.0, -0.55), {
+		"title": "ENTER VERDANT SANCTUARY",
+		"target_zone_id": "eden_sanctuary"
+	})

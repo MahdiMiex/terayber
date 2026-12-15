@@ -65,6 +65,8 @@ func _default_archetype_for_id(id_str: String, variant_idx: int) -> String:
 			return "scavenger_vance"
 		"nyx":
 			return "broker_nyx"
+		"lyra":
+			return "archivist_lyra"
 		_:
 			var pool := ["commuter_umbrella", "street_punk", "armored_guard", "cafe_patron"]
 			return pool[posmod(variant_idx, pool.size())]
@@ -82,6 +84,8 @@ func _default_rim_color(id_str: String) -> Color:
 			return Color("#ffbe82")
 		"nyx":
 			return Color("#78dce8")
+		"lyra":
+			return Color("#d8ffbf")
 		_:
 			return Color("#c7ddf2")
 

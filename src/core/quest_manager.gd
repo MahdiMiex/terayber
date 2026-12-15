@@ -31,7 +31,8 @@ const ACT3_QUEST_ORDER: Array[String] = [
 
 const SIDE_QUEST_ORDER: Array[String] = [
 	"side_vance_salvage",
-	"side_sora_relays"
+	"side_sora_relays",
+	"side_eden_01_lost_garden"
 ]
 
 const QUEST_SPECS: Dictionary = {
@@ -168,6 +169,18 @@ const QUEST_SPECS: Dictionary = {
 			"Hack/disable Syndicate Surveillance Relays in Market & Cargo Bay (%d/2)",
 			"Report back to Sora in Night Market (X=64.2)"
 		]
+	},
+	"side_eden_01_lost_garden": {
+		"title": "ECHOES OF EDEN",
+		"act": "SIDE ARC // VERDANT SANCTUARY",
+		"giver": "Archivist Lyra",
+		"summary": "Explore the hidden Verdant Sanctuary west of the Golden-Hour Outskirts, speak with Archivist Lyra, purge the Syndicate intrusion at Spirit Pond, activate both Old World Memory Plinths, and attune at the Sky-Tree Resonance Altar.",
+		"reward_text": "+25 Permanent Max HP Blessing, +50 Scrap, +250 Credits, +2 Data Chips, Eden Auric Jacket Tint",
+		"steps": [
+			"Speak with Archivist Lyra in the Floating Crystal Grove (X ≈ +64)",
+			"Purge Syndicate trespassers (%d/3) & activate Memory Plinths (%d/2) at Spirit Pond",
+			"Attune at the Sky-Tree Resonance Altar (X ≈ +172)"
+		]
 	}
 }
 
@@ -198,6 +211,12 @@ var salvage_parts_collected: Array[String] = []
 var surveillance_relays_disabled: Array[String] = []
 var ripperdoc_discount_unlocked: bool = false
 
+# Verdant Sanctuary ("Echoes of Eden") side-arc tracking
+var eden_lyra_spoken: bool = false
+var eden_trespassers_purged: Array[String] = []
+var eden_plinths_activated: Array[String] = []
+var eden_altar_attuned: bool = false
+
 
 func _ready() -> void:
 	reset_quests(false)
@@ -217,7 +236,8 @@ func reset_quests(emit_signals: bool = true) -> void:
 		"act3_02_reactor_descent": "locked",
 		"act3_03_protocol_zero": "locked",
 		"side_vance_salvage": "available",
-		"side_sora_relays": "available"
+		"side_sora_relays": "available",
+		"side_eden_01_lost_garden": "available"
 	}
 	quest_steps = {
 		"act1_01_reconnect": 0,
@@ -232,7 +252,8 @@ func reset_quests(emit_signals: bool = true) -> void:
 		"act3_02_reactor_descent": 0,
 		"act3_03_protocol_zero": 0,
 		"side_vance_salvage": 0,
-		"side_sora_relays": 0
+		"side_sora_relays": 0,
+		"side_eden_01_lost_garden": 0
 	}
 	has_relay_core = false
 	relay_core_decoded = false
@@ -250,6 +271,10 @@ func reset_quests(emit_signals: bool = true) -> void:
 	salvage_parts_collected.clear()
 	surveillance_relays_disabled.clear()
 	ripperdoc_discount_unlocked = false
+	eden_lyra_spoken = false
+	eden_trespassers_purged.clear()
+	eden_plinths_activated.clear()
+	eden_altar_attuned = false
 	if emit_signals:
 		_notify_all("act1_01_reconnect")
 
@@ -273,7 +298,11 @@ func export_save_data() -> Dictionary:
 		"ending_choice": ending_choice,
 		"salvage_parts_collected": salvage_parts_collected.duplicate(),
 		"surveillance_relays_disabled": surveillance_relays_disabled.duplicate(),
-		"ripperdoc_discount_unlocked": ripperdoc_discount_unlocked
+		"ripperdoc_discount_unlocked": ripperdoc_discount_unlocked,
+		"eden_lyra_spoken": eden_lyra_spoken,
+		"eden_trespassers_purged": eden_trespassers_purged.duplicate(),
+		"eden_plinths_activated": eden_plinths_activated.duplicate(),
+		"eden_altar_attuned": eden_altar_attuned
 	}
 
 
@@ -338,6 +367,19 @@ func import_save_data(data: Dictionary) -> void:
 		for rid in sr_raw:
 			surveillance_relays_disabled.append(str(rid))
 
+	eden_lyra_spoken = bool(data.get("eden_lyra_spoken", false))
+	eden_altar_attuned = bool(data.get("eden_altar_attuned", false))
+	eden_trespassers_purged.clear()
+	var et_raw: Variant = data.get("eden_trespassers_purged", [])
+	if et_raw is Array:
+		for eid in et_raw:
+			eden_trespassers_purged.append(str(eid))
+	eden_plinths_activated.clear()
+	var ep_raw: Variant = data.get("eden_plinths_activated", [])
+	if ep_raw is Array:
+		for pid2 in ep_raw:
+			eden_plinths_activated.append(str(pid2))
+
 	_sync_legacy_game_state_stage()
 	_notify_all(get_active_main_quest_id())
 
@@ -391,6 +433,22 @@ func get_relay_disabled_count() -> int:
 	return surveillance_relays_disabled.size()
 
 
+func get_eden_trespasser_count() -> int:
+	return eden_trespassers_purged.size()
+
+
+func get_eden_plinth_count() -> int:
+	return eden_plinths_activated.size()
+
+
+func is_eden_pond_cleared() -> bool:
+	return eden_trespassers_purged.size() >= 3 and eden_plinths_activated.size() >= 2
+
+
+func can_attune_eden_altar() -> bool:
+	return eden_lyra_spoken and is_eden_pond_cleared()
+
+
 func is_mara_relocated() -> bool:
 	var gs := _gs()
 	return gs != null and bool(gs.stations.get("ripperdoc_rig", false))
@@ -409,15 +467,33 @@ func get_quest_step_text(quest_id: String) -> String:
 		return raw % mini(3, salvage_parts_collected.size())
 	if quest_id == "side_sora_relays" and idx == 0:
 		return raw % mini(2, surveillance_relays_disabled.size())
+	if quest_id == "side_eden_01_lost_garden" and idx == 1:
+		return raw % [mini(3, eden_trespassers_purged.size()), mini(2, eden_plinths_activated.size())]
 	return raw
 
 
+func _is_player_in_eden_sanctuary() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("eden_sanctuary.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("eden_sanctuary.tscn")
+
+
 func get_hud_objective_text() -> String:
+	if _is_player_in_eden_sanctuary() and is_quest_active("side_eden_01_lost_garden"):
+		return "[ECHOES OF EDEN] %s" % get_quest_step_text("side_eden_01_lost_garden")
+
 	var active_main := get_active_main_quest_id()
 	if not active_main.is_empty():
 		var spec: Dictionary = QUEST_SPECS.get(active_main, {})
 		return "[%s] %s" % [str(spec.get("title", "OBJECTIVE")), get_quest_step_text(active_main)]
 
+	if is_quest_active("side_eden_01_lost_garden"):
+		return "[ECHOES OF EDEN] %s" % get_quest_step_text("side_eden_01_lost_garden")
 	if is_quest_active("side_vance_salvage"):
 		return "[HIGHWAY SALVAGE] %s" % get_quest_step_text("side_vance_salvage")
 	if is_quest_active("side_sora_relays"):
@@ -460,6 +536,11 @@ func get_npc_marker(npc_id: String) -> String:
 				return "turnin"
 			if get_quest_status("side_sora_relays") == "available":
 				return "available"
+		"lyra":
+			if is_quest_completed("side_eden_01_lost_garden"):
+				return ""
+			if not eden_lyra_spoken:
+				return "available"
 	return ""
 
 
@@ -481,6 +562,10 @@ func is_prop_quest_target(prop_kind: int, extra_id: String = "") -> bool:
 			return is_quest_active("act3_01_spire_breach") and not spire_biolab_overridden
 		InteractableProp.PropKind.LAZARUS_MAINFRAME:
 			return is_quest_active("act3_03_protocol_zero") and not act3_completed
+		InteractableProp.PropKind.EDEN_MEMORY_PLINTH:
+			return is_quest_active("side_eden_01_lost_garden") and eden_lyra_spoken and not eden_plinths_activated.has(extra_id)
+		InteractableProp.PropKind.EDEN_RESONANCE_ALTAR:
+			return is_quest_active("side_eden_01_lost_garden") and can_attune_eden_altar() and not eden_altar_attuned
 		InteractableProp.PropKind.DOOR_PORTAL:
 			if extra_id == "clinic":
 				return is_quest_active("act1_03_mara_decode") and has_relay_core and not is_mara_relocated()
@@ -890,6 +975,139 @@ func complete_sora_quest() -> bool:
 	_notify_all("side_sora_relays")
 	_persist()
 	return true
+
+
+# --- VERDANT SANCTUARY SIDE ARC ("ECHOES OF EDEN") ---
+
+func start_eden_quest() -> void:
+	if is_quest_completed("side_eden_01_lost_garden"):
+		return
+	if get_quest_status("side_eden_01_lost_garden") == "available":
+		quest_statuses["side_eden_01_lost_garden"] = "active"
+		_recompute_eden_step()
+		quest_started.emit("side_eden_01_lost_garden", str(QUEST_SPECS["side_eden_01_lost_garden"]["title"]))
+		var gs := _gs()
+		if gs != null:
+			gs.push_notification("SIDE QUEST STARTED: ECHOES OF EDEN — Seek Archivist Lyra (X ≈ +64)")
+		_notify_all("side_eden_01_lost_garden")
+		_persist()
+
+
+func complete_lyra_intro() -> bool:
+	if is_quest_completed("side_eden_01_lost_garden"):
+		return false
+	if get_quest_status("side_eden_01_lost_garden") != "active":
+		quest_statuses["side_eden_01_lost_garden"] = "active"
+	var was_new := not eden_lyra_spoken
+	eden_lyra_spoken = true
+	_recompute_eden_step()
+	var gs := _gs()
+	if was_new and gs != null:
+		if can_attune_eden_altar():
+			gs.push_notification("ECHOES OF EDEN — Proceed to the Sky-Tree Resonance Altar (X ≈ +172)!")
+		else:
+			gs.push_notification("ECHOES OF EDEN — Purge Syndicate trespassers & activate 2 Memory Plinths at Spirit Pond!")
+	_notify_all("side_eden_01_lost_garden")
+	_persist()
+	return was_new
+
+
+func register_eden_trespasser_purged(enemy_id: String, world_pos: Vector3 = Vector3.INF) -> bool:
+	if enemy_id.is_empty() or eden_trespassers_purged.has(enemy_id):
+		return false
+	eden_trespassers_purged.append(enemy_id)
+	if get_quest_status("side_eden_01_lost_garden") == "available":
+		quest_statuses["side_eden_01_lost_garden"] = "active"
+	_recompute_eden_step()
+	var cnt := mini(3, eden_trespassers_purged.size())
+	var gs := _gs()
+	if gs != null:
+		if world_pos != Vector3.INF:
+			gs.spawn_floating_text(world_pos + Vector3(0, 1.5, 0), "GROVE PURGED (%d/3)" % cnt, Color("#7ef2b8"))
+		if can_attune_eden_altar():
+			gs.push_notification("SPIRIT POND RESTORED — Attune at the Sky-Tree Resonance Altar (X ≈ +172)!")
+		elif cnt >= 3:
+			gs.push_notification("ALL SYNDICATE TRESPASSERS PURGED (3/3) — Activate both Old World Memory Plinths!")
+		else:
+			gs.push_notification("SYNDICATE TRESPASSER PURGED (%d/3)" % cnt)
+	_notify_all("side_eden_01_lost_garden")
+	_persist()
+	return true
+
+
+func activate_eden_plinth(plinth_id: String, world_pos: Vector3 = Vector3.INF) -> bool:
+	if plinth_id.is_empty() or eden_plinths_activated.has(plinth_id):
+		return false
+	eden_plinths_activated.append(plinth_id)
+	if get_quest_status("side_eden_01_lost_garden") == "available":
+		quest_statuses["side_eden_01_lost_garden"] = "active"
+	_recompute_eden_step()
+	var cnt := mini(2, eden_plinths_activated.size())
+	var gs := _gs()
+	if gs != null:
+		if world_pos != Vector3.INF:
+			gs.spawn_floating_text(world_pos + Vector3(0, 1.65, 0), "MEMORY PLINTH (%d/2)" % cnt, Color("#6ef7e6"))
+		if cnt >= 2:
+			gs.unlock_lore("lore_eden_old_world")
+			if can_attune_eden_altar():
+				gs.push_notification("OLD WORLD ARCHIVE UNLOCKED — Attune at the Sky-Tree Resonance Altar (X ≈ +172)!")
+			elif eden_trespassers_purged.size() < 3:
+				gs.push_notification("MEMORY PLINTHS SYNCED (2/2) — Purge remaining Syndicate trespassers (%d/3)!" % eden_trespassers_purged.size())
+			else:
+				gs.push_notification("MEMORY PLINTHS SYNCED (2/2) — Speak with Archivist Lyra (X ≈ +64)!")
+		else:
+			gs.push_notification("OLD WORLD MEMORY PLINTH ACTIVATED (%d/2)" % cnt)
+	_notify_all("side_eden_01_lost_garden")
+	_persist()
+	return true
+
+
+func attune_eden_altar(world_pos: Vector3 = Vector3.INF) -> bool:
+	var gs := _gs()
+	if is_quest_completed("side_eden_01_lost_garden") or eden_altar_attuned:
+		if gs != null:
+			gs.restore_sanctuary_vitals()
+			if world_pos != Vector3.INF:
+				gs.spawn_floating_text(world_pos + Vector3(0, 1.75, 0), "HP & RAM RESTORED", Color("#ffe78a"))
+			gs.push_notification("SKY-TREE RESONANCE ALTAR: VITALS & RAM RESTORED TO FULL")
+		return true
+
+	if not can_attune_eden_altar():
+		if gs != null:
+			if not eden_lyra_spoken:
+				gs.push_notification("RESONANCE ALTAR DORMANT — Speak with Archivist Lyra (X ≈ +64) first!")
+			else:
+				gs.push_notification("RESONANCE ALTAR DORMANT — Purge trespassers (%d/3) & activate Plinths (%d/2) at Spirit Pond!" % [
+					mini(3, eden_trespassers_purged.size()),
+					mini(2, eden_plinths_activated.size())
+				])
+		return false
+
+	eden_altar_attuned = true
+	_complete_quest("side_eden_01_lost_garden")
+	if gs != null:
+		gs.grant_sanctuary_blessing()
+		gs.add_loot(50, 2, 0, 0, world_pos, 250)
+		gs.unlock_palette("jacket", "eden_auric")
+		gs.unlock_lore("lore_eden_old_world")
+		if world_pos != Vector3.INF:
+			gs.spawn_floating_text(world_pos + Vector3(0, 2.0, 0), "+25 MAX HP // SANCTUARY BLESSING!", Color("#fff0a6"))
+		gs.push_notification("ECHOES OF EDEN COMPLETE! (+25 MAX HP, +50 SCRAP, +250 CREDITS, +2 CHIPS, EDEN AURIC TINT)")
+	_notify_all("side_eden_01_lost_garden")
+	_persist()
+	return true
+
+
+func _recompute_eden_step() -> void:
+	if is_quest_completed("side_eden_01_lost_garden"):
+		quest_steps["side_eden_01_lost_garden"] = 2
+		return
+	if not eden_lyra_spoken:
+		quest_steps["side_eden_01_lost_garden"] = 0
+	elif is_eden_pond_cleared():
+		quest_steps["side_eden_01_lost_garden"] = 2
+	else:
+		quest_steps["side_eden_01_lost_garden"] = 1
 
 
 # --- INTERNAL HELPERS ---

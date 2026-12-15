@@ -254,6 +254,9 @@ func _refresh() -> void:
 			var act3_done := qm != null and bool(qm.get("act3_completed"))
 			var parts_ct := int(qm.call("get_salvage_count")) if qm != null else 0
 			var relays_ct := int(qm.call("get_relay_disabled_count")) if qm != null else 0
+			var eden_purged := int(qm.call("get_eden_trespasser_count")) if qm != null else 0
+			var eden_plinths := int(qm.call("get_eden_plinth_count")) if qm != null else 0
+			var eden_done := qm != null and bool(qm.call("is_quest_completed", "side_eden_01_lost_garden"))
 
 			var inv_text := (
 				"Scrap Metal: %d\nCredits: %d\nData Chips: %d\nFusion Power Cells: %d\nField Med-Stims: %d / %d\n\n"
@@ -267,7 +270,8 @@ func _refresh() -> void:
 				+ " - Director Vex // Lazarus Prime (Act 3): %s\n"
 				+ " - Protocol Zero Finale (Act 3): %s\n"
 				+ " - Outskirts Salvage Parts (Vance): %d / 3\n"
-				+ " - Surveillance Relays Jammed (Sora): %d / 2\n\n"
+				+ " - Surveillance Relays Jammed (Sora): %d / 2\n"
+				+ " - Verdant Sanctuary (Eden): %s\n\n"
 				+ "Vitals: %d / %d HP   |   RAM: %.1f / %d"
 			) % [
 				GameState.scrap, GameState.credits, GameState.data_chips, GameState.power_cells,
@@ -281,6 +285,7 @@ func _refresh() -> void:
 				"NEUTRALIZED" if vex_done else "LAZARUS CORE (X=+232)",
 				("EXECUTED [%s]" % str(GameState.campaign_ending_choice).to_upper()) if act3_done else "LAZARUS MAINFRAME (X=+252)",
 				parts_ct, relays_ct,
+				"ALTAR ATTUNED (+25 MAX HP)" if eden_done else ("Purged %d/3 | Plinths %d/2" % [mini(3, eden_purged), mini(2, eden_plinths)]),
 				int(GameState.hp), int(GameState.max_hp), GameState.ram, GameState.max_ram
 			]
 			_add_section("CARGO, KEY ITEMS & VITALS", inv_text, Color("#e2edf7"))
@@ -305,7 +310,8 @@ func _refresh() -> void:
 			upg += "Ripperdoc Neural Splice: %s\n" % ("ONLINE (+25 HP, +1 RAM)" if GameState.ripperdoc_upgrade_unlocked else "LOCKED (Ripperdoc Rig)")
 			upg += "Subdermal Plating (Mara): %s\n" % ("ONLINE (+30 Max HP)" if GameState.mara_plating_installed else "LOCKED (Dr. Mara)")
 			upg += "Kerenzikov Reflexes (Mara): %s\n" % ("ONLINE (-25% Dodge CD)" if GameState.mara_reflex_installed else "LOCKED (Dr. Mara)")
-			upg += "Synaptic Parry Amp (Mara): %s\n\n" % ("ONLINE (+35% Parry Window)" if GameState.mara_parry_installed else "LOCKED (Dr. Mara)")
+			upg += "Synaptic Parry Amp (Mara): %s\n" % ("ONLINE (+35% Parry Window)" if GameState.mara_parry_installed else "LOCKED (Dr. Mara)")
+			upg += "Sanctuary Vitality Blessing (Eden): %s\n\n" % ("ONLINE (+25 Permanent Max HP)" if GameState.sanctuary_blessing_granted else "DORMANT (Verdant Sanctuary Altar)")
 			upg += "SAFEHOUSE HUB STATUS:\n"
 			for sid in ["power_generator", "workbench", "ripperdoc_rig", "defense_turret"]:
 				var spec: Dictionary = GameState.STATION_SPECS[sid]

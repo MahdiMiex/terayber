@@ -1309,9 +1309,16 @@ func resolve_active_waypoint() -> Dictionary:
 	var player_pos := _player_ref.global_position
 	var in_d07 := _is_in_district_07()
 	var in_spire := _is_in_syndicate_spire()
-	var qid := str(qm.call("get_active_main_quest_id"))
+	var in_eden := _is_in_eden_sanctuary()
+	var qid := ""
+	if in_eden and bool(qm.call("is_quest_active", "side_eden_01_lost_garden")):
+		qid = "side_eden_01_lost_garden"
+	else:
+		qid = str(qm.call("get_active_main_quest_id"))
 	if qid.is_empty():
-		if bool(qm.call("is_quest_active", "side_vance_salvage")):
+		if bool(qm.call("is_quest_active", "side_eden_01_lost_garden")):
+			qid = "side_eden_01_lost_garden"
+		elif bool(qm.call("is_quest_active", "side_vance_salvage")):
 			qid = "side_vance_salvage"
 		elif bool(qm.call("is_quest_active", "side_sora_relays")):
 			qid = "side_sora_relays"
@@ -1320,10 +1327,30 @@ func resolve_active_waypoint() -> Dictionary:
 
 	var is_act2_quest: bool = qid.begins_with("act2_")
 	var is_act3_quest: bool = qid.begins_with("act3_")
+	var is_eden_quest: bool = (qid == "side_eden_01_lost_garden")
 	var raw_pos := Vector3.ZERO
 	var raw_label := ""
 	var target_layer := "surface"
 	var is_metro := false
+
+	# Cross-scene redirection when inside Verdant Sanctuary on a non-Eden quest
+	if in_eden and not is_eden_quest:
+		var exit_arch := _find_prop(InteractableProp.PropKind.SANCTUARY_PORTAL)
+		raw_pos = exit_arch.global_position if exit_arch != null else Vector3(-6.0, 0.0, -0.55)
+		raw_label = "[ARCHWAY] OUTSKIRTS"
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, "surface", true, true)
+
+	# Cross-scene redirection to Verdant Sanctuary when outside Eden on side_eden_01_lost_garden
+	if is_eden_quest and not in_eden:
+		if in_d07 or in_spire:
+			var m_ret := _find_nearest_metro_terminal(player_pos)
+			raw_pos = m_ret.global_position if m_ret != null else Vector3(-6.0, 0.0, -0.88)
+			raw_label = "[METRO] OUTSKIRTS"
+			return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, "surface", true, true)
+		var entry_arch := _find_prop(InteractableProp.PropKind.SANCTUARY_PORTAL)
+		raw_pos = entry_arch.global_position if entry_arch != null else Vector3(-78.5, 0.0, -0.55)
+		raw_label = "VERDANT SANCTUARY"
+		return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, "surface", false, false)
 
 	# Cross-scene redirection via Metro Terminals & District 07 Spire Lift
 	if is_act3_quest and not in_spire:
@@ -1476,10 +1503,33 @@ func resolve_active_waypoint() -> Dictionary:
 				raw_label = "SYNDICATE RELAY"
 			target_layer = "surface"
 
+		"side_eden_01_lost_garden":
+			if not bool(qm.get("eden_lyra_spoken")):
+				var lyra := _find_named_npc("lyra")
+				raw_pos = lyra.global_position if lyra != null else Vector3(64.0, 0.0, -1.15)
+				raw_label = "ARCHIVIST LYRA"
+			elif bool(qm.call("can_attune_eden_altar")):
+				var altar := _find_prop(InteractableProp.PropKind.EDEN_RESONANCE_ALTAR)
+				raw_pos = altar.global_position if altar != null else Vector3(172.0, 0.0, -1.35)
+				raw_label = "RESONANCE ALTAR"
+			else:
+				var best_plinth := _find_nearest_unactivated_eden_plinth(player_pos)
+				var best_intruder := _find_nearest_eden_intruder(player_pos)
+				if best_intruder != null and (best_plinth == null or player_pos.distance_to(best_intruder.global_position) <= player_pos.distance_to(best_plinth.global_position)):
+					raw_pos = best_intruder.global_position
+					raw_label = "SPIRIT POND INTRUDER"
+				elif best_plinth != null:
+					raw_pos = best_plinth.global_position
+					raw_label = "MEMORY PLINTH"
+				else:
+					raw_pos = Vector3(128.0, 0.0, -0.5)
+					raw_label = "SPIRIT POND"
+			target_layer = "surface"
+
 		_:
 			return {"valid": false}
 
-	return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07 or in_spire, is_metro)
+	return _finalize_waypoint(qid, raw_pos, raw_label, player_pos, target_layer, in_d07 or in_spire or in_eden, is_metro)
 
 
 func _finalize_waypoint(
@@ -1562,6 +1612,51 @@ func _is_in_syndicate_spire() -> bool:
 			return false
 	var zm := get_node_or_null("/root/ZoneManager")
 	return zm != null and str(zm.get("current_zone_scene")).ends_with("syndicate_spire.tscn")
+
+
+func _is_in_eden_sanctuary() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("eden_sanctuary.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("eden_sanctuary.tscn")
+
+
+func _find_nearest_unactivated_eden_plinth(from_pos: Vector3) -> InteractableProp:
+	if get_tree() == null:
+		return null
+	var best: InteractableProp = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("interactables"):
+		var p := node as InteractableProp
+		if p == null or not is_instance_valid(p) or p.prop_kind != InteractableProp.PropKind.EDEN_MEMORY_PLINTH:
+			continue
+		if p.is_consumed:
+			continue
+		var d := Vector2(p.global_position.x - from_pos.x, p.global_position.y - from_pos.y).length()
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+func _find_nearest_eden_intruder(from_pos: Vector3) -> Node3D:
+	if get_tree() == null:
+		return null
+	var best: Node3D = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("eden_trespassers"):
+		var e := node as EnemyBase
+		if e == null or not is_instance_valid(e) or not e.is_alive():
+			continue
+		var d := Vector2(e.global_position.x - from_pos.x, e.global_position.y - from_pos.y).length()
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
 
 
 func _get_layer_for_y(y_val: float) -> String:

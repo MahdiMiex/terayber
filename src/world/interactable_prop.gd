@@ -14,6 +14,7 @@ signal portal_requested(target_pos: Vector3, enter_interior: bool)
 signal junction_hacked
 signal biolab_override_activated
 signal lazarus_mainframe_requested
+signal eden_altar_pulsed(world_pos: Vector3, newly_blessed: bool)
 
 enum PropKind {
 	PUSH_CRATE = 0,
@@ -32,7 +33,10 @@ enum PropKind {
 	CONVOY_BLACKBOX = 13,
 	SPIRE_LIFT = 14,
 	BIOLAB_OVERRIDE = 15,
-	LAZARUS_MAINFRAME = 16
+	LAZARUS_MAINFRAME = 16,
+	SANCTUARY_PORTAL = 17,
+	EDEN_MEMORY_PLINTH = 18,
+	EDEN_RESONANCE_ALTAR = 19
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
@@ -50,6 +54,7 @@ enum PropKind {
 
 var portal_target: Vector3 = Vector3.ZERO
 var portal_enter_interior: bool = false
+var target_zone_id: String = ""
 var is_consumed: bool = false
 var hackable: HackableComponent
 
@@ -86,6 +91,7 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 	max_push_x = float(opts.get("max_x", max_push_x))
 	portal_target = opts.get("target_pos", Vector3.ZERO)
 	portal_enter_interior = bool(opts.get("enter_interior", false))
+	target_zone_id = str(opts.get("target_zone_id", target_zone_id))
 
 	if prop_kind in [PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY]:
 		add_to_group("hackables")
@@ -807,6 +813,156 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_gate_light.position = Vector3(0.0, 2.10, 0.92)
 			add_child(_gate_light)
 
+		PropKind.SANCTUARY_PORTAL:
+			# Subtle shimmering floating waypoint crystal in front of the carved stone archway
+			_led_mat.albedo_color = Color("#ffe9a3")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ffd56e")
+			_led_mat.emission_energy_multiplier = 1.35
+			var portal_orb := MeshInstance3D.new()
+			var oct := SphereMesh.new()
+			oct.radius = 0.14
+			oct.height = 0.34
+			oct.radial_segments = 6
+			oct.rings = 3
+			portal_orb.mesh = oct
+			portal_orb.material_override = _led_mat
+			portal_orb.position = Vector3(0.0, 1.48, 0.0)
+			portal_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(portal_orb)
+			_salvage_visual = portal_orb
+
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ffe599")
+			_gate_light.light_energy = 1.35
+			_gate_light.omni_range = 6.2
+			_gate_light.light_volumetric_fog_energy = 0.0
+			_gate_light.position = Vector3(0.0, 1.85, 0.35)
+			add_child(_gate_light)
+
+		PropKind.EDEN_MEMORY_PLINTH:
+			_marker_base_y = 2.65
+			var stone_mat := ShaderMaterial.new()
+			stone_mat.shader = preload("res://shaders/sanctuary_stone.gdshader")
+			stone_mat.set_shader_parameter("moss_amount", 0.45)
+			stone_mat.set_shader_parameter("rune_intensity", 0.65)
+
+			_box(Vector3(1.18, 0.24, 0.92), Vector3(0.0, 0.12, 0.0), stone_mat, self)
+			_box(Vector3(0.76, 1.56, 0.56), Vector3(0.0, 1.00, 0.0), stone_mat, self)
+			_box(Vector3(0.92, 0.16, 0.68), Vector3(0.0, 1.82, 0.0), stone_mat, self)
+
+			_led_mat.albedo_color = Color("#5ce8d8")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#46d9c8")
+			_led_mat.emission_energy_multiplier = 1.25
+			var crystal_holder := Node3D.new()
+			crystal_holder.position = Vector3(0.0, 2.22, 0.0)
+			add_child(crystal_holder)
+			var cm := MeshInstance3D.new()
+			var cmesh := PrismMesh.new()
+			cmesh.size = Vector3(0.32, 0.54, 0.32)
+			cm.mesh = cmesh
+			cm.material_override = _led_mat
+			cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			crystal_holder.add_child(cm)
+			var cm2 := MeshInstance3D.new()
+			cm2.mesh = cmesh
+			cm2.material_override = _led_mat
+			cm2.rotation_degrees = Vector3(180.0, 45.0, 0.0)
+			cm2.position = Vector3(0.0, -0.26, 0.0)
+			cm2.scale = Vector3(0.85, 0.65, 0.85)
+			cm2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			crystal_holder.add_child(cm2)
+			_salvage_visual = crystal_holder
+
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#6bf5e3")
+			_gate_light.light_energy = 1.15
+			_gate_light.omni_range = 5.5
+			_gate_light.light_volumetric_fog_energy = 0.0
+			_gate_light.position = Vector3(0.0, 2.15, 0.48)
+			add_child(_gate_light)
+
+		PropKind.EDEN_RESONANCE_ALTAR:
+			_marker_base_y = 3.15
+			var altar_stone := ShaderMaterial.new()
+			altar_stone.shader = preload("res://shaders/sanctuary_stone.gdshader")
+			altar_stone.set_shader_parameter("limestone_color", Color("#c7ba9f"))
+			altar_stone.set_shader_parameter("weathered_color", Color("#736b58"))
+			altar_stone.set_shader_parameter("moss_color", Color("#286132"))
+			altar_stone.set_shader_parameter("moss_amount", 0.36)
+			altar_stone.set_shader_parameter("rune_intensity", 0.85)
+
+			var step1 := MeshInstance3D.new()
+			var s1m := CylinderMesh.new()
+			s1m.top_radius = 1.95
+			s1m.bottom_radius = 2.15
+			s1m.height = 0.22
+			s1m.radial_segments = 16
+			step1.mesh = s1m
+			step1.material_override = altar_stone
+			step1.position = Vector3(0.0, 0.11, 0.0)
+			add_child(step1)
+
+			var ped := MeshInstance3D.new()
+			var ped_m := CylinderMesh.new()
+			ped_m.top_radius = 0.68
+			ped_m.bottom_radius = 0.86
+			ped_m.height = 1.18
+			ped_m.radial_segments = 12
+			ped.mesh = ped_m
+			ped.material_override = altar_stone
+			ped.position = Vector3(0.0, 0.80, 0.0)
+			add_child(ped)
+
+			_led_mat.albedo_color = Color("#ffe896")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ffd566")
+			_led_mat.emission_energy_multiplier = 1.45
+
+			var ring_mesh := TorusMesh.new()
+			ring_mesh.inner_radius = 1.48
+			ring_mesh.outer_radius = 1.62
+			var floor_ring := MeshInstance3D.new()
+			floor_ring.mesh = ring_mesh
+			floor_ring.material_override = _led_mat
+			floor_ring.position = Vector3(0.0, 0.24, 0.0)
+			floor_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(floor_ring)
+
+			_mainframe_holo_pivot = Node3D.new()
+			_mainframe_holo_pivot.position = Vector3(0.0, 2.05, 0.0)
+			add_child(_mainframe_holo_pivot)
+
+			var core_sp := MeshInstance3D.new()
+			var spm := SphereMesh.new()
+			spm.radius = 0.28
+			spm.height = 0.62
+			spm.radial_segments = 8
+			spm.rings = 4
+			core_sp.mesh = spm
+			core_sp.material_override = _led_mat
+			core_sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_mainframe_holo_pivot.add_child(core_sp)
+
+			var orbit_ring := MeshInstance3D.new()
+			var orm := TorusMesh.new()
+			orm.inner_radius = 0.56
+			orm.outer_radius = 0.62
+			orbit_ring.mesh = orm
+			orbit_ring.material_override = _led_mat
+			orbit_ring.rotation_degrees = Vector3(58.0, 0.0, 24.0)
+			orbit_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_mainframe_holo_pivot.add_child(orbit_ring)
+
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ffd97d")
+			_gate_light.light_energy = 1.05
+			_gate_light.omni_range = 7.5
+			_gate_light.light_volumetric_fog_energy = 0.0
+			_gate_light.position = Vector3(0.0, 2.25, 0.65)
+			add_child(_gate_light)
+
 
 func _build_prop_quest_marker() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -820,12 +976,14 @@ func _build_prop_quest_marker() -> void:
 		PropKind.CONVOY_BLACKBOX,
 		PropKind.SPIRE_LIFT,
 		PropKind.BIOLAB_OVERRIDE,
-		PropKind.LAZARUS_MAINFRAME
+		PropKind.LAZARUS_MAINFRAME,
+		PropKind.EDEN_MEMORY_PLINTH,
+		PropKind.EDEN_RESONANCE_ALTAR
 	]:
 		return
 	_quest_marker = Sprite3D.new()
 	_quest_marker.name = "PropQuestMarker"
-	var is_relay := (prop_kind in [PropKind.RELAY_CORE_TERMINAL, PropKind.CONVOY_BLACKBOX, PropKind.BIOLAB_OVERRIDE, PropKind.LAZARUS_MAINFRAME, PropKind.SPIRE_LIFT])
+	var is_relay := (prop_kind in [PropKind.RELAY_CORE_TERMINAL, PropKind.CONVOY_BLACKBOX, PropKind.BIOLAB_OVERRIDE, PropKind.LAZARUS_MAINFRAME, PropKind.SPIRE_LIFT, PropKind.EDEN_MEMORY_PLINTH, PropKind.EDEN_RESONANCE_ALTAR])
 	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective_gold" if is_relay else "quest_objective")
 	_quest_marker.pixel_size = 0.032 if is_relay else 0.026
 	_quest_marker.shaded = false
@@ -923,6 +1081,29 @@ func _refresh_prop_quest_state() -> void:
 			_mainframe_status_label.text = "[E] PROTOCOL ZERO READY" if vex_dead else "LOCKED // VEX ACTIVE"
 			_mainframe_status_label.modulate = Color("#6cf8ff") if vex_dead else Color("#ff5a6e")
 
+	if prop_kind == PropKind.EDEN_MEMORY_PLINTH and qm != null:
+		var active_plinths: Array = qm.get("eden_plinths_activated")
+		if active_plinths.has(quest_item_id):
+			is_consumed = true
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#ffe999")
+				_led_mat.emission = Color("#ffd56b")
+				_led_mat.emission_energy_multiplier = 1.75
+			if _gate_light != null:
+				_gate_light.light_color = Color("#ffe58c")
+				_gate_light.light_energy = 1.65
+
+	if prop_kind == PropKind.EDEN_RESONANCE_ALTAR and qm != null:
+		var ready_or_done := bool(qm.call("can_attune_eden_altar")) or bool(qm.call("is_quest_completed", "side_eden_01_lost_garden"))
+		var acol := Color("#ffe680") if ready_or_done else Color("#7ce8cc")
+		if _led_mat != null:
+			_led_mat.albedo_color = acol
+			_led_mat.emission = acol
+			_led_mat.emission_energy_multiplier = 1.65 if ready_or_done else 0.95
+		if _gate_light != null:
+			_gate_light.light_color = acol
+			_gate_light.light_energy = 1.35 if ready_or_done else 0.72
+
 	if _quest_marker == null or qm == null or not qm.has_method("is_prop_quest_target"):
 		return
 	var extra_id := quest_item_id
@@ -940,9 +1121,14 @@ func refresh_quest_visuals() -> void:
 
 func _physics_process(delta: float) -> void:
 	_sweep_time += delta
-	if prop_kind == PropKind.LAZARUS_MAINFRAME and _mainframe_holo_pivot != null and is_instance_valid(_mainframe_holo_pivot):
-		_mainframe_holo_pivot.rotation.y += delta * 1.15
-		_mainframe_holo_pivot.position.y = 2.22 + sin(_sweep_time * 2.4) * 0.05
+	if (prop_kind == PropKind.LAZARUS_MAINFRAME or prop_kind == PropKind.EDEN_RESONANCE_ALTAR) and _mainframe_holo_pivot != null and is_instance_valid(_mainframe_holo_pivot):
+		_mainframe_holo_pivot.rotation.y += delta * (0.95 if prop_kind == PropKind.EDEN_RESONANCE_ALTAR else 1.15)
+		var base_hy := 2.05 if prop_kind == PropKind.EDEN_RESONANCE_ALTAR else 2.22
+		_mainframe_holo_pivot.position.y = base_hy + sin(_sweep_time * 2.2) * 0.06
+	if (prop_kind == PropKind.SANCTUARY_PORTAL or prop_kind == PropKind.EDEN_MEMORY_PLINTH) and _salvage_visual != null and is_instance_valid(_salvage_visual):
+		_salvage_visual.rotation.y += delta * 1.1
+		var base_sy := 1.48 if prop_kind == PropKind.SANCTUARY_PORTAL else 2.22
+		_salvage_visual.position.y = base_sy + sin(_sweep_time * 2.4) * 0.07
 	if _quest_marker != null and _quest_marker.visible:
 		_quest_marker.position.y = _marker_base_y + sin(_sweep_time * 3.8) * 0.09
 		if prop_kind == PropKind.RELAY_CORE_TERMINAL:
@@ -1052,6 +1238,19 @@ func get_prompt_text() -> String:
 			return "[E] ACTIVATE LAZARUS MAINFRAME CORE (PROTOCOL ZERO)"
 		PropKind.DOOR_PORTAL:
 			return "[E] %s" % prop_title.to_upper()
+		PropKind.SANCTUARY_PORTAL:
+			return "[E] %s" % prop_title.to_upper()
+		PropKind.EDEN_MEMORY_PLINTH:
+			if is_consumed:
+				return ""
+			return "[E] ACTIVATE %s" % prop_title.to_upper()
+		PropKind.EDEN_RESONANCE_ALTAR:
+			var qm_ed := get_node_or_null("/root/QuestManager")
+			if qm_ed != null and bool(qm_ed.call("is_quest_completed", "side_eden_01_lost_garden")):
+				return "[E] RESTORE HP & RAM AT RESONANCE ALTAR"
+			if qm_ed != null and bool(qm_ed.call("can_attune_eden_altar")):
+				return "[E] ATTUNE AT SKY-TREE RESONANCE ALTAR"
+			return "[E] RESONANCE ALTAR [RESTORE SPIRIT POND FIRST]"
 		PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY:
 			return ""
 	return ""
@@ -1196,6 +1395,30 @@ func interact(actor: Node3D) -> void:
 
 		PropKind.DOOR_PORTAL:
 			portal_requested.emit(portal_target, portal_enter_interior)
+
+		PropKind.SANCTUARY_PORTAL:
+			var zm_s := get_node_or_null("/root/ZoneManager")
+			var dest_id := target_zone_id if not target_zone_id.is_empty() else "eden_sanctuary"
+			if zm_s != null and zm_s.has_method("travel_to_zone"):
+				zm_s.call("travel_to_zone", dest_id)
+
+		PropKind.EDEN_MEMORY_PLINTH:
+			if is_consumed:
+				return
+			is_consumed = true
+			var qm_p := get_node_or_null("/root/QuestManager")
+			if qm_p != null and qm_p.has_method("activate_eden_plinth"):
+				qm_p.call("activate_eden_plinth", quest_item_id, global_position)
+			_refresh_prop_quest_state()
+
+		PropKind.EDEN_RESONANCE_ALTAR:
+			var qm_a := get_node_or_null("/root/QuestManager")
+			var was_done := qm_a != null and bool(qm_a.call("is_quest_completed", "side_eden_01_lost_garden"))
+			if qm_a != null and qm_a.has_method("attune_eden_altar"):
+				var ok := bool(qm_a.call("attune_eden_altar", global_position))
+				if ok:
+					eden_altar_pulsed.emit(global_position, not was_done)
+			_refresh_prop_quest_state()
 
 
 func remote_disable() -> void:

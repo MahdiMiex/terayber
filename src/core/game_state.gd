@@ -151,6 +151,36 @@ const DISTRICTS: Dictionary = {
 		"short": "Lazarus Core Chamber",
 		"subtitle": "Emergency Lockdown Arena & Mainframe Core Terminal",
 		"spawn": Vector3(204.0, 0.05, -0.3)
+	},
+	"eden_sanctuary": {
+		"title": "VERDANT SANCTUARY // LOST BIOSPHERE",
+		"short": "Verdant Sanctuary",
+		"subtitle": "Blossom Gate, Floating Crystal Grove, Spirit Pond & Sky-Tree",
+		"spawn": Vector3(-3.2, 0.05, -0.3)
+	},
+	"eden_blossom_gate": {
+		"title": "VERDANT SANCTUARY // BLOSSOM GATE & SUNLIT BROOK",
+		"short": "Blossom Gate",
+		"subtitle": "Limestone Flagstones, Timber Footbridge & Drifting Petals",
+		"spawn": Vector3(-3.2, 0.05, -0.3)
+	},
+	"eden_crystal_grove": {
+		"title": "VERDANT SANCTUARY // FLOATING CRYSTAL GROVE",
+		"short": "Crystal Grove",
+		"subtitle": "Solarpunk Marble Ruins, Waterfall Cliff & Archivist Lyra",
+		"spawn": Vector3(64.0, 0.05, -0.3)
+	},
+	"eden_spirit_pond": {
+		"title": "VERDANT SANCTUARY // SPIRIT POND",
+		"short": "Spirit Pond",
+		"subtitle": "Mirror Lagoon, Old World Memory Plinths & Spirit Fireflies",
+		"spawn": Vector3(116.0, 0.05, -0.3)
+	},
+	"eden_skytree": {
+		"title": "VERDANT SANCTUARY // THE LUMINOUS SKY-TREE",
+		"short": "Luminous Sky-Tree",
+		"subtitle": "Colossal Sunlit Canopy & Resonance Altar",
+		"spawn": Vector3(168.0, 0.05, -0.3)
 	}
 }
 
@@ -170,12 +200,13 @@ const JACKET_PRESETS: Dictionary = {
 	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false},
 	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false, "unlock_tag": "VANCE QUEST"},
 	"overpass_crimson": {"name": "Overpass Crimson", "primary": Color("#b8293d"), "secondary": Color("#5c121f"), "default": false, "unlock_tag": "ACT 2 REWARD"},
-	"lazarus_ghost": {"name": "Lazarus Ghost", "primary": Color("#e8f8ff"), "secondary": Color("#38dce8"), "default": false, "unlock_tag": "ACT 3 ENDING"}
+	"lazarus_ghost": {"name": "Lazarus Ghost", "primary": Color("#e8f8ff"), "secondary": Color("#38dce8"), "default": false, "unlock_tag": "ACT 3 ENDING"},
+	"eden_auric": {"name": "Eden Auric", "primary": Color("#f5e7bd"), "secondary": Color("#38a878"), "default": false, "unlock_tag": "EDEN SANCTUARY"}
 }
 
 const JACKET_ORDER: Array[String] = [
 	"weathered_olive", "weathered_charcoal", "drifter_leather", "noir_black", "tactical_olive",
-	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson", "lazarus_ghost"
+	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson", "lazarus_ghost", "eden_auric"
 ]
 
 const HAIR_PRESETS: Dictionary = {
@@ -350,6 +381,10 @@ const LORE_DATABASE: Dictionary = {
 	"lore_protocol_zero_ending": {
 		"title": "PROTOCOL ZERO // CAMPAIGN FINALE RECORD",
 		"body": "SYNDICATE CONTROL BROKEN: With Director Vex // Lazarus Prime defeated and Protocol Zero executed at the Lazarus Mainframe Core, Sector Zero's blackout grid is permanently shattered. Free roam remains active across all districts."
+	},
+	"lore_eden_old_world": {
+		"title": "OLD WORLD ARCHIVE // BIOSPHERE VAULT EDEN-01",
+		"body": "RECOVERED FROM SPIRIT POND MEMORY PLINTHS: Long before SpireCorp choked the sky in acid smog, ecological architects sealed a solar-crystalline microclimate valley west of Highway 09. Powered by resonant quartz pylons and nourished by deep geothermal springs, the Luminous Sky-Tree preserves living flora and clear sky from the Old World."
 	}
 }
 
@@ -379,6 +414,7 @@ var sora_weapon_upgraded: bool = false
 var mara_plating_installed: bool = false
 var mara_reflex_installed: bool = false
 var mara_parry_installed: bool = false
+var sanctuary_blessing_granted: bool = false
 
 var quest_stage: int = QuestStage.TALK_TO_KAEL
 var vance_quest_stage: int = VanceQuestStage.NOT_STARTED
@@ -469,6 +505,7 @@ func reset_state() -> void:
 	mara_plating_installed = false
 	mara_reflex_installed = false
 	mara_parry_installed = false
+	sanctuary_blessing_granted = false
 	quest_stage = QuestStage.TALK_TO_KAEL
 	vance_quest_stage = VanceQuestStage.NOT_STARTED
 	vance_core_recovered = false
@@ -539,6 +576,7 @@ func export_campaign_state() -> Dictionary:
 		"mara_plating_installed": mara_plating_installed,
 		"mara_reflex_installed": mara_reflex_installed,
 		"mara_parry_installed": mara_parry_installed,
+		"sanctuary_blessing_granted": sanctuary_blessing_granted,
 		"boss_defeated": boss_defeated,
 		"boss2_defeated": boss2_defeated,
 		"varken_defeated": varken_defeated,
@@ -604,6 +642,7 @@ func apply_saved_profile(data: Dictionary) -> void:
 		mara_plating_installed = bool(c.get("mara_plating_installed", false))
 		mara_reflex_installed = bool(c.get("mara_reflex_installed", false))
 		mara_parry_installed = bool(c.get("mara_parry_installed", false))
+		sanctuary_blessing_granted = bool(c.get("sanctuary_blessing_granted", false))
 		boss_defeated = bool(c.get("boss_defeated", false))
 		boss2_defeated = bool(c.get("boss2_defeated", false))
 		varken_defeated = bool(c.get("varken_defeated", false))
@@ -783,7 +822,26 @@ func _is_in_syndicate_spire_scene() -> bool:
 	return zm != null and str(zm.get("current_zone_scene")).ends_with("syndicate_spire.tscn")
 
 
+func _is_in_eden_sanctuary_scene() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("eden_sanctuary.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("eden_sanctuary.tscn")
+
+
 func get_district_for_pos(world_pos: Vector3) -> String:
+	if _is_in_eden_sanctuary_scene():
+		if world_pos.x < 45.0:
+			return "eden_blossom_gate"
+		if world_pos.x < 105.0:
+			return "eden_crystal_grove"
+		if world_pos.x < 152.0:
+			return "eden_spirit_pond"
+		return "eden_skytree"
 	if _is_in_syndicate_spire_scene():
 		if world_pos.x < 45.0:
 			return "spire_airlock"
@@ -955,6 +1013,8 @@ func get_campaign_stats() -> Dictionary:
 	if mara_reflex_installed:
 		upgrades_built += 1
 	if mara_parry_installed:
+		upgrades_built += 1
+	if sanctuary_blessing_granted:
 		upgrades_built += 1
 	var stations_built := 0
 	for sid in stations.keys():
@@ -1354,6 +1414,26 @@ func safehouse_heal_vitals() -> bool:
 	set_hp(max_hp)
 	push_notification("SAFEHOUSE MEDBAY: VITALS RESTORED TO FULL")
 	return true
+
+
+func grant_sanctuary_blessing() -> bool:
+	if sanctuary_blessing_granted:
+		restore_sanctuary_vitals()
+		return false
+	sanctuary_blessing_granted = true
+	max_hp += 25.0
+	hp = max_hp
+	ram = float(max_ram)
+	stats_changed.emit()
+	upgrade_unlocked.emit("sanctuary_vitality_blessing")
+	_save_progress()
+	return true
+
+
+func restore_sanctuary_vitals() -> void:
+	hp = max_hp
+	ram = float(max_ram)
+	stats_changed.emit()
 
 
 func _save_progress() -> void:

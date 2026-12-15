@@ -61,8 +61,21 @@ func _setup_collision() -> void:
 
 
 func _apply_gravity_and_move(_delta: float) -> void:
+	if use_patrol_bounds:
+		if global_position.x <= patrol_min_x + 0.04 and velocity.x < 0.0:
+			velocity.x = 0.0
+			_patrol_dir = 1
+		elif global_position.x >= patrol_max_x - 0.04 and velocity.x > 0.0:
+			velocity.x = 0.0
+			_patrol_dir = -1
 	move_and_slide()
-	global_position.z = clampf(global_position.z, -1.65, 0.90)
+	global_position.z = clampf(global_position.z, patrol_min_z, patrol_max_z)
+	if use_patrol_bounds:
+		var clamped_x := clampf(global_position.x, patrol_min_x, patrol_max_x)
+		if clamped_x != global_position.x:
+			global_position.x = clamped_x
+			velocity.x = 0.0
+			_patrol_dir = 1 if clamped_x <= patrol_min_x + 0.05 else -1
 
 
 func get_hack_prompt_text() -> String:
@@ -153,9 +166,11 @@ func _update_ai(delta: float) -> void:
 			if absf((global_position.x + float(_patrol_dir) * 0.6) - sx) < 15.5:
 				_patrol_dir = 1 if global_position.x >= sx else -1
 				break
-	if global_position.x > _spawn_x + 3.5:
+	var eff_min_x := maxf(_spawn_x - 3.5, patrol_min_x) if use_patrol_bounds else (_spawn_x - 3.5)
+	var eff_max_x := minf(_spawn_x + 3.5, patrol_max_x) if use_patrol_bounds else (_spawn_x + 3.5)
+	if global_position.x > eff_max_x:
 		_patrol_dir = -1
-	elif global_position.x < _spawn_x - 3.5:
+	elif global_position.x < eff_min_x:
 		_patrol_dir = 1
 	_facing_dir = _patrol_dir
 	velocity.x = move_toward(velocity.x, float(_patrol_dir) * (move_speed * 0.65), 8.0 * delta)
