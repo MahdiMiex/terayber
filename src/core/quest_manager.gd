@@ -88,34 +88,34 @@ const QUEST_SPECS: Dictionary = {
 		]
 	},
 	"act2_01_slum_signal": {
-		"title": "ABOVE THE SMOG",
-		"act": "ACT 2 // PROTOCOL LAZARUS",
-		"giver": "Broker Nyx",
-		"summary": "Take the Metro to District 07 and speak with Broker Nyx (X=+24.0) to locate the crashed Syndicate Lazarus convoy.",
+		"title": "THE BLACKOUT CORRIDOR",
+		"act": "ACT 2 // THE BLACKOUT CORRIDOR",
+		"giver": "Chief Rourke & Broker Nyx",
+		"summary": "Arrive in District 07 and speak with Mechanic Chief Rourke (X=+24) or Broker Nyx (X=+92) to uncover why the Syndicate's Lazarus Siphon is frying the district's grid.",
 		"reward_text": "+35 Scrap, +150 Credits",
 		"steps": [
-			"Take Metro to District 07 & speak with Broker Nyx (X ≈ +24)"
+			"Speak with Chief Rourke (X ≈ +24) or Broker Nyx (X ≈ +92) in District 07"
 		]
 	},
 	"act2_02_convoy_blackbox": {
-		"title": "DEAD CONVOY",
-		"act": "ACT 2 // PROTOCOL LAZARUS",
-		"giver": "Broker Nyx",
-		"summary": "Push through the Neon Slums and Collapsed Highway, survive the ambush, and interact [E] with the Convoy Blackbox (X=+162.0) to extract Lazarus routing keys.",
+		"title": "SEVER THE SIPHON",
+		"act": "ACT 2 // THE BLACKOUT CORRIDOR",
+		"giver": "Chief Rourke & Broker Nyx",
+		"summary": "Fight through the Collapsed Highway & Underpass Foundry and sabotage both armored Lazarus Siphon Relays (X=+192 & X=+288) using [E] or [Q] to break the high-voltage lockout on SPIRE LIFT A3.",
 		"reward_text": "+45 Scrap, +2 Data Chips, +1 Power Cell",
 		"steps": [
-			"Push through Neon Slums & extract Convoy Blackbox (X ≈ +162)"
+			"Sabotage Lazarus Siphon Relays at Highway (X=+192) & Foundry (X=+288) (%d/2)"
 		]
 	},
 	"act2_03_lazarus_substation": {
 		"title": "BLACKOUT BREAKER",
-		"act": "ACT 2 // PROTOCOL LAZARUS",
-		"giver": "Broker Nyx",
-		"summary": "Assault the Lazarus Substation (X=+215.0), defeat EXO-COMMANDER VARKEN for the Spire Access Cipher, and report back to Broker Nyx or Sector 04 Metro.",
-		"reward_text": "+75 Scrap, +400 Credits, +3 Data Chips, Overpass Crimson Jacket Tint",
+		"act": "ACT 2 // THE BLACKOUT CORRIDOR",
+		"giver": "Scrap-Guild Resistance",
+		"summary": "With both Siphon Relays offline, defeat EXO-COMMANDER VARKEN inside the Lazarus Substation Arena (X=+344) to break the Spire lockout, claim the Copper Forge tint, and board SPIRE LIFT A3 (X=+372).",
+		"reward_text": "+60 Scrap, +250 Credits, +2 Data Chips, Copper Forge & Overpass Crimson Tints",
 		"steps": [
-			"Assault Lazarus Substation (X ≈ +215) & defeat EXO-COMMANDER VARKEN",
-			"Report to Broker Nyx (X ≈ +24) or Metro Terminal with Spire Access Cipher"
+			"Defeat EXO-COMMANDER VARKEN at Lazarus Substation Arena (X ≈ +344)",
+			"Board SPIRE LIFT A3 (X ≈ +372) to Syndicate Spire or report to Nyx / Rourke"
 		]
 	},
 	"act3_01_spire_breach": {
@@ -195,7 +195,10 @@ var has_metro_keycard: bool = false
 var metro_unlocked: bool = false
 var act1_completed: bool = false
 
-# Act 2 ("Protocol Lazarus") narrative & key-item progression flags
+# Act 2 ("The Blackout Corridor / Protocol Lazarus") narrative & key-item progression flags
+var d07_rourke_spoken: bool = false
+var d07_siphon_relays_sabotaged: Array[String] = []
+var d07_varken_reward_granted: bool = false
 var has_convoy_blackbox: bool = false
 var has_spire_cipher: bool = false
 var act2_completed: bool = false
@@ -261,6 +264,9 @@ func reset_quests(emit_signals: bool = true) -> void:
 	has_metro_keycard = false
 	metro_unlocked = false
 	act1_completed = false
+	d07_rourke_spoken = false
+	d07_siphon_relays_sabotaged.clear()
+	d07_varken_reward_granted = false
 	has_convoy_blackbox = false
 	has_spire_cipher = false
 	act2_completed = false
@@ -289,6 +295,9 @@ func export_save_data() -> Dictionary:
 		"has_metro_keycard": has_metro_keycard,
 		"metro_unlocked": metro_unlocked,
 		"act1_completed": act1_completed,
+		"d07_rourke_spoken": d07_rourke_spoken,
+		"d07_siphon_relays_sabotaged": d07_siphon_relays_sabotaged.duplicate(),
+		"d07_varken_reward_granted": d07_varken_reward_granted,
 		"has_convoy_blackbox": has_convoy_blackbox,
 		"has_spire_cipher": has_spire_cipher,
 		"act2_completed": act2_completed,
@@ -330,9 +339,21 @@ func import_save_data(data: Dictionary) -> void:
 	has_metro_keycard = bool(data.get("has_metro_keycard", false))
 	metro_unlocked = bool(data.get("metro_unlocked", false))
 	act1_completed = bool(data.get("act1_completed", false))
+	d07_rourke_spoken = bool(data.get("d07_rourke_spoken", false))
+	d07_varken_reward_granted = bool(data.get("d07_varken_reward_granted", false))
+	d07_siphon_relays_sabotaged.clear()
+	var d07_sr_raw: Variant = data.get("d07_siphon_relays_sabotaged", [])
+	if d07_sr_raw is Array:
+		for rid_d07 in d07_sr_raw:
+			d07_siphon_relays_sabotaged.append(str(rid_d07))
 	has_convoy_blackbox = bool(data.get("has_convoy_blackbox", false))
 	has_spire_cipher = bool(data.get("has_spire_cipher", false))
 	act2_completed = bool(data.get("act2_completed", false))
+	# Backwards save compatibility: existing saves past Act 2 Q2 or with Varken defeated stay unlocked!
+	if (has_convoy_blackbox or act2_completed or is_quest_completed("act2_02_convoy_blackbox") or has_spire_cipher):
+		for rid_def in ["d07_siphon_1", "d07_siphon_2"]:
+			if not d07_siphon_relays_sabotaged.has(rid_def):
+				d07_siphon_relays_sabotaged.append(rid_def)
 	spire_biolab_overridden = bool(data.get("spire_biolab_overridden", false))
 	lazarus_prime_defeated = bool(data.get("lazarus_prime_defeated", false))
 	act3_completed = bool(data.get("act3_completed", false))
@@ -433,6 +454,17 @@ func get_relay_disabled_count() -> int:
 	return surveillance_relays_disabled.size()
 
 
+func get_d07_siphon_count() -> int:
+	return d07_siphon_relays_sabotaged.size()
+
+
+func are_d07_siphons_offline() -> bool:
+	var gs := _gs()
+	if act2_completed or has_spire_cipher or (gs != null and gs.varken_defeated):
+		return true
+	return d07_siphon_relays_sabotaged.size() >= 2
+
+
 func get_eden_trespasser_count() -> int:
 	return eden_trespassers_purged.size()
 
@@ -463,6 +495,8 @@ func get_quest_step_text(quest_id: String) -> String:
 	var raw := str(steps[idx])
 	if quest_id == "act1_03_mara_decode" and idx == 0 and is_mara_relocated():
 		return "Bring Relay Core to Dr. Mara at Rooftop Safehouse (X=-7)"
+	if quest_id == "act2_02_convoy_blackbox" and idx == 0:
+		return raw % mini(2, d07_siphon_relays_sabotaged.size())
 	if quest_id == "side_vance_salvage" and idx == 0:
 		return raw % mini(3, salvage_parts_collected.size())
 	if quest_id == "side_sora_relays" and idx == 0:
@@ -517,10 +551,10 @@ func get_npc_marker(npc_id: String) -> String:
 		"mara", "vex":
 			if is_quest_active("act1_03_mara_decode") and has_relay_core:
 				return "turnin"
-		"nyx":
+		"nyx", "rourke":
 			if is_quest_active("act2_01_slum_signal"):
 				return "available"
-			if is_quest_active("act2_03_lazarus_substation") and has_spire_cipher:
+			if is_quest_active("act2_03_lazarus_substation") and has_spire_cipher and not act2_completed:
 				return "turnin"
 		"vance":
 			if is_quest_completed("side_vance_salvage"):
@@ -556,6 +590,8 @@ func is_prop_quest_target(prop_kind: int, extra_id: String = "") -> bool:
 			return (is_quest_active("act1_05_tmart_breach") and has_metro_keycard and not metro_unlocked) or (is_quest_active("act2_03_lazarus_substation") and has_spire_cipher and not act2_completed)
 		InteractableProp.PropKind.CONVOY_BLACKBOX:
 			return is_quest_active("act2_02_convoy_blackbox") and not has_convoy_blackbox
+		InteractableProp.PropKind.SIPHON_RELAY:
+			return is_quest_active("act2_02_convoy_blackbox") and not d07_siphon_relays_sabotaged.has(extra_id)
 		InteractableProp.PropKind.SPIRE_LIFT:
 			return is_quest_active("act3_01_spire_breach") or (is_quest_active("act2_03_lazarus_substation") and has_spire_cipher)
 		InteractableProp.PropKind.BIOLAB_OVERRIDE:
@@ -718,7 +754,12 @@ func unlock_metro_with_keycard() -> bool:
 	return true
 
 
-# --- ACT 2 MAIN CAMPAIGN ACTIONS ("PROTOCOL LAZARUS") ---
+# --- ACT 2 MAIN CAMPAIGN ACTIONS ("THE BLACKOUT CORRIDOR / PROTOCOL LAZARUS") ---
+
+func complete_rourke_briefing() -> bool:
+	d07_rourke_spoken = true
+	return complete_nyx_slum_signal()
+
 
 func complete_nyx_slum_signal() -> bool:
 	if is_quest_completed("act2_01_slum_signal"):
@@ -730,25 +771,58 @@ func complete_nyx_slum_signal() -> bool:
 	if gs != null:
 		gs.add_loot(35, 0, 0, 0, Vector3.INF, 150)
 		gs.unlock_lore("lore_d07_nyx_signal")
-		gs.push_notification("QUEST COMPLETE: ABOVE THE SMOG (+35 SCRAP, +150 CREDITS)")
+		gs.push_notification("QUEST COMPLETE: THE BLACKOUT CORRIDOR (+35 SCRAP, +150 CREDITS)")
 	_start_quest("act2_02_convoy_blackbox", 0)
 	_persist()
 	return true
 
 
+func sabotage_d07_siphon_relay(relay_id: String, world_pos: Vector3 = Vector3.INF) -> bool:
+	var rid := relay_id if not relay_id.is_empty() else ("d07_siphon_%d" % (d07_siphon_relays_sabotaged.size() + 1))
+	if d07_siphon_relays_sabotaged.has(rid):
+		return false
+	if not is_quest_completed("act2_01_slum_signal"):
+		complete_nyx_slum_signal()
+	d07_siphon_relays_sabotaged.append(rid)
+	var cnt := d07_siphon_relays_sabotaged.size()
+	var gs := _gs()
+	if cnt < 2:
+		if gs != null:
+			gs.add_loot(20, 1, 0, 0, world_pos, 0)
+			gs.push_notification("LAZARUS SIPHON RELAY #%d OFFLINE (%d/2) — Disable remaining Foundry Siphon!" % [cnt, cnt])
+		var step_txt := get_quest_step_text("act2_02_convoy_blackbox")
+		quest_step_updated.emit("act2_02_convoy_blackbox", step_txt)
+		quests_changed.emit()
+		_persist()
+		return true
+
+	# Both relays offline -> complete act2_02 and trigger Varken deployment in Substation Arena!
+	has_convoy_blackbox = true
+	if not is_quest_completed("act2_02_convoy_blackbox"):
+		_complete_quest("act2_02_convoy_blackbox")
+	if gs != null:
+		gs.add_loot(45, 2, 1, 0, world_pos, 0)
+		gs.unlock_lore("lore_d07_convoy_blackbox")
+		gs.push_notification("BOTH SIPHON RELAYS OFFLINE (2/2)! EXO-COMMANDER VARKEN DEPLOYING AT SUBSTATION (X=+344)!")
+	if get_quest_status("act2_03_lazarus_substation") == "locked":
+		_start_quest("act2_03_lazarus_substation", 0)
+	quests_changed.emit()
+	_persist()
+	return true
+
+
 func extract_convoy_blackbox(world_pos: Vector3 = Vector3.INF) -> bool:
-	if has_convoy_blackbox or is_quest_completed("act2_02_convoy_blackbox"):
+	if has_convoy_blackbox:
 		return false
 	if not is_quest_completed("act2_01_slum_signal"):
 		complete_nyx_slum_signal()
 	has_convoy_blackbox = true
-	_complete_quest("act2_02_convoy_blackbox")
 	var gs := _gs()
 	if gs != null:
-		gs.add_loot(45, 2, 1, 0, world_pos, 0)
+		gs.add_loot(25, 1, 0, 0, world_pos, 80)
 		gs.unlock_lore("lore_d07_convoy_blackbox")
-		gs.push_notification("CONVOY BLACKBOX EXTRACTED (+45 SCRAP, +2 DATA CHIPS, +1 POWER CELL)")
-	_start_quest("act2_03_lazarus_substation", 0)
+		gs.push_notification("CONVOY BLACKBOX DECODED (+25 SCRAP, +80 CREDITS, +1 DATA CHIP)")
+	quests_changed.emit()
 	_persist()
 	return true
 
@@ -759,15 +833,27 @@ func on_varken_defeated() -> void:
 	if get_quest_status("act2_03_lazarus_substation") == "locked":
 		if not is_quest_completed("act2_01_slum_signal"):
 			complete_nyx_slum_signal()
+		for rid_def in ["d07_siphon_1", "d07_siphon_2"]:
+			if not d07_siphon_relays_sabotaged.has(rid_def):
+				d07_siphon_relays_sabotaged.append(rid_def)
 		if not is_quest_completed("act2_02_convoy_blackbox"):
-			extract_convoy_blackbox()
+			_complete_quest("act2_02_convoy_blackbox")
+		_start_quest("act2_03_lazarus_substation", 0)
 	if is_quest_active("act2_03_lazarus_substation"):
 		quest_steps["act2_03_lazarus_substation"] = 1
 		var step_txt := get_quest_step_text("act2_03_lazarus_substation")
 		quest_step_updated.emit("act2_03_lazarus_substation", step_txt)
 	var gs := _gs()
 	if gs != null:
-		gs.push_notification("SPIRE ACCESS CIPHER ACQUIRED — Report to Broker Nyx (X ≈ +24) or Metro!")
+		if not gs.unlocked_districts.has("act3_syndicate_spire"):
+			gs.unlocked_districts.append("act3_syndicate_spire")
+			gs.district_unlocked.emit("act3_syndicate_spire")
+		if not d07_varken_reward_granted:
+			d07_varken_reward_granted = true
+			gs.add_loot(60, 2, 0, 0, Vector3.INF, 250)
+			gs.unlock_palette("jacket", "copper_forge")
+			gs.unlock_lore("lore_act3_spire_dossier")
+		gs.push_notification("VARKEN DEFEATED! SPIRE LIFT A3 (X=+372) UNLOCKED! (+60 SCRAP, +250 CREDITS, +2 CHIPS, COPPER FORGE TINT)")
 	quests_changed.emit()
 	_persist()
 
@@ -796,10 +882,15 @@ func complete_act2_lazarus() -> bool:
 		if not gs.unlocked_districts.has("act3_syndicate_spire"):
 			gs.unlocked_districts.append("act3_syndicate_spire")
 			gs.district_unlocked.emit("act3_syndicate_spire")
-		gs.add_loot(75, 3, 0, 0, Vector3.INF, 400)
+		if not d07_varken_reward_granted:
+			d07_varken_reward_granted = true
+			gs.add_loot(60, 2, 0, 0, Vector3.INF, 250)
+		else:
+			gs.add_loot(15, 1, 0, 0, Vector3.INF, 150)
+		gs.unlock_palette("jacket", "copper_forge")
 		gs.unlock_palette("jacket", "overpass_crimson")
 		gs.unlock_lore("lore_act3_spire_dossier")
-		gs.push_notification("ACT 2 COMPLETE: [ACT 3] SYNDICATE SPIRE UNLOCKED! (+75 SCRAP, +400 CREDITS, +3 CHIPS)")
+		gs.push_notification("ACT 2 COMPLETE: [ACT 3] SYNDICATE SPIRE UNLOCKED! (COPPER FORGE & OVERPASS CRIMSON TINTS)")
 	if not act3_completed and get_quest_status("act3_01_spire_breach") == "locked":
 		_start_quest("act3_01_spire_breach", 0)
 	_notify_all("act2_03_lazarus_substation")

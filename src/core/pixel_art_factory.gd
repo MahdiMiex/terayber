@@ -489,6 +489,8 @@ static func get_npc_frames(npc_id: String, variant_idx: int = 0, archetype_overr
 			return _vance_frames
 		"nyx", "broker_nyx":
 			return _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames
+		"rourke":
+			return _npc_frames_map.get("d07_npc_mechanic", _kael_frames) as SpriteFrames
 		"lyra", "archivist_lyra":
 			return _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames
 		"kairo":
@@ -1104,6 +1106,7 @@ static func _build_sprite_frames() -> void:
 		["cloud_shrine_attendant", _npc_frames_map.get("cloud_shrine_attendant", _kael_frames) as SpriteFrames],
 		["cloud_elder_scholar", _npc_frames_map.get("cloud_elder_scholar", _kael_frames) as SpriteFrames],
 		["d07_npc_mechanic", _npc_frames_map.get("d07_npc_mechanic", _kael_frames) as SpriteFrames],
+		["rourke", _npc_frames_map.get("d07_npc_mechanic", _kael_frames) as SpriteFrames],
 		["d07_npc_ramen_chef", _npc_frames_map.get("d07_npc_ramen_chef", _kael_frames) as SpriteFrames],
 		["d07_npc_scavenger", _npc_frames_map.get("d07_npc_scavenger", _kael_frames) as SpriteFrames],
 		["d07_npc_commuter_mask", _npc_frames_map.get("d07_npc_commuter_mask", _kael_frames) as SpriteFrames],

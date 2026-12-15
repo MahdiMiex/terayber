@@ -634,7 +634,7 @@ func _scan_nearby_prompts() -> void:
 				score_d -= 1.25
 		if prop is NPCContact:
 			var npc_c := prop as NPCContact
-			if npc_c.npc_id == "kairo":
+			if npc_c.npc_id == "kairo" or npc_c.npc_id == "rourke":
 				max_d = INTERACT_RANGE + 0.55
 				max_dz = 2.65
 				score_d -= 0.75

@@ -1989,34 +1989,52 @@ func resolve_active_waypoint() -> Dictionary:
 				is_metro = true
 
 		"act2_01_slum_signal":
+			var rourke := _find_named_npc("rourke")
 			var nyx := _find_named_npc("nyx")
-			raw_pos = nyx.global_position if nyx != null else Vector3(24.0, 0.0, -1.05)
-			raw_label = "BROKER NYX"
+			var r_pos := rourke.global_position if rourke != null else Vector3(24.0, 0.0, -2.55)
+			var n_pos := nyx.global_position if nyx != null else Vector3(92.0, 0.0, -1.10)
+			if player_pos.distance_to(r_pos) <= player_pos.distance_to(n_pos):
+				raw_pos = r_pos
+				raw_label = "CHIEF ROURKE"
+			else:
+				raw_pos = n_pos
+				raw_label = "BROKER NYX"
 			target_layer = "surface"
 
 		"act2_02_convoy_blackbox":
-			var bb := _find_prop(InteractableProp.PropKind.CONVOY_BLACKBOX)
-			raw_pos = bb.global_position if bb != null else Vector3(162.0, 0.0, -1.15)
-			raw_label = "CONVOY BLACKBOX"
+			var best_siphon: Node3D = null
+			var best_sd := INF
+			var sabotaged: Array = qm.get("d07_siphon_relays_sabotaged") if qm.get("d07_siphon_relays_sabotaged") is Array else []
+			for node in get_tree().get_nodes_in_group("d07_siphon_relays"):
+				if node is InteractableProp and is_instance_valid(node):
+					var sp := node as InteractableProp
+					if not sp.is_consumed and not sabotaged.has(sp.quest_item_id):
+						var d := player_pos.distance_to(sp.global_position)
+						if d < best_sd:
+							best_sd = d
+							best_siphon = sp
+			if best_siphon != null:
+				raw_pos = best_siphon.global_position
+				raw_label = (best_siphon as InteractableProp).prop_title.to_upper()
+			elif not sabotaged.has("d07_siphon_1"):
+				raw_pos = Vector3(192.0, 0.0, -1.15)
+				raw_label = "SIPHON RELAY #1"
+			else:
+				raw_pos = Vector3(288.0, 0.0, -1.15)
+				raw_label = "SIPHON RELAY #2"
 			target_layer = "surface"
 
 		"act2_03_lazarus_substation":
-			if not bool(qm.get("has_spire_cipher")):
+			if not (GameState.varken_defeated or bool(qm.get("has_spire_cipher"))):
 				var varken := _find_boss("exo_commander")
-				raw_pos = varken.global_position if varken != null else Vector3(228.0, 0.0, -0.25)
+				raw_pos = varken.global_position if varken != null else Vector3(344.0, 0.0, -0.25)
 				raw_label = "EXO-COMMANDER VARKEN"
 				target_layer = "surface"
 			else:
-				var nyx_ret := _find_named_npc("nyx")
-				var metro_ret := _find_nearest_metro_terminal(player_pos)
-				var nyx_pos := nyx_ret.global_position if nyx_ret != null else Vector3(24.0, 0.0, -1.05)
-				if metro_ret != null and player_pos.distance_to(metro_ret.global_position) < player_pos.distance_to(nyx_pos):
-					raw_pos = metro_ret.global_position
-					raw_label = "[METRO] TURN IN"
-					is_metro = true
-				else:
-					raw_pos = nyx_pos
-					raw_label = "BROKER NYX"
+				var lift_a3 := _find_prop(InteractableProp.PropKind.SPIRE_LIFT)
+				raw_pos = lift_a3.global_position if lift_a3 != null else Vector3(372.0, 0.0, -1.15)
+				raw_label = "SPIRE LIFT A3"
+				is_metro = true
 				target_layer = "surface"
 
 		"act3_01_spire_breach":

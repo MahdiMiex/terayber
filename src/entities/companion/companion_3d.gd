@@ -54,10 +54,10 @@ const ZONE_BARKS: Dictionary = {
 		"Night Market noodles almost smell real through the ozone.",
 	],
 	"district_07": [
-		"Collapsed viaducts and live wires... classic District 07.",
+		"Copper smog and live siphon wires... SpireCorp bled District 07 dry.",
 		"Marauders out here swing heavy scrap-cleavers — watch the red arcs.",
-		"Overpass wind cuts right through a poncho up here.",
-		"Stick close on the catwalks; I'll flank whoever drops in.",
+		"Smells like arc-welders, rust, and hot slag from the foundry.",
+		"Stick close on the iron catwalks; I'll flank whoever drops in.",
 	],
 	"syndicate_spire": [
 		"Too sterile up here. Smells like ozone and bio-coolant.",

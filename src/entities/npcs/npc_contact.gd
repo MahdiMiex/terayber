@@ -65,6 +65,8 @@ func _default_archetype_for_id(id_str: String, variant_idx: int) -> String:
 			return "scavenger_vance"
 		"nyx":
 			return "broker_nyx"
+		"rourke":
+			return "d07_npc_mechanic"
 		"lyra":
 			return "archivist_lyra"
 		"kairo":
@@ -86,6 +88,8 @@ func _default_rim_color(id_str: String) -> Color:
 			return Color("#ffbe82")
 		"nyx":
 			return Color("#78dce8")
+		"rourke":
+			return Color("#ffaa5c")
 		"lyra":
 			return Color("#d8ffbf")
 		"kairo":

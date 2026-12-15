@@ -210,7 +210,7 @@ func _refresh() -> void:
 			continue
 		var is_impl := bool(spec.get("implemented", true))
 		var act1_done := qm != null and (bool(qm.call("is_quest_completed", "act1_05_tmart_breach")) or bool(qm.get("act1_completed")))
-		var act2_done := qm != null and (bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("act2_completed")) or bool(qm.get("has_spire_cipher")))
+		var act2_done := GameState.varken_defeated or (qm != null and (bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("act2_completed")) or bool(qm.get("has_spire_cipher"))))
 		var unlocked := false
 		if did == "act3_syndicate_spire":
 			unlocked = is_impl and act2_done

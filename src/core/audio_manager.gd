@@ -415,6 +415,8 @@ func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> St
 		return "eden_nature"
 	if p.contains("syndicate_spire"):
 		return "spire_facility"
+	if p.contains("district_07"):
+		return "underground_hum"
 	if player_pos.y < -2.5:
 		return "underground_hum"
 	return "city_rain"
@@ -429,7 +431,7 @@ func resolve_footstep_surface(scene_path: String, world_pos: Vector3) -> String:
 	if p.contains("district_07"):
 		if world_pos.y >= 2.8:
 			return "metal"
-		return "wet"
+		return "nature"
 	# Sector 04 (main.tscn)
 	if world_pos.x < -30.0 and world_pos.y < 2.8:
 		return "nature"

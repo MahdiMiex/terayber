@@ -1,11 +1,55 @@
 class_name District07Dressing
 extends RefCounted
 
-## Dedicated architectural facade & street-life dressing helpers for District 07
-## ("Elevated Highway & Neon Slums").
+## Dedicated architectural facade, industrial PBR material, short-circuiting power grid,
+## 5-layer smog-megacity skyline & street-life dressing helpers for District 07
+## ("THE BLACKOUT CORRIDOR" — 400m Industrial Viaduct & Scrap-City).
 ## Keeps all decorative street props strictly behind Z <= -2.4 (or far foreground
 ## silhouette parallax at Z >= +4.8 with zero collision) so the combat lane stays
 ## 100% unobstructed.
+
+const D07_RUST_STEEL_SHADER := preload("res://shaders/d07_rust_steel.gdshader")
+const D07_CRACKED_CONCRETE_SHADER := preload("res://shaders/d07_cracked_concrete.gdshader")
+
+
+static func make_rust_steel_mat(
+	base_iron: Color = Color("#343030"),
+	rust_col: Color = Color("#7d381b"),
+	rust_amt: float = 0.55,
+	corrugation: float = 0.0,
+	hazard_strength: float = 0.0,
+	hazard_y: float = 1.05
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = D07_RUST_STEEL_SHADER
+	sm.set_shader_parameter("base_iron_color", base_iron)
+	sm.set_shader_parameter("rust_color", rust_col)
+	sm.set_shader_parameter("dark_rust_color", rust_col.darkened(0.45))
+	sm.set_shader_parameter("rust_amount", rust_amt)
+	sm.set_shader_parameter("oil_streak_strength", 0.52)
+	sm.set_shader_parameter("corrugation_strength", corrugation)
+	sm.set_shader_parameter("hazard_band_strength", hazard_strength)
+	sm.set_shader_parameter("hazard_band_y", hazard_y)
+	return sm
+
+
+static func make_cracked_concrete_mat(
+	light_col: Color = Color("#5b4d42"),
+	dark_col: Color = Color("#382f2a"),
+	dust_col: Color = Color("#7a5136"),
+	enable_stripes: bool = true,
+	crack_amt: float = 0.78
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = D07_CRACKED_CONCRETE_SHADER
+	sm.set_shader_parameter("concrete_light", light_col)
+	sm.set_shader_parameter("concrete_dark", dark_col)
+	sm.set_shader_parameter("dust_tint", dust_col)
+	sm.set_shader_parameter("lane_paint_color", Color("#c48b3b"))
+	sm.set_shader_parameter("rebar_rust_color", Color("#733118"))
+	sm.set_shader_parameter("crack_intensity", crack_amt)
+	sm.set_shader_parameter("enable_lane_stripes", 1.0 if enable_stripes else 0.0)
+	return sm
 
 
 static func make_matte_mat(col: Color, rough: float = 0.82, metal: float = 0.18) -> StandardMaterial3D:
@@ -816,16 +860,16 @@ static func spawn_capacitor_bank(
 	return root
 
 
-static func spawn_substation_floor_conduits(parent: Node, transformer_xs: Array) -> void:
+static func spawn_substation_floor_conduits(parent: Node, transformer_xs: Array, center_x: float = 342.0) -> void:
 	## Bundled armored floor power conduits running along Z = -2.65..-3.90 into each transformer.
 	var root := Node3D.new()
 	root.name = "SubstationFloorConduits"
-	root.position = Vector3(224.0, 0.0, -2.88)
+	root.position = Vector3(center_x, 0.0, -2.88)
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var conduit_mat := make_matte_mat(Color("#151c24"), 0.62, 0.55)
-	var tray_mat := PixelArtFactory.get_metal_material()
+	var conduit_mat := make_matte_mat(Color("#1d1a19"), 0.68, 0.52)
+	var tray_mat := make_rust_steel_mat(Color("#36312e"), Color("#7d3b1d"), 0.45, 0.0, 0.0)
 	var cyan_strip := make_emissive_mat(Color("#48d4eb"), Color("#22b8dc"), 0.92)
 
 	# Lateral armored cable tray spine along rear sidewalk behind fence (Z = -2.88)
@@ -838,7 +882,7 @@ static func spawn_substation_floor_conduits(parent: Node, transformer_xs: Array)
 	# Branch bundles feeding directly back into each transformer plinth
 	for tx_v in transformer_xs:
 		var tx: float = float(tx_v)
-		var local_x: float = tx - 224.0
+		var local_x: float = tx - center_x
 		add_box(root, "BranchTray_%d" % int(tx), Vector3(0.68, 0.09, 1.15), Vector3(local_x, 0.18, -0.57), tray_mat, false)
 		for bx_off: float in [-0.18, 0.0, 0.18]:
 			add_cyl(root, "BranchPipe_%d_%d" % [int(tx), int(bx_off * 100)], 0.044, 1.15, Vector3(local_x + bx_off, 0.24, -0.57), Vector3(90.0, 0.0, 0.0), conduit_mat, 8, false)
@@ -895,36 +939,36 @@ static func create_hv_arc_sparks(parent: Node, pos: Vector3) -> GPUParticles3D:
 # ==============================================================================
 
 static func build_foreground_parallax_framing(parent: Node) -> void:
-	## Sparse, dark matte steel foreground silhouettes at Z = +4.90..+5.35 (ZERO collision).
+	## Sparse, warm dark rusted-steel foreground silhouettes at Z = +4.90..+5.35 (ZERO collision).
 	## Low highway guardrail along the bottom frame edge & sparse overhead girder lips
-	## passing smoothly in parallax without ever blocking the player, enemies, or telegraphs.
+	## passing smoothly in parallax across the full 400m viaduct without ever blocking combat.
 	var fg_root := Node3D.new()
 	fg_root.name = "D07ForegroundParallax"
 	fg_root.add_to_group("d07_fg_parallax")
 	parent.add_child(fg_root)
 
 	var silhouette_mat := StandardMaterial3D.new()
-	silhouette_mat.albedo_color = Color(0.045, 0.058, 0.078, 0.88)
+	silhouette_mat.albedo_color = Color(0.075, 0.052, 0.046, 0.90)
 	silhouette_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	silhouette_mat.roughness = 0.92
-	silhouette_mat.metallic = 0.25
+	silhouette_mat.metallic = 0.28
 
-	# 1. Low-profile foreground overpass guardrail along bottom edge of viewport (Y = -0.35..+0.28, Z = +4.95)
-	var rail := add_box(fg_root, "FgGuardRailBar", Vector3(276.0, 0.14, 0.10), Vector3(120.0, 0.16, 4.95), silhouette_mat, false)
+	# 1. Low-profile foreground overpass guardrail along bottom edge (X = -18..+388, Z = +4.95)
+	var rail := add_box(fg_root, "FgGuardRailBar", Vector3(406.0, 0.14, 0.10), Vector3(185.0, 0.16, 4.95), silhouette_mat, false)
 	rail.add_to_group("d07_fg_parallax")
-	var px := -12.0
+	var px := -14.0
 	var pi := 0
-	while px <= 252.0:
+	while px <= 382.0:
 		var post := add_box(fg_root, "FgGuardPost_%d" % pi, Vector3(0.14, 0.92, 0.14), Vector3(px, -0.14, 4.98), silhouette_mat, false)
 		post.add_to_group("d07_fg_parallax")
-		px += 9.5
+		px += 10.0
 		pi += 1
 
-	# 2. Sparse overhead foreground steel girder brackets passing high across top edge (Y = +4.48, Z = +5.20)
-	for gx: float in [10.0, 48.0, 92.0, 138.0, 182.0, 224.0]:
-		var girder := add_box(fg_root, "FgOverheadGirder_%d" % int(gx), Vector3(7.5, 0.44, 0.28), Vector3(gx, 4.52, 5.20), silhouette_mat, false)
+	# 2. Sparse overhead foreground steel girder brackets passing high across top edge (Y = +4.58, Z = +5.22)
+	for gx: float in [14.0, 68.0, 126.0, 184.0, 242.0, 298.0, 352.0]:
+		var girder := add_box(fg_root, "FgOverheadGirder_%d" % int(gx), Vector3(7.6, 0.42, 0.28), Vector3(gx, 4.58, 5.22), silhouette_mat, false)
 		girder.add_to_group("d07_fg_parallax")
-		var flange := add_box(fg_root, "FgOverheadFlange_%d" % int(gx), Vector3(7.7, 0.08, 0.42), Vector3(gx, 4.30, 5.20), silhouette_mat, false)
+		var flange := add_box(fg_root, "FgOverheadFlange_%d" % int(gx), Vector3(7.8, 0.08, 0.42), Vector3(gx, 4.36, 5.22), silhouette_mat, false)
 		flange.add_to_group("d07_fg_parallax")
 
 
@@ -1006,3 +1050,690 @@ static func spawn_highway_ash_embers(parent: Node, node_name: String, pos: Vecto
 	embers.draw_pass_1 = quad
 	parent.add_child(embers)
 	return embers
+
+
+# ==============================================================================
+# PART 4: SHORT-CIRCUITING POWER GRID, ARC-WELDER BAYS & FOUNDRY PROPS
+# ==============================================================================
+
+static func spawn_utility_pole(parent: Node, pole_name: String, base_pos: Vector3, height: float = 6.2) -> Node3D:
+	## Rusted steel industrial utility pole with cross-arms, ceramic insulators & ladder rungs.
+	var root := Node3D.new()
+	root.name = pole_name
+	root.position = base_pos
+	root.add_to_group("d07_decorative_props")
+	root.add_to_group("d07_utility_poles")
+	parent.add_child(root)
+
+	var rust_mat := make_rust_steel_mat(Color("#2d2827"), Color("#7c381c"), 0.62, 0.0, 0.28, 1.1)
+	var ceramic_mat := make_matte_mat(Color("#6b5949"), 0.38, 0.14)
+	var conc_mat := make_cracked_concrete_mat(Color("#54483e"), Color("#342c27"), Color("#764f36"), false, 0.55)
+
+	add_box(root, "PoleBase", Vector3(0.54, 0.42, 0.54), Vector3(0.0, 0.21, 0.0), conc_mat, false)
+	add_cyl(root, "PoleShaft", 0.125, height, Vector3(0.0, height * 0.5, 0.0), Vector3.ZERO, rust_mat, 8, true)
+	# Twin cross-arms near top
+	for ay_off in [height - 0.45, height - 1.25]:
+		add_box(root, "CrossArm_%d" % int(ay_off * 10), Vector3(1.85, 0.12, 0.14), Vector3(0.0, ay_off, 0.0), rust_mat, false)
+		for ix: float in [-0.78, 0.0, 0.78]:
+			add_cyl(root, "Ins_%d_%d" % [int(ay_off * 10), int(ix * 10)], 0.055, 0.20, Vector3(ix, ay_off + 0.14, 0.0), Vector3.ZERO, ceramic_mat, 6, false)
+	# Diagonal brace struts
+	var brace_l := add_box(root, "BraceL", Vector3(0.75, 0.05, 0.05), Vector3(-0.34, height - 0.75, 0.0), rust_mat, false)
+	brace_l.rotation_degrees.z = 38.0
+	var brace_r := add_box(root, "BraceR", Vector3(0.75, 0.05, 0.05), Vector3(0.34, height - 0.75, 0.0), rust_mat, false)
+	brace_r.rotation_degrees.z = -38.0
+	return root
+
+
+static func spawn_short_circuit_fault_node(
+	parent: Node,
+	fault_name: String,
+	pos: Vector3,
+	variant: String = "dangling_cable",
+	phase_offset: float = 0.0
+) -> Dictionary:
+	## High-detail short-circuiting electrical fault node (snapped dangling live wire, blown junction box,
+	## or overloaded pole insulator). Strictly background (Z <= -2.45) or overhead (Y >= 3.8).
+	## Returns an animation handle Dictionary driven by District07Builder._process().
+	var root := Node3D.new()
+	root.name = fault_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	root.add_to_group("d07_electrical_faults")
+	root.set_meta("fault_variant", variant)
+	parent.add_child(root)
+
+	var rust_mat := make_rust_steel_mat(Color("#2a2626"), Color("#7a371a"), 0.65, 0.0, 0.0)
+	var wire_mat := make_matte_mat(Color("#121112"), 0.85, 0.20)
+	var scorch_mat := make_matte_mat(Color("#0c0a0a"), 0.95, 0.05)
+
+	var spark_origin := Vector3.ZERO
+	if variant == "blown_junction":
+		# Scorched blown junction box with bent open door & exposed frayed copper leads
+		add_box(root, "BlownBox", Vector3(0.58, 0.76, 0.28), Vector3(0.0, 0.0, 0.0), rust_mat, false)
+		add_box(root, "ScorchMark", Vector3(0.86, 0.96, 0.04), Vector3(0.0, 0.14, -0.14), scorch_mat, false)
+		var door := add_box(root, "BentDoor", Vector3(0.46, 0.64, 0.05), Vector3(-0.34, -0.06, 0.22), rust_mat, false)
+		door.rotation_degrees = Vector3(12.0, -48.0, -14.0)
+		add_cyl(root, "ConduitTop", 0.036, 1.6, Vector3(0.10, 1.15, -0.04), Vector3.ZERO, rust_mat, 6, false)
+		spark_origin = Vector3(0.04, 0.02, 0.22)
+	elif variant == "pole_insulator":
+		# Cracked high-voltage pole insulator bracket bursting sideways
+		add_box(root, "InsBracket", Vector3(0.72, 0.14, 0.16), Vector3(0.0, 0.0, 0.0), rust_mat, false)
+		add_cyl(root, "InsLeft", 0.07, 0.26, Vector3(-0.24, 0.16, 0.0), Vector3(0.0, 0.0, 14.0), make_matte_mat(Color("#5c4a3d"), 0.42, 0.15), 8, false)
+		add_cyl(root, "InsRight", 0.07, 0.26, Vector3(0.24, 0.14, 0.0), Vector3(0.0, 0.0, -18.0), make_matte_mat(Color("#5c4a3d"), 0.42, 0.15), 8, false)
+		spark_origin = Vector3(0.0, 0.22, 0.08)
+	else:
+		# Snapped dangling live power cable swaying slightly from overhead conduit/arm
+		var dangle_len := 1.45
+		var seg1 := add_cyl(root, "SnappedWireA", 0.024, dangle_len * 0.55, Vector3(-0.04, -dangle_len * 0.25, 0.02), Vector3(6.0, 0.0, 10.0), wire_mat, 6, false)
+		seg1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var seg2 := add_cyl(root, "SnappedWireB", 0.022, dangle_len * 0.52, Vector3(0.06, -dangle_len * 0.72, 0.06), Vector3(-8.0, 0.0, -15.0), wire_mat, 6, false)
+		seg2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_cyl(root, "CopperTip", 0.030, 0.12, Vector3(0.12, -dangle_len + 0.04, 0.09), Vector3(0.0, 0.0, -14.0), make_matte_mat(Color("#c4753d"), 0.35, 0.85), 6, false)
+		spark_origin = Vector3(0.12, -dangle_len + 0.02, 0.10)
+
+	# Jagged 3-segment bright cyan-white & amber-orange lightning arc filaments
+	var arc_pivot := Node3D.new()
+	arc_pivot.name = "ElectricArcFilaments"
+	arc_pivot.position = spark_origin
+	root.add_child(arc_pivot)
+
+	var cyan_arc_mat := make_emissive_mat(Color("#d8ffff"), Color("#4ef2ff"), 3.8)
+	var amber_arc_mat := make_emissive_mat(Color("#ffe8b0"), Color("#ff9a2e"), 3.4)
+	var filaments: Array[MeshInstance3D] = []
+	var zig_specs := [
+		{"sz": Vector3(0.64, 0.052, 0.052), "p": Vector3(-0.24, 0.10, 0.04), "r": Vector3(0.0, 8.0, 26.0), "m": cyan_arc_mat},
+		{"sz": Vector3(0.72, 0.048, 0.048), "p": Vector3(0.24, -0.06, 0.06), "r": Vector3(0.0, -10.0, -32.0), "m": cyan_arc_mat},
+		{"sz": Vector3(0.56, 0.042, 0.042), "p": Vector3(0.02, -0.28, 0.07), "r": Vector3(0.0, 5.0, 64.0), "m": amber_arc_mat},
+		{"sz": Vector3(0.48, 0.038, 0.038), "p": Vector3(-0.18, -0.24, 0.05), "r": Vector3(0.0, -8.0, -52.0), "m": amber_arc_mat},
+	]
+	for zi in range(zig_specs.size()):
+		var zs: Dictionary = zig_specs[zi]
+		var f := add_box(arc_pivot, "ArcBolt_%d" % zi, zs["sz"] as Vector3, zs["p"] as Vector3, zs["m"] as Material, false)
+		f.rotation_degrees = zs["r"] as Vector3
+		filaments.append(f)
+
+	# Cascading directional falling spark particles (warm golden-orange + electric cyan sparks)
+	var is_headless := (DisplayServer.get_name() == "headless")
+	var sparks := GPUParticles3D.new()
+	sparks.name = "ShortCircuitSparks"
+	sparks.position = spark_origin
+	sparks.amount = 24
+	sparks.lifetime = 0.72
+	sparks.explosiveness = 0.55
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sparks.visibility_aabb = AABB(Vector3(-2.4, -4.2, -1.8), Vector3(4.8, 5.2, 3.6))
+	sparks.emitting = not is_headless
+	sparks.visible = not is_headless
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	proc.emission_sphere_radius = 0.10
+	proc.direction = Vector3(0.12, -0.45, 0.25)
+	proc.spread = 68.0
+	proc.initial_velocity_min = 1.8
+	proc.initial_velocity_max = 4.6
+	proc.gravity = Vector3(0.0, -9.8, 0.0)
+	proc.damping_min = 0.6
+	proc.damping_max = 1.4
+	proc.scale_min = 0.55
+	proc.scale_max = 1.35
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.65, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.75, 0.98, 1.0, 1.0),
+		Color(1.0, 0.78, 0.34, 1.0),
+		Color(1.0, 0.42, 0.14, 0.85),
+		Color(0.55, 0.16, 0.05, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	proc.color_ramp = gtex
+
+	var smat := StandardMaterial3D.new()
+	smat.albedo_texture = VfxFactory.get_soft_spark_texture()
+	smat.albedo_color = Color.WHITE
+	smat.emission_enabled = true
+	smat.emission = Color("#ffd078")
+	smat.emission_energy_multiplier = 2.8
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smat.billboard_keep_scale = true
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.vertex_color_use_as_albedo = true
+
+	var squad := QuadMesh.new()
+	squad.size = Vector2(0.085, 0.085)
+	squad.material = smat
+	sparks.process_material = proc
+	sparks.draw_pass_1 = squad
+	root.add_child(sparks)
+
+	# Synchronized flickering local OmniLight3D illuminating nearby rusted steel
+	var light := OmniLight3D.new()
+	light.name = "FaultArcLight"
+	light.light_color = Color("#72eeff")
+	light.light_energy = 0.0
+	light.omni_range = 7.8
+	light.omni_attenuation = 1.45
+	light.light_volumetric_fog_energy = 0.24
+	light.shadow_enabled = false
+	light.position = spark_origin + Vector3(0.0, -0.10, 0.35)
+	root.add_child(light)
+
+	return {
+		"root": root,
+		"arc_pivot": arc_pivot,
+		"filaments": filaments,
+		"sparks": sparks,
+		"light": light,
+		"phase": phase_offset,
+		"world_pos": pos + spark_origin,
+		"was_bursting": false,
+	}
+
+
+static func spawn_arc_welder_bay(parent: Node, bay_name: String, base_pos: Vector3, phase_offset: float = 0.0) -> Dictionary:
+	## Active Sub-Zone 2 Scrap-Market Arc-Welding Repair Bay (Z <= -2.45).
+	## Includes corrugated alcove, steel workbench, suspended chassis frame, blue-white welding sparks & flash light.
+	var root := Node3D.new()
+	root.name = bay_name
+	root.position = base_pos
+	root.add_to_group("d07_decorative_props")
+	root.add_to_group("d07_welder_bays")
+	parent.add_child(root)
+
+	var rust_corr := make_rust_steel_mat(Color("#362b26"), Color("#863a1c"), 0.58, 0.85, 0.35, 0.85)
+	var iron_mat := make_rust_steel_mat(Color("#2a2829"), Color("#6e3117"), 0.45, 0.0, 0.0)
+	var spark_pos := Vector3(0.15, 1.38, 0.16)
+
+	# Open repair bay frame & corrugated canopy
+	add_box(root, "BayBackWall", Vector3(4.2, 3.1, 0.22), Vector3(0.0, 1.55, -0.78), rust_corr, false)
+	add_box(root, "BayRoof", Vector3(4.4, 0.18, 1.75), Vector3(0.0, 3.12, -0.02), iron_mat, false)
+	add_box(root, "BayPostL", Vector3(0.16, 3.1, 0.16), Vector3(-2.02, 1.55, 0.65), iron_mat, false)
+	add_box(root, "BayPostR", Vector3(0.16, 3.1, 0.16), Vector3(2.02, 1.55, 0.65), iron_mat, false)
+	# Steel workbench & half-welded cyber-chassis
+	add_box(root, "WeldBench", Vector3(2.5, 0.92, 0.78), Vector3(0.0, 0.46, 0.02), iron_mat, false)
+	var hull := add_box(root, "ChassisWorkpiece", Vector3(1.35, 0.52, 0.46), Vector3(0.08, 1.18, 0.06), make_rust_steel_mat(Color("#403a38"), Color("#8a4220"), 0.38, 0.0, 0.0), false)
+	hull.rotation_degrees.y = 8.0
+	# Overhead articulated welder arm + glowing tip
+	add_cyl(root, "WeldArm", 0.045, 1.45, Vector3(0.45, 2.28, 0.12), Vector3(0.0, 0.0, 22.0), iron_mat, 6, false)
+	var tip_mat := make_emissive_mat(Color("#e8faff"), Color("#66e6ff"), 4.2)
+	var tip := add_box(root, "WeldArcTip", Vector3(0.14, 0.14, 0.14), spark_pos, tip_mat, false)
+
+	var is_headless := (DisplayServer.get_name() == "headless")
+	var sparks := GPUParticles3D.new()
+	sparks.name = "WelderSparks"
+	sparks.position = spark_pos
+	sparks.amount = 28
+	sparks.lifetime = 0.55
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sparks.visibility_aabb = AABB(Vector3(-2.2, -2.0, -1.5), Vector3(4.4, 3.4, 3.0))
+	sparks.emitting = not is_headless
+	sparks.visible = not is_headless
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
+	proc.direction = Vector3(-0.25, 0.35, 0.45)
+	proc.spread = 72.0
+	proc.initial_velocity_min = 2.0
+	proc.initial_velocity_max = 4.8
+	proc.gravity = Vector3(0.0, -10.5, 0.0)
+	proc.scale_min = 0.55
+	proc.scale_max = 1.15
+
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_texture = VfxFactory.get_soft_spark_texture()
+	wmat.albedo_color = Color("#d2f8ff")
+	wmat.emission_enabled = true
+	wmat.emission = Color("#88eeff")
+	wmat.emission_energy_multiplier = 3.2
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	wmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	wmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	wmat.billboard_keep_scale = true
+	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.075, 0.075)
+	quad.material = wmat
+	sparks.process_material = proc
+	sparks.draw_pass_1 = quad
+	root.add_child(sparks)
+
+	var light := OmniLight3D.new()
+	light.name = "WelderFlashLight"
+	light.light_color = Color("#8cf0ff")
+	light.light_energy = 0.2
+	light.omni_range = 8.4
+	light.light_volumetric_fog_energy = 0.25
+	light.shadow_enabled = false
+	light.position = spark_pos + Vector3(0.0, 0.25, 0.65)
+	root.add_child(light)
+
+	return {
+		"root": root,
+		"tip": tip,
+		"sparks": sparks,
+		"light": light,
+		"phase": phase_offset,
+	}
+
+
+static func spawn_blast_furnace_vent(parent: Node, vent_name: String, pos: Vector3, fire_lights: Array[OmniLight3D]) -> Node3D:
+	## Towering midground blast-furnace chimney & glowing molten-orange slag grate for Sub-Zone 4 Foundry.
+	var root := Node3D.new()
+	root.name = vent_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var rust_mat := make_rust_steel_mat(Color("#2d2827"), Color("#5c3824"), 0.50, 0.0, 0.22, 1.4)
+	var molten_mat := make_emissive_mat(Color("#e87a2e"), Color("#d84c14"), 1.38)
+	var cavity_mat := make_matte_mat(Color("#1a0c08"), 0.92, 0.10)
+
+	add_box(root, "FurnaceBase", Vector3(5.6, 4.4, 3.6), Vector3(0.0, 2.2, 0.0), rust_mat, false)
+	add_cyl(root, "FurnaceStack", 1.25, 12.5, Vector3(0.0, 10.2, -0.35), Vector3.ZERO, rust_mat, 10, false)
+	add_cyl(root, "FurnaceCollar", 1.52, 0.55, Vector3(0.0, 16.3, -0.35), Vector3.ZERO, rust_mat, 10, false)
+	# Recessed dark iron firebox frame + controlled molten-orange ember glow + heavy cross-grate
+	add_box(root, "FurnaceRecess", Vector3(3.9, 2.15, 0.14), Vector3(0.0, 2.1, 1.80), cavity_mat, false)
+	add_box(root, "FurnaceGlow", Vector3(3.4, 1.65, 0.10), Vector3(0.0, 2.1, 1.86), molten_mat, false)
+	for gi in range(6):
+		add_box(root, "FurnaceGrateV_%d" % gi, Vector3(0.16, 1.95, 0.20), Vector3(-1.5 + float(gi) * 0.60, 2.1, 1.96), rust_mat, false)
+	for hi in range(3):
+		add_box(root, "FurnaceGrateH_%d" % hi, Vector3(3.75, 0.14, 0.20), Vector3(0.0, 1.45 + float(hi) * 0.65, 1.96), rust_mat, false)
+
+	var fl := OmniLight3D.new()
+	fl.light_color = Color("#ff6824")
+	fl.light_energy = 3.2
+	fl.omni_range = 16.0
+	fl.light_volumetric_fog_energy = 0.36
+	fl.shadow_enabled = false
+	fl.position = Vector3(0.0, 2.6, 3.4)
+	root.add_child(fl)
+	fire_lights.append(fl)
+
+	# Rising sulfur/furnace smoke & molten embers from stack crown
+	if DisplayServer.get_name() != "headless":
+		var smoke := VfxFactory.create_steam_particles("fire_smoke")
+		smoke.position = Vector3(0.0, 16.6, -0.35)
+		smoke.scale = Vector3(2.2, 2.2, 2.2)
+		root.add_child(smoke)
+	return root
+
+
+static func spawn_overhead_gantry_crane(
+	parent: Node,
+	crane_name: String,
+	pos: Vector3,
+	span_x: float,
+	swinging_hooks: Array[Dictionary]
+) -> Node3D:
+	## Overhead industrial foundry gantry truss beam with a slowly swinging suspended cargo crane hook.
+	var root := Node3D.new()
+	root.name = crane_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var crane_mat := make_rust_steel_mat(Color("#3b2d23"), Color("#8c3e18"), 0.58, 0.0, 0.48, pos.y)
+	var chain_mat := make_matte_mat(Color("#191514"), 0.72, 0.65)
+	var warn_mat := make_emissive_mat(Color("#ffbc54"), Color("#ff8a24"), 1.6)
+
+	add_box(root, "CraneBridgeTop", Vector3(span_x, 0.55, 0.85), Vector3(0.0, 0.45, 0.0), crane_mat, false)
+	add_box(root, "CraneBridgeLow", Vector3(span_x, 0.35, 0.75), Vector3(0.0, -0.35, 0.0), crane_mat, false)
+	add_box(root, "CraneLegL", Vector3(0.65, pos.y + 0.5, 0.75), Vector3(-span_x * 0.48, -pos.y * 0.5, -0.35), crane_mat, false)
+	add_box(root, "CraneLegR", Vector3(0.65, pos.y + 0.5, 0.75), Vector3(span_x * 0.48, -pos.y * 0.5, -0.35), crane_mat, false)
+	add_box(root, "CraneTrolley", Vector3(2.2, 0.62, 1.15), Vector3(0.0, -0.58, 0.0), crane_mat, false)
+	add_box(root, "CraneBeacon", Vector3(0.28, 0.22, 0.28), Vector3(0.0, 0.84, 0.36), warn_mat, false)
+
+	var swing_pivot := Node3D.new()
+	swing_pivot.name = "SwingingHookPivot"
+	swing_pivot.position = Vector3(0.0, -0.82, 0.0)
+	root.add_child(swing_pivot)
+	add_cyl(swing_pivot, "HookCableL", 0.032, 3.2, Vector3(-0.28, -1.6, 0.0), Vector3.ZERO, chain_mat, 6, false)
+	add_cyl(swing_pivot, "HookCableR", 0.032, 3.2, Vector3(0.28, -1.6, 0.0), Vector3.ZERO, chain_mat, 6, false)
+	add_box(swing_pivot, "HookBlock", Vector3(0.95, 0.55, 0.45), Vector3(0.0, -3.35, 0.0), crane_mat, false)
+	add_box(swing_pivot, "HookClaw", Vector3(0.22, 0.58, 0.20), Vector3(0.0, -3.88, 0.0), chain_mat, false)
+
+	swinging_hooks.append({
+		"pivot": swing_pivot,
+		"amp_deg": 4.2,
+		"speed": 0.68 + fposmod(pos.x * 0.03, 0.35),
+		"phase": pos.x * 0.11,
+	})
+	return root
+
+
+static func spawn_hanging_chains(parent: Node, node_name: String, top_pos: Vector3, length: float = 2.4, count: int = 3) -> Node3D:
+	## Hanging weathered iron chains draped from overhead catwalks or market canopies (Z <= -2.45).
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = top_pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+	var chain_mat := make_matte_mat(Color("#201a18"), 0.68, 0.62)
+	for i in range(count):
+		var ox := (float(i) - float(count - 1) * 0.5) * 0.34
+		var h := length * (0.72 + 0.28 * fposmod(float(i) * 0.61 + top_pos.x * 0.13, 1.0))
+		add_cyl(root, "Chain_%d" % i, 0.022, h, Vector3(ox, -h * 0.5, 0.0), Vector3.ZERO, chain_mat, 6, false)
+		add_box(root, "ChainWeight_%d" % i, Vector3(0.09, 0.14, 0.09), Vector3(ox, -h - 0.05, 0.0), chain_mat, false)
+	return root
+
+
+static func spawn_steam_pressure_valve(
+	parent: Node,
+	valve_name: String,
+	pos: Vector3,
+	steam_valves: Array[Dictionary],
+	phase_offset: float = 0.0
+) -> Node3D:
+	## Vertical industrial steam pipe with pressure wheel & intermittent sulfur/steam venting plume.
+	var root := Node3D.new()
+	root.name = valve_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var pipe_mat := make_rust_steel_mat(Color("#36302d"), Color("#803a1c"), 0.55, 0.0, 0.0)
+	var wheel_mat := make_matte_mat(Color("#8c3124"), 0.55, 0.42)
+	add_cyl(root, "SteamPipe", 0.14, 4.4, Vector3(0.0, 2.2, 0.0), Vector3.ZERO, pipe_mat, 8, false)
+	add_box(root, "ValveFlange", Vector3(0.42, 0.22, 0.42), Vector3(0.0, 2.05, 0.0), pipe_mat, false)
+	add_cyl(root, "ValveWheel", 0.22, 0.05, Vector3(0.0, 2.05, 0.26), Vector3(90.0, 0.0, 0.0), wheel_mat, 8, false)
+
+	var steam := VfxFactory.create_steam_particles("sewer_grate")
+	steam.name = "ValveSteamPlume"
+	steam.position = Vector3(0.24, 2.15, 0.12)
+	root.add_child(steam)
+
+	steam_valves.append({
+		"emitter": steam,
+		"phase": phase_offset,
+	})
+	return root
+
+
+static func spawn_warm_smog_shaft(parent: Node, shaft_name: String, pos: Vector3, width: float = 4.2, height: float = 11.5) -> MeshInstance3D:
+	## Diagonal hazy industrial-amber sunbeam / smog shaft angled to match the low burnt-copper sun.
+	var qm := QuadMesh.new()
+	qm.size = Vector2(width, height)
+	var smat := StandardMaterial3D.new()
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	smat.albedo_color = Color(0.88, 0.48, 0.20, 0.065)
+
+	var mi := MeshInstance3D.new()
+	mi.name = shaft_name
+	mi.mesh = qm
+	mi.material_override = smat
+	mi.position = pos
+	mi.rotation_degrees = Vector3(0.0, 0.0, -24.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("d07_smog_shafts")
+	parent.add_child(mi)
+	return mi
+
+
+static func spawn_industrial_ash_field(parent: Node, node_name: String, pos: Vector3, span_x: float) -> GPUParticles3D:
+	## Drifting heavy industrial ash & glowing copper/amber embers replacing Sector 04's outdoor rain.
+	var ash := GPUParticles3D.new()
+	ash.name = node_name
+	ash.position = pos
+	ash.amount = 42
+	ash.lifetime = 4.4
+	ash.preprocess = 2.4
+	ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ash.visibility_aabb = AABB(Vector3(-span_x * 0.6, -4.0, -4.0), Vector3(span_x * 1.2, 10.0, 8.0))
+	var is_headless := (DisplayServer.get_name() == "headless")
+	ash.emitting = not is_headless
+	ash.visible = not is_headless
+	ash.add_to_group("d07_industrial_ash")
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(span_x * 0.5, 2.6, 2.2)
+	proc.direction = Vector3(-0.85, -0.18, 0.0)
+	proc.spread = 24.0
+	proc.initial_velocity_min = 0.45
+	proc.initial_velocity_max = 1.25
+	proc.gravity = Vector3(-0.18, -0.06, 0.0)
+	proc.scale_min = 0.50
+	proc.scale_max = 1.25
+
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.72, 1.0])
+	g.colors = PackedColorArray([
+		Color(0.95, 0.62, 0.28, 0.0),
+		Color(0.96, 0.58, 0.24, 0.62),
+		Color(0.74, 0.44, 0.26, 0.45),
+		Color(0.42, 0.26, 0.18, 0.0),
+	])
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	proc.color_ramp = gt
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.062, 0.062)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = VfxFactory.get_soft_spark_texture()
+	mat.albedo_color = Color.WHITE
+	mat.emission_enabled = true
+	mat.emission = Color("#e88c3c")
+	mat.emission_energy_multiplier = 1.45
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	ash.process_material = proc
+	ash.draw_pass_1 = quad
+	parent.add_child(ash)
+	return ash
+
+
+# ==============================================================================
+# PART 5: 5-LAYER INDUSTRIAL MEGACITY BACKDROP (Z = -10 .. -130)
+# ==============================================================================
+
+static func build_industrial_skyline_5_layers(
+	backdrop_root: Node3D,
+	hover_traffic: Array[Dictionary],
+	swinging_hooks: Array[Dictionary],
+	flare_mats: Array[StandardMaterial3D]
+) -> void:
+	## Dedicated Blade Runner 2049 Burnt-Copper 5-Layer Industrial Megacity Backdrop.
+	## Layer 1 (Z = -2.4..-7) is built by the 5 Sub-Zones; here we build Layers 2, 3, 4, and 5
+	## spanning the full 400m viaduct (X = -65..+445) with zero edits to skyline_backdrop_builder.gd!
+	var rust_l2 := make_rust_steel_mat(Color("#2d2420"), Color("#6e3319"), 0.58, 0.0, 0.0)
+	var conc_l2 := make_cracked_concrete_mat(Color("#473930"), Color("#2c231e"), Color("#6e462d"), false, 0.45)
+	var ref_l3 := make_matte_mat(Color("#36251d"), 0.88, 0.25)
+	var bridge_l4 := make_matte_mat(Color("#472c1f"), 0.92, 0.18)
+	var spire_pylon_mat := make_matte_mat(Color("#2c1f1a"), 0.72, 0.45)
+	var sil_l5 := make_matte_mat(Color("#543120"), 0.96, 0.05)
+
+	var amber_head := make_emissive_mat(Color("#ffda96"), Color("#ff9c3a"), 2.1)
+	var red_tail := make_emissive_mat(Color("#ff5244"), Color("#e82e24"), 1.8)
+	var flare_orange := make_emissive_mat(Color("#ffbe5c"), Color("#ff5a18"), 2.8)
+	flare_mats.append(flare_orange)
+	var spire_trim := make_emissive_mat(Color("#ffd688"), Color("#ff9838"), 1.65)
+	var smog_billow := StandardMaterial3D.new()
+	smog_billow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smog_billow.albedo_color = Color(0.76, 0.42, 0.21, 0.22)
+	smog_billow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smog_billow.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	# ------------------------------------------------------------------
+	# LAYER 2 (Z = -10 .. -22): Parallel Elevated Highway Decks, Moving Amber Headlights,
+	# Rusted Water Towers & Stacked Cargo Cranes
+	# ------------------------------------------------------------------
+	var l2_root := Node3D.new()
+	l2_root.name = "SkylineLayer2_ParallelHighway"
+	l2_root.add_to_group("d07_skyline_layer_2")
+	backdrop_root.add_child(l2_root)
+
+	# Parallel elevated highway deck running the full length at Z = -15.5, Y = 5.2
+	add_box(l2_root, "ParallelHwyDeck", Vector3(500.0, 1.05, 4.4), Vector3(190.0, 5.2, -15.5), conc_l2, false)
+	add_box(l2_root, "ParallelHwyRail", Vector3(500.0, 0.48, 0.22), Vector3(190.0, 5.95, -13.4), rust_l2, false)
+	for px in range(-45, 430, 26):
+		add_box(l2_root, "ParallelPier_%d" % px, Vector3(1.85, 11.0, 2.0), Vector3(float(px), 0.2, -15.5), conc_l2, false)
+
+	# Distant moving amber headlights & crimson taillights streaming along the parallel highway
+	for hi in range(10):
+		var hc := Node3D.new()
+		hc.name = "ParallelHwyVehicle_%d" % hi
+		var dir := 1.0 if (hi % 2 == 0) else -1.0
+		var z_lane := -14.4 if dir > 0.0 else -16.4
+		hc.position = Vector3(-40.0 + float(hi) * 46.0, 6.25, z_lane)
+		l2_root.add_child(hc)
+		add_box(hc, "Hull", Vector3(3.2, 0.72, 1.15), Vector3.ZERO, rust_l2, false)
+		add_box(hc, "Head", Vector3(0.32, 0.26, 0.92), Vector3(dir * 1.65, 0.0, 0.0), amber_head, false)
+		add_box(hc, "Tail", Vector3(0.28, 0.22, 0.88), Vector3(-dir * 1.65, 0.0, 0.0), red_tail, false)
+		hover_traffic.append({
+			"node": hc,
+			"speed": dir * (13.0 + float(hi % 4) * 2.8),
+			"min_x": -60.0,
+			"max_x": 440.0,
+		})
+
+	# Rusted Water Towers & Stacked Cargo Cranes in Layer 2 (Z = -18..-21)
+	for wtx in [18.0, 88.0, 152.0, 232.0, 304.0]:
+		var wt := Node3D.new()
+		wt.name = "L2WaterTower_%d" % int(wtx)
+		wt.position = Vector3(wtx, 0.0, -19.2)
+		l2_root.add_child(wt)
+		for lx in [-1.1, 1.1]:
+			for lz in [-1.1, 1.1]:
+				add_box(wt, "Leg_%d_%d" % [int(lx * 10), int(lz * 10)], Vector3(0.24, 10.5, 0.24), Vector3(lx, 5.25, lz), rust_l2, false)
+		add_cyl(wt, "Tank", 2.15, 4.4, Vector3(0.0, 12.6, 0.0), Vector3.ZERO, rust_l2, 10, false)
+		add_cyl(wt, "Roof", 2.35, 0.65, Vector3(0.0, 15.0, 0.0), Vector3.ZERO, rust_l2, 10, false)
+
+	for cx in [52.0, 126.0, 206.0, 276.0, 344.0]:
+		var cr := Node3D.new()
+		cr.name = "L2CargoCrane_%d" % int(cx)
+		cr.position = Vector3(cx, 0.0, -20.8)
+		l2_root.add_child(cr)
+		add_box(cr, "Mast", Vector3(1.15, 19.5, 1.15), Vector3(0.0, 9.75, 0.0), rust_l2, false)
+		var jib := add_box(cr, "Jib", Vector3(18.0, 0.85, 0.95), Vector3(4.2, 18.8, 0.0), rust_l2, false)
+		jib.rotation_degrees.z = 5.0
+		add_box(cr, "Counterweight", Vector3(3.2, 1.6, 1.4), Vector3(-4.2, 18.4, 0.0), conc_l2, false)
+		add_box(cr, "WarnLight", Vector3(0.35, 0.35, 0.35), Vector3(12.6, 19.9, 0.0), flare_orange, false)
+		# Swinging suspended cargo crane hook in Layer 2
+		var hook_piv := Node3D.new()
+		hook_piv.name = "L2CraneSwingHook"
+		hook_piv.position = Vector3(9.5, 18.8, 0.0)
+		cr.add_child(hook_piv)
+		add_cyl(hook_piv, "Cable", 0.04, 6.2, Vector3(0.0, -3.1, 0.0), Vector3.ZERO, make_matte_mat(Color("#151110"), 0.85, 0.3), 6, false)
+		add_box(hook_piv, "CargoBlock", Vector3(2.4, 1.25, 1.2), Vector3(0.0, -6.5, 0.0), rust_l2, false)
+		swinging_hooks.append({
+			"pivot": hook_piv,
+			"amp_deg": 3.4,
+			"speed": 0.52 + fposmod(cx * 0.017, 0.25),
+			"phase": cx * 0.09,
+		})
+
+	# ------------------------------------------------------------------
+	# LAYER 3 (Z = -28 .. -48): Giant Refinery Cooling Towers, Blast Furnaces with
+	# Flickering Orange Flare Stacks & Billowing Backlit Smog Plumes
+	# ------------------------------------------------------------------
+	var l3_root := Node3D.new()
+	l3_root.name = "SkylineLayer3_Refineries"
+	l3_root.add_to_group("d07_skyline_layer_3")
+	backdrop_root.add_child(l3_root)
+
+	for rx in range(-36, 420, 44):
+		var fx := float(rx)
+		var rz := -34.0 - fposmod(absf(fx) * 0.37, 12.0)
+		var h_cool := 24.0 + fposmod(absf(fx) * 0.53, 12.0)
+		# Tapered refinery cooling tower
+		var cmesh := CylinderMesh.new()
+		cmesh.top_radius = 4.2
+		cmesh.bottom_radius = 6.4
+		cmesh.height = h_cool
+		cmesh.radial_segments = 12
+		var ct := MeshInstance3D.new()
+		ct.name = "L3CoolingTower_%d" % rx
+		ct.mesh = cmesh
+		ct.material_override = ref_l3
+		ct.position = Vector3(fx, h_cool * 0.5 - 2.0, rz)
+		ct.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l3_root.add_child(ct)
+
+		# Adjacent tall blast furnace flare stack with flickering orange flame crown
+		var stack_h := h_cool + 9.5
+		add_cyl(l3_root, "L3FlareStack_%d" % rx, 0.95, stack_h, Vector3(fx + 10.5, stack_h * 0.5 - 2.0, rz - 2.5), Vector3.ZERO, ref_l3, 8, false)
+		add_box(l3_root, "L3FlareFlame_%d" % rx, Vector3(1.6, 2.2, 1.6), Vector3(fx + 10.5, stack_h - 0.8, rz - 2.5), flare_orange, false)
+
+		# Glowing industrial refinery slit windows
+		add_box(l3_root, "L3RefineryGlow_%d" % rx, Vector3(8.5, 0.75, 0.35), Vector3(fx + 16.0, 12.5, rz + 3.0), amber_head, false)
+		add_box(l3_root, "L3RefineryTank_%d" % rx, Vector3(11.0, 14.0, 8.0), Vector3(fx + 18.0, 5.5, rz - 1.5), ref_l3, false)
+
+		# Backlit copper-orange smog billow card drifting behind cooling tower top
+		var bq := QuadMesh.new()
+		bq.size = Vector2(22.0, 11.5)
+		var bm := MeshInstance3D.new()
+		bm.name = "L3SmogPlume_%d" % rx
+		bm.mesh = bq
+		bm.material_override = smog_billow
+		bm.position = Vector3(fx + 4.0, h_cool + 3.5, rz - 1.5)
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l3_root.add_child(bm)
+
+	# ------------------------------------------------------------------
+	# LAYER 4 (Z = -58 .. -85): Colossal Industrial Bridge Arches & Distant
+	# Syndicate Spire Lower Pylons Piercing the Amber Haze
+	# ------------------------------------------------------------------
+	var l4_root := Node3D.new()
+	l4_root.name = "SkylineLayer4_MegaBridgesAndSpirePylons"
+	l4_root.add_to_group("d07_skyline_layer_4")
+	backdrop_root.add_child(l4_root)
+
+	# Colossal horizontal megabridge deck at Y = 26, Z = -68
+	add_box(l4_root, "L4MegaBridgeDeck", Vector3(520.0, 3.2, 6.0), Vector3(195.0, 26.0, -68.0), bridge_l4, false)
+	for bx in range(-40, 440, 68):
+		var fbx := float(bx)
+		add_box(l4_root, "L4BridgeTower_%d" % bx, Vector3(5.8, 52.0, 5.5), Vector3(fbx, 22.0, -68.0), bridge_l4, false)
+		# Diagonal cable-stay / arch braces
+		var arch_l := add_box(l4_root, "L4ArchL_%d" % bx, Vector3(32.0, 1.8, 2.2), Vector3(fbx + 17.0, 33.0, -68.0), bridge_l4, false)
+		arch_l.rotation_degrees.z = -24.0
+		var arch_r := add_box(l4_root, "L4ArchR_%d" % bx, Vector3(32.0, 1.8, 2.2), Vector3(fbx + 51.0, 33.0, -68.0), bridge_l4, false)
+		arch_r.rotation_degrees.z = 24.0
+
+	# Monumental Syndicate Spire Lower Pylons rising into the copper smog on the eastern horizon (behind SPIRE LIFT A3!)
+	for sp_idx in range(3):
+		var spx := 378.0 + float(sp_idx) * 24.0
+		var spz := -62.0 - float(sp_idx) * 9.0
+		var sph := 96.0 + float(sp_idx) * 18.0
+		add_box(l4_root, "L4SpirePylon_%d" % sp_idx, Vector3(14.0 - float(sp_idx) * 1.5, sph, 12.0), Vector3(spx, sph * 0.5 - 6.0, spz), spire_pylon_mat, false)
+		add_box(l4_root, "L4SpireTrim_%d" % sp_idx, Vector3(0.95, sph * 0.85, 0.45), Vector3(spx - 5.2, sph * 0.45, spz + 6.1), spire_trim, false)
+		add_box(l4_root, "L4SpireTrimR_%d" % sp_idx, Vector3(0.95, sph * 0.85, 0.45), Vector3(spx + 5.2, sph * 0.45, spz + 6.1), spire_trim, false)
+
+	# ------------------------------------------------------------------
+	# LAYER 5 (Z = -95 .. -130): Hazy Jagged Industrial Skyline Silhouettes
+	# Against the Copper-Orange Sunset Horizon
+	# ------------------------------------------------------------------
+	var l5_root := Node3D.new()
+	l5_root.name = "SkylineLayer5_FarHorizonSilhouettes"
+	l5_root.add_to_group("d07_skyline_layer_5")
+	backdrop_root.add_child(l5_root)
+
+	var hx := -75.0
+	var hi_idx := 0
+	while hx <= 465.0:
+		var bw := 16.0 + fposmod(float(hi_idx) * 7.3, 18.0)
+		var bh := 38.0 + fposmod(float(hi_idx) * 17.9, 46.0)
+		var bz := -102.0 - fposmod(float(hi_idx) * 11.1, 24.0)
+		add_box(l5_root, "L5MegaSil_%d" % hi_idx, Vector3(bw, bh, 12.0), Vector3(hx, bh * 0.5 - 8.0, bz), sil_l5, false)
+		if hi_idx % 2 == 0:
+			# Stepped crown & industrial antenna spire
+			add_box(l5_root, "L5Crown_%d" % hi_idx, Vector3(bw * 0.55, bh * 0.24, 9.0), Vector3(hx, bh + bh * 0.10 - 8.0, bz), sil_l5, false)
+			add_cyl(l5_root, "L5Ant_%d" % hi_idx, 0.45, 16.0, Vector3(hx + bw * 0.15, bh + bh * 0.24, bz), Vector3.ZERO, sil_l5, 6, false)
+		hx += bw * 0.86
+		hi_idx += 1

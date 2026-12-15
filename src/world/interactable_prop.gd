@@ -15,6 +15,7 @@ signal junction_hacked
 signal biolab_override_activated
 signal lazarus_mainframe_requested
 signal eden_altar_pulsed(world_pos: Vector3, newly_blessed: bool)
+signal siphon_relay_sabotaged(relay_id: String, world_pos: Vector3)
 
 enum PropKind {
 	PUSH_CRATE = 0,
@@ -36,7 +37,8 @@ enum PropKind {
 	LAZARUS_MAINFRAME = 16,
 	SANCTUARY_PORTAL = 17,
 	EDEN_MEMORY_PLINTH = 18,
-	EDEN_RESONANCE_ALTAR = 19
+	EDEN_RESONANCE_ALTAR = 19,
+	SIPHON_RELAY = 20
 }
 
 @export var prop_kind: PropKind = PropKind.LOOT_CRATE
@@ -95,11 +97,13 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 
 	if prop_kind in [PropKind.HACKABLE_GATE, PropKind.SEARCHLIGHT, PropKind.JUNCTION_BOX, PropKind.SURVEILLANCE_RELAY]:
 		add_to_group("hackables")
-	elif prop_kind == PropKind.BIOLAB_OVERRIDE:
+	elif prop_kind in [PropKind.BIOLAB_OVERRIDE, PropKind.SIPHON_RELAY]:
 		add_to_group("interactables")
 		add_to_group("hackables")
 	else:
 		add_to_group("interactables")
+	if prop_kind == PropKind.SIPHON_RELAY:
+		add_to_group("d07_siphon_relays")
 	if prop_kind == PropKind.SALVAGE_PART:
 		add_to_group("salvage_parts")
 
@@ -963,6 +967,51 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			_gate_light.position = Vector3(0.0, 2.25, 0.65)
 			add_child(_gate_light)
 
+		PropKind.SIPHON_RELAY:
+			_marker_base_y = 3.25
+			hackable = HackableComponent.new()
+			hackable.ram_cost = int(opts.get("ram_cost", 0))
+			hackable.action_label = "SABOTAGE %s" % prop_title.to_upper()
+			hackable.one_shot = true
+			add_child(hackable)
+			hackable.hacked.connect(_on_siphon_relay_triggered)
+
+			var s_rust := District07Dressing.make_rust_steel_mat(Color("#2a2422"), Color("#7e361a"), 0.56, 0.0, 0.45, 0.85)
+			var s_iron := District07Dressing.make_rust_steel_mat(Color("#1f1d1e"), Color("#5c2814"), 0.35, 0.0, 0.0)
+			_box(Vector3(1.85, 0.24, 0.96), Vector3(0.0, 0.12, -0.10), s_iron, self)
+			_box(Vector3(1.38, 2.55, 0.68), Vector3(0.0, 1.50, -0.14), s_rust, self)
+			_box(Vector3(1.56, 0.22, 0.82), Vector3(0.0, 2.86, -0.14), s_iron, self)
+			# Twin industrial siphon feeder conduits rising out of top housing
+			for cx_off in [-0.42, 0.42]:
+				var cmesh := CylinderMesh.new()
+				cmesh.top_radius = 0.10
+				cmesh.bottom_radius = 0.12
+				cmesh.height = 1.25
+				var cmi := MeshInstance3D.new()
+				cmi.mesh = cmesh
+				cmi.material_override = s_iron
+				cmi.position = Vector3(cx_off, 3.45, -0.18)
+				add_child(cmi)
+			_led_mat.albedo_color = Color("#ff4c5e")
+			_led_mat.emission_enabled = true
+			_led_mat.emission = Color("#ff2a3e")
+			_led_mat.emission_energy_multiplier = 2.35
+			# Pulsing crimson high-voltage core column & twin vertical status bars
+			var core_bar := _box(Vector3(0.34, 1.72, 0.12), Vector3(0.0, 1.58, 0.22), _led_mat, self)
+			core_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for sx_off in [-0.54, 0.54]:
+				var rail := _box(Vector3(0.08, 2.10, 0.08), Vector3(sx_off, 1.52, 0.21), _led_mat, self)
+				rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var top_b := _box(Vector3(0.46, 0.16, 0.28), Vector3(0.0, 3.04, -0.05), _led_mat, self)
+			top_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color("#ff3b4f")
+			_gate_light.light_energy = 2.45
+			_gate_light.omni_range = 8.2
+			_gate_light.light_volumetric_fog_energy = 0.24
+			_gate_light.position = Vector3(0.0, 1.75, 0.85)
+			add_child(_gate_light)
+
 
 func _build_prop_quest_marker() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -978,12 +1027,13 @@ func _build_prop_quest_marker() -> void:
 		PropKind.BIOLAB_OVERRIDE,
 		PropKind.LAZARUS_MAINFRAME,
 		PropKind.EDEN_MEMORY_PLINTH,
-		PropKind.EDEN_RESONANCE_ALTAR
+		PropKind.EDEN_RESONANCE_ALTAR,
+		PropKind.SIPHON_RELAY
 	]:
 		return
 	_quest_marker = Sprite3D.new()
 	_quest_marker.name = "PropQuestMarker"
-	var is_relay := (prop_kind in [PropKind.RELAY_CORE_TERMINAL, PropKind.CONVOY_BLACKBOX, PropKind.BIOLAB_OVERRIDE, PropKind.LAZARUS_MAINFRAME, PropKind.SPIRE_LIFT, PropKind.EDEN_MEMORY_PLINTH, PropKind.EDEN_RESONANCE_ALTAR])
+	var is_relay := (prop_kind in [PropKind.RELAY_CORE_TERMINAL, PropKind.CONVOY_BLACKBOX, PropKind.BIOLAB_OVERRIDE, PropKind.LAZARUS_MAINFRAME, PropKind.SPIRE_LIFT, PropKind.EDEN_MEMORY_PLINTH, PropKind.EDEN_RESONANCE_ALTAR, PropKind.SIPHON_RELAY])
 	_quest_marker.texture = PixelArtFactory.get_ui_icon("quest_objective_gold" if is_relay else "quest_objective")
 	_quest_marker.pixel_size = 0.032 if is_relay else 0.026
 	_quest_marker.shaded = false
@@ -1046,13 +1096,28 @@ func _refresh_prop_quest_state() -> void:
 				_gate_light.light_energy = 0.55
 
 	if prop_kind == PropKind.SPIRE_LIFT and qm != null:
-		var lift_open := bool(qm.get("act2_completed")) or bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("has_spire_cipher"))
-		var lcol := Color("#4ecdc4") if lift_open else Color("#ff4256")
+		var lift_open := GameState.varken_defeated or bool(qm.get("act2_completed")) or bool(qm.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm.get("has_spire_cipher"))
+		var lcol := Color("#43f08c") if lift_open else Color("#ff4256")
 		if _led_mat != null:
 			_led_mat.albedo_color = lcol
 			_led_mat.emission = lcol
 		if _gate_light != null:
 			_gate_light.light_color = lcol
+
+	if prop_kind == PropKind.SIPHON_RELAY and qm != null:
+		var sabotaged_list: Array = qm.get("d07_siphon_relays_sabotaged") if qm.get("d07_siphon_relays_sabotaged") is Array else []
+		var is_off := sabotaged_list.has(quest_item_id) or bool(qm.get("act2_completed")) or GameState.varken_defeated
+		if is_off:
+			is_consumed = true
+			if hackable != null:
+				hackable.is_hacked = true
+			if _led_mat != null:
+				_led_mat.albedo_color = Color("#43f08c")
+				_led_mat.emission = Color("#34d97c")
+				_led_mat.emission_energy_multiplier = 0.85
+			if _gate_light != null:
+				_gate_light.light_color = Color("#43f08c")
+				_gate_light.light_energy = 0.95
 
 	if prop_kind == PropKind.BIOLAB_OVERRIDE and qm != null:
 		if bool(qm.get("spire_biolab_overridden")) or bool(qm.call("is_quest_completed", "act3_01_spire_breach")):
@@ -1220,10 +1285,14 @@ func get_prompt_text() -> String:
 			return "[E] EXTRACT CONVOY BLACKBOX KEYS"
 		PropKind.SPIRE_LIFT:
 			var qm_lift := get_node_or_null("/root/QuestManager")
-			var lift_ok := qm_lift != null and (bool(qm_lift.get("act2_completed")) or bool(qm_lift.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm_lift.get("has_spire_cipher")))
+			var lift_ok := GameState.varken_defeated or (qm_lift != null and (bool(qm_lift.get("act2_completed")) or bool(qm_lift.call("is_quest_completed", "act2_03_lazarus_substation")) or bool(qm_lift.get("has_spire_cipher"))))
 			if lift_ok:
-				return "[E] BOARD SPIRE LIFT -> [ACT 3] SYNDICATE SPIRE"
-			return "[E] SPIRE LIFT [SEALED — REQUIRES SPIRE ACCESS CIPHER]"
+				return "[E] BOARD SPIRE LIFT A3 -> [ACT 3] SYNDICATE SPIRE"
+			return "[E] SPIRE LIFT A3 [HIGH-VOLTAGE LOCKOUT — SEVER SIPHONS & DEFEAT VARKEN]"
+		PropKind.SIPHON_RELAY:
+			if is_consumed:
+				return ""
+			return "[E / Q] SABOTAGE %s" % prop_title.to_upper()
 		PropKind.BIOLAB_OVERRIDE:
 			if is_consumed:
 				return ""
@@ -1351,17 +1420,22 @@ func interact(actor: Node3D) -> void:
 
 		PropKind.SPIRE_LIFT:
 			var qm_l := get_node_or_null("/root/QuestManager")
-			var has_cipher := qm_l != null and bool(qm_l.get("has_spire_cipher"))
+			var has_cipher := GameState.varken_defeated or (qm_l != null and bool(qm_l.get("has_spire_cipher")))
 			var act2_done := qm_l != null and (bool(qm_l.get("act2_completed")) or bool(qm_l.call("is_quest_completed", "act2_03_lazarus_substation")))
 			if not act2_done and has_cipher and qm_l != null and qm_l.has_method("complete_act2_lazarus"):
 				qm_l.call("complete_act2_lazarus")
 				act2_done = true
-			if act2_done:
+			if act2_done or GameState.varken_defeated:
 				var zm_l := get_node_or_null("/root/ZoneManager")
 				if zm_l != null and zm_l.has_method("travel_to_zone"):
 					zm_l.call("travel_to_zone", "act3_syndicate_spire")
 			else:
-				GameState.push_notification("SPIRE LIFT SEALED — Defeat Exo-Commander Varken for Spire Access Cipher!")
+				GameState.push_notification("SPIRE LIFT A3 LOCKED — Sabotage both Siphon Relays & defeat Exo-Commander Varken!")
+
+		PropKind.SIPHON_RELAY:
+			if is_consumed:
+				return
+			_on_siphon_relay_triggered(actor)
 
 		PropKind.BIOLAB_OVERRIDE:
 			if is_consumed:
@@ -1492,6 +1566,38 @@ func _on_biolab_override_triggered(_by: Node3D) -> void:
 		am_bio.call("play_sfx", "hack_pulse", -2.0, 0.04)
 	GameState.spawn_floating_text(global_position + Vector3(0, 1.65, 0), "BLAST GATE #2 UNLOCKED", Color("#5ce8ff"))
 	biolab_override_activated.emit()
+	_refresh_prop_quest_state()
+
+
+func _on_siphon_relay_triggered(_by: Node3D) -> void:
+	if is_consumed:
+		return
+	is_consumed = true
+	if hackable != null:
+		hackable.is_hacked = true
+	if _led_mat != null:
+		_led_mat.albedo_color = Color("#43f08c")
+		_led_mat.emission = Color("#34d97c")
+		_led_mat.emission_energy_multiplier = 0.90
+	if _gate_light != null:
+		_gate_light.light_color = Color("#43f08c")
+		_gate_light.light_energy = 1.05
+	# Dramatic electrical arc discharge burst on sabotage
+	var fx := get_node_or_null("/root/CombatFXManager")
+	if fx != null:
+		if fx.has_method("spawn_impact_sparks"):
+			fx.call("spawn_impact_sparks", global_position + Vector3(0.0, 1.65, 0.35), Vector3(0.0, 0.45, 0.65), Color("#6cf4ff"), 24, 1.25)
+			fx.call("spawn_impact_sparks", global_position + Vector3(0.0, 1.45, 0.35), Vector3(0.25, 0.35, 0.55), Color("#ffaa44"), 18, 1.05)
+		if fx.has_method("add_camera_trauma"):
+			fx.call("add_camera_trauma", 0.34)
+	var am_s := get_node_or_null("/root/AudioManager")
+	if am_s != null and am_s.has_method("play_sfx"):
+		am_s.call("play_sfx", "hack_pulse", -1.5, 0.05)
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("sabotage_d07_siphon_relay"):
+		qm.call("sabotage_d07_siphon_relay", quest_item_id, global_position)
+	GameState.spawn_floating_text(global_position + Vector3(0.0, 2.25, 0.0), "%s OFFLINE!" % prop_title.to_upper(), Color("#43f08c"))
+	siphon_relay_sabotaged.emit(quest_item_id, global_position)
 	_refresh_prop_quest_state()
 
 

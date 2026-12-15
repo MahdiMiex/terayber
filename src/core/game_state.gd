@@ -95,34 +95,40 @@ const DISTRICTS: Dictionary = {
 		"spawn": Vector3(131.0, -35.95, -0.3)
 	},
 	"act2_district07": {
-		"title": "DISTRICT 07 // ELEVATED HIGHWAY & NEON SLUMS",
+		"title": "DISTRICT 07 // THE BLACKOUT CORRIDOR",
 		"short": "District 07",
-		"subtitle": "Elevated Metro Overpass, Neon Slums & Lazarus Substation",
-		"spawn": Vector3(-4.0, 0.05, -0.3)
+		"subtitle": "Smog-Bathed Viaduct, Rust-Market, Power Corridor, Foundry & Substation",
+		"spawn": Vector3(-3.0, 0.05, -0.3)
 	},
 	"d07_platform": {
-		"title": "DISTRICT 07 // ELEVATED METRO PLATFORM",
-		"short": "D07 Metro Platform",
-		"subtitle": "Overpass Arrival Checkpoint & Broker Nyx",
-		"spawn": Vector3(-4.0, 0.05, -0.3)
+		"title": "DISTRICT 07 // METRO VIADUCT & CHECKPOINT",
+		"short": "D07 Metro Viaduct",
+		"subtitle": "Smog-Bathed Overpass Terminal & Scrap-Guild Checkpoint",
+		"spawn": Vector3(-3.0, 0.05, -0.3)
 	},
 	"d07_slums": {
-		"title": "DISTRICT 07 // STACKED NEON SLUMS",
-		"short": "D07 Neon Slums",
-		"subtitle": "Corrugated Shacks, Noodle Stalls & Elevated Catwalk Tier",
-		"spawn": Vector3(44.0, 0.05, -0.3)
+		"title": "DISTRICT 07 // RUST-MARKET ARCADE & WELDER ALLEY",
+		"short": "D07 Rust-Market",
+		"subtitle": "Arc-Welding Bays, Scrap Stalls, Broker Nyx & Iron Catwalks",
+		"spawn": Vector3(68.0, 0.05, -0.3)
 	},
 	"d07_highway": {
-		"title": "DISTRICT 07 // COLLAPSED ELEVATED HIGHWAY",
-		"short": "D07 Collapsed Highway",
-		"subtitle": "Overpass Viaduct Pillars & Crashed Syndicate Convoy",
-		"spawn": Vector3(122.0, 0.05, -0.3)
+		"title": "DISTRICT 07 // COLLAPSED HIGHWAY & POWER CORRIDOR",
+		"short": "D07 Power Corridor",
+		"subtitle": "Wrecked Convoy, Short-Circuiting Power Lines & Siphon Relay #1",
+		"spawn": Vector3(162.0, 0.05, -0.3)
+	},
+	"d07_foundry": {
+		"title": "DISTRICT 07 // UNDERPASS FOUNDRY & SIPHON YARD",
+		"short": "D07 Underpass Foundry",
+		"subtitle": "Blast-Furnace Vents, Gantry Cranes & Siphon Relay #2",
+		"spawn": Vector3(252.0, 0.05, -0.3)
 	},
 	"d07_substation": {
-		"title": "DISTRICT 07 // LAZARUS SUBSTATION",
+		"title": "DISTRICT 07 // LAZARUS SUBSTATION & SPIRE LIFT A3",
 		"short": "Lazarus Substation",
-		"subtitle": "High-Voltage Transformers & Overpass Boss Arena",
-		"spawn": Vector3(204.0, 0.05, -0.3)
+		"subtitle": "440KV Transformers, Varken Arena & Spire Transit Lift A3",
+		"spawn": Vector3(320.0, 0.05, -0.3)
 	},
 	"act3_syndicate_spire": {
 		"title": "ACT 3 // SYNDICATE SPIRE & BIO-LAB",
@@ -208,13 +214,14 @@ const JACKET_PRESETS: Dictionary = {
 	"cobalt_synth": {"name": "Cobalt Synth", "primary": Color("#5493ff"), "secondary": Color("#214399"), "default": false},
 	"sunset_drifter": {"name": "Sunset Drifter", "primary": Color("#d4743b"), "secondary": Color("#78351c"), "default": false, "unlock_tag": "VANCE QUEST"},
 	"overpass_crimson": {"name": "Overpass Crimson", "primary": Color("#b8293d"), "secondary": Color("#5c121f"), "default": false, "unlock_tag": "ACT 2 REWARD"},
+	"copper_forge": {"name": "Copper Forge", "primary": Color("#c46832"), "secondary": Color("#5c2d18"), "default": false, "unlock_tag": "D07 BLACKOUT"},
 	"lazarus_ghost": {"name": "Lazarus Ghost", "primary": Color("#e8f8ff"), "secondary": Color("#38dce8"), "default": false, "unlock_tag": "ACT 3 ENDING"},
 	"eden_auric": {"name": "Eden Auric", "primary": Color("#f5e7bd"), "secondary": Color("#38a878"), "default": false, "unlock_tag": "EDEN SANCTUARY"}
 }
 
 const JACKET_ORDER: Array[String] = [
 	"weathered_olive", "weathered_charcoal", "drifter_leather", "noir_black", "tactical_olive",
-	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson", "lazarus_ghost", "eden_auric"
+	"ghost_white", "cyber_yellow", "crimson_runner", "teal_synth", "hologram_gold", "cobalt_synth", "sunset_drifter", "overpass_crimson", "copper_forge", "lazarus_ghost", "eden_auric"
 ]
 
 const HAIR_PRESETS: Dictionary = {
@@ -359,24 +366,32 @@ const LORE_DATABASE: Dictionary = {
 		"body": "INTERNAL: T-Mart electronics department was sealed after a Syndicate Cyber-Enforcer Warden locked the Metro Override Keycard inside the mezzanine vault."
 	},
 	"lore_d07_checkpoint": {
-		"title": "D07 TRANSIT LOG // OVERPASS CHECKPOINT",
-		"body": "METRO DISPATCH: District 07's elevated overpass was quarantined after a Syndicate bio-freight convoy slammed into the eastern viaduct piers during a substation brownout."
+		"title": "D07 TRANSIT LOG // BLACKOUT CORRIDOR",
+		"body": "METRO DISPATCH: District 07's smog-choked viaduct lost 80% of its civilian grid when Syndicate engineers spliced two armored Lazarus Siphon Relays straight into the highway feeder lines — starving the scrap slums to power the Spire above."
 	},
 	"lore_d07_nyx_signal": {
-		"title": "BROKER NYX BRIEF // ABOVE THE SMOG",
-		"body": "NYX: A Syndicate armored carrier tagged LAZARUS-07 went down past the Neon Slums on the Collapsed Highway (X=+162). Its encrypted blackbox holds the Spire routing ciphers — and Exo-Commander Varken locked down the Lazarus Substation right behind it."
+		"title": "SCRAP-GUILD BRIEF // THE BLACKOUT CORRIDOR",
+		"body": "ROURKE & NYX: Syndicate's Lazarus Bio-Lab inside the Spire is bleeding District 07 dry through two Siphon Relays — one on the Collapsed Highway (X=+192) and one deep inside the Underpass Foundry (X=+288) — while locking SPIRE LIFT A3 behind a 440KV lockout."
 	},
 	"lore_d07_slums": {
-		"title": "SLUM WIRE // CATWALK BYPASS",
-		"body": "SCAVENGER NOTE: Syndicate laser gantries choke the lower slum alley, but maintenance stairs climb up to the Y=3.5 steel catwalk tier — where an unguarded Security Relay can kill the street barrier from above."
+		"title": "RUST-MARKET WIRE // CATWALK BYPASS",
+		"body": "SCAVENGER NOTE: Syndicate laser gantries choke the lower arcade, but welded stairs climb to the Y=3.5 iron catwalk tier — where an unguarded Security Relay can kill the street barrier from above."
+	},
+	"lore_d07_blackout_grid": {
+		"title": "MARKET NOTICE // ROLLING BLACKOUTS & SIPHON GRID",
+		"body": "SCRAP-GUILD BULLETIN (RUST-MARKET): Every night at 21:00 the overhead conduits arc and fry whole blocks of District 07. Chief Rourke traced the surge straight up to the Spire's Bio-Lab — Director Vex is burning our civilian grid to keep hundreds of neural-harvest pods online."
+	},
+	"lore_d07_lazarus_convoys": {
+		"title": "SMELTER MANIFEST #409 // LAZARUS FREIGHT CONVOYS",
+		"body": "INTERCEPTED FOUNDRY LOG: Armored freight convoys disguised as slag haulers have been ferrying quarantined Sector 04 citizens through District 07's Underpass Foundry straight to SPIRE LIFT A3. Destination header: BIO-LAB GALLERY 02 // CRYO-POD MATRIX."
 	},
 	"lore_d07_convoy_blackbox": {
 		"title": "LAZARUS-07 BLACKBOX // ROUTING KEYS",
-		"body": "DECRYPTED FLIGHT RECORDER: Convoy Lazarus-07 was transferring live neural canisters toward the Syndicate Spire. Command authority defaulted to EXO-COMMANDER VARKEN at the District 07 Lazarus Substation (X=+215)."
+		"body": "DECRYPTED FLIGHT RECORDER: Convoy Lazarus-07 was transferring live neural canisters from Sector 04 toward the Syndicate Spire. Command authority defaulted to EXO-COMMANDER VARKEN at the Lazarus Substation Arena (X=+344)."
 	},
 	"lore_act3_spire_dossier": {
 		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB // ACCESS GRANTED",
-		"body": "SPIRE ACCESS CIPHER VERIFIED: With Exo-Commander Varken neutralized and the Lazarus Substation offline, the executive lift cipher to the Syndicate Spire & Bio-Lab is active. Board via any Metro Terminal or the District 07 Spire Lift (X=+248)."
+		"body": "SPIRE ACCESS CIPHER VERIFIED: With both Siphon Relays severed and Exo-Commander Varken neutralized, the high-voltage lockout on SPIRE LIFT A3 (X=+372) is lifted. Board SPIRE LIFT A3 or any Metro Terminal to ascend into the Syndicate Spire & Bio-Lab."
 	},
 	"lore_spire_airlock": {
 		"title": "SPIRE AIRLOCK LOG // ALTITUDE 1,420M",
@@ -882,12 +897,14 @@ func get_district_for_pos(world_pos: Vector3) -> String:
 			return "spire_reactor_bridge"
 		return "spire_lazarus_core"
 	if _is_in_district_07_scene():
-		if world_pos.x < 35.0:
+		if world_pos.x < 60.0:
 			return "d07_platform"
-		if world_pos.x < 115.0:
+		if world_pos.x < 155.0:
 			return "d07_slums"
-		if world_pos.x < 195.0:
+		if world_pos.x < 245.0:
 			return "d07_highway"
+		if world_pos.x < 315.0:
+			return "d07_foundry"
 		return "d07_substation"
 	if world_pos.y <= -28.0:
 		return "tmart"

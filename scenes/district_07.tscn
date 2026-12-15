@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_07_builder.gd" id="1_d07"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -9,7 +9,6 @@
 [ext_resource type="Script" path="res://src/ui/pda_ui.gd" id="7_pda"]
 [ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="8_wardrobe"]
 [ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="9_metro"]
-[ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="10_sky_shader"]
 [ext_resource type="Script" path="res://src/ui/pause_menu_ui.gd" id="11_pause"]
 
 [sub_resource type="GDScript" id="GDScript_d07"]
@@ -78,62 +77,59 @@ func _on_return_main_menu() -> void:
 	get_tree().change_scene_to_file(\"res://scenes/main.tscn\")
 "
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_d07_sky"]
-shader = ExtResource("10_sky_shader")
-shader_parameter/horizon_color = Color(0.176471, 0.164706, 0.227451, 1)
-shader_parameter/mid_color = Color(0.109804, 0.137255, 0.203922, 1)
-shader_parameter/zenith_color = Color(0.054902, 0.0823529, 0.141176, 1)
-shader_parameter/smog_tint = Color(0.290196, 0.231373, 0.219608, 1)
-shader_parameter/searchlight_color = Color(0.85098, 0.643137, 0.407843, 1)
-shader_parameter/searchlight_strength = 0.28
-shader_parameter/sky_energy_multiplier = 0.98
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_d07"]
+sky_top_color = Color(0.133333, 0.105882, 0.113725, 1)
+sky_horizon_color = Color(0.85098, 0.486275, 0.211765, 1)
+sky_curve = 0.19
+sky_energy_multiplier = 1.02
+ground_bottom_color = Color(0.12549, 0.082353, 0.066667, 1)
+ground_horizon_color = Color(0.541176, 0.278431, 0.156863, 1)
+ground_curve = 0.06
+sun_angle_max = 26.0
+sun_curve = 0.22
 
 [sub_resource type="Sky" id="Sky_d07"]
-sky_material = SubResource("ShaderMaterial_d07_sky")
+sky_material = SubResource("ProceduralSkyMaterial_d07")
 
 [sub_resource type="Environment" id="Environment_d07"]
 background_mode = 2
 sky = SubResource("Sky_d07")
 ambient_light_source = 3
-ambient_light_color = Color(0.160784, 0.184314, 0.243137, 1)
-ambient_light_sky_contribution = 0.48
-ambient_light_energy = 0.62
+ambient_light_color = Color(0.541176, 0.345098, 0.227451, 1)
+ambient_light_sky_contribution = 0.52
+ambient_light_energy = 0.66
 tonemap_mode = 3
-tonemap_exposure = 1.12
-ssr_enabled = true
-ssr_max_steps = 64
-ssr_fade_in = 0.06
-ssr_fade_out = 2.0
-ssr_depth_tolerance = 0.25
+tonemap_exposure = 1.02
+ssr_enabled = false
 ssao_enabled = true
-ssao_radius = 1.2
-ssao_intensity = 1.55
+ssao_radius = 1.25
+ssao_intensity = 1.45
 ssil_enabled = true
-ssil_radius = 4.5
-ssil_intensity = 0.68
+ssil_radius = 4.2
+ssil_intensity = 0.58
 glow_enabled = true
-glow_intensity = 0.24
-glow_bloom = 0.05
-glow_hdr_threshold = 1.25
+glow_intensity = 0.22
+glow_bloom = 0.04
+glow_hdr_threshold = 1.32
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.113725, 0.141176, 0.188235, 1)
-fog_light_energy = 0.95
-fog_density = 0.009
-fog_sky_affect = 0.25
-fog_height = 9.0
-fog_height_density = 0.03
+fog_light_color = Color(0.431373, 0.262745, 0.172549, 1)
+fog_light_energy = 1.0
+fog_density = 0.0042
+fog_sky_affect = 0.28
+fog_height = 12.0
+fog_height_density = 0.024
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.0075
-volumetric_fog_albedo = Color(0.545098, 0.501961, 0.517647, 1)
-volumetric_fog_emission = Color(0, 0, 0, 1)
-volumetric_fog_emission_energy = 0.0
-volumetric_fog_anisotropy = 0.62
-volumetric_fog_length = 68.0
+volumetric_fog_density = 0.0046
+volumetric_fog_albedo = Color(0.768627, 0.490196, 0.286275, 1)
+volumetric_fog_emission = Color(0.18, 0.08, 0.03, 1)
+volumetric_fog_emission_energy = 0.06
+volumetric_fog_anisotropy = 0.64
+volumetric_fog_length = 82.0
 volumetric_fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.05
-adjustment_saturation = 0.96
+adjustment_contrast = 1.04
+adjustment_saturation = 1.02
 
 [node name="District07" type="Node3D"]
 script = SubResource("GDScript_d07")
@@ -142,13 +138,13 @@ script = SubResource("GDScript_d07")
 environment = SubResource("Environment_d07")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.848048, -0.340719, 0.405865, 0, 0.766044, 0.642788, -0.529919, 0.545115, -0.649642, 24, 30, -22)
-light_color = Color(0.745098, 0.654902, 0.588235, 1)
-light_energy = 0.44
-light_volumetric_fog_energy = 0.0
+transform = Transform3D(-0.788011, -0.230631, 0.570831, 0, 0.927184, 0.374607, -0.615661, 0.295194, -0.730631, 40, 28, -24)
+light_color = Color(1, 0.643137, 0.356863, 1)
+light_energy = 1.32
+light_volumetric_fog_energy = 0.32
 shadow_enabled = true
 shadow_bias = 0.05
-directional_shadow_max_distance = 90.0
+directional_shadow_max_distance = 120.0
 
 [node name="District07Builder" type="Node3D" parent="."]
 script = ExtResource("1_d07")

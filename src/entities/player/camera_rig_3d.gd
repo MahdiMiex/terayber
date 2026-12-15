@@ -414,23 +414,29 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 func should_emit_outdoor_rain() -> bool:
 	if GameState.in_interior:
 		return false
-	if owner != null and (owner.scene_file_path.ends_with("syndicate_spire.tscn") or owner.scene_file_path.ends_with("eden_sanctuary.tscn")):
+	if owner != null and (
+		owner.scene_file_path.ends_with("syndicate_spire.tscn")
+		or owner.scene_file_path.ends_with("eden_sanctuary.tscn")
+		or owner.scene_file_path.ends_with("district_07.tscn")
+	):
 		return false
 	if get_parent() != null and (
 		get_parent().name == "SyndicateSpire"
 		or get_parent().name == "EdenSanctuary"
+		or get_parent().name == "District07"
 		or get_parent().scene_file_path.ends_with("syndicate_spire.tscn")
 		or get_parent().scene_file_path.ends_with("eden_sanctuary.tscn")
+		or get_parent().scene_file_path.ends_with("district_07.tscn")
 	):
 		return false
 	if get_tree() != null and get_tree().current_scene != null:
 		var sp := get_tree().current_scene.scene_file_path
-		if sp.ends_with("syndicate_spire.tscn") or sp.ends_with("eden_sanctuary.tscn"):
+		if sp.ends_with("syndicate_spire.tscn") or sp.ends_with("eden_sanctuary.tscn") or sp.ends_with("district_07.tscn"):
 			return false
 	var zm := get_node_or_null("/root/ZoneManager")
 	if zm != null:
 		var zsc := str(zm.get("current_zone_scene"))
-		if zsc.ends_with("syndicate_spire.tscn") or zsc.ends_with("eden_sanctuary.tscn"):
+		if zsc.ends_with("syndicate_spire.tscn") or zsc.ends_with("eden_sanctuary.tscn") or zsc.ends_with("district_07.tscn"):
 			return false
 	var check_node: Node3D = target
 	if check_node == null and get_tree() != null:
