@@ -98,6 +98,8 @@ static var _npc_frames_map: Dictionary = {}
 static var _npc_sprite_paths: Dictionary = {}
 static var _enemy_frames_map: Dictionary = {}
 static var _enemy_meta_map: Dictionary = {}
+static var _cloudhaven_creature_frames: Dictionary = {}
+static var _cloudhaven_creature_meta: Dictionary = {}
 static var _boss_frames_map: Dictionary = {}
 static var _boss_meta_map: Dictionary = {}
 static var _industrial_anim_frames: Dictionary = {}
@@ -607,6 +609,16 @@ static func get_outskirts_grass_texture(variant_idx: int) -> Texture2D:
 static func get_cloudhaven_texture(filename: String) -> Texture2D:
 	ensure_initialized()
 	return load_pack_texture(CLOUDHAVEN_SPRITES_DIR + filename)
+
+
+static func get_cloudhaven_creature_frames(creature_name: String) -> SpriteFrames:
+	ensure_initialized()
+	return _cloudhaven_creature_frames.get(creature_name, null) as SpriteFrames
+
+
+static func get_cloudhaven_creature_meta(creature_name: String) -> Dictionary:
+	ensure_initialized()
+	return _cloudhaven_creature_meta.get(creature_name, {"pixel_size": 0.028, "frame_h": 44.0}) as Dictionary
 
 
 static func get_outskirts_grass_material(variant_idx: int, dark_variant: bool = false) -> Material:
@@ -1819,6 +1831,40 @@ static func _build_enemy_and_boss_frames() -> void:
 	_add_spritesheet_strip(ronin_sf, "death", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_death.png", 71, 67, 8.0, false)
 	_enemy_frames_map["shrine_ronin"] = ronin_sf
 	_enemy_meta_map["shrine_ronin"] = {"pixel_size": 0.036, "frame_h": 67.0}
+
+	# Phase 11A Zone-4 Winged Mountain-Spirit Duelist: Tengu Blademaster
+	var tengu_sf := SpriteFrames.new()
+	if tengu_sf.has_animation("default"):
+		tengu_sf.remove_animation("default")
+	_add_spritesheet_strip(tengu_sf, "idle", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_idle.png", 71, 67, 5.6, true)
+	_add_spritesheet_strip(tengu_sf, "walk", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_walk.png", 71, 67, 9.5, true)
+	_add_spritesheet_strip(tengu_sf, "attack", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_attack.png", 71, 67, 13.0, false)
+	_add_spritesheet_strip(tengu_sf, "attack_heavy", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_attack_heavy.png", 71, 67, 12.0, false)
+	_add_spritesheet_strip(tengu_sf, "hurt", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_hurt.png", 71, 67, 8.0, false)
+	_add_spritesheet_strip(tengu_sf, "stunned", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_stunned.png", 71, 67, 4.5, true)
+	_add_spritesheet_strip(tengu_sf, "death", CLOUDHAVEN_SPRITES_DIR + "tengu_blademaster_death.png", 71, 67, 8.5, false)
+	_enemy_frames_map["tengu_blademaster"] = tengu_sf
+	_enemy_meta_map["tengu_blademaster"] = {"pixel_size": 0.038, "frame_h": 67.0}
+
+	# Phase 11A Living Japanese Folklore Creatures (Cloudhaven Sky-Citadel)
+	var creature_defs := {
+		"creature_kitsune": [56, 44, 5.2, 8.2, 0.029, true],
+		"creature_sky_koi": [48, 32, 6.4, 7.2, 0.032, true],
+		"creature_crane": [48, 36, 6.2, 7.4, 0.038, true],
+		"creature_tanuki": [48, 44, 4.5, 5.2, 0.028, true],
+		"creature_kappa": [44, 44, 4.2, 5.0, 0.026, true],
+		"creature_kodama": [28, 32, 3.8, 3.8, 0.024, false],
+	}
+	for cname in creature_defs.keys():
+		var cd: Array = creature_defs[cname]
+		var csf := SpriteFrames.new()
+		if csf.has_animation("default"):
+			csf.remove_animation("default")
+		_add_spritesheet_strip(csf, "idle", CLOUDHAVEN_SPRITES_DIR + "%s_idle.png" % cname, int(cd[0]), int(cd[1]), float(cd[2]), true)
+		if bool(cd[5]):
+			_add_spritesheet_strip(csf, "walk", CLOUDHAVEN_SPRITES_DIR + "%s_walk.png" % cname, int(cd[0]), int(cd[1]), float(cd[3]), true)
+		_cloudhaven_creature_frames[cname] = csf
+		_cloudhaven_creature_meta[cname] = {"pixel_size": float(cd[4]), "frame_h": float(cd[1])}
 
 	# 9. Phase 9B Distinct Faction Enemies — District 07 (Scrap-Marauder & Industrial Welder Drone)
 	var d07_mar_sf := SpriteFrames.new()

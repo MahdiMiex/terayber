@@ -309,6 +309,8 @@ func _on_died() -> void:
 	if cfx != null and cfx.has_method("check_and_trigger_enemy_defeat_finisher"):
 		cfx.call("check_and_trigger_enemy_defeat_finisher", self, false, enemy_title)
 	var floor_est := -5.5 if global_position.y < -1.5 else 0.0
+	if _shadow_ray != null and _shadow_ray.is_colliding():
+		floor_est = _shadow_ray.get_collision_point().y
 	_drop_loot_pickups(scrap_drop, 25, 1, 0, 0, floor_est)
 	if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("explode"):
 		_sprite.play("explode")

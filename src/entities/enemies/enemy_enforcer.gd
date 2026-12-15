@@ -96,23 +96,50 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"recover": 0.65,
 	},
 	"shrine_ronin": {
-		"hp": 102.0,
-		"speed": 4.15,
-		"detect": 13.0,
+		"hp": 106.0,
+		"speed": 4.35,
+		"detect": 14.0,
 		"range": 2.85,
 		"scrap": 18,
-		"dmg_yellow": 18.0,
+		"dmg_yellow": 16.0,
 		"dmg_red": 28.0,
 		"windup_yellow": 0.44,
 		"windup_red": 0.56,
-		"dash_speed": 9.8,
+		"dash_speed": 10.4,
+		"melee_combo_hits": 2,
+		"leap_heavy": true,
+		"rush_speed": 6.4,
 		"shockwave": true,
 		"kb_scale": 0.65,
 		"shadow_rx": 0.48,
 		"shadow_rz": 0.24,
-		"recover": 0.72,
+		"recover": 0.78,
 		"title": "SHRINE RONIN",
 		"telegraph_y": 2.38,
+		"rim_color": Color("#ff6b81"),
+	},
+	"tengu_blademaster": {
+		"hp": 118.0,
+		"speed": 4.65,
+		"detect": 14.5,
+		"range": 2.95,
+		"scrap": 22,
+		"dmg_yellow": 17.0,
+		"dmg_red": 30.0,
+		"windup_yellow": 0.42,
+		"windup_red": 0.58,
+		"dash_speed": 11.4,
+		"melee_combo_hits": 2,
+		"leap_heavy": true,
+		"rush_speed": 7.0,
+		"shockwave": true,
+		"kb_scale": 0.58,
+		"shadow_rx": 0.50,
+		"shadow_rz": 0.25,
+		"recover": 0.80,
+		"title": "TENGU BLADEMASTER",
+		"telegraph_y": 2.45,
+		"rim_color": Color("#ff7452"),
 	},
 	"d07_marauder": {
 		"hp": 92.0,
@@ -255,12 +282,14 @@ func _update_ai(delta: float) -> void:
 		elif dist_x <= attack_range and absf(dz) <= (1.65 if is_ranged else 1.30):
 			_start_attack_telegraph()
 		else:
-			var spd := move_speed * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
+			var rush_spd := float(_cfg.get("rush_speed", 0.0))
+			var base_spd := rush_spd if (rush_spd > 0.1 and dist_x > attack_range + 1.1) else move_speed
+			var spd := base_spd * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
 			var chase_vx := float(dir_x) * spd
 			if use_patrol_bounds and ((chase_vx < 0.0 and global_position.x <= patrol_min_x + 0.12) or (chase_vx > 0.0 and global_position.x >= patrol_max_x - 0.12)):
 				chase_vx = 0.0
-			velocity.x = move_toward(velocity.x, chase_vx, 18.0 * delta)
-			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.0, 12.0 * delta)
+			velocity.x = move_toward(velocity.x, chase_vx, 22.0 * delta)
+			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.4, 14.0 * delta)
 	elif state == AIState.CHASE or absf(global_position.x - _spawn_x) > 4.0:
 		_retreat_to_patrol_leash(delta)
 	else:
@@ -325,22 +354,90 @@ func _execute_strike() -> void:
 					_spawn_enemy_projectile(global_position + Vector3(float(shot_dir) * 0.55, 1.05, 0.0), Vector3(float(shot_dir) * p_spd, 0.0, 0.0), shot_dmg, shot_unblock, p_tex, p_col)
 			)
 	else:
+		var is_leap_cleave := bool(_cfg.get("leap_heavy", false)) and _pending_unblockable
+		var combo_hits := int(_cfg.get("melee_combo_hits", 1))
+		if is_leap_cleave:
+			if is_on_floor():
+				velocity.y = 5.4
+			_attack_anim_timer = 0.46
+			_spawn_duelist_slash_arc(true, 1.35)
+		elif combo_hits >= 2:
+			_spawn_duelist_slash_arc(false, 1.05)
+
 		if bool(_cfg.get("shockwave", false)) and _pending_unblockable:
-			_spawn_heavy_slam_fx(global_position, 2.8, Color("#ff6842"))
-		if _player_ref != null and is_instance_valid(_player_ref):
-			var dx := absf(_player_ref.global_position.x - global_position.x)
-			var dy := absf(_player_ref.global_position.y - global_position.y)
-			var dz := absf(_player_ref.global_position.z - global_position.z)
-			var hit_reach := attack_range + (0.85 if dash_spd > 0.1 else 0.55)
-			if dx <= hit_reach and dy <= 1.65 and dz <= 1.45:
-				var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
-				if combat_comp != null:
-					var outcome := combat_comp.receive_enemy_attack(self, _pending_damage, _pending_unblockable)
-					if outcome == "PARRIED":
-						return
+			_spawn_heavy_slam_fx(global_position, 3.0 if is_leap_cleave else 2.8, Color("#ff4738"))
+
+		var first_parried := _apply_melee_hit_check(_pending_damage, _pending_unblockable, attack_range + (0.95 if dash_spd > 0.1 else 0.55))
+		if first_parried:
+			return
+
+		# Fast 2-hit katana follow-up slash on GOLD parryable strikes for Shrine Ronin & Tengu Blademaster!
+		if combo_hits >= 2 and not _pending_unblockable and get_tree() != null:
+			var f_dir := _facing_dir
+			var f_dmg := _pending_damage * 0.72
+			var f_reach := attack_range + 0.90
+			var f_dash := dash_spd * 0.65
+			get_tree().create_timer(0.24).timeout.connect(func() -> void:
+				if not is_instance_valid(self) or not is_alive() or state == AIState.STUNNED or GameState.is_ui_open():
+					return
+				_facing_dir = f_dir
+				velocity.x = float(f_dir) * f_dash
+				_attack_anim_timer = 0.28
+				_spawn_duelist_slash_arc(false, 1.12)
+				_apply_melee_hit_check(f_dmg, false, f_reach)
+			)
 
 	state = AIState.RECOVER
 	_state_timer = float(_cfg.get("recover", 0.75))
+
+
+func _apply_melee_hit_check(dmg: float, unblockable: bool, hit_reach: float) -> bool:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		return false
+	var dx := absf(_player_ref.global_position.x - global_position.x)
+	var dy := absf(_player_ref.global_position.y - global_position.y)
+	var dz := absf(_player_ref.global_position.z - global_position.z)
+	if dx <= hit_reach and dy <= 1.75 and dz <= 1.45:
+		var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
+		if combat_comp != null:
+			var outcome := combat_comp.receive_enemy_attack(self, dmg, unblockable)
+			if outcome == "PARRIED":
+				return true
+	return false
+
+
+func _spawn_duelist_slash_arc(is_crimson_heavy: bool, scale_mult: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var host := _get_vfx_host()
+	if host == null:
+		return
+	var arc := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.2 * scale_mult, 1.65 * scale_mult)
+	arc.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_texture = SlashArcVFX.get_crescent_texture()
+	var col := Color("#ff3b38") if is_crimson_heavy else Color("#ffd466")
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 1.65 if is_crimson_heavy else 1.25
+	arc.material_override = mat
+	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(arc)
+	arc.global_position = global_position + Vector3(float(_facing_dir) * 0.95, 1.15, 0.16)
+	arc.scale = Vector3(float(_facing_dir), 1.0, 1.0)
+	arc.rotation_degrees.z = -18.0 * float(_facing_dir) if is_crimson_heavy else 12.0 * float(_facing_dir)
+	if get_tree() != null:
+		get_tree().create_timer(0.16, true, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(arc):
+				arc.queue_free()
+		)
 
 
 func _update_sprite_visuals(delta: float) -> void:

@@ -177,9 +177,9 @@ const QUEST_SPECS: Dictionary = {
 		"summary": "Explore the hidden Verdant Sanctuary west of the Golden-Hour Outskirts, speak with Archivist Lyra, purge the Syndicate intrusion at Spirit Pond, activate both Old World Memory Plinths, and attune at the Sky-Tree Resonance Altar.",
 		"reward_text": "+25 Permanent Max HP Blessing, +50 Scrap, +250 Credits, +2 Data Chips, Eden Auric Jacket Tint",
 		"steps": [
-			"Speak with Archivist Lyra in the Floating Crystal Grove (X ≈ +64)",
-			"Purge Syndicate trespassers (%d/3) & activate Memory Plinths (%d/2) at Spirit Pond",
-			"Attune at the Sky-Tree Resonance Altar (X ≈ +172)"
+			"Speak with Archivist Lyra in Cloud-Market Plaza (X ≈ +64)",
+			"Purge Shrine Guardians (%d/3) & activate Memory Plinths (%d/2) at Spirit Pond & Upper Dojo",
+			"Climb to the Summit & attune at the Sky-Tree Resonance Altar (X ≈ +344)"
 		]
 	}
 }
@@ -1004,9 +1004,9 @@ func complete_lyra_intro() -> bool:
 	var gs := _gs()
 	if was_new and gs != null:
 		if can_attune_eden_altar():
-			gs.push_notification("ECHOES OF EDEN — Proceed to the Sky-Tree Resonance Altar (X ≈ +172)!")
+			gs.push_notification("ECHOES OF EDEN — Climb to the Summit Sky-Tree Resonance Altar (X ≈ +344)!")
 		else:
-			gs.push_notification("ECHOES OF EDEN — Purge Syndicate trespassers & activate 2 Memory Plinths at Spirit Pond!")
+			gs.push_notification("ECHOES OF EDEN — Purge Shrine Guardians & activate 2 Memory Plinths at Spirit Pond & Upper Dojo!")
 	_notify_all("side_eden_01_lost_garden")
 	_persist()
 	return was_new
@@ -1025,7 +1025,7 @@ func register_eden_trespasser_purged(enemy_id: String, world_pos: Vector3 = Vect
 		if world_pos != Vector3.INF:
 			gs.spawn_floating_text(world_pos + Vector3(0, 1.5, 0), "GROVE PURGED (%d/3)" % cnt, Color("#7ef2b8"))
 		if can_attune_eden_altar():
-			gs.push_notification("SPIRIT POND RESTORED — Attune at the Sky-Tree Resonance Altar (X ≈ +172)!")
+			gs.push_notification("CITADEL RESTORED — Climb to the Summit Sky-Tree Resonance Altar (X ≈ +344)!")
 		elif cnt >= 3:
 			gs.push_notification("ALL SYNDICATE TRESPASSERS PURGED (3/3) — Activate both Old World Memory Plinths!")
 		else:
@@ -1050,7 +1050,7 @@ func activate_eden_plinth(plinth_id: String, world_pos: Vector3 = Vector3.INF) -
 		if cnt >= 2:
 			gs.unlock_lore("lore_eden_old_world")
 			if can_attune_eden_altar():
-				gs.push_notification("OLD WORLD ARCHIVE UNLOCKED — Attune at the Sky-Tree Resonance Altar (X ≈ +172)!")
+				gs.push_notification("OLD WORLD ARCHIVE UNLOCKED — Attune at the Summit Sky-Tree Resonance Altar (X ≈ +344)!")
 			elif eden_trespassers_purged.size() < 3:
 				gs.push_notification("MEMORY PLINTHS SYNCED (2/2) — Purge remaining Syndicate trespassers (%d/3)!" % eden_trespassers_purged.size())
 			else:

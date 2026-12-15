@@ -713,7 +713,7 @@ static func _get_lyra_node(node_id: String) -> Dictionary:
 
 	if node_id == "vault_lore":
 		return _merge(header, {
-			"text": "Before SpireCorp drowned Sector Zero in acid smog, pre-Syndicate ecologists sealed this valley behind a resonant solar-crystal veil. The waterfalls, floating quartz pylons, and the Sky-Tree ahead keep the air clear and the soil alive. Now three rogue Syndicate trespassers have breached Spirit Pond to the east (X=+112..+148). Purge them, awaken both Old World Memory Plinths (X=+116 & X=+142), and attune at the Sky-Tree Resonance Altar (X=+172).",
+			"text": "Before SpireCorp drowned Sector Zero in acid smog, pre-Syndicate ecologists sealed Cloudhaven Sky-Citadel behind a resonant veil. Now corrupted Shrine Ronin and a Tengu Blademaster have seized Spirit Pond and the Upper Celestial Dojo! Awaken Memory Plinth #1 by Spirit Pond (X=+122), climb the Grand Vermilion Stairway (X=+168..+196) to the Upper Dojo (X=+232) for Plinth #2, defeat 3 guardians, and ascend to the Summit Sky-Tree Resonance Altar (X=+344).",
 			"options": [
 				{"label": "I'll clear Spirit Pond and restore the Sanctuary.", "action": "close"}
 			]
@@ -739,14 +739,14 @@ static func _get_lyra_node(node_id: String) -> Dictionary:
 
 	if pond_done:
 		return _merge(header, {
-			"text": "The reflections on Spirit Pond are calm again, and the Old World archive is awake! Walk east beneath the Colossal Sky-Tree and touch the Resonance Altar at X=+172 to receive the Sanctuary's blessing.",
+			"text": "The Spirit Pond and Upper Celestial Dojo are calm again, and the Old World archive is awake! Climb the final ceremonial steps to the Summit beneath the 7-Tier Celestial Pagoda and touch the Resonance Altar at X=+344 to receive Cloudhaven's blessing.",
 			"options": [
 				{"label": "Heading to the Resonance Altar now.", "action": "close"}
 			]
 		})
 
 	return _merge(header, {
-		"text": "Spirit Pond lies just east of these ruins (X=+112..+148). Purge the rogue Syndicate trespassers (%d/3) and activate both Old World Memory Plinths (%d/2) so the Sky-Tree Resonance Altar can awaken." % [mini(3, purged), mini(2, plinths)],
+		"text": "Spirit Pond (X=+122) and the Upper Celestial Dojo above the Grand Stairway (X=+232..+282) lie east of the bathhouse. Defeat the corrupted shrine guardians (%d/3) and activate both Old World Memory Plinths (%d/2) so the Summit Resonance Altar can awaken." % [mini(3, purged), mini(2, plinths)],
 		"options": [
 			{"label": "Tell me about Biosphere Vault Eden-01.", "action": "goto:vault_lore"},
 			{"label": "I'm on it, Lyra.", "action": "close"}

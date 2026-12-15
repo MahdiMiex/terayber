@@ -171,16 +171,22 @@ const DISTRICTS: Dictionary = {
 		"spawn": Vector3(64.0, 0.05, -0.3)
 	},
 	"eden_spirit_pond": {
-		"title": "CLOUDHAVEN // SENBON-TORII & SPIRIT POND",
-		"short": "Spirit Pond",
-		"subtitle": "Crimson Torii Colonnade, Mirror Pond & Corrupted Shrine Guardians",
-		"spawn": Vector3(116.0, 0.05, -0.3)
+		"title": "CLOUDHAVEN // SENBON-TORII SPIRIT POND & GRAND STAIRWAY",
+		"short": "Spirit Pond & Stairway",
+		"subtitle": "Crimson Torii Colonnade, Mirror Pond & Ascent to the Upper Citadel",
+		"spawn": Vector3(122.0, 0.05, -0.3)
+	},
+	"eden_dojo_citadel": {
+		"title": "CLOUDHAVEN // UPPER CLOUD-CITADEL & CELESTIAL DOJO",
+		"short": "Upper Cloud-Citadel",
+		"subtitle": "Elevated Promenade, Celestial Dojo Courtyard & Tengu Sword-Duelists",
+		"spawn": Vector3(220.0, 4.55, -0.3)
 	},
 	"eden_skytree": {
-		"title": "CLOUDHAVEN // SKY-PAGODA & SAKURA SKY-TREE",
-		"short": "Sakura Sky-Tree",
-		"subtitle": "Grand Pagoda Terrace, Colossal Sakura & Resonance Altar",
-		"spawn": Vector3(168.0, 0.05, -0.3)
+		"title": "CLOUDHAVEN // 7-TIER CELESTIAL PAGODA & SAKURA SUMMIT",
+		"short": "Sakura Sky-Tree Summit",
+		"subtitle": "7-Tier Celestial Pagoda, Ancient Sakura Sky-Tree & Resonance Altar",
+		"spawn": Vector3(336.0, 6.55, -0.3)
 	}
 }
 
@@ -835,12 +841,14 @@ func _is_in_eden_sanctuary_scene() -> bool:
 
 func get_district_for_pos(world_pos: Vector3) -> String:
 	if _is_in_eden_sanctuary_scene():
-		if world_pos.x < 45.0:
+		if world_pos.x < 55.0:
 			return "eden_blossom_gate"
-		if world_pos.x < 105.0:
+		if world_pos.x < 115.0:
 			return "eden_crystal_grove"
-		if world_pos.x < 152.0:
+		if world_pos.x < 215.0:
 			return "eden_spirit_pond"
+		if world_pos.x < 310.0:
+			return "eden_dojo_citadel"
 		return "eden_skytree"
 	if _is_in_syndicate_spire_scene():
 		if world_pos.x < 45.0:

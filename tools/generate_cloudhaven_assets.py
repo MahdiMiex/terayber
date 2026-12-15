@@ -1,30 +1,40 @@
 #!/usr/bin/env python3
 """
-Phase 8B Asset Generator — CLOUDHAVEN SANCTUARY (Zone 4: Japanese Anime Sky-City).
+Phase 11A Asset Generator — CLOUDHAVEN SKY-CITADEL (Zone 4: Japanese Anime Sky-Metropolis).
 Generates crisp pixel-art / painterly alpha-cutout textures and multi-frame
-character/enemy spritesheets into assets/sprites/cloudhaven/:
+character, folklore creature, and melee duelist spritesheets into assets/sprites/cloudhaven/:
 
 Foliage & Environment Cards:
-  - sakura_cluster_{0,1,2}.png   (128x96 painterly blossom canopy cluster cards)
+  - sakura_cluster_{0,1,2}.png   (128x96 painterly twilight-rim blossom canopy cluster cards)
   - maple_cluster_{0,1}.png      (128x96 crimson-amber Japanese maple cluster cards)
   - pine_bough_0.png             (128x96 deep emerald Japanese black-pine bough card)
   - wisteria_garland_{0,1}.png   (64x96 hanging sakura/gold blossom garlands)
-  - cloud_bank_{0,1,2}.png       (256x128 sunlit anime cumulus cloud bank cards)
+  - cloud_bank_{0,1,2}.png       (256x128 Makoto Shinkai golden-twilight cumulus cloud banks)
   - noren_{ramen,tea,masks,bathhouse}.png (64x48 split cloth shop curtains)
+  - dojo_banner_{0,1}.png        (32x96 crimson-gold fluttering silk shrine/dojo banners)
   - ofuda_talisman.png           (24x48 glowing spirit shrine talisman)
 
-NPC Pixel-Art Spritesheets (71x67 per frame, baseline y=65, 1px #050912 outline):
-  - archivist_lyra_miko_{idle,walk}.png (Shrine Archivist in crimson hakama & ivory haori)
-  - cloud_kimono_sakura_{idle,walk}.png (Sakura-pink kimono townsfolk with paper parasol)
-  - cloud_yukata_indigo_{idle,walk}.png (Indigo patterned yukata townsfolk with fan)
-  - cloud_merchant_tea_{idle,walk}.png  (Teahouse merchant in amber happi coat & hachimaki)
-  - cloud_lantern_bearer_{idle,walk}.png (Attendant carrying glowing warm paper chochin)
-  - cloud_shrine_attendant_{idle,walk}.png (White & vermilion shrine acolyte with gohei)
-  - cloud_elder_scholar_{idle,walk}.png (Sage haori scholar with straw hat & staff)
+Upgraded High-Detail Anime NPC Pixel-Art Spritesheets (71x67 per frame, baseline y=65, 1px #050912 outline):
+  - archivist_lyra_miko_{idle,walk}.png (Shrine Archivist in crimson hakama, ivory haori & glowing scroll)
+  - cloud_kimono_sakura_{idle,walk}.png (Patterned sakura-pink kimono townsfolk with wagasa parasol)
+  - cloud_yukata_indigo_{idle,walk}.png (Seigaiha-wave indigo yukata poet with painted folding fan)
+  - cloud_merchant_tea_{idle,walk}.png  (Teahouse chef in vermilion happi coat, hachimaki & tea tray)
+  - cloud_lantern_bearer_{idle,walk}.png (Teal kimono attendant carrying glowing warm paper chochin)
+  - cloud_shrine_attendant_{idle,walk}.png (White & vermilion shrine maiden with sacred gohei wand)
+  - cloud_elder_scholar_{idle,walk}.png (Sage haori scholar with woven kasa hat & gnarled wooden staff)
 
-Zone 4 Enemy Pixel-Art Spritesheets:
+Living Japanese Folklore Creatures (TEXTURE_FILTER_NEAREST, non-hostile ambient life):
+  - creature_kitsune_{idle,walk}.png   (56x44 white shrine fox with crimson ear tips, red collar & fluffy wagging tail)
+  - creature_sky_koi_{idle,walk}.png   (48x32 luminous floating golden-amber & vermilion koi with veil fins)
+  - creature_crane_{idle,walk}.png     (48x36 graceful origami white spirit crane with crimson crown)
+  - creature_tanuki_{idle,walk}.png    (48x44 playful leaf-hatted Tanuki with sake gourd & belly drum)
+  - creature_kappa_{idle,walk}.png     (44x44 shy emerald river Kappa peeking with water-dish crown)
+  - creature_kodama_idle.png           (28x32 tiny glowing jade-ivory Kodama tree spirit)
+
+Zone 4 Melee Duelist & Support Enemy Spritesheets:
   - spirit_wisp_{idle,walk,attack,hurt,stunned,death}.png (56x56 crimson-violet spirit lantern wisp)
-  - shrine_ronin_{idle,walk,attack,attack_heavy,hurt,stunned,death}.png (71x67 lacquered samurai ronin)
+  - shrine_ronin_{idle,walk,attack,attack_heavy,hurt,stunned,death}.png (71x67 lacquered samurai duelist)
+  - tengu_blademaster_{idle,walk,attack,attack_heavy,hurt,stunned,death}.png (71x67 crimson-masked winged Tengu swordsman)
 
 Uses Python stdlib only (zlib + struct + math + random).
 """
@@ -111,7 +121,7 @@ class Canvas:
                 if dx * dx + dy * dy <= 1.0:
                     self.set(x, y, col, alpha_blend)
 
-    def line(self, x0: float, y0: float, x1: float, y1: float, col: RGBA, thickness: float = 1.0) -> None:
+    def line(self, x0: float, y0: float, x1: float, y1: float, col: RGBA, thickness: float = 1.0, alpha_blend: bool = False) -> None:
         dist = math.hypot(x1 - x0, y1 - y0)
         steps = max(1, int(math.ceil(dist * 2.2)))
         r = max(0.0, (thickness - 1.0) * 0.5)
@@ -121,14 +131,14 @@ class Canvas:
             px = x0 + (x1 - x0) * t
             py = y0 + (y1 - y0) * t
             if r <= 0.25:
-                self.set(px, py, col)
+                self.set(px, py, col, alpha_blend)
             else:
                 for dy in range(-ir, ir + 1):
                     for dx in range(-ir, ir + 1):
                         if dx * dx + dy * dy <= (r + 0.35) ** 2:
-                            self.set(px + dx, py + dy, col)
+                            self.set(px + dx, py + dy, col, alpha_blend)
 
-    def poly(self, pts: List[Tuple[float, float]], col: RGBA) -> None:
+    def poly(self, pts: List[Tuple[float, float]], col: RGBA, alpha_blend: bool = False) -> None:
         if len(pts) < 3:
             return
         min_y = max(0, int(math.floor(min(p[1] for p in pts))))
@@ -145,17 +155,17 @@ class Canvas:
             xs.sort()
             for j in range(0, len(xs) - 1, 2):
                 for x in range(max(0, int(math.floor(xs[j]))), min(self.w - 1, int(math.ceil(xs[j + 1]))) + 1):
-                    self.set(x, y, col)
+                    self.set(x, y, col, alpha_blend)
 
-    def apply_outline(self, outline_col: RGBA = OUTLINE) -> None:
+    def apply_outline(self, outline_col: RGBA = OUTLINE, min_alpha: int = 128) -> None:
         src = self.px[:]
         for y in range(self.h):
             for x in range(self.w):
-                if src[y * self.w + x][3] == 0:
+                if src[y * self.w + x][3] < min_alpha:
                     for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                         nx, ny = x + dx, y + dy
                         if 0 <= nx < self.w and 0 <= ny < self.h:
-                            if src[ny * self.w + nx][3] > 0:
+                            if src[ny * self.w + nx][3] >= min_alpha:
                                 self.px[y * self.w + x] = outline_col
                                 break
 
@@ -221,39 +231,28 @@ def make_foliage_cluster_card(
     twig_col: RGBA,
     leaf_style: str = "sakura",
 ) -> Canvas:
-    """
-    128x96 painterly alpha-cutout blossom/leaf cluster card with irregular
-    branching silhouette, organic air-gaps, shaded underside, rich midtones,
-    sunlit top rim petals, and subtle dark bark twigs peeking through.
-    """
     w, h = 128, 96
     c = Canvas(w, h)
     rng = random.Random(seed)
     c_deep, c_mid, c_bright, c_sun, c_spark = palette
 
-    # Irregular cloud-like bouquet of 7..10 sub-boughs radiating from lower-center
     cx_root = w * 0.5 + rng.uniform(-6.0, 6.0)
     cy_root = h * 0.78
 
-    # First draw dark gnarled twigs radiating into the cluster
     bough_tips: List[Tuple[float, float, float]] = []
     bough_count = 9 if leaf_style != "pine" else 7
     for bi in range(bough_count):
         ang = math.radians(-168.0 + (156.0 * bi / max(1, bough_count - 1)) + rng.uniform(-8.0, 8.0))
         dist = rng.uniform(26.0, 48.0)
-        tx = cx_root + math.cos(ang) * dist * 1.18
-        ty = cy_root + math.sin(ang) * dist * 0.92 - 6.0
-        tx = max(16.0, min(w - 16.0, tx))
-        ty = max(14.0, min(h - 14.0, ty))
+        tx = max(16.0, min(w - 16.0, cx_root + math.cos(ang) * dist * 1.18))
+        ty = max(14.0, min(h - 14.0, cy_root + math.sin(ang) * dist * 0.92 - 6.0))
         c.line(cx_root, cy_root, tx, ty, twig_col, 2.6)
         bough_tips.append((tx, ty, rng.uniform(11.0, 17.5)))
-        # Secondary fork
         if rng.random() < 0.72:
             mx = (cx_root + tx) * 0.55 + rng.uniform(-5.0, 5.0)
             my = (cy_root + ty) * 0.55 + rng.uniform(-5.0, 5.0)
             bough_tips.append((mx, my, rng.uniform(9.5, 14.5)))
 
-    # Add crown centers so silhouette is lush yet lacy with gaps at edges
     for _ in range(6):
         bough_tips.append((
             w * 0.5 + rng.uniform(-34.0, 34.0),
@@ -263,45 +262,35 @@ def make_foliage_cluster_card(
 
     def stamp_leaf(lx: float, ly: float, col: RGBA, sz: float) -> None:
         if leaf_style == "sakura":
-            # Painterly 3-5 pixel blossom floret / petal puff
             c.ellipse(lx, ly, sz, sz * 0.78, col)
             if sz >= 2.2:
                 c.set(lx + sz * 0.75, ly - 0.5, col)
                 c.set(lx - sz * 0.75, ly + 0.5, col)
         elif leaf_style == "maple":
-            # Star-like serrated Japanese Momiji leaf tuft
             c.ellipse(lx, ly, sz * 0.9, sz * 0.85, col)
             c.line(lx - sz * 1.1, ly, lx + sz * 1.1, ly, col, 1.0)
             c.line(lx, ly - sz * 1.0, lx, ly + sz * 0.9, col, 1.0)
         else:
-            # Layered horizontal Japanese black-pine needle fan
             c.ellipse(lx, ly, sz * 1.35, sz * 0.55, col)
             c.line(lx - sz * 1.4, ly + 0.4, lx + sz * 1.4, ly - 0.4, col, 1.2)
 
-    # Pass 1: Deep shaded foliage silhouette base (lower-shifted for volume)
     for tx, ty, rad in bough_tips:
         for _ in range(28):
             a = rng.uniform(0.0, math.tau)
             r = math.sqrt(rng.random()) * rad
-            px = tx + math.cos(a) * r * 1.15
-            py = ty + math.sin(a) * r * 0.84 + 3.2
-            stamp_leaf(px, py, c_deep, rng.uniform(2.0, 3.6))
+            stamp_leaf(tx + math.cos(a) * r * 1.15, ty + math.sin(a) * r * 0.84 + 3.2, c_deep, rng.uniform(2.0, 3.6))
 
-    # Re-etch a few twig hints inside lower shadow so branches feel integrated
     for tx, ty, _ in bough_tips[:6]:
         c.line(cx_root, cy_root, (cx_root + tx) * 0.62, (cy_root + ty) * 0.62, twig_col, 1.8)
 
-    # Pass 2: Rich midtone blossom/leaf layer
     for tx, ty, rad in bough_tips:
         for _ in range(30):
             a = rng.uniform(0.0, math.tau)
             r = math.sqrt(rng.random()) * (rad * 0.96)
             px = tx + math.cos(a) * r * 1.12
             py = ty + math.sin(a) * r * 0.78 + 0.5
-            col = c_mid if py > ty - rad * 0.15 else c_bright
-            stamp_leaf(px, py, col, rng.uniform(1.8, 3.2))
+            stamp_leaf(px, py, c_mid if py > ty - rad * 0.15 else c_bright, rng.uniform(1.8, 3.2))
 
-    # Pass 3: Sunlit upper-left golden-hour crown highlights (creates crisp anime volume!)
     for tx, ty, rad in bough_tips:
         if ty > h * 0.72:
             continue
@@ -310,10 +299,8 @@ def make_foliage_cluster_card(
             r = rng.uniform(0.15, 0.92) * rad
             px = tx + math.cos(a) * r * 1.06 - 1.2
             py = ty + math.sin(a) * r * 0.72 - 1.5
-            col = c_sun if rng.random() < 0.62 else c_bright
-            stamp_leaf(px, py, col, rng.uniform(1.5, 2.7))
+            stamp_leaf(px, py, c_sun if rng.random() < 0.62 else c_bright, rng.uniform(1.5, 2.7))
 
-    # Pass 4: Delicate airy outer blossoms/petals & golden sunlit sparkles
     for tx, ty, rad in bough_tips:
         for _ in range(7):
             a = rng.uniform(0.0, math.tau)
@@ -321,29 +308,22 @@ def make_foliage_cluster_card(
             px = tx + math.cos(a) * r * 1.12
             py = ty + math.sin(a) * r * 0.85
             if 2 <= px < w - 2 and 2 <= py < h - 2:
-                col = c_spark if py < ty else c_mid
-                c.ellipse(px, py, rng.uniform(1.1, 1.8), rng.uniform(0.9, 1.5), col)
+                c.ellipse(px, py, rng.uniform(1.1, 1.8), rng.uniform(0.9, 1.5), c_spark if py < ty else c_mid)
 
     return c
 
 
 def make_wisteria_garland(seed: int, is_gold: bool) -> Canvas:
-    """64x96 hanging sakura/wisteria blossom garland card for the Colossal Sakura Sky-Tree."""
     w, h = 64, 96
     c = Canvas(w, h)
     rng = random.Random(seed)
     stem = hex_col("#4a332b")
     if is_gold:
-        c_deep = hex_col("#c9883c")
-        c_mid = hex_col("#f2be63")
-        c_hi = hex_col("#fff0b5")
+        c_deep, c_mid, c_hi = hex_col("#b87530"), hex_col("#eba84b"), hex_col("#ffe599")
     else:
-        c_deep = hex_col("#b55778")
-        c_mid = hex_col("#f09cb8")
-        c_hi = hex_col("#ffe6ef")
+        c_deep, c_mid, c_hi = hex_col("#9e4469"), hex_col("#e085a8"), hex_col("#ffd9e8")
 
-    strands = [11.0, 22.0, 33.0, 44.0, 54.0]
-    for sx in strands:
+    for sx in (11.0, 22.0, 33.0, 44.0, 54.0):
         slen = rng.uniform(44.0, 86.0)
         sway = rng.uniform(-4.5, 4.5)
         y = 3.0
@@ -361,46 +341,45 @@ def make_wisteria_garland(seed: int, is_gold: bool) -> Canvas:
 
 
 # ==============================================================================
-# 2. ANIME CUMULUS CLOUD BANK CARDS & NOREN SHOP CURTAINS
+# 2. MAKOTO SHINKAI GOLDEN-TWILIGHT CUMULUS CLOUD BANKS, NOREN & DOJO BANNERS
 # ==============================================================================
 def make_cloud_bank(seed: int) -> Canvas:
-    """256x128 Makoto Shinkai sunlit cumulus cloud bank card with golden-cream tops and soft blue-lavender undersides."""
+    """256x128 Shinkai twilight cumulus cloud bank: rich indigo-violet belly, rose-apricot body, warm golden rim (ZERO white blowout!)."""
     w, h = 256, 128
     c = Canvas(w, h)
     rng = random.Random(seed)
 
-    # Layer puffs back-to-front: shadow base -> warm peach mid -> luminous cream crown
     puffs: List[Tuple[float, float, float, float]] = []
     for i in range(18):
         t = i / 17.0
         px = 24.0 + t * (w - 48.0) + rng.uniform(-8.0, 8.0)
         arch = math.sin(t * math.pi)
-        py = h * 0.74 - arch * (h * 0.34) + rng.uniform(-8.0, 10.0)
-        rx = 18.0 + arch * 22.0 + rng.uniform(-4.0, 8.0)
+        py = h * 0.74 - arch * (h * 0.36) + rng.uniform(-7.0, 9.0)
+        rx = 18.0 + arch * 23.0 + rng.uniform(-4.0, 8.0)
         ry = 14.0 + arch * 18.0 + rng.uniform(-3.0, 6.0)
         puffs.append((px, py, rx, ry))
 
-    col_base_shadow = (166, 178, 206, 225)
-    col_soft_blue = (196, 204, 224, 235)
-    col_peach = (242, 214, 192, 245)
-    col_cream = (255, 244, 226, 255)
-    col_sun_rim = (255, 252, 242, 255)
+    # Rich Shinkai dusk palette — deep indigo shadow -> dusky plum -> apricot-rose -> warm golden-amber rim
+    col_indigo_shadow = (74, 82, 124, 228)
+    col_plum_mid = (138, 108, 144, 238)
+    col_apricot = (214, 142, 120, 245)
+    col_amber = (242, 186, 124, 250)
+    col_gold_rim = (252, 214, 152, 255)
 
     for px, py, rx, ry in puffs:
-        c.ellipse(px, py + 9.0, rx * 1.12, ry * 0.85, col_base_shadow)
+        c.ellipse(px, py + 9.0, rx * 1.12, ry * 0.85, col_indigo_shadow)
     for px, py, rx, ry in puffs:
-        c.ellipse(px, py + 4.0, rx * 1.02, ry * 0.88, col_soft_blue)
+        c.ellipse(px, py + 4.0, rx * 1.02, ry * 0.88, col_plum_mid)
     for px, py, rx, ry in puffs:
-        c.ellipse(px - 2.0, py - 2.0, rx * 0.92, ry * 0.82, col_peach)
+        c.ellipse(px - 2.0, py - 2.0, rx * 0.92, ry * 0.82, col_apricot)
     for px, py, rx, ry in puffs:
-        c.ellipse(px - 4.0, py - 6.0, rx * 0.76, ry * 0.68, col_cream)
+        c.ellipse(px - 4.0, py - 6.0, rx * 0.74, ry * 0.64, col_amber)
     for px, py, rx, ry in puffs:
-        if py < h * 0.60:
-            c.ellipse(px - 5.0, py - 9.0, rx * 0.52, ry * 0.42, col_sun_rim)
+        if py < h * 0.62:
+            c.ellipse(px - 5.0, py - 9.0, rx * 0.48, ry * 0.38, col_gold_rim)
 
-    # Feather bottom edge so cloud banks blend softly into the sea of clouds
-    for y in range(h - 24, h):
-        fade = max(0.0, (h - 1 - y) / 24.0)
+    for y in range(h - 26, h):
+        fade = max(0.0, (h - 1 - y) / 26.0)
         off = y * w
         for x in range(w):
             r, g, b, a = c.px[off + x]
@@ -410,59 +389,78 @@ def make_cloud_bank(seed: int) -> Canvas:
 
 
 def make_noren_curtain(kind: str) -> Canvas:
-    """64x48 traditional Japanese 3-panel split cloth Noren shop curtain."""
     w, h = 64, 48
     c = Canvas(w, h)
     palettes = {
-        "ramen": (hex_col("#9c2420"), hex_col("#7a1916"), hex_col("#f5ead6")),
-        "tea": (hex_col("#275243"), hex_col("#1b3b30"), hex_col("#f2e4c4")),
-        "masks": (hex_col("#26355e"), hex_col("#1a2442"), hex_col("#ffd87d")),
-        "bathhouse": (hex_col("#1f4d78"), hex_col("#163859"), hex_col("#f7f0e2")),
+        "ramen": (hex_col("#9c2420"), hex_col("#751613"), hex_col("#f5ead6")),
+        "tea": (hex_col("#245243"), hex_col("#18382e"), hex_col("#f2e4c4")),
+        "masks": (hex_col("#24335e"), hex_col("#162040"), hex_col("#ffd87d")),
+        "bathhouse": (hex_col("#1d4975"), hex_col("#143354"), hex_col("#f7f0e2")),
     }
     base, dark, ink = palettes.get(kind, palettes["ramen"])
-    # Top wooden rod & cloth header
     c.rect(0, 0, w - 1, 3, hex_col("#3b261a"))
     c.rect(0, 4, w - 1, 9, dark)
 
-    # 3 hanging panels with crisp 2px split slits between them
-    panels = [(1, 19), (22, 41), (44, 62)]
-    for x0, x1 in panels:
+    for x0, x1 in ((1, 19), (22, 41), (44, 62)):
         c.rect(x0, 9, x1, h - 2, base)
-        # Subtle woven cloth vertical shading
         for x in range(x0, x1 + 1):
             if (x - x0) % 4 == 0:
                 c.line(x, 9, x, h - 2, dark, 1.0)
         c.line(x0, h - 2, x1, h - 2, dark, 1.0)
-        cx = (x0 + x1) * 0.5
-        cy = 27.0
-        # Traditional circular kamon emblem / stylized wave / steam crest
+        cx, cy = (x0 + x1) * 0.5, 27.0
         c.ellipse(cx, cy, 6.2, 6.2, ink)
         c.ellipse(cx, cy, 4.4, 4.4, base)
         if kind == "bathhouse":
-            # Classic ゆ (onsen) steam waves
             for sx in (-2.5, 0.0, 2.5):
                 c.line(cx + sx, cy + 2.5, cx + sx, cy - 2.5, ink, 1.0)
         elif kind == "ramen":
-            # Bowl + steam motif
             c.rect(cx - 3, cy + 1, cx + 3, cy + 2, ink)
             c.line(cx - 2, cy - 2, cx - 2, cy - 1, ink, 1.0)
             c.line(cx + 2, cy - 2, cx + 2, cy - 1, ink, 1.0)
         elif kind == "tea":
-            # Tea leaf diamond
             c.poly([(cx, cy - 3), (cx + 3, cy), (cx, cy + 3), (cx - 3, cy)], ink)
         else:
-            # Kitsune diamond + eyes
             c.poly([(cx - 3, cy - 2), (cx + 3, cy - 2), (cx, cy + 3)], ink)
     return c
 
 
+def make_dojo_banner(variant: int) -> Canvas:
+    """32x96 crimson-gold or indigo-gold silk shrine/dojo vertical banner with swallowtail hem."""
+    w, h = 32, 96
+    c = Canvas(w, h)
+    if variant == 0:
+        base, dark, trim, crest = hex_col("#a81e2b"), hex_col("#6e101a"), hex_col("#e0ae48"), hex_col("#fff0c4")
+    else:
+        base, dark, trim, crest = hex_col("#24315c"), hex_col("#151e3b"), hex_col("#e0ae48"), hex_col("#ffcf6b")
+
+    # Hanging wooden crossbar
+    c.rect(1, 2, w - 2, 5, hex_col("#3b2518"))
+    c.rect(2, 6, w - 3, 8, trim)
+    # Main cloth with swallowtail bottom cutout
+    c.poly([(3, 8), (w - 4, 8), (w - 4, h - 4), (w // 2, h - 16), (3, h - 4)], base)
+    # Side vertical gold trim & subtle cloth fold shading
+    c.rect(4, 9, 5, h - 7, trim)
+    c.rect(w - 6, 9, w - 5, h - 7, trim)
+    for y in range(12, h - 18, 10):
+        c.line(7, y, w - 8, y + 3, dark, 1.0)
+    # Sacred crest medallion + stylized vertical brushwork
+    c.ellipse(w * 0.5, 28, 7.5, 7.5, trim)
+    c.ellipse(w * 0.5, 28, 5.2, 5.2, base)
+    c.ellipse(w * 0.5, 28, 2.5, 2.5, crest)
+    # Vertical brushstroke glyphs
+    c.line(w * 0.5, 42, w * 0.5, 72, crest, 2.2)
+    c.line(w * 0.5 - 5, 48, w * 0.5 + 5, 46, crest, 1.6)
+    c.line(w * 0.5 - 4, 58, w * 0.5 + 4, 60, crest, 1.6)
+    c.line(w * 0.5 - 5, 68, w * 0.5 + 5, 67, crest, 1.6)
+    c.apply_outline(hex_col("#140d14"))
+    return c
+
+
 def make_ofuda_talisman() -> Canvas:
-    """24x48 glowing cream/vermilion Japanese shrine paper talisman."""
     w, h = 24, 48
     c = Canvas(w, h)
     c.rect(3, 2, 20, 45, hex_col("#fff3d6"))
     c.rect(4, 3, 19, 44, hex_col("#ffe8b8"))
-    # Vermilion border & sacred brushstroke calligraphy
     c.rect(5, 4, 18, 5, hex_col("#d93228"))
     c.rect(5, 42, 18, 43, hex_col("#d93228"))
     c.line(11, 9, 12, 39, hex_col("#241b1a"), 2.0)
@@ -475,193 +473,271 @@ def make_ofuda_talisman() -> Canvas:
 
 
 # ==============================================================================
-# 3. ZONE-4 HARMONIZED PIXEL-ART NPCs (71x67, baseline y=65, crisp 1px outline)
+# 3. HIGH-DETAIL ANIME TOWNSFOLK & SHRINE KEEPERS (71x67, baseline y=65)
 # ==============================================================================
 def draw_japanese_npc_frame(spec: dict, anim: str, fi: int, total: int) -> Canvas:
     """
-    Draws a high-detail 71x67 pixel-art Japanese anime sky-city character
-    matching SECTOR ZERO's Player3D pixel density, proportion, and shading.
+    Upgraded Phase 11A anime pixel-art character (71x67, baseline y=65):
+    Expressive anime head/hair proportions, tapered slender torso, layered kimono folds,
+    woven floral/wave textile patterns, flowing sleeves, obi sash + obijime cord + taiko bow,
+    handheld props, and fluid breathing/strolling animation.
     """
     c = Canvas(71, 67)
     t = fi / float(max(1, total))
     phase = t * math.tau
-    bob = int(round(math.sin(phase) * (1.2 if anim == "walk" else 0.6)))
-    stride = math.sin(phase) * (4.2 if anim == "walk" else 0.0)
-    arm_swing = math.sin(phase + math.pi) * (3.2 if anim == "walk" else 0.6)
+    is_walk = (anim == "walk")
+    bob = math.sin(phase * (2.0 if is_walk else 1.0)) * (1.15 if is_walk else 0.55)
+    ibob = int(round(bob))
+    stride = math.sin(phase) * (4.8 if is_walk else 0.0)
+    arm_swing = math.sin(phase + math.pi) * (3.6 if is_walk else 0.75)
+    sleeve_sway = math.cos(phase) * (1.8 if is_walk else 0.7)
 
-    cx = 35
-    # Colors
-    skin = hex_col(spec.get("skin", "#f0ccb0"))
-    skin_sh = hex_col(spec.get("skin_sh", "#cfa284"))
-    hair = hex_col(spec.get("hair", "#1e1a26"))
-    hair_hi = hex_col(spec.get("hair_hi", "#3c364d"))
+    cx = 35.0
+    skin = hex_col(spec.get("skin", "#f5d3b8"))
+    skin_hi = hex_col(spec.get("skin_hi", "#ffe8d6"))
+    skin_sh = hex_col(spec.get("skin_sh", "#cfa082"))
+    hair = hex_col(spec.get("hair", "#1b1826"))
+    hair_mid = hex_col(spec.get("hair_mid", "#312b45"))
+    hair_hi = hex_col(spec.get("hair_hi", "#574e78"))
     robe = hex_col(spec["robe"])
     robe_sh = hex_col(spec["robe_sh"])
     robe_hi = hex_col(spec["robe_hi"])
     obi = hex_col(spec["obi"])
+    obi_sh = hex_col(spec.get("obi_sh", spec["obi"]))
     obi_hi = hex_col(spec["obi_hi"])
     skirt = hex_col(spec.get("skirt", spec["robe"]))
     skirt_sh = hex_col(spec.get("skirt_sh", spec["robe_sh"]))
-    sandal = hex_col("#5e3e28")
-    sock = hex_col("#f0ece4")
+    skirt_hi = hex_col(spec.get("skirt_hi", spec["robe_hi"]))
+    pattern_col = hex_col(spec.get("pattern", spec["obi_hi"]))
+    sandal = hex_col("#613d25")
+    sandal_dk = hex_col("#3b2314")
+    sock = hex_col("#f5f1e9")
 
-    # Feet / wooden geta sandals + white tabi socks (baseline y=64..65)
-    l_foot_x = cx - 4 + stride
-    r_foot_x = cx + 4 - stride
-    l_lift = max(0.0, -math.cos(phase) * 2.0) if anim == "walk" else 0.0
-    r_lift = max(0.0, math.cos(phase) * 2.0) if anim == "walk" else 0.0
+    # 1. Trailing hair / long back locks behind shoulders
+    head_y = 16.5 + bob
+    hair_style = spec.get("hair_style", "bun")
+    if hair_style == "miko_long":
+        sw = math.sin(phase) * 1.8
+        c.poly([
+            (cx - 5.5, head_y + 1),
+            (cx - 11.5 - sw, head_y + 22),
+            (cx - 5.5 - sw * 0.6, head_y + 25),
+            (cx - 1.5, head_y + 6),
+        ], hair)
+        c.line(cx - 6.5, head_y + 4, cx - 9.5 - sw, head_y + 21, hair_mid, 1.4)
+        # Crimson-gold mizuhiki hair tie
+        c.rect(cx - 8.5, head_y + 8, cx - 4.0, head_y + 10, hex_col("#d92b28"))
+        c.set(cx - 6.0, head_y + 9, hex_col("#ffe07d"))
+    elif hair_style == "sakura_long":
+        sw = math.sin(phase) * 1.4
+        c.poly([
+            (cx - 5.0, head_y + 1),
+            (cx - 9.5 - sw, head_y + 17),
+            (cx - 4.5 - sw * 0.5, head_y + 19),
+            (cx - 1.5, head_y + 4),
+        ], hair)
+
+    # 2. Wooden Geta sandals + crisp white Tabi socks (baseline y=65)
+    l_foot_x = cx - 3.6 + stride
+    r_foot_x = cx + 3.6 - stride
+    l_lift = max(0.0, -math.cos(phase) * 2.2) if is_walk else 0.0
+    r_lift = max(0.0, math.cos(phase) * 2.2) if is_walk else 0.0
     for fx, lift in ((l_foot_x, l_lift), (r_foot_x, r_lift)):
-        fy = 64 - lift
-        c.rect(fx - 2, fy - 3, fx + 3, fy - 1, sock)
-        c.rect(fx - 3, fy - 1, fx + 4, fy, sandal)
+        fy = 64.0 - lift
+        c.rect(fx - 2.0, fy - 4.0, fx + 2.5, fy - 1.5, sock)
+        c.rect(fx - 2.8, fy - 1.5, fx + 3.8, fy - 0.5, sandal)
+        # Raised twin wooden geta teeth
+        c.set(fx - 1.8, fy + 0.5, sandal_dk)
+        c.set(fx + 2.0, fy + 0.5, sandal_dk)
 
-    # Lower kimono / hakama skirt (wide elegant silhouette)
-    hip_y = 40 + bob
-    hem_y = 61 + (bob // 2)
-    flare = 9 if spec.get("hakama") else 7
+    # 3. Flowing Kimono / Hakama Lower Skirt with sculpted pleats & textile motif
+    hip_y = 39.5 + bob
+    hem_y = 60.5 + (bob * 0.4)
+    is_hakama = bool(spec.get("hakama", False))
+    flare = 9.5 if is_hakama else 7.2
+    stride_flare = abs(stride) * 0.45
     c.poly([
-        (cx - 7, hip_y),
-        (cx + 7, hip_y),
-        (cx + flare + (abs(stride) * 0.35), hem_y),
-        (cx - flare - (abs(stride) * 0.35), hem_y),
+        (cx - 5.8, hip_y),
+        (cx + 5.8, hip_y),
+        (cx + flare + stride_flare, hem_y),
+        (cx - flare - stride_flare, hem_y),
     ], skirt)
-    # Shaded right & central pleat folds
+    # Lit left fold, shaded right fold, and crisp center-pleat drapery
     c.poly([
-        (cx + 2, hip_y),
-        (cx + 7, hip_y),
-        (cx + flare + (abs(stride) * 0.35), hem_y),
-        (cx + 2, hem_y),
+        (cx - 5.8, hip_y),
+        (cx - 1.5, hip_y),
+        (cx - 2.5, hem_y),
+        (cx - flare - stride_flare, hem_y),
+    ], skirt_hi)
+    c.poly([
+        (cx + 2.0, hip_y),
+        (cx + 5.8, hip_y),
+        (cx + flare + stride_flare, hem_y),
+        (cx + 2.2, hem_y),
     ], skirt_sh)
-    c.line(cx - 2, hip_y + 2, cx - 3, hem_y - 1, skirt_sh, 1.0)
+    if is_hakama:
+        for px in (-4.0, -1.0, 2.2):
+            c.line(cx + px, hip_y + 1, cx + px * 1.35, hem_y - 1, skirt_sh, 1.0)
+    else:
+        # Overlapping kimono front wrap fold + delicate floral/wave dots near hem
+        c.line(cx - 1.2, hip_y + 1, cx + 1.8, hem_y - 1, skirt_sh, 1.2)
+        for pi in (-4, -1, 2, 5):
+            c.set(cx + pi, hem_y - 4 + (pi % 2), pattern_col)
+            c.set(cx + pi + 1, hem_y - 6 - (pi % 2), pattern_col)
     if spec.get("hem_trim"):
-        c.line(cx - flare, hem_y - 2, cx + flare, hem_y - 2, hex_col(spec["hem_trim"]), 1.5)
+        c.line(cx - flare - stride_flare + 1, hem_y - 1.5, cx + flare + stride_flare - 1, hem_y - 1.5, hex_col(spec["hem_trim"]), 1.3)
 
-    # Back arm / kimono sleeve
-    b_arm_x = cx - 8 - arm_swing * 0.5
-    b_arm_y = 33 + bob
+    # 4. Back Kimono Sleeve (graceful draped furisode curve)
+    b_arm_x = cx - 7.5 - arm_swing * 0.45
+    b_arm_y = 33.0 + bob
     c.poly([
-        (cx - 6, 26 + bob),
-        (b_arm_x - 3, b_arm_y + 6),
-        (b_arm_x + 2, b_arm_y + 7),
-        (cx - 3, 35 + bob),
+        (cx - 5.0, 25.5 + bob),
+        (b_arm_x - 3.0, b_arm_y + 4.5),
+        (b_arm_x - 1.5 - sleeve_sway * 0.5, b_arm_y + 10.0),
+        (cx - 3.2, 37.0 + bob),
     ], robe_sh)
 
-    # Torso kimono / haori jacket (y=24..41)
+    # 5. Sculpted Upper Torso Kimono / Haori (tapered anime waist, NOT a flat box!)
     c.poly([
-        (cx - 7, 25 + bob),
-        (cx + 7, 25 + bob),
-        (cx + 8, 41 + bob),
-        (cx - 8, 41 + bob),
+        (cx - 5.8, 24.5 + bob),
+        (cx + 5.8, 24.5 + bob),
+        (cx + 6.4, 34.0 + bob),
+        (cx + 5.5, 40.0 + bob),
+        (cx - 5.5, 40.0 + bob),
+        (cx - 6.4, 34.0 + bob),
     ], robe)
-    # Left sunlit plane & right shadow plane
-    c.rect(cx - 7, 26 + bob, cx - 2, 39 + bob, robe_hi)
-    c.rect(cx + 2, 26 + bob, cx + 7, 39 + bob, robe_sh)
-    # Iconic Y-shaped overlapping kimono collar (white juban under-collar)
-    c.line(cx - 3, 24 + bob, cx + 1, 31 + bob, hex_col("#f7f2e8"), 1.6)
-    c.line(cx + 3, 24 + bob, cx, 30 + bob, hex_col("#e0d8c8"), 1.3)
-
-    # Broad ornate Obi sash around waist (y=36..41)
-    c.rect(cx - 8, 36 + bob, cx + 8, 41 + bob, obi)
-    c.rect(cx - 7, 37 + bob, cx + 2, 39 + bob, obi_hi)
-    # Obi knot bow at back/side
-    c.rect(cx - 10, 36 + bob, cx - 7, 42 + bob, obi)
-
-    # Head & neck (y=12..24)
-    head_y = 17 + bob
-    c.rect(cx - 2, 22 + bob, cx + 2, 25 + bob, skin_sh)
-    c.ellipse(cx, head_y, 5.2, 5.8, skin)
-    c.ellipse(cx + 2.0, head_y + 0.8, 3.0, 4.4, skin_sh)
-    # Eyes (facing right by default)
-    c.set(cx + 2, head_y, hex_col("#1a141c"))
-    c.set(cx + 4, head_y, hex_col("#1a141c"))
-
-    # Hair style + accessories
-    hair_style = spec.get("hair_style", "bun")
-    c.ellipse(cx - 0.8, head_y - 3.5, 5.8, 3.6, hair)
-    c.rect(cx - 6, head_y - 3, cx - 2, head_y + 3, hair)
-    c.line(cx - 4, head_y - 5, cx + 3, head_y - 5, hair_hi, 1.3)
-
-    if hair_style == "miko_long":
-        # Flowing dark indigo shrine-archivist hair + crimson-gold ribbon!
-        c.poly([(cx - 6, head_y), (cx - 10, head_y + 18), (cx - 4, head_y + 20), (cx - 2, head_y + 4)], hair)
-        c.rect(cx - 7, head_y + 5, cx - 4, head_y + 7, hex_col("#d93026"))
-        c.set(cx - 5, head_y + 6, hex_col("#ffd870"))
-    elif hair_style == "bun":
-        c.ellipse(cx - 4.5, head_y - 5.5, 3.0, 2.8, hair)
-        c.line(cx - 6, head_y - 7, cx - 2, head_y - 4, hex_col("#f5c25b"), 1.2)
-    elif hair_style == "hachimaki":
-        # Traditional twisted merchant headband
-        c.rect(cx - 6, head_y - 4, cx + 5, head_y - 3, hex_col("#f5f0e6"))
-        c.line(cx - 6, head_y - 3, cx - 10, head_y + 1, hex_col("#f5f0e6"), 1.4)
-    elif hair_style == "kasa":
-        # Wide woven conical bamboo sedge hat (Kasa)
-        c.poly([
-            (cx, head_y - 10),
-            (cx + 12, head_y - 2),
-            (cx - 12, head_y - 2),
-        ], hex_col("#c9a86b"))
-        c.line(cx - 11, head_y - 2, cx + 11, head_y - 2, hex_col("#8f6f3b"), 1.5)
-        c.line(cx, head_y - 10, cx - 8, head_y - 3, hex_col("#e6ca8e"), 1.2)
-
-    # Front arm & signature prop!
-    f_arm_x = cx + 6 + arm_swing * 0.6
-    f_arm_y = 34 + bob
+    # Highlight left shoulder & shaded right waist for 3D anime form
     c.poly([
-        (cx + 3, 27 + bob),
-        (f_arm_x + 3, f_arm_y + 4),
-        (f_arm_x - 2, f_arm_y + 6),
-        (cx + 1, 35 + bob),
+        (cx - 5.6, 25.0 + bob),
+        (cx - 1.2, 25.0 + bob),
+        (cx - 1.8, 37.5 + bob),
+        (cx - 5.6, 37.5 + bob),
     ], robe_hi)
-    c.ellipse(f_arm_x + 2, f_arm_y + 3, 1.8, 1.8, skin)
+    c.poly([
+        (cx + 2.2, 25.0 + bob),
+        (cx + 5.6, 25.0 + bob),
+        (cx + 5.4, 37.5 + bob),
+        (cx + 2.0, 37.5 + bob),
+    ], robe_sh)
+    # Crisp overlapping Y-shaped white Juban under-collar & kimono lapel
+    c.line(cx - 2.6, 23.5 + bob, cx + 1.4, 31.5 + bob, hex_col("#fbf7f0"), 1.6)
+    c.line(cx + 2.6, 23.5 + bob, cx + 0.2, 29.8 + bob, hex_col("#ded5c5"), 1.2)
+    # Subtle shoulder fabric motif
+    c.set(cx - 3.5, 29 + ibob, pattern_col)
+    c.set(cx - 4.5, 31 + ibob, pattern_col)
+
+    # 6. Ornate Broad Obi Sash + Taiko Back Bow + Obijime Center Cord
+    c.poly([
+        (cx - 9.8, 34.5 + bob),
+        (cx - 6.0, 35.0 + bob),
+        (cx - 6.2, 42.5 + bob),
+        (cx - 10.5 - sleeve_sway * 0.4, 41.5 + bob),
+    ], obi_sh)
+    c.rect(cx - 6.5, 35.5 + bob, cx + 6.5, 40.5 + bob, obi)
+    c.rect(cx - 5.8, 36.2 + bob, cx + 1.8, 38.5 + bob, obi_hi)
+    # Thin contrasting obijime cord & gold obidome clasp
+    c.line(cx - 6.2, 38.0 + bob, cx + 6.2, 38.0 + bob, hex_col("#f7ecd0"), 1.0)
+    c.set(cx + 0.5, 38.0 + bob, hex_col("#ffd870"))
+
+    # 7. Slender Neck & Expressive Anime Head (y=10..24)
+    c.rect(cx - 1.5, 21.5 + bob, cx + 1.5, 24.5 + bob, skin_sh)
+    c.ellipse(cx, head_y, 4.8, 5.4, skin)
+    c.ellipse(cx - 1.6, head_y - 1.2, 2.4, 2.8, skin_hi)
+    c.ellipse(cx + 2.2, head_y + 1.2, 2.5, 3.6, skin_sh)
+    # Anime eyes with dark iris & soft highlight + warm cheek blush
+    eye_col = hex_col("#191321")
+    c.rect(cx + 1.2, head_y - 0.3, cx + 2.2, head_y + 1.1, eye_col)
+    c.rect(cx + 3.4, head_y - 0.3, cx + 4.3, head_y + 1.0, eye_col)
+    c.set(cx + 1.3, head_y - 0.3, hex_col("#fff8f0"))
+    c.set(cx + 3.5, head_y - 0.3, hex_col("#fff8f0"))
+    c.set(cx + 0.5, head_y + 1.6, hex_col("#eb9c98"))
+
+    # 8. Detailed Anime Hair Crown, Side-Locks & Headwear
+    c.ellipse(cx - 0.8, head_y - 3.6, 5.6, 3.4, hair)
+    c.poly([(cx - 5.8, head_y - 3.5), (cx - 1.2, head_y - 4.5), (cx - 2.4, head_y + 4.0), (cx - 5.6, head_y + 3.2)], hair)
+    # Swept front anime bangs + glossy sheen highlight
+    c.line(cx - 3.5, head_y - 5.2, cx + 3.6, head_y - 4.4, hair_hi, 1.3)
+    c.line(cx + 0.5, head_y - 4.2, cx + 4.2, head_y - 2.0, hair, 1.4)
+    c.line(cx - 2.0, head_y - 3.8, cx - 1.0, head_y - 1.2, hair_mid, 1.1)
+
+    if hair_style == "bun":
+        c.ellipse(cx - 4.6, head_y - 6.0, 2.8, 2.6, hair)
+        c.ellipse(cx - 5.2, head_y - 6.8, 1.4, 1.2, hair_hi)
+        # Decorative golden kanzashi hairpin with blossom bead
+        c.line(cx - 7.5, head_y - 7.8, cx - 2.0, head_y - 4.2, hex_col("#f5c25b"), 1.2)
+        c.ellipse(cx - 7.4, head_y - 7.6, 1.3, 1.3, hex_col("#ff85a8"))
+    elif hair_style == "hachimaki":
+        c.rect(cx - 5.6, head_y - 3.8, cx + 4.8, head_y - 2.5, hex_col("#f7f2e8"))
+        c.line(cx - 5.5, head_y - 3.0, cx - 10.5 - sleeve_sway * 0.4, head_y + 1.2, hex_col("#f7f2e8"), 1.5)
+        c.set(cx + 1.5, head_y - 3.2, hex_col("#d93228"))
+    elif hair_style == "kasa":
+        c.poly([(cx, head_y - 10.5), (cx + 12.5, head_y - 1.8), (cx - 12.5, head_y - 1.8)], hex_col("#c7a261"))
+        c.poly([(cx, head_y - 10.5), (cx - 12.5, head_y - 1.8), (cx - 1.5, head_y - 1.8)], hex_col("#e0be7c"))
+        c.line(cx - 12.0, head_y - 1.8, cx + 12.0, head_y - 1.8, hex_col("#7d5d2f"), 1.5)
+
+    # 9. Front Flowing Kimono Sleeve & Signature Handheld Prop
+    f_arm_x = cx + 5.8 + arm_swing * 0.55
+    f_arm_y = 33.5 + bob
+    c.poly([
+        (cx + 2.5, 26.5 + bob),
+        (f_arm_x + 2.8, f_arm_y + 2.5),
+        (f_arm_x + 0.5 + sleeve_sway * 0.5, f_arm_y + 9.2),
+        (cx + 1.2, 36.5 + bob),
+    ], robe_hi)
+    c.line(cx + 2.5, 27.0 + bob, f_arm_x + 1.0, f_arm_y + 7.5, robe, 1.1)
+    c.ellipse(f_arm_x + 2.4, f_arm_y + 2.2, 1.6, 1.6, skin)
 
     prop = spec.get("prop", "")
     if prop == "archivist_scroll":
-        # Glowing turquoise-gold ancient biosphere scroll held by Archivist Lyra
-        c.rect(f_arm_x + 2, f_arm_y - 4, f_arm_x + 6, f_arm_y + 7, hex_col("#f5e8c6"))
-        c.rect(f_arm_x + 1, f_arm_y - 5, f_arm_x + 7, f_arm_y - 4, hex_col("#d4a442"))
-        c.rect(f_arm_x + 1, f_arm_y + 7, f_arm_x + 7, f_arm_y + 8, hex_col("#d4a442"))
-        c.line(f_arm_x + 4, f_arm_y - 2, f_arm_x + 4, f_arm_y + 5, hex_col("#3ce0d4"), 1.5)
+        c.rect(f_arm_x + 2.0, f_arm_y - 4.5, f_arm_x + 6.5, f_arm_y + 6.5, hex_col("#f7ead0"))
+        c.rect(f_arm_x + 1.2, f_arm_y - 5.5, f_arm_x + 7.4, f_arm_y - 4.2, hex_col("#d9a645"))
+        c.rect(f_arm_x + 1.2, f_arm_y + 6.2, f_arm_x + 7.4, f_arm_y + 7.5, hex_col("#d9a645"))
+        c.line(f_arm_x + 4.2, f_arm_y - 2.5, f_arm_x + 4.2, f_arm_y + 4.8, hex_col("#42f0e4"), 1.6)
+        c.line(f_arm_x + 6.8, f_arm_y + 7.5, f_arm_x + 8.0 + sleeve_sway * 0.4, f_arm_y + 11.5, hex_col("#d92b28"), 1.1)
     elif prop == "parasol":
-        # Traditional sakura-vermilion Japanese wagasa paper parasol held overhead!
-        px = cx + 5
-        py = head_y - 10
-        c.line(f_arm_x + 2, f_arm_y + 2, px, py + 2, hex_col("#4a2d1b"), 1.5)
-        c.poly([(px - 15, py + 3), (px, py - 4), (px + 15, py + 3)], hex_col("#e85d75"))
-        c.poly([(px - 11, py + 3), (px, py - 3), (px + 4, py + 3)], hex_col("#ff9cb2"))
-        c.line(px - 15, py + 3, px + 15, py + 3, hex_col("#8f243b"), 1.2)
+        px = cx + 5.5
+        py = head_y - 10.5
+        c.line(f_arm_x + 2.0, f_arm_y + 1.5, px, py + 2.0, hex_col("#4a2d1b"), 1.4)
+        c.poly([(px - 15.5, py + 3.5), (px, py - 4.5), (px + 15.5, py + 3.5)], hex_col("#d9486a"))
+        c.poly([(px - 12.0, py + 3.2), (px, py - 3.8), (px + 4.5, py + 3.2)], hex_col("#ff9ab5"))
+        for rx in (-9.0, -3.5, 3.0, 9.0):
+            c.line(px, py - 3.8, px + rx, py + 3.2, hex_col("#8c213b"), 1.0)
+        c.line(px - 15.5, py + 3.5, px + 15.5, py + 3.5, hex_col("#ffe3ec"), 1.1)
     elif prop == "chochin":
-        # Glowing warm paper chochin lantern dangling from a wooden rod
-        rod_tip_x = f_arm_x + 10
-        rod_tip_y = f_arm_y - 6
-        c.line(f_arm_x + 2, f_arm_y + 2, rod_tip_x, rod_tip_y, hex_col("#4a2e1d"), 1.4)
-        c.line(rod_tip_x, rod_tip_y, rod_tip_x, rod_tip_y + 5, hex_col("#291a12"), 1.0)
-        ly = rod_tip_y + 9
-        c.ellipse(rod_tip_x, ly, 4.2, 5.2, hex_col("#ffaa3b"))
-        c.ellipse(rod_tip_x - 0.5, ly - 0.5, 2.8, 3.6, hex_col("#fff0b3"))
-        c.rect(rod_tip_x - 3, ly - 5, rod_tip_x + 3, ly - 4, hex_col("#261812"))
-        c.rect(rod_tip_x - 3, ly + 4, rod_tip_x + 3, ly + 5, hex_col("#261812"))
+        rt_x = f_arm_x + 10.5
+        rt_y = f_arm_y - 6.5
+        c.line(f_arm_x + 2.0, f_arm_y + 2.0, rt_x, rt_y, hex_col("#4a2e1d"), 1.3)
+        c.line(rt_x, rt_y, rt_x + sleeve_sway * 0.4, rt_y + 5.0, hex_col("#291a12"), 1.0)
+        lx, ly = rt_x + sleeve_sway * 0.5, rt_y + 9.5
+        c.ellipse(lx, ly, 4.4, 5.4, hex_col("#e85430"))
+        c.ellipse(lx - 0.5, ly - 0.5, 3.0, 3.9, hex_col("#ffbc52"))
+        c.ellipse(lx - 0.8, ly - 0.8, 1.6, 2.2, hex_col("#fff2bd"))
+        c.rect(lx - 3.0, ly - 5.2, lx + 3.0, ly - 4.2, hex_col("#241712"))
+        c.rect(lx - 2.8, ly + 4.2, lx + 2.8, ly + 5.2, hex_col("#241712"))
     elif prop == "gohei":
-        # Sacred Shinto white-paper zig-zag wand
-        c.line(f_arm_x + 2, f_arm_y + 5, f_arm_x + 5, f_arm_y - 12, hex_col("#6e4729"), 1.5)
+        c.line(f_arm_x + 2.0, f_arm_y + 5.0, f_arm_x + 5.2, f_arm_y - 12.5, hex_col("#6e4729"), 1.5)
         c.poly([
-            (f_arm_x + 5, f_arm_y - 12),
-            (f_arm_x + 11, f_arm_y - 8),
-            (f_arm_x + 7, f_arm_y - 4),
-            (f_arm_x + 11, f_arm_y),
-            (f_arm_x + 5, f_arm_y - 3),
-        ], hex_col("#fff9ed"))
+            (f_arm_x + 5.2, f_arm_y - 12.5),
+            (f_arm_x + 11.5, f_arm_y - 8.2),
+            (f_arm_x + 7.2, f_arm_y - 4.2),
+            (f_arm_x + 11.5, f_arm_y + 0.2),
+            (f_arm_x + 5.2, f_arm_y - 3.0),
+        ], hex_col("#fffaf0"))
     elif prop == "tea_tray":
-        c.rect(f_arm_x + 1, f_arm_y + 2, f_arm_x + 11, f_arm_y + 4, hex_col("#5e2e1d"))
-        c.rect(f_arm_x + 3, f_arm_y - 1, f_arm_x + 6, f_arm_y + 2, hex_col("#76a882"))
-        c.rect(f_arm_x + 7, f_arm_y, f_arm_x + 10, f_arm_y + 2, hex_col("#e8dcc2"))
+        c.rect(f_arm_x + 1.0, f_arm_y + 1.8, f_arm_x + 11.5, f_arm_y + 3.8, hex_col("#5e2e1d"))
+        c.rect(f_arm_x + 2.8, f_arm_y - 1.5, f_arm_x + 6.4, f_arm_y + 1.8, hex_col("#4b8a6b"))
+        c.rect(f_arm_x + 7.5, f_arm_y - 0.2, f_arm_x + 10.2, f_arm_y + 1.8, hex_col("#ebe0c7"))
+        c.set(f_arm_x + 4.5, f_arm_y - 3.0 - (fi % 2), hex_col("#fff8eb"))
     elif prop == "staff":
-        c.line(f_arm_x + 4, 21 + bob, f_arm_x + 6, 64, hex_col("#69462b"), 1.8)
+        c.line(f_arm_x + 3.5, 20.0 + bob, f_arm_x + 5.5, 64.0, hex_col("#69462b"), 1.8)
+        c.ellipse(f_arm_x + 3.4, 19.5 + bob, 2.0, 2.0, hex_col("#e0b24c"))
     elif prop == "fan":
         c.poly([
-            (f_arm_x + 2, f_arm_y + 2),
-            (f_arm_x + 9, f_arm_y - 4),
-            (f_arm_x + 10, f_arm_y + 2),
-        ], hex_col("#f5d982"))
+            (f_arm_x + 2.0, f_arm_y + 2.0),
+            (f_arm_x + 8.5, f_arm_y - 5.2),
+            (f_arm_x + 11.5, f_arm_y + 1.5),
+        ], hex_col("#f5d77f"))
+        c.line(f_arm_x + 2.0, f_arm_y + 2.0, f_arm_x + 9.5, f_arm_y - 2.2, hex_col("#c9382e"), 1.1)
 
     c.apply_outline(OUTLINE)
     c.clamp_feet_to_baseline(65)
@@ -669,40 +745,340 @@ def draw_japanese_npc_frame(spec: dict, anim: str, fi: int, total: int) -> Canva
 
 
 # ==============================================================================
-# 4. ZONE-4 HARMONIZED ENEMIES: SPIRIT LANTERN WISP & SHRINE RONIN
+# 4. LIVING JAPANESE FOLKLORE CREATURES (TEXTURE_FILTER_NEAREST)
+# ==============================================================================
+def draw_creature_kitsune_frame(anim: str, fi: int, total: int) -> Canvas:
+    """56x44 graceful glowing-tipped white Kitsune shrine fox with crimson ear tips, red collar & fluffy wagging tail."""
+    c = Canvas(56, 44)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    is_walk = (anim == "walk")
+    bob = math.sin(phase * (2.0 if is_walk else 1.0)) * (1.2 if is_walk else 0.5)
+    stride = math.sin(phase) * (4.2 if is_walk else 0.0)
+    tail_wag = math.sin(phase) * 3.8
+
+    fur = hex_col("#f7f2eb")
+    fur_hi = hex_col("#ffffff")
+    fur_sh = hex_col("#cfc6d4")
+    crimson = hex_col("#d92b3a")
+    crimson_lt = hex_col("#ff5c6c")
+    gold = hex_col("#ffd866")
+
+    base_y = 33.0 + bob
+    # Lush sweeping fluffy kitsune tail curling upward behind back!
+    c.poly([
+        (20, base_y - 2),
+        (10, base_y - 6 + tail_wag * 0.4),
+        (5, base_y - 16 + tail_wag),
+        (11, base_y - 19 + tail_wag),
+        (18, base_y - 12 + tail_wag * 0.5),
+        (23, base_y - 5),
+    ], fur)
+    # Glowing crimson-gold tail tip!
+    c.ellipse(8.0, base_y - 16.5 + tail_wag, 4.2, 3.6, crimson_lt)
+    c.ellipse(7.0, base_y - 17.5 + tail_wag, 2.2, 1.8, gold)
+
+    # Graceful slender fox legs (baseline y=42)
+    legs = [
+        (22.0 + stride, 41.5, fur_sh),
+        (25.0 - stride * 0.8, 42.0, fur),
+        (33.0 - stride, 41.5, fur_sh),
+        (36.0 + stride * 0.9, 42.0, fur),
+    ]
+    for lx, ly, lcol in legs:
+        c.line(lx - stride * 0.25, base_y + 1, lx, ly - 1, lcol, 2.4)
+        c.rect(lx - 1.2, ly - 1.5, lx + 1.5, ly, crimson)
+
+    # Slender arched shrine fox torso
+    c.ellipse(29.0, base_y - 1.5, 9.5, 4.8, fur)
+    c.ellipse(28.0, base_y - 3.2, 7.2, 2.6, fur_hi)
+    c.ellipse(29.0, base_y + 1.5, 7.0, 2.0, fur_sh)
+
+    # Sacred vermilion shrine collar ribbon & golden bell
+    c.line(34.0, base_y - 5.5, 38.0, base_y - 1.0, crimson, 2.4)
+    c.ellipse(38.2, base_y - 0.2, 1.8, 1.8, gold)
+
+    # Proud fox neck, pointed snout, alert ears with crimson tips & amber eye
+    hx, hy = 38.5, base_y - 8.5
+    c.poly([(33.0, base_y - 4.0), (37.0, hy - 1.0), (41.0, hy + 2.5), (37.5, base_y - 0.5)], fur)
+    c.ellipse(hx, hy, 4.6, 3.8, fur_hi)
+    # Pointed snout facing right (+X)
+    c.poly([(hx + 2.5, hy - 1.5), (hx + 9.2, hy + 0.5), (hx + 3.0, hy + 2.8)], fur_hi)
+    c.set(hx + 8.8, hy + 0.5, hex_col("#1a141c"))
+    # Tall pointed fox ears with glowing crimson tips
+    c.poly([(hx - 3.0, hy - 2.5), (hx - 5.2, hy - 10.5), (hx - 0.2, hy - 3.5)], fur)
+    c.poly([(hx - 4.5, hy - 8.2), (hx - 5.2, hy - 10.5), (hx - 2.6, hy - 7.5)], crimson_lt)
+    c.poly([(hx + 0.2, hy - 3.0), (hx + 2.2, hy - 10.8), (hx + 3.6, hy - 2.5)], fur_hi)
+    c.poly([(hx + 1.4, hy - 8.2), (hx + 2.2, hy - 10.8), (hx + 3.0, hy - 7.4)], crimson_lt)
+    # Expressive amber shrine fox eye + crimson eye mark
+    c.rect(hx + 1.6, hy - 0.6, hx + 3.2, hy + 0.6, hex_col("#1c131f"))
+    c.set(hx + 2.2, hy - 0.4, gold)
+    c.set(hx + 0.6, hy - 0.8, crimson)
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(42)
+    return c
+
+
+def draw_creature_sky_koi_frame(anim: str, fi: int, total: int) -> Canvas:
+    """48x32 translucent luminous golden Sky-Koi swimming gracefully through the air."""
+    c = Canvas(48, 32)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    wave1 = math.sin(phase) * 2.8
+    wave2 = math.sin(phase - 1.2) * 3.8
+
+    gold_hi = hex_col("#fff0a8", 235)
+    gold_mid = hex_col("#ffbc47", 230)
+    vermilion = hex_col("#f04832", 225)
+    veil_fin = hex_col("#ffe59e", 155)
+    veil_edge = hex_col("#fff8d6", 190)
+
+    cy = 16.0 + math.sin(phase) * 1.4
+    # Flowing translucent ribbon tail fins
+    c.poly([
+        (16, cy + wave1 * 0.4),
+        (5, cy - 8.5 + wave2),
+        (9, cy - 1.5 + wave2 * 0.6),
+        (4, cy + 7.5 + wave2),
+        (16, cy + 2.0 + wave1 * 0.4),
+    ], veil_fin, alpha_blend=True)
+    c.line(14, cy + wave1 * 0.3, 6, cy - 7.0 + wave2, veil_edge, 1.0, alpha_blend=True)
+    c.line(14, cy + 1.5 + wave1 * 0.3, 5, cy + 6.5 + wave2, veil_edge, 1.0, alpha_blend=True)
+
+    # Flowing dorsal & pectoral veil fins
+    c.poly([(20, cy - 4.0), (29, cy - 11.0 - wave1 * 0.4), (34, cy - 4.0)], veil_fin, alpha_blend=True)
+    c.poly([(24, cy + 3.5), (31, cy + 11.0 + wave1 * 0.5), (35, cy + 3.0)], veil_fin, alpha_blend=True)
+
+    # Sinuous luminous Koi body (rear -> mid -> head)
+    c.ellipse(18.0, cy + wave1 * 0.4, 5.2, 3.0, gold_mid)
+    c.ellipse(25.0, cy + wave1 * 0.15, 7.2, 4.6, gold_mid)
+    c.ellipse(33.5, cy - wave1 * 0.1, 6.8, 4.8, gold_hi)
+    # Traditional Kohaku vermilion dorsal spots
+    c.ellipse(24.0, cy - 1.5 + wave1 * 0.1, 3.5, 2.2, vermilion)
+    c.ellipse(34.5, cy - 1.2 - wave1 * 0.1, 3.2, 2.1, vermilion)
+    # Koi whiskers (barbels) & bright eye
+    c.line(39.0, cy + 1.0, 44.0, cy + 3.8 + wave1 * 0.3, veil_edge, 1.0)
+    c.line(39.0, cy + 1.5, 43.0, cy + 5.8 + wave1 * 0.3, gold_mid, 1.0)
+    c.ellipse(36.5, cy - 0.8, 1.3, 1.3, hex_col("#1c1524"))
+    c.set(36.2, cy - 1.1, hex_col("#ffffff"))
+
+    c.apply_outline(hex_col("#5c3214", 210), min_alpha=170)
+    return c
+
+
+def draw_creature_crane_frame(anim: str, fi: int, total: int) -> Canvas:
+    """48x36 graceful origami-white Japanese Spirit Crane gliding & flapping across Layer 2."""
+    c = Canvas(48, 36)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    flap = math.sin(phase)
+    wing_y = 17.0 - flap * 11.0
+    body_y = 19.0 + flap * 1.6
+
+    ivory = hex_col("#faf5eb")
+    shade = hex_col("#d4ccdc")
+    tip_dk = hex_col("#222030")
+    crown = hex_col("#e03038")
+    beak = hex_col("#e6b34c")
+
+    # Far wing
+    c.poly([
+        (20, body_y - 1),
+        (12, wing_y - 2),
+        (26, wing_y + 2),
+        (28, body_y),
+    ], shade)
+    c.line(12, wing_y - 2, 16, wing_y + 1, tip_dk, 1.6)
+
+    # Streamlined origami crane torso & trailing legs
+    c.poly([(14, body_y + 1), (26, body_y - 2.5), (34, body_y - 1.0), (24, body_y + 3.5)], ivory)
+    c.line(15, body_y + 1.5, 5, body_y + 3.5, tip_dk, 1.2)
+    c.line(15, body_y + 2.2, 7, body_y + 5.2, tip_dk, 1.1)
+
+    # Extended graceful neck, head, crimson crown & golden beak
+    c.line(31, body_y - 1.0, 39, body_y - 5.0, ivory, 2.6)
+    c.ellipse(40.0, body_y - 5.2, 2.5, 2.0, ivory)
+    c.rect(39.0, body_y - 7.0, 41.2, body_y - 6.0, crown)
+    c.poly([(42.0, body_y - 5.8), (46.5, body_y - 4.8), (42.0, body_y - 4.2)], beak)
+
+    # Near sculpted origami wing sweeping up/down
+    c.poly([
+        (18, body_y),
+        (9, wing_y + 2.5),
+        (23, wing_y - 1.5),
+        (30, body_y + 0.5),
+    ], ivory)
+    c.line(9, wing_y + 2.5, 16, wing_y + 1.5, tip_dk, 2.0)
+
+    c.apply_outline(hex_col("#1b1929"))
+    return c
+
+
+def draw_creature_tanuki_frame(anim: str, fi: int, total: int) -> Canvas:
+    """48x44 cheerful leaf-hatted Tanuki lounging outside the teahouse/ramen stall."""
+    c = Canvas(48, 44)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    bob = math.sin(phase) * 0.9
+    pat = math.sin(phase * 2.0) * 2.0
+
+    fur_dk = hex_col("#543a27")
+    fur_mid = hex_col("#825a3c")
+    fur_lt = hex_col("#b0825b")
+    belly = hex_col("#ebd6b5")
+    leaf = hex_col("#4ea34e")
+    leaf_hi = hex_col("#84d468")
+    gourd = hex_col("#d99a45")
+
+    cx = 23.0
+    by = 31.0 + bob
+    # Striped fluffy tanuki tail peeking out left
+    c.ellipse(cx - 11.0, by + 5.0, 6.2, 4.2, fur_mid)
+    c.line(cx - 14.0, by + 3.0, cx - 12.0, by + 7.5, fur_dk, 2.0)
+    c.line(cx - 10.0, by + 2.5, cx - 8.5, by + 7.5, fur_dk, 1.8)
+
+    # Seated plump body & round cream belly
+    c.ellipse(cx, by + 3.0, 9.8, 9.2, fur_mid)
+    c.ellipse(cx - 2.0, by + 2.0, 6.8, 7.2, fur_lt)
+    c.ellipse(cx + 1.5, by + 4.5, 6.4, 6.2, belly)
+    # Little tucked paws on baseline
+    c.ellipse(cx - 5.5, 40.5, 3.2, 2.0, fur_dk)
+    c.ellipse(cx + 5.5, 40.5, 3.2, 2.0, fur_dk)
+
+    # Round cheerful head, bandit eye mask & round ears
+    hy = 18.0 + bob
+    c.ellipse(cx - 5.8, hy - 5.2, 2.8, 2.8, fur_dk)
+    c.ellipse(cx + 5.2, hy - 5.2, 2.8, 2.8, fur_dk)
+    c.ellipse(cx, hy, 7.6, 6.6, fur_lt)
+    # Dark Tanuki eye patches + happy eyes & smile
+    c.ellipse(cx - 2.2, hy - 0.2, 2.8, 2.2, fur_dk)
+    c.ellipse(cx + 3.4, hy - 0.2, 2.6, 2.2, fur_dk)
+    c.set(cx - 1.8, hy - 0.5, hex_col("#fff4d6"))
+    c.set(cx + 3.6, hy - 0.5, hex_col("#fff4d6"))
+    c.ellipse(cx + 1.0, hy + 2.4, 2.8, 2.0, belly)
+    c.set(cx + 1.2, hy + 1.6, hex_col("#1f1612"))
+
+    # Iconic bright green magical Tanuki leaf perched on top of head!
+    c.poly([(cx - 4.0, hy - 6.5), (cx + 2.0, hy - 11.5), (cx + 7.5, hy - 7.5), (cx + 1.0, hy - 5.0)], leaf)
+    c.line(cx - 3.0, hy - 6.8, cx + 6.0, hy - 8.2, leaf_hi, 1.2)
+
+    # Cheerful arms patting belly + ceramic sake flask at side
+    c.ellipse(cx - 3.0, by + 2.0 + pat * 0.4, 2.6, 2.2, fur_dk)
+    c.ellipse(cx + 6.0, by + 1.0 - pat * 0.4, 2.6, 2.2, fur_dk)
+    # Ceramic sake gourd resting beside Tanuki
+    c.ellipse(cx + 12.0, 38.0, 3.6, 4.2, gourd)
+    c.ellipse(cx + 12.0, 33.2, 2.2, 2.2, gourd)
+    c.line(cx + 9.5, 35.0, cx + 14.5, 35.0, hex_col("#c92a2a"), 1.3)
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(42)
+    return c
+
+
+def draw_creature_kappa_frame(anim: str, fi: int, total: int) -> Canvas:
+    """44x44 shy emerald-green Pond Kappa peeking beside the Spirit Pond."""
+    c = Canvas(44, 44)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    peek = math.sin(phase) * 1.4
+    blink = (fi == 2)
+
+    green_dk = hex_col("#1f5c3e")
+    green_mid = hex_col("#3a9660")
+    green_hi = hex_col("#6fd188")
+    shell = hex_col("#2a6b48")
+    beak = hex_col("#f2c44d")
+    water = hex_col("#75f5f0")
+
+    cx = 22.0
+    hy = 23.0 + peek
+    # Green tortoise shell curving behind shoulders
+    c.ellipse(cx - 4.5, hy + 8.5, 7.8, 7.2, shell)
+    c.line(cx - 9.0, hy + 7.0, cx - 1.0, hy + 10.0, green_dk, 1.4)
+
+    # Compact green torso & webbed feet
+    c.ellipse(cx + 1.0, hy + 9.5, 6.2, 6.8, green_mid)
+    c.ellipse(cx + 2.5, hy + 9.8, 3.6, 4.8, hex_col("#b5e89e"))
+    c.ellipse(cx - 2.5, 41.0, 3.0, 1.8, green_dk)
+    c.ellipse(cx + 4.5, 41.0, 3.0, 1.8, green_dk)
+
+    # Shy peeking hands near chin
+    c.ellipse(cx + 6.5, hy + 6.5, 2.2, 2.0, green_hi)
+
+    # Cute Kappa head with fringed hair bob, shimmering water-dish crown & tiny yellow beak
+    c.ellipse(cx + 1.0, hy, 6.5, 5.6, green_mid)
+    c.ellipse(cx - 0.5, hy - 1.2, 4.5, 3.5, green_hi)
+    # Shimmering water-dish saucer on crown
+    c.ellipse(cx + 1.0, hy - 5.0, 5.0, 1.8, hex_col("#e0f7f4"))
+    c.ellipse(cx + 1.0, hy - 5.2, 3.6, 1.1, water)
+    # Dark green hair fringe framing the saucer
+    for hx_off in (-5, -3, -1, 1, 3, 5):
+        c.line(cx + 1 + hx_off, hy - 4.0, cx + 1 + hx_off, hy - 2.2, green_dk, 1.4)
+    # Cute yellow beak & big shy eyes
+    c.poly([(cx + 5.5, hy - 0.2), (cx + 10.2, hy + 1.2), (cx + 5.5, hy + 2.5)], beak)
+    if blink:
+        c.line(cx + 2.0, hy - 0.4, cx + 4.5, hy - 0.4, hex_col("#141a18"), 1.2)
+    else:
+        c.ellipse(cx + 3.2, hy - 0.5, 1.5, 1.6, hex_col("#141a18"))
+        c.set(cx + 2.8, hy - 1.0, hex_col("#ffffff"))
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(42)
+    return c
+
+
+def draw_creature_kodama_frame(fi: int, total: int) -> Canvas:
+    """28x32 tiny glowing jade-ivory Kodama tree spirit tilting its head."""
+    c = Canvas(28, 32)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    tilt = math.sin(phase) * 2.0
+    bob = math.sin(phase) * 1.2
+
+    glow_body = hex_col("#e8fff5", 238)
+    glow_sh = hex_col("#a8e6cf", 225)
+    eye = hex_col("#142621")
+
+    cx = 14.0
+    by = 23.0 + bob
+    c.ellipse(cx, by, 4.2, 6.0, glow_body)
+    c.ellipse(cx + 1.2, by + 1.2, 2.6, 4.2, glow_sh)
+    # Tilting oversized spirit head
+    hx = cx + tilt * 0.6
+    hy = 12.0 + bob
+    c.ellipse(hx, hy, 5.6, 4.8, glow_body)
+    c.ellipse(hx - 1.8, hy - 0.2 - tilt * 0.2, 1.2, 1.4, eye)
+    c.ellipse(hx + 2.2, hy + 0.3 + tilt * 0.2, 1.3, 1.1, eye)
+    c.ellipse(hx + 0.2, hy + 2.4, 0.9, 1.1, eye)
+    c.apply_outline(hex_col("#3a7a68", 210), min_alpha=180)
+    return c
+
+
+# ==============================================================================
+# 5. ZONE-4 ENEMIES: SPIRIT LANTERN, SHRINE RONIN & WINGED TENGU BLADEMASTER
 # ==============================================================================
 def draw_spirit_wisp_frame(anim: str, fi: int, total: int) -> Canvas:
-    """
-    56x56 Corrupted Spirit Lantern (spirit_wisp — replaces green cyber drones in Zone 4):
-    Ornate floating crimson-violet traditional paper lantern fused with a glowing
-    white-and-crimson kitsune/oni spirit mask, wooden caps, cursed fluttering ofuda
-    talismans, and trailing crimson-violet spirit flames!
-    """
     c = Canvas(56, 56)
     t = fi / float(max(1, total))
     phase = t * math.tau
     cx = 28.0
     cy = 26.0 + math.sin(phase) * 2.2
-    if anim == "hurt" or anim == "stunned":
+    if anim in ("hurt", "stunned"):
         cy += 2.5
     elif anim == "attack":
         cx += 2.5
 
     if anim == "death":
-        # Bursting crimson-violet ember petals & dissolving lantern shards
         spread = t * 18.0
         for i in range(12):
             ang = i * (math.tau / 12.0) + t * 1.4
-            px = cx + math.cos(ang) * (4.0 + spread)
-            py = cy + math.sin(ang) * (4.0 + spread)
             r = max(1.0, (1.0 - t) * 4.0)
-            col = hex_col("#ff4d6d") if i % 2 == 0 else hex_col("#b554ff")
-            c.ellipse(px, py, r, r, col)
+            c.ellipse(cx + math.cos(ang) * (4.0 + spread), cy + math.sin(ang) * (4.0 + spread), r, r, hex_col("#ff4d6d") if i % 2 == 0 else hex_col("#b554ff"))
         if t < 0.5:
             c.ellipse(cx, cy, 8.0 * (1.0 - t), 8.0 * (1.0 - t), hex_col("#ffe0a3"))
         return c
 
-    # Trailing crimson-violet spirit flame aura behind/above lantern
     flame_col_out = hex_col("#6e1d7a") if anim != "stunned" else hex_col("#336b7a")
     flame_col_mid = hex_col("#d92b5a") if anim != "stunned" else hex_col("#4ecdc4")
     flame_col_core = hex_col("#ffb866") if anim != "attack" else hex_col("#fff0a8")
@@ -715,73 +1091,46 @@ def draw_spirit_wisp_frame(anim: str, fi: int, total: int) -> Canvas:
         c.ellipse(fx, fy, rad, rad * 1.15, flame_col_out)
         c.ellipse(fx + 0.8, fy + 0.5, rad * 0.62, rad * 0.72, flame_col_mid)
 
-    # Cursed dangling purple-cream Ofuda paper strips beneath the lantern
     for sx in (-6.0, 0.0, 6.0):
         sway = math.sin(phase + sx) * 2.6
         c.line(cx + sx, cy + 12, cx + sx + sway, cy + 23, hex_col("#e6d2b8"), 2.4)
         c.line(cx + sx, cy + 14, cx + sx + sway * 0.7, cy + 20, hex_col("#b82552"), 1.0)
 
-    # Main corrugated traditional crimson-violet paper chochin lantern body
-    body_dark = hex_col("#591234")
-    body_mid = hex_col("#a61e4d")
+    body_dark, body_mid = hex_col("#591234"), hex_col("#a61e4d")
     body_glow = hex_col("#ff4d6d") if anim != "attack" else hex_col("#ff7a4d")
     c.ellipse(cx, cy, 12.5, 13.5, body_dark)
     c.ellipse(cx, cy - 0.5, 10.8, 12.0, body_mid)
     c.ellipse(cx + 1.0, cy - 1.0, 7.6, 9.2, body_glow)
-    # Horizontal bamboo lantern ribs
     for ry in (-6, -2, 2, 6):
         c.line(cx - 10, cy + ry, cx + 10, cy + ry, body_dark, 1.0)
 
-    # Dark lacquered wooden lantern top & bottom caps + golden ring bail
     c.rect(cx - 8, cy - 15, cx + 8, cy - 12, hex_col("#1f1621"))
     c.rect(cx - 7, cy + 11, cx + 7, cy + 14, hex_col("#1f1621"))
     c.rect(cx - 3, cy - 18, cx + 3, cy - 15, hex_col("#d9a441"))
 
-    # Glowing ghostly white-and-crimson Kitsune/Hannya Spirit Mask mounted on the front!
-    mx = cx + 2.5
-    my = cy - 0.5
-    c.poly([
-        (mx - 6, my - 7),
-        (mx - 3, my - 11),  # left ear
-        (mx + 2, my - 7),
-        (mx + 6, my - 11),  # right ear
-        (mx + 8, my - 3),
-        (mx + 4, my + 7),
-        (mx - 4, my + 6),
-    ], hex_col("#f5eee6"))
-    # Crimson shrine mask markings
+    mx, my = cx + 2.5, cy - 0.5
+    c.poly([(mx - 6, my - 7), (mx - 3, my - 11), (mx + 2, my - 7), (mx + 6, my - 11), (mx + 8, my - 3), (mx + 4, my + 7), (mx - 4, my + 6)], hex_col("#f5eee6"))
     c.line(mx - 4, my - 5, mx - 2, my - 9, hex_col("#cf233f"), 1.2)
     c.line(mx + 3, my - 5, mx + 5, my - 9, hex_col("#cf233f"), 1.2)
     c.line(mx - 3, my + 3, mx + 3, my + 3, hex_col("#cf233f"), 1.2)
-    # Piercing glowing eyes (gold/amber normally, blazing crimson during telegraph attack!)
     eye_col = hex_col("#fff299") if anim == "attack" else flame_col_core
     c.rect(mx - 3, my - 2, mx - 1, my, eye_col)
     c.rect(mx + 2, my - 2, mx + 4, my, eye_col)
-
     if anim == "stunned":
-        # Flickering teal disruption arcs
         c.line(cx - 12, cy - 4, cx + 12, cy + 4, hex_col("#75fff0"), 1.2)
-
     c.apply_outline(OUTLINE)
     return c
 
 
 def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
-    """
-    71x67 Corrupted Shrine Ronin (shrine_ronin — replaces Sector 04 blue rifleman in Zone 4):
-    Dark obsidian-lacquered samurai armor, horned golden-crimson Kabuto helmet,
-    glowing crimson Oni-mask visor, tattered dark-crimson haori cloak, and a
-    blazing crimson energy katana blade!
-    """
+    """71x67 Corrupted Shrine Ronin samurai duelist with dynamic iaijutsu slash & overhead crimson cleave."""
     c = Canvas(71, 67)
     t = fi / float(max(1, total))
     phase = t * math.tau
 
     if anim == "death":
-        # Collapsing samurai kneeling/falling onto the flagstones
         fall = min(1.0, t * 1.25)
-        cx = 34
-        by = int(round(46 + fall * 15))
+        cx, by = 34, int(round(46 + fall * 15))
         c.ellipse(cx, by, 14, 6, hex_col("#1d1a26"))
         c.rect(cx - 10, by - 4, cx + 8, by + 2, hex_col("#7a1628"))
         c.ellipse(cx + 8, by - 2, 5, 4, hex_col("#272436"))
@@ -790,118 +1139,85 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
         c.clamp_feet_to_baseline(65)
         return c
 
-    bob = int(round(math.sin(phase) * (1.2 if anim == "walk" else 0.7)))
-    stride = math.sin(phase) * (5.0 if anim == "walk" else 0.0)
+    bob = int(round(math.sin(phase) * (1.3 if anim == "walk" else 0.7)))
+    stride = math.sin(phase) * (5.6 if anim == "walk" else 0.0)
     lean = 0
-    if anim == "attack" or anim == "attack_heavy":
-        lean = int(round(math.sin(t * math.pi) * 6.0))
+    if anim in ("attack", "attack_heavy"):
+        lean = int(round(math.sin(t * math.pi) * (8.0 if anim == "attack_heavy" else 6.5)))
     elif anim == "hurt":
         lean = -4
 
     cx = 34 + lean
-    armor_dk = hex_col("#161522")
-    armor_mid = hex_col("#2a283d")
-    armor_hi = hex_col("#464563")
-    crimson = hex_col("#9e1932")
-    crimson_hi = hex_col("#d92b48")
-    gold = hex_col("#d9a645")
-    gold_hi = hex_col("#ffe082")
-    blade_core = hex_col("#ffccd5")
-    blade_glow = hex_col("#ff2e4c")
+    armor_dk, armor_mid, armor_hi = hex_col("#151424"), hex_col("#2c2a42"), hex_col("#4d4b70")
+    crimson, crimson_hi = hex_col("#a61933"), hex_col("#e62e4d")
+    gold, gold_hi = hex_col("#d9a645"), hex_col("#ffe58a")
+    blade_core, blade_glow = hex_col("#ffe3e8"), hex_col("#ff2e4c")
 
-    # Tattered dark-crimson haori cloak fluttering behind
-    cloak_sway = math.sin(phase) * 3.0
+    # Tattered crimson haori cloak whipping dramatically in combat
+    cloak_sway = math.sin(phase) * 3.5 + (4.5 if anim in ("attack", "attack_heavy") else 0.0)
     c.poly([
-        (cx - 6, 25 + bob),
-        (cx - 17 - cloak_sway, 55 + bob),
-        (cx - 11 - cloak_sway * 0.6, 58 + bob),
+        (cx - 5, 25 + bob),
+        (cx - 19 - cloak_sway, 54 + bob),
+        (cx - 12 - cloak_sway * 0.6, 58 + bob),
         (cx - 4, 52 + bob),
         (cx - 2, 30 + bob),
     ], crimson)
-    c.line(cx - 6, 28 + bob, cx - 15 - cloak_sway, 54 + bob, crimson_hi, 1.5)
+    c.line(cx - 5, 28 + bob, cx - 17 - cloak_sway, 53 + bob, crimson_hi, 1.5)
 
-    # Armored suneate greaves & dark hakama legs
-    l_fx = cx - 5 + stride
-    r_fx = cx + 5 - stride
+    l_fx, r_fx = cx - 5 + stride, cx + 5 - stride
     for fx, is_front in ((l_fx, False), (r_fx, True)):
         leg_c = armor_mid if is_front else armor_dk
         c.poly([(cx - 3 if not is_front else cx + 1, 41 + bob), (fx - 3, 62), (fx + 3, 62), (cx + 2 if not is_front else cx + 6, 41 + bob)], leg_c)
-        # Layered tassets & crimson lacing
         c.rect(fx - 3, 53, fx + 3, 62, armor_dk)
         c.line(fx - 2, 55, fx + 2, 55, crimson, 1.2)
         c.rect(fx - 3, 62, fx + 5, 65, hex_col("#12101a"))
 
-    # Kusazuri armored waist skirt plates
-    c.poly([
-        (cx - 9, 38 + bob),
-        (cx + 9, 38 + bob),
-        (cx + 11, 48 + bob),
-        (cx - 11, 48 + bob),
-    ], armor_mid)
+    c.poly([(cx - 9, 38 + bob), (cx + 9, 38 + bob), (cx + 11, 48 + bob), (cx - 11, 48 + bob)], armor_mid)
     for px in (-6, 0, 6):
         c.line(cx + px, 41 + bob, cx + px, 47 + bob, crimson, 1.4)
     c.rect(cx - 9, 37 + bob, cx + 9, 40 + bob, crimson)
     c.rect(cx - 4, 37 + bob, cx + 4, 39 + bob, gold)
 
-    # Do cuirass chest armor (lacquered lamellar plates)
-    c.poly([
-        (cx - 8, 24 + bob),
-        (cx + 8, 24 + bob),
-        (cx + 8, 38 + bob),
-        (cx - 8, 38 + bob),
-    ], armor_mid)
+    c.poly([(cx - 8, 24 + bob), (cx + 8, 24 + bob), (cx + 8, 38 + bob), (cx - 8, 38 + bob)], armor_mid)
     c.rect(cx - 6, 25 + bob, cx + 2, 36 + bob, armor_hi)
     for ry in (28, 31, 34):
         c.line(cx - 7, ry + bob, cx + 7, ry + bob, crimson, 1.0)
 
-    # Broad layered Sode shoulder guards
     c.poly([(cx - 12, 24 + bob), (cx - 5, 22 + bob), (cx - 4, 33 + bob), (cx - 12, 32 + bob)], armor_dk)
     c.line(cx - 11, 27 + bob, cx - 5, 27 + bob, gold, 1.2)
     c.poly([(cx + 5, 22 + bob), (cx + 12, 24 + bob), (cx + 12, 32 + bob), (cx + 4, 33 + bob)], armor_mid)
     c.line(cx + 5, 27 + bob, cx + 11, 27 + bob, gold, 1.2)
 
-    # Kabuto Samurai Helmet + Crescent Maedate Crest + Glowing Crimson Oni Visor!
     hy = 15 + bob
-    # Neck guard (shikoro)
     c.poly([(cx - 9, hy + 2), (cx + 8, hy + 2), (cx + 10, hy + 8), (cx - 10, hy + 8)], armor_dk)
     c.line(cx - 9, hy + 5, cx + 9, hy + 5, crimson, 1.2)
-    # Helmet bowl
     c.ellipse(cx, hy - 1, 6.8, 5.5, armor_mid)
     c.ellipse(cx - 1.5, hy - 2.5, 4.0, 2.5, armor_hi)
-    # Iconic golden V-crescent samurai crest (Maedate)
     c.line(cx + 2, hy - 5, cx - 4, hy - 12, gold, 2.0)
     c.line(cx + 2, hy - 5, cx + 9, hy - 12, gold_hi, 2.0)
     c.ellipse(cx + 2, hy - 5, 2.0, 2.0, crimson_hi)
-    # Oni-mask face & blazing crimson visor eyes
     c.rect(cx - 2, hy - 1, cx + 6, hy + 6, hex_col("#12101a"))
     c.rect(cx + 1, hy + 1, cx + 5, hy + 2, hex_col("#ff2e4c"))
     c.set(cx + 4, hy + 1, hex_col("#fff0a8"))
-    # Oni fangs accent
     c.set(cx + 2, hy + 5, hex_col("#e8dfd5"))
     c.set(cx + 5, hy + 5, hex_col("#e8dfd5"))
 
-    # Crimson Energy Katana pose depending on animation state!
-    if anim == "attack" or anim == "attack_heavy":
-        # Dramatic sweeping crimson katana slash arc!
-        hilt_x, hilt_y = cx + 9, 30 + bob
-        c.line(cx + 5, 28 + bob, hilt_x, hilt_y, armor_hi, 2.5)
-        if t < 0.45:
-            # Raised high overhead iaijutsu windup
-            tip_x, tip_y = hilt_x - 10, hilt_y - 22
+    if anim in ("attack", "attack_heavy"):
+        hilt_x, hilt_y = cx + 9, 29 + bob
+        c.line(cx + 5, 27 + bob, hilt_x, hilt_y, armor_hi, 2.5)
+        if t < 0.42:
+            tip_x, tip_y = hilt_x - 11, hilt_y - 23
         else:
-            # Forward blazing crimson slash + energy trail!
-            tip_x, tip_y = hilt_x + 21, hilt_y + 7
-            # Glowing crimson slash smear arc
-            for arc_i in range(6):
-                ang = math.radians(-65 + arc_i * 20)
-                ax = cx + 8 + math.cos(ang) * 20
-                ay = 29 + bob + math.sin(ang) * 18
-                c.ellipse(ax, ay, 2.5 if anim == "attack_heavy" else 1.8, 2.5, blade_glow)
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.4 if anim == "attack_heavy" else 2.6)
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.2)
+            tip_x, tip_y = hilt_x + 22, hilt_y + (11 if anim == "attack_heavy" else 5)
+            for arc_i in range(7):
+                ang = math.radians(-70 + arc_i * 22)
+                ax = cx + 8 + math.cos(ang) * 21
+                ay = 29 + bob + math.sin(ang) * 19
+                c.ellipse(ax, ay, 2.8 if anim == "attack_heavy" else 2.0, 2.6, blade_glow)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.6 if anim == "attack_heavy" else 2.8)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.3)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
     else:
-        # Guard stance: katana held angled forward-downward, pulsing crimson edge
         hilt_x, hilt_y = cx + 8, 35 + bob
         c.line(cx + 5, 28 + bob, hilt_x, hilt_y, armor_hi, 2.5)
         tip_x = hilt_x + 17
@@ -915,15 +1231,169 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
     return c
 
 
+def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
+    """
+    71x67 Crimson-Masked Winged Mountain-Spirit Tengu Blademaster:
+    Raven-black feathered wings unfolding on dash/leap, crimson long-nosed Tengu mask
+    with glowing golden eyes, Yamabushi white-and-vermilion ascetic armor, golden Tokin
+    forehead cap, Tengu-geta wooden battle sandals, and a blazing twin-edged crimson/gold odachi!
+    """
+    c = Canvas(71, 67)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+
+    if anim == "death":
+        fall = min(1.0, t * 1.25)
+        cx, by = 34, int(round(46 + fall * 15))
+        c.ellipse(cx - 6, by - 2, 15, 6, hex_col("#191826"))
+        c.rect(cx - 8, by - 4, cx + 8, by + 2, hex_col("#d9322b"))
+        c.ellipse(cx + 9, by - 2, 5, 4, hex_col("#c72026"))
+        c.line(cx - 14, by + 2, cx + 16, by + 3, hex_col("#ff7b3b"), 1.6)
+        c.apply_outline(OUTLINE)
+        c.clamp_feet_to_baseline(65)
+        return c
+
+    bob = int(round(math.sin(phase) * (1.4 if anim == "walk" else 0.8)))
+    stride = math.sin(phase) * (5.8 if anim == "walk" else 0.0)
+    wing_spread = 1.0 if anim in ("attack", "attack_heavy") else (0.55 if anim == "walk" else 0.25)
+    lean = 0
+    if anim == "attack":
+        lean = int(round(math.sin(t * math.pi) * 7.0))
+    elif anim == "attack_heavy":
+        lean = int(round(math.sin(t * math.pi) * 9.0))
+    elif anim == "hurt":
+        lean = -4
+
+    cx = 34 + lean
+    wing_dk = hex_col("#141321")
+    wing_mid = hex_col("#272540")
+    wing_hi = hex_col("#4b4673")
+    robe_w = hex_col("#f0e8dc")
+    robe_sh = hex_col("#c4b9ad")
+    crimson = hex_col("#cf232c")
+    crimson_hi = hex_col("#ff474f")
+    gold = hex_col("#e0ae42")
+    gold_hi = hex_col("#fff099")
+    blade_glow = hex_col("#ff4538")
+    blade_core = hex_col("#fff2c4")
+
+    # 1. Dramatic Raven-Black Feathered Tengu Wings arching behind back!
+    w_lift = int(round(wing_spread * 12.0 + math.sin(phase) * 2.5))
+    c.poly([
+        (cx - 4, 27 + bob),
+        (cx - 18 - int(wing_spread * 9), 15 - w_lift // 2 + bob),
+        (cx - 24 - int(wing_spread * 8), 28 - w_lift // 3 + bob),
+        (cx - 16 - int(wing_spread * 5), 44 + bob),
+        (cx - 5, 39 + bob),
+    ], wing_dk)
+    # Layered crimson-tipped primary wing feathers
+    for wi in range(4):
+        fy = 20 + wi * 6 + bob - w_lift // 3
+        fx = cx - 22 - int(wing_spread * 7) + wi * 2
+        c.line(cx - 6, 29 + bob + wi * 2, fx, fy, wing_mid, 2.4)
+        c.line(cx - 7, 29 + bob + wi * 2, fx + 2, fy - 1, wing_hi, 1.0)
+        c.set(fx, fy, crimson_hi)
+
+    # 2. Hakama trousers & crimson lacquered shinguards + single-tooth Tengu-geta!
+    l_fx, r_fx = cx - 5 + stride, cx + 5 - stride
+    for fx, is_front in ((l_fx, False), (r_fx, True)):
+        c.poly([(cx - 3 if not is_front else cx + 1, 41 + bob), (fx - 4, 57), (fx + 4, 57), (cx + 2 if not is_front else cx + 6, 41 + bob)], robe_w if is_front else robe_sh)
+        c.rect(fx - 2.5, 55, fx + 2.5, 62, hex_col("#1b1724"))
+        c.line(fx - 2, 57, fx + 2, 57, gold, 1.1)
+        # Red Tengu-geta wooden sandals
+        c.rect(fx - 3.2, 62, fx + 4.2, 63.5, crimson)
+        c.rect(fx - 0.8, 63.5, fx + 1.2, 65, hex_col("#3b1d18"))
+
+    # 3. Yamabushi Ascetic White Tunic + Crimson Suzukake Waist Sash + Gold Tassels
+    c.poly([(cx - 8, 25 + bob), (cx + 8, 25 + bob), (cx + 9, 40 + bob), (cx - 9, 40 + bob)], robe_w)
+    c.rect(cx + 2, 26 + bob, cx + 8, 39 + bob, robe_sh)
+    # Crossed crimson mountain-ascetic shoulder stole with golden pom-poms (yuigesa)
+    c.line(cx - 6, 25 + bob, cx + 6, 38 + bob, crimson, 3.0)
+    c.line(cx + 6, 25 + bob, cx - 6, 38 + bob, crimson, 2.5)
+    for px, py in ((cx - 5, 29), (cx + 5, 29), (cx - 4, 35), (cx + 4, 35)):
+        c.ellipse(px, py + bob, 1.8, 1.8, gold_hi)
+    # Crimson waist obi & gold buckle
+    c.rect(cx - 9, 38 + bob, cx + 9, 42 + bob, crimson)
+    c.rect(cx - 3, 38 + bob, cx + 3, 41 + bob, gold)
+
+    # 4. Iconic Crimson Long-Nosed Tengu Mask + White Flowing Mane + Gold Tokin Cap!
+    hy = 16 + bob
+    # Wild flowing silver-white Tengu hair behind mask
+    c.poly([(cx - 3, hy - 4), (cx - 13, hy + 4), (cx - 10, hy + 11), (cx - 2, hy + 4)], robe_w)
+    c.line(cx - 4, hy - 2, cx - 12, hy + 5, robe_sh, 1.3)
+    # Crimson Tengu face mask
+    c.ellipse(cx + 1, hy, 5.4, 5.6, crimson)
+    c.ellipse(cx - 0.5, hy - 1.5, 3.2, 2.6, crimson_hi)
+    # Signature prominent Tengu long nose projecting right (+X)!
+    c.poly([(cx + 5, hy - 1.2), (cx + 12.5, hy + 0.5), (cx + 5, hy + 2.2)], crimson_hi)
+    c.line(cx + 5.5, hy + 1.4, cx + 11.5, hy + 1.0, hex_col("#821218"), 1.0)
+    # Fierce glowing golden eyes & furrowed white brow
+    c.line(cx + 1, hy - 2.2, cx + 5.5, hy - 1.4, robe_w, 1.3)
+    c.rect(cx + 2, hy - 1.2, cx + 5, hy, gold_hi)
+    # Traditional small red-and-gold Yamabushi Tokin forehead cap
+    c.rect(cx - 1, hy - 7.5, cx + 4, hy - 4.5, hex_col("#241b29"))
+    c.rect(cx - 1, hy - 6.0, cx + 4, hy - 5.0, gold)
+
+    # 5. Blazing Twin-Edged Tengu Odachi Katana (fast 2-hit slash OR leaping overhead crimson cleave!)
+    if anim == "attack":
+        hilt_x, hilt_y = cx + 9, 30 + bob
+        c.line(cx + 4, 28 + bob, hilt_x, hilt_y, robe_w, 2.6)
+        if t < 0.35:
+            tip_x, tip_y = hilt_x - 8, hilt_y - 21
+        elif t < 0.70:
+            # First lightning horizontal-diagonal katana slash
+            tip_x, tip_y = hilt_x + 23, hilt_y + 4
+            for ai in range(6):
+                ang = math.radians(-50 + ai * 18)
+                c.ellipse(cx + 8 + math.cos(ang) * 22, 30 + bob + math.sin(ang) * 16, 2.2, 2.2, gold_hi)
+        else:
+            # Follow-up reverse upward slash!
+            tip_x, tip_y = hilt_x + 20, hilt_y - 14
+            for ai in range(6):
+                ang = math.radians(35 - ai * 18)
+                c.ellipse(cx + 8 + math.cos(ang) * 21, 29 + bob + math.sin(ang) * 17, 2.2, 2.2, blade_glow)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.0)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.3)
+        c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
+    elif anim == "attack_heavy":
+        # Dramatic leaping overhead crimson blade cleave!
+        hilt_x, hilt_y = cx + 8, 25 + bob
+        c.line(cx + 4, 26 + bob, hilt_x, hilt_y, robe_w, 2.6)
+        if t < 0.45:
+            tip_x, tip_y = hilt_x - 14, hilt_y - 23
+        else:
+            tip_x, tip_y = hilt_x + 23, hilt_y + 20
+            for ai in range(8):
+                ang = math.radians(-85 + ai * 22)
+                c.ellipse(cx + 8 + math.cos(ang) * 23, 27 + bob + math.sin(ang) * 22, 3.0, 2.8, blade_glow)
+                c.ellipse(cx + 8 + math.cos(ang) * 21, 27 + bob + math.sin(ang) * 20, 1.5, 1.5, gold_hi)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.8)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.5)
+        c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
+    else:
+        # Poised mountain-spirit sword guard
+        hilt_x, hilt_y = cx + 8, 34 + bob
+        c.line(cx + 4, 28 + bob, hilt_x, hilt_y, robe_w, 2.5)
+        tip_x = hilt_x + 19
+        tip_y = hilt_y - 12 + int(round(math.sin(phase) * 1.6))
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.0)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.2)
+        c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(65)
+    return c
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     generated: List[str] = []
 
-    # 1. Painterly Sakura, Maple & Pine Cluster Cards
+    # 1. Painterly Sakura, Maple & Pine Cluster Cards (warm golden-twilight shading)
     sakura_palettes = [
-        (hex_col("#9e4265"), hex_col("#e07c9e"), hex_col("#f7b2c9"), hex_col("#ffe3ed"), hex_col("#fff7d6")),
-        (hex_col("#8f3b5c"), hex_col("#d96f94"), hex_col("#f5a6c2"), hex_col("#ffdae7"), hex_col("#fff5cc")),
-        (hex_col("#b04c6e"), hex_col("#eb8aa8"), hex_col("#ffc2d4"), hex_col("#ffecf2"), hex_col("#fff9de")),
+        (hex_col("#8f395c"), hex_col("#d97096"), hex_col("#f5a6c2"), hex_col("#ffd8e6"), hex_col("#ffedc2")),
+        (hex_col("#823254"), hex_col("#cc648b"), hex_col("#f09cb9"), hex_col("#ffcee0"), hex_col("#ffe8b8")),
+        (hex_col("#9e4063"), hex_col("#e37d9f"), hex_col("#fab5cb"), hex_col("#ffe0eb"), hex_col("#fff0cc")),
     ]
     for i, pal in enumerate(sakura_palettes):
         p = OUT_DIR / f"sakura_cluster_{i}.png"
@@ -931,15 +1401,15 @@ def main() -> None:
         generated.append(p.name)
 
     maple_palettes = [
-        (hex_col("#751a1c"), hex_col("#bd3024"), hex_col("#e85d2e"), hex_col("#ffa64d"), hex_col("#ffe394")),
-        (hex_col("#822519"), hex_col("#cc4b21"), hex_col("#f08030"), hex_col("#ffc059"), hex_col("#fff0ad")),
+        (hex_col("#6e181b"), hex_col("#b52d22"), hex_col("#e3572b"), hex_col("#fa9d46"), hex_col("#ffdb8a")),
+        (hex_col("#7a2117"), hex_col("#c4461f"), hex_col("#eb782c"), hex_col("#fab652"), hex_col("#ffe69e")),
     ]
     for i, pal in enumerate(maple_palettes):
         p = OUT_DIR / f"maple_cluster_{i}.png"
         make_foliage_cluster_card(8200 + i * 67, pal, hex_col("#38231b"), "maple").save_png(p)
         generated.append(p.name)
 
-    pine_pal = (hex_col("#193d2b"), hex_col("#296342"), hex_col("#438756"), hex_col("#7db36b"), hex_col("#c8db8c"))
+    pine_pal = (hex_col("#163628"), hex_col("#24593e"), hex_col("#3d7d52"), hex_col("#74a864"), hex_col("#bfd184"))
     p_pine = OUT_DIR / "pine_bough_0.png"
     make_foliage_cluster_card(8301, pine_pal, hex_col("#38271d"), "pine").save_png(p_pine)
     generated.append(p_pine.name)
@@ -949,94 +1419,121 @@ def main() -> None:
         make_wisteria_garland(8400 + i * 37, is_gold=(i == 1)).save_png(p)
         generated.append(p.name)
 
-    # 2. Sunlit Anime Cumulus Cloud Bank Cards
+    # 2. Shinkai Golden-Twilight Cumulus Cloud Bank Cards (ZERO white blowout!)
     for i in range(3):
         p = OUT_DIR / f"cloud_bank_{i}.png"
         make_cloud_bank(8500 + i * 113).save_png(p)
         generated.append(p.name)
 
-    # 3. Noren Shop Curtains & Ofuda Talisman
+    # 3. Noren Shop Curtains, Dojo Silk Banners & Ofuda Talisman
     for kind in ("ramen", "tea", "masks", "bathhouse"):
         p = OUT_DIR / f"noren_{kind}.png"
         make_noren_curtain(kind).save_png(p)
+        generated.append(p.name)
+    for vi in range(2):
+        p = OUT_DIR / f"dojo_banner_{vi}.png"
+        make_dojo_banner(vi).save_png(p)
         generated.append(p.name)
     p_ofuda = OUT_DIR / "ofuda_talisman.png"
     make_ofuda_talisman().save_png(p_ofuda)
     generated.append(p_ofuda.name)
 
-    # 4. Zone 4 Harmonized Pixel-Art NPCs (Archivist Lyra + 6 Sky-City Townsfolk)
+    # 4. Upgraded High-Detail Anime NPCs (Archivist Lyra + 6 Sky-City Townsfolk)
     npc_specs = {
         "archivist_lyra_miko": {
-            "robe": "#f2ece1", "robe_sh": "#cfc6b8", "robe_hi": "#fffaf0",
-            "skirt": "#b8242b", "skirt_sh": "#82151d", "hakama": True,
-            "obi": "#d9a441", "obi_hi": "#ffe082", "hem_trim": "#e6b855",
-            "hair": "#1c1f33", "hair_hi": "#394066", "hair_style": "miko_long",
+            "robe": "#f2ece1", "robe_sh": "#ccc2b2", "robe_hi": "#fffaf0",
+            "skirt": "#ba222a", "skirt_sh": "#7d131a", "skirt_hi": "#db3b43", "hakama": True,
+            "obi": "#d9a441", "obi_sh": "#a87725", "obi_hi": "#ffe38a", "hem_trim": "#e6b855",
+            "pattern": "#ffe082",
+            "hair": "#1a1d33", "hair_mid": "#2f365c", "hair_hi": "#505d94", "hair_style": "miko_long",
             "prop": "archivist_scroll",
         },
         "cloud_kimono_sakura": {
-            "robe": "#e0849c", "robe_sh": "#b35872", "robe_hi": "#f7b2c4",
-            "skirt": "#d4728c", "skirt_sh": "#a34963", "hakama": False,
-            "obi": "#d9a441", "obi_hi": "#ffdf85", "hem_trim": "#fff0f5",
-            "hair": "#241926", "hair_hi": "#4a354d", "hair_style": "bun",
+            "robe": "#e07d98", "robe_sh": "#ad506b", "robe_hi": "#f7b2c6",
+            "skirt": "#d46c88", "skirt_sh": "#9e425c", "skirt_hi": "#f099b1", "hakama": False,
+            "obi": "#d9a441", "obi_sh": "#a67524", "obi_hi": "#ffe38c", "hem_trim": "#fff0f5",
+            "pattern": "#ffe3ee",
+            "hair": "#241826", "hair_mid": "#402c45", "hair_hi": "#694c70", "hair_style": "sakura_long",
             "prop": "parasol",
         },
         "cloud_yukata_indigo": {
-            "robe": "#2a4570", "robe_sh": "#1a2d4d", "robe_hi": "#41659e",
-            "skirt": "#243b61", "skirt_sh": "#162640", "hakama": False,
-            "obi": "#e6d2a8", "obi_hi": "#fff1d1", "hem_trim": "#7098c9",
-            "hair": "#1b1c24", "hair_hi": "#393b4d", "hair_style": "short",
+            "robe": "#2a4573", "robe_sh": "#182b4d", "robe_hi": "#456ba8",
+            "skirt": "#243c66", "skirt_sh": "#152542", "skirt_hi": "#395c94", "hakama": False,
+            "obi": "#e6d0a3", "obi_sh": "#b89f72", "obi_hi": "#fff2d4", "hem_trim": "#7aa4d6",
+            "pattern": "#91bceb",
+            "hair": "#191b26", "hair_mid": "#31354a", "hair_hi": "#545b7d", "hair_style": "short",
             "prop": "fan",
         },
         "cloud_merchant_tea": {
-            "robe": "#c45c33", "robe_sh": "#8f3b1d", "robe_hi": "#e07b4f",
-            "skirt": "#3b3532", "skirt_sh": "#24201e", "hakama": False,
-            "obi": "#2e5c4c", "obi_hi": "#47856e", "hem_trim": "#f0d49c",
-            "hair": "#261b18", "hair_hi": "#4a3630", "hair_style": "hachimaki",
+            "robe": "#c75930", "robe_sh": "#8c3718", "robe_hi": "#e67c50",
+            "skirt": "#3b3430", "skirt_sh": "#241f1c", "skirt_hi": "#524944", "hakama": False,
+            "obi": "#2c5e4d", "obi_sh": "#1c3d32", "obi_hi": "#488c74", "hem_trim": "#f0d49c",
+            "pattern": "#ffd994",
+            "hair": "#261a17", "hair_mid": "#422f29", "hair_hi": "#664a42", "hair_style": "hachimaki",
             "prop": "tea_tray",
         },
         "cloud_lantern_bearer": {
-            "robe": "#2f6b69", "robe_sh": "#1d4745", "robe_hi": "#4b918e",
-            "skirt": "#255755", "skirt_sh": "#183b39", "hakama": False,
-            "obi": "#c94632", "obi_hi": "#eb6c54", "hem_trim": "#f5d68e",
-            "hair": "#211c29", "hair_hi": "#423a52", "hair_style": "bun",
+            "robe": "#2c6b69", "robe_sh": "#1a4543", "robe_hi": "#4b9694",
+            "skirt": "#235755", "skirt_sh": "#153836", "skirt_hi": "#3c7d7a", "hakama": False,
+            "obi": "#cc4430", "obi_sh": "#942b1c", "obi_hi": "#f06d56", "hem_trim": "#f7da92",
+            "pattern": "#ffe5a3",
+            "hair": "#1f1a29", "hair_mid": "#3a314d", "hair_hi": "#5d5078", "hair_style": "bun",
             "prop": "chochin",
         },
         "cloud_shrine_attendant": {
-            "robe": "#f5efe6", "robe_sh": "#d1c9bd", "robe_hi": "#ffffff",
-            "skirt": "#cc362b", "skirt_sh": "#94211a", "hakama": True,
-            "obi": "#94211a", "obi_hi": "#d64538", "hem_trim": "#f7ebd4",
-            "hair": "#1f1821", "hair_hi": "#3d3042", "hair_style": "bun",
+            "robe": "#f5efe6", "robe_sh": "#cfc6b8", "robe_hi": "#ffffff",
+            "skirt": "#cf3329", "skirt_sh": "#911e17", "skirt_hi": "#eb5246", "hakama": True,
+            "obi": "#94201a", "obi_sh": "#66120e", "obi_hi": "#d64538", "hem_trim": "#f7ebd4",
+            "pattern": "#ffd885",
+            "hair": "#1e1721", "hair_mid": "#392c40", "hair_hi": "#5c4a66", "hair_style": "bun",
             "prop": "gohei",
         },
         "cloud_elder_scholar": {
-            "robe": "#557054", "robe_sh": "#394d38", "robe_hi": "#749673",
-            "skirt": "#424a42", "skirt_sh": "#2a302a", "hakama": True,
-            "obi": "#8f6d3d", "obi_hi": "#bd9559", "hem_trim": "#d6c59c",
-            "hair": "#c9c7c3", "hair_hi": "#ebeae6", "hair_style": "kasa",
+            "robe": "#527052", "robe_sh": "#354a35", "robe_hi": "#759974",
+            "skirt": "#3e473e", "skirt_sh": "#272e27", "skirt_hi": "#556155", "hakama": True,
+            "obi": "#8f6c3a", "obi_sh": "#664b24", "obi_hi": "#c2995b", "hem_trim": "#d6c59c",
+            "pattern": "#e0d4a8",
+            "hair": "#c9c7c3", "hair_mid": "#a8a6a1", "hair_hi": "#f0efeb", "hair_style": "kasa",
             "prop": "staff",
         },
     }
     for name, spec in npc_specs.items():
-        idle_frames = [draw_japanese_npc_frame(spec, "idle", i, 4) for i in range(4)]
-        walk_frames = [draw_japanese_npc_frame(spec, "walk", i, 6) for i in range(6)]
-        save_strip(OUT_DIR / f"{name}_idle.png", idle_frames)
-        save_strip(OUT_DIR / f"{name}_walk.png", walk_frames)
+        save_strip(OUT_DIR / f"{name}_idle.png", [draw_japanese_npc_frame(spec, "idle", i, 4) for i in range(4)])
+        save_strip(OUT_DIR / f"{name}_walk.png", [draw_japanese_npc_frame(spec, "walk", i, 6) for i in range(6)])
         generated.extend([f"{name}_idle.png", f"{name}_walk.png"])
 
-    # 5. Zone 4 Harmonized Enemies: Spirit Lantern Wisp & Corrupted Shrine Ronin
+    # 5. Living Japanese Folklore Creatures
+    creature_gens = [
+        ("creature_kitsune", draw_creature_kitsune_frame, 4, 6),
+        ("creature_sky_koi", draw_creature_sky_koi_frame, 6, 6),
+        ("creature_crane", draw_creature_crane_frame, 6, 6),
+        ("creature_tanuki", draw_creature_tanuki_frame, 4, 4),
+        ("creature_kappa", draw_creature_kappa_frame, 4, 4),
+    ]
+    for cname, fn, ni, nw in creature_gens:
+        save_strip(OUT_DIR / f"{cname}_idle.png", [fn("idle", i, ni) for i in range(ni)])
+        save_strip(OUT_DIR / f"{cname}_walk.png", [fn("walk", i, nw) for i in range(nw)])
+        generated.extend([f"{cname}_idle.png", f"{cname}_walk.png"])
+    save_strip(OUT_DIR / "creature_kodama_idle.png", [draw_creature_kodama_frame(i, 4) for i in range(4)])
+    generated.append("creature_kodama_idle.png")
+
+    # 6. Zone 4 Enemies: Spirit Lantern Wisp, Shrine Ronin & Winged Tengu Blademaster
     wisp_anims = {"idle": 4, "walk": 4, "attack": 4, "hurt": 2, "stunned": 2, "death": 5}
     for aname, fcount in wisp_anims.items():
-        frames = [draw_spirit_wisp_frame(aname, i, fcount) for i in range(fcount)]
-        save_strip(OUT_DIR / f"spirit_wisp_{aname}.png", frames)
+        save_strip(OUT_DIR / f"spirit_wisp_{aname}.png", [draw_spirit_wisp_frame(aname, i, fcount) for i in range(fcount)])
         generated.append(f"spirit_wisp_{aname}.png")
 
     ronin_anims = {"idle": 4, "walk": 6, "attack": 5, "attack_heavy": 5, "hurt": 2, "stunned": 2, "death": 5}
     for aname, fcount in ronin_anims.items():
-        frames = [draw_shrine_ronin_frame(aname, i, fcount) for i in range(fcount)]
-        save_strip(OUT_DIR / f"shrine_ronin_{aname}.png", frames)
+        save_strip(OUT_DIR / f"shrine_ronin_{aname}.png", [draw_shrine_ronin_frame(aname, i, fcount) for i in range(fcount)])
         generated.append(f"shrine_ronin_{aname}.png")
 
-    print(f"Generated {len(generated)} Cloudhaven Sanctuary pixel-art assets in {OUT_DIR}")
+    tengu_anims = {"idle": 4, "walk": 6, "attack": 5, "attack_heavy": 6, "hurt": 2, "stunned": 2, "death": 5}
+    for aname, fcount in tengu_anims.items():
+        save_strip(OUT_DIR / f"tengu_blademaster_{aname}.png", [draw_tengu_blademaster_frame(aname, i, fcount) for i in range(fcount)])
+        generated.append(f"tengu_blademaster_{aname}.png")
+
+    print(f"Generated {len(generated)} Cloudhaven Sky-Citadel pixel-art assets in {OUT_DIR}")
 
 
 if __name__ == "__main__":

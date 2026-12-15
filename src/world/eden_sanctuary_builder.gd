@@ -1,36 +1,38 @@
 class_name EdenSanctuaryBuilder
 extends Node3D
 
-## Builds Phase 8B standalone Japanese anime sky-city zone — "CLOUDHAVEN SANCTUARY" (200m, X: -15 .. +185):
-## 1. Sub-Zone 1 (X: -15..+45): Vermilion Torii Sky-Gate & Lantern Promenade
-##    - Grand vermilion Torii Arrival Gate beside the Outskirts return portal (X=-6.0)
-##    - Dense row of 2-story traditional Machiya townhouses (Z<=-3.6) with dark cedar framing,
-##      Shikkui plaster walls, curved Kawara roofs, warm glowing Shoji screens & Chochin lantern strings
-##    - Real layered painterly Sakura & Crimson Maple trees (zero plastic sphere blobs!)
-##    - Arched vermilion Taikobashi drum bridge spanning a shimmering turquoise cloud-fed canal (X=+16.5..+27.5)
-## 2. Sub-Zone 2 (X: +45..+105): Cloud-Market Alley & Bathhouse / Teahouse Plaza
-##    - Monumental 3-tier Sky-Bathhouse / Grand Teahouse facade with balconies, warm Shoji & rising steam
-##    - Street-side Ramen, Matcha Tea & Kitsune Mask stalls with split cloth Noren curtains & sake barrels
-##    - Archivist Lyra (X=+64.0) in Miko Shrine Archivist kimono at a carved wooden shrine kiosk
-##    - 8 living kimono/yukata townsfolk, merchants & lantern-bearers strolling along Z=-2.5..-2.9
-##    - Dramatic sunlit waterfall cascading off an upper cloud-terrace cliff behind the town (Z=-15..-23)
-## 3. Sub-Zone 3 (X: +105..+152): Senbon-Torii Corridor, Spirit Pond & Corrupted Shrine Courtyard
-##    - Rhythmic colonnade of weathered vermilion Senbon-Torii gates bordering the mirror Spirit Pond
-##    - Mossy stone Guardian Fox / Komainu statues & floating glowing Ofuda paper talismans
-##    - Two interactive Old World Memory Plinths (X=+116.0 & X=+142.0)
-##    - Zone-4 Harmonized Enemies (2 Corrupted Spirit Lanterns + 1 Corrupted Shrine Ronin, clamped X=112..148)
-## 4. Sub-Zone 4 (X: +152..+188): Grand Sky-Pagoda Terrace & Colossal Sakura Sky-Tree
-##    - Monumental 5-tier Grand Sky-Pagoda & elevated Shrine Sanctuary Cliff Wall with tiered stone stairways
-##      wrapping the far-right end cleanly above the billowing Sea of Clouds (zero abrupt cut-off!)
-##    - Colossal Ancient Sakura Sky-Tree with gnarled bark trunk, sweeping angled boughs, dozens of layered
-##      alpha-cutout Sakura blossom cluster cards, hanging wisteria garlands & angled golden sunbeams
-##    - Interactive Resonance Altar (X=+172.0) inlaid with sacred gold rings & healing-wave pulse VFX
+## Phase 11A Grand Reimagining — "CLOUDHAVEN SKY-CITADEL" (375m Multi-Elevation Anime Sky-Metropolis):
+## Playable Corridor: X = -15.0 .. +360.0 across 4 epic districts & 3 elevations (Y = 0.0 -> +4.5 -> +6.5):
+##
+## 1. Lower District — Lantern Arrival & Cloud-Canal Market (X = -15..+115, Y = 0.0):
+##    - Grand Vermilion Arrival Torii & Outskirts return portal (X = -6.0)
+##    - Bustling multi-story Machiya townhouses, ramen/tea/mask stalls, red lantern alleys, arched Taikobashi
+##      drum bridge over turquoise Cloud-Canal, Archivist Lyra (X = +64.0), and Dogo Onsen-inspired Sky-Bathhouse
+## 2. Mid District — Senbon-Torii Spirit Pond & First Grand Climbable Staircase (X = +115..+215, Y = 0.0 -> +4.5):
+##    - Mirror Spirit Pond with Floating Water Torii, Old World Memory Plinth #1 (X = +122.0), weeping sakura,
+##      Guardian Fox statues, Pond Kappa & Spirit Pond Shrine Ronin guard
+##    - MASSIVE walkable Grand Vermilion-and-Stone Stairway (X = +168..+196, climbing Y = 0.0 -> +4.5) lined
+##      with Toro stone lanterns, 4 overhead ascending Torii arches & terraced hillside balconies (ZERO dead-end!)
+## 3. Upper District — Elevated Cloud-Citadel Promenade & Celestial Dojo Courtyard (X = +215..+310, Y = +4.5):
+##    - High-altitude stone promenade overlooking lower lantern roofs & twilight sea of clouds
+##    - Ornate Celestial Dojo Courtyard (X = +225..+285, Y = +4.5) with fluttering crimson-gold silk banners,
+##      glowing bronze incense braziers, Old World Memory Plinth #2 (X = +232.0), and close-quarters swordplay
+##      against Shrine Ronin & winged Tengu Blademaster (strictly clamped X = 230..282) + 1 hackable Spirit Wisp
+##    - Second Ceremonial Stone Stairway (X = +292..+308, climbing Y = +4.5 -> +6.5) ascending to the Summit
+## 4. Summit — Colossal 7-Tier Celestial Pagoda & Ancient Sakura Sky-Tree (X = +310..+365, Y = +6.5):
+##    - Monumental 7-Tier Celestial Pagoda, Colossal Ancient Sakura Sky-Tree, Resonance Altar (X = +344.0, Y = +6.5)
+##    - Open panoramic twilight overlook across endless floating sky-islands & apricot-gold cumulus clouds
+##
+## Plus: 6 distinct non-repeating anime megacity depth layers (Z = -2.4 down to -145.0),
+## living Japanese folklore creatures (Kitsune, Sky-Koi, Origami Cranes, Tanuki, Kappa, Kodama),
+## upgraded kimono townsfolk on Lower & Upper promenades, and layered Shinkai twilight sky-city weather.
 
 signal npc_dialogue_requested(npc: Node3D)
 
 const ENEMY_ENFORCER_SCRIPT := preload("res://src/entities/enemies/enemy_enforcer.gd")
 const ENEMY_DRONE_SCRIPT := preload("res://src/entities/enemies/enemy_drone.gd")
 const NPC_CONTACT_SCRIPT := preload("res://src/entities/npcs/npc_contact.gd")
+const CREATURE_SCRIPT := preload("res://src/world/cloudhaven_creature.gd")
 
 const WOOD_SHOJI_SHADER := preload("res://shaders/sanctuary_wood_shoji.gdshader")
 const STONE_SHADER := preload("res://shaders/sanctuary_stone.gdshader")
@@ -40,13 +42,19 @@ const CLOUD_SEA_SHADER := preload("res://shaders/sanctuary_cloud_sea.gdshader")
 const BEAM_SHADER := preload("res://shaders/volumetric_beam.gdshader")
 
 const WORLD_MIN_X: float = -15.0
-const WORLD_MAX_X: float = 185.0
-const POND_CLAMP_MIN_X: float = 112.0
-const POND_CLAMP_MAX_X: float = 148.0
+const WORLD_MAX_X: float = 362.0
+const UPPER_Y: float = 4.5
+const SUMMIT_Y: float = 6.5
+
+const POND_CLAMP_MIN_X: float = 124.0
+const POND_CLAMP_MAX_X: float = 160.0
+const DOJO_CLAMP_MIN_X: float = 230.0
+const DOJO_CLAMP_MAX_X: float = 282.0
 
 var _world_root: Node3D
 var _props_root: Node3D
 var _entities_root: Node3D
+var _creatures_root: Node3D
 var _backdrop_root: Node3D
 var _vfx_root: Node3D
 
@@ -79,6 +87,7 @@ var _lantern_cream_mat: StandardMaterial3D
 var _lantern_stone_glow_mat: StandardMaterial3D
 var _crystal_orb_mat: StandardMaterial3D
 var _dark_iron_mat: StandardMaterial3D
+var _brazier_ember_mat: StandardMaterial3D
 
 # Painterly alpha-cutout card materials
 var _sakura_card_mats: Array[ShaderMaterial] = []
@@ -86,16 +95,19 @@ var _maple_card_mats: Array[ShaderMaterial] = []
 var _pine_card_mat: ShaderMaterial
 var _wisteria_mats: Array[ShaderMaterial] = []
 var _cloud_bank_mats: Array[StandardMaterial3D] = []
+var _mist_wisp_mat: StandardMaterial3D
 var _noren_mats: Dictionary = {}
+var _dojo_banner_mats: Array[StandardMaterial3D] = []
 var _ofuda_mat: StandardMaterial3D
 var _tuft_mats: Array[ShaderMaterial] = []
 
 # Animated elements
 var _drifting_clouds: Array[Dictionary] = []
+var _mist_wisps: Array[Dictionary] = []
 var _sky_lanterns: Array[Dictionary] = []
-var _sky_birds: Array[Dictionary] = []
 var _floating_ofuda: Array[Dictionary] = []
 var _spirit_orbs: Array[Dictionary] = []
+var _dojo_banners: Array[Dictionary] = []
 var _shrine_holo_pivot: Node3D = null
 var _pulse_waves: Array[Dictionary] = []
 var _fx_time: float = 0.0
@@ -109,10 +121,11 @@ func build_sanctuary() -> Vector3:
 		child.queue_free()
 
 	_drifting_clouds.clear()
+	_mist_wisps.clear()
 	_sky_lanterns.clear()
-	_sky_birds.clear()
 	_floating_ofuda.clear()
 	_spirit_orbs.clear()
+	_dojo_banners.clear()
 	_pulse_waves.clear()
 	_shrine_holo_pivot = null
 	_fx_time = 0.0
@@ -129,6 +142,10 @@ func build_sanctuary() -> Vector3:
 	_entities_root.name = "Entities"
 	add_child(_entities_root)
 
+	_creatures_root = Node3D.new()
+	_creatures_root.name = "FolkloreCreatures"
+	add_child(_creatures_root)
+
 	_backdrop_root = Node3D.new()
 	_backdrop_root.name = "SanctuaryBackdrop"
 	add_child(_backdrop_root)
@@ -138,113 +155,122 @@ func build_sanctuary() -> Vector3:
 	add_child(_vfx_root)
 
 	_init_materials()
-	_build_corridor_bounds_and_promenade()
-	_build_cloud_sea_and_sky_horizon()
-	_build_subzone_1_torii_gate_and_machiya_promenade()
-	_build_subzone_2_cloud_market_and_bathhouse_plaza()
-	_build_subzone_3_senbon_torii_and_spirit_pond()
-	_build_subzone_4_pagoda_terrace_and_sakura_skytree()
+	_build_corridor_bounds_and_multi_elevation_promenade()
+	_build_six_megacity_depth_layers()
+	_build_district_1_lower_lantern_market()
+	_build_district_2_spirit_pond_and_grand_stairway()
+	_build_district_3_upper_citadel_and_celestial_dojo()
+	_build_district_4_summit_pagoda_and_sakura_skytree()
 	_build_cloudhaven_townsfolk()
-	_build_ambient_sanctuary_particles()
+	_build_folklore_creatures()
+	_build_zone4_melee_duelists()
+	_build_twilight_sky_city_weather()
 	_register_spawn_markers()
 
 	return Vector3(-3.2, 0.05, -0.3)
 
 
 func _init_materials() -> void:
-	# 1. Carved Granite Flagstone & Cobblestone Sky-Terrace Materials
+	# 1. Upgraded Damp/Mossy Japanese Granite Flagstone & Ishigaki Masonry Materials
 	_stone_promenade_mat = ShaderMaterial.new()
 	_stone_promenade_mat.shader = STONE_SHADER
-	_stone_promenade_mat.set_shader_parameter("limestone_color", Color("#c8bfa9"))
-	_stone_promenade_mat.set_shader_parameter("weathered_color", Color("#6d675c"))
-	_stone_promenade_mat.set_shader_parameter("moss_color", Color("#2d5a34"))
-	_stone_promenade_mat.set_shader_parameter("moss_amount", 0.24)
+	_stone_promenade_mat.set_shader_parameter("limestone_color", Color("#b8ad9b"))
+	_stone_promenade_mat.set_shader_parameter("weathered_color", Color("#5c5750"))
+	_stone_promenade_mat.set_shader_parameter("moss_color", Color("#265232"))
+	_stone_promenade_mat.set_shader_parameter("moss_amount", 0.28)
 	_stone_promenade_mat.set_shader_parameter("rune_intensity", 0.0)
 	_stone_promenade_mat.set_shader_parameter("block_scale", 1.35)
-	_stone_promenade_mat.set_shader_parameter("mortar_strength", 0.78)
-	_stone_promenade_mat.set_shader_parameter("wet_sheen", 0.18)
+	_stone_promenade_mat.set_shader_parameter("mortar_strength", 0.80)
+	_stone_promenade_mat.set_shader_parameter("wet_sheen", 0.32)
 
 	_stone_wall_mat = ShaderMaterial.new()
 	_stone_wall_mat.shader = STONE_SHADER
-	_stone_wall_mat.set_shader_parameter("limestone_color", Color("#a9a292"))
-	_stone_wall_mat.set_shader_parameter("weathered_color", Color("#565249"))
-	_stone_wall_mat.set_shader_parameter("moss_color", Color("#295430"))
-	_stone_wall_mat.set_shader_parameter("moss_amount", 0.36)
+	_stone_wall_mat.set_shader_parameter("limestone_color", Color("#8f877d"))
+	_stone_wall_mat.set_shader_parameter("weathered_color", Color("#474440"))
+	_stone_wall_mat.set_shader_parameter("moss_color", Color("#244d2d"))
+	_stone_wall_mat.set_shader_parameter("moss_amount", 0.40)
 	_stone_wall_mat.set_shader_parameter("rune_intensity", 0.0)
-	_stone_wall_mat.set_shader_parameter("block_scale", 0.92)
-	_stone_wall_mat.set_shader_parameter("mortar_strength", 0.82)
+	_stone_wall_mat.set_shader_parameter("block_scale", 0.90)
+	_stone_wall_mat.set_shader_parameter("mortar_strength", 0.84)
+	_stone_wall_mat.set_shader_parameter("wet_sheen", 0.22)
 
 	_stone_shrine_mat = ShaderMaterial.new()
 	_stone_shrine_mat.shader = STONE_SHADER
-	_stone_shrine_mat.set_shader_parameter("limestone_color", Color("#cec4ad"))
-	_stone_shrine_mat.set_shader_parameter("weathered_color", Color("#736b5d"))
-	_stone_shrine_mat.set_shader_parameter("moss_color", Color("#295c32"))
+	_stone_shrine_mat.set_shader_parameter("limestone_color", Color("#c2b59f"))
+	_stone_shrine_mat.set_shader_parameter("weathered_color", Color("#635c52"))
+	_stone_shrine_mat.set_shader_parameter("moss_color", Color("#23542e"))
 	_stone_shrine_mat.set_shader_parameter("moss_amount", 0.34)
-	_stone_shrine_mat.set_shader_parameter("rune_intensity", 0.42)
-	_stone_shrine_mat.set_shader_parameter("block_scale", 0.95)
-	_stone_shrine_mat.set_shader_parameter("mortar_strength", 0.74)
+	_stone_shrine_mat.set_shader_parameter("rune_intensity", 0.48)
+	_stone_shrine_mat.set_shader_parameter("block_scale", 0.96)
+	_stone_shrine_mat.set_shader_parameter("mortar_strength", 0.76)
+	_stone_shrine_mat.set_shader_parameter("wet_sheen", 0.28)
 
 	_stone_cliff_mat = ShaderMaterial.new()
 	_stone_cliff_mat.shader = STONE_SHADER
-	_stone_cliff_mat.set_shader_parameter("limestone_color", Color("#64695f"))
-	_stone_cliff_mat.set_shader_parameter("weathered_color", Color("#373c36"))
-	_stone_cliff_mat.set_shader_parameter("moss_color", Color("#275231"))
-	_stone_cliff_mat.set_shader_parameter("moss_amount", 0.62)
+	_stone_cliff_mat.set_shader_parameter("limestone_color", Color("#545959"))
+	_stone_cliff_mat.set_shader_parameter("weathered_color", Color("#2c3036"))
+	_stone_cliff_mat.set_shader_parameter("moss_color", Color("#214a2e"))
+	_stone_cliff_mat.set_shader_parameter("moss_amount", 0.64)
 	_stone_cliff_mat.set_shader_parameter("rune_intensity", 0.0)
-	_stone_cliff_mat.set_shader_parameter("block_scale", 0.45)
-	_stone_cliff_mat.set_shader_parameter("mortar_strength", 0.25)
+	_stone_cliff_mat.set_shader_parameter("block_scale", 0.42)
+	_stone_cliff_mat.set_shader_parameter("mortar_strength", 0.26)
+	_stone_cliff_mat.set_shader_parameter("wet_sheen", 0.16)
 
-	# 2. Dedicated Japanese Wood, Vermilion Lacquer, Shoji, Kawara Roof & Shikkui Plaster Shaders
-	_cedar_dark_mat = _make_wood_shoji_mat(0, Color("#422a1d"), Color("#24160e"), Color.BLACK, 0.0, 1.15, 0.36, 0.08)
-	_cedar_warm_mat = _make_wood_shoji_mat(0, Color("#73492c"), Color("#452917"), Color.BLACK, 0.0, 1.25, 0.25, 0.05)
-	_vermilion_mat = _make_wood_shoji_mat(4, Color("#c93026"), Color("#7d1812"), Color.BLACK, 0.0, 1.10, 0.24, 0.06)
-	_shoji_warm_mat = _make_wood_shoji_mat(1, Color("#fff0cc"), Color("#301e14"), Color("#ffbe5c"), 0.74, 1.0, 0.15, 0.0)
-	_shoji_amber_mat = _make_wood_shoji_mat(1, Color("#ffe8b8"), Color("#291910"), Color("#ff9f40"), 0.88, 1.2, 0.15, 0.0)
-	_kawara_roof_mat = _make_wood_shoji_mat(2, Color("#3a4454"), Color("#1f2633"), Color.BLACK, 0.0, 1.15, 0.32, 0.22)
-	_kawara_shrine_mat = _make_wood_shoji_mat(2, Color("#2f3e4a"), Color("#1a232b"), Color.BLACK, 0.0, 1.25, 0.26, 0.28)
-	_shikkui_plaster_mat = _make_wood_shoji_mat(3, Color("#ede4d3"), Color("#362318"), Color.BLACK, 0.0, 0.95, 0.30, 0.05)
+	# 2. Upgraded Japanese Timber, Vermilion Lacquer, Glowing Shoji, Kawara Roof & Plaster Shaders
+	_cedar_dark_mat = _make_wood_shoji_mat(0, Color("#3b2418"), Color("#1e120b"), Color.BLACK, 0.0, 1.20, 0.38, 0.08)
+	_cedar_warm_mat = _make_wood_shoji_mat(0, Color("#6b4125"), Color("#3c2213"), Color.BLACK, 0.0, 1.30, 0.26, 0.05)
+	_vermilion_mat = _make_wood_shoji_mat(4, Color("#c72d24"), Color("#751410"), Color.BLACK, 0.0, 1.15, 0.24, 0.06)
+	_shoji_warm_mat = _make_wood_shoji_mat(1, Color("#ffe8b8"), Color("#291810"), Color("#ffa945"), 0.95, 1.05, 0.16, 0.0)
+	_shoji_amber_mat = _make_wood_shoji_mat(1, Color("#ffdc9e"), Color("#24150d"), Color("#ff8833"), 1.18, 1.20, 0.16, 0.0)
+	_kawara_roof_mat = _make_wood_shoji_mat(2, Color("#2f394c"), Color("#171e2b"), Color.BLACK, 0.0, 1.18, 0.34, 0.24)
+	_kawara_shrine_mat = _make_wood_shoji_mat(2, Color("#263442"), Color("#131c26"), Color.BLACK, 0.0, 1.28, 0.28, 0.28)
+	_shikkui_plaster_mat = _make_wood_shoji_mat(3, Color("#ded3c1"), Color("#2e1e15"), Color.BLACK, 0.0, 0.96, 0.32, 0.06)
 
-	# 3. Shimmering Turquoise Water Shaders
+	# 3. Twilight-Reflecting Shimmering Turquoise Water Shaders
 	_canal_water_mat = ShaderMaterial.new()
 	_canal_water_mat.shader = WATER_SHADER
-	_canal_water_mat.set_shader_parameter("shallow_color", Color(0.11, 0.68, 0.68, 0.90))
-	_canal_water_mat.set_shader_parameter("deep_color", Color(0.04, 0.34, 0.50, 0.96))
+	_canal_water_mat.set_shader_parameter("shallow_color", Color(0.10, 0.58, 0.62, 0.92))
+	_canal_water_mat.set_shader_parameter("deep_color", Color(0.04, 0.26, 0.44, 0.97))
+	_canal_water_mat.set_shader_parameter("sky_reflect_tint", Color(0.86, 0.66, 0.56, 1.0))
+	_canal_water_mat.set_shader_parameter("sun_glint_color", Color(1.0, 0.80, 0.48, 1.0))
 	_canal_water_mat.set_shader_parameter("flow_dir", Vector2(0.05, 0.42))
 	_canal_water_mat.set_shader_parameter("ripple_scale", 2.2)
 	_canal_water_mat.set_shader_parameter("foam_edge_width", 0.11)
-	_canal_water_mat.set_shader_parameter("mirror_clarity", 0.82)
+	_canal_water_mat.set_shader_parameter("mirror_clarity", 0.84)
 
 	_waterfall_mat = ShaderMaterial.new()
 	_waterfall_mat.shader = WATER_SHADER
-	_waterfall_mat.set_shader_parameter("shallow_color", Color(0.28, 0.82, 0.88, 0.90))
-	_waterfall_mat.set_shader_parameter("deep_color", Color(0.09, 0.52, 0.68, 0.95))
+	_waterfall_mat.set_shader_parameter("shallow_color", Color(0.24, 0.72, 0.80, 0.90))
+	_waterfall_mat.set_shader_parameter("deep_color", Color(0.08, 0.42, 0.58, 0.96))
+	_waterfall_mat.set_shader_parameter("sky_reflect_tint", Color(0.92, 0.72, 0.60, 1.0))
 	_waterfall_mat.set_shader_parameter("is_waterfall", 1.0)
 	_waterfall_mat.set_shader_parameter("ripple_scale", 1.8)
 	_waterfall_mat.set_shader_parameter("foam_edge_width", 0.14)
 
 	_pond_water_mat = ShaderMaterial.new()
 	_pond_water_mat.shader = WATER_SHADER
-	_pond_water_mat.set_shader_parameter("shallow_color", Color(0.08, 0.56, 0.62, 0.94))
-	_pond_water_mat.set_shader_parameter("deep_color", Color(0.03, 0.24, 0.42, 0.98))
-	_pond_water_mat.set_shader_parameter("sky_reflect_tint", Color(0.60, 0.84, 0.92, 1.0))
+	_pond_water_mat.set_shader_parameter("shallow_color", Color(0.08, 0.48, 0.56, 0.94))
+	_pond_water_mat.set_shader_parameter("deep_color", Color(0.04, 0.20, 0.38, 0.98))
+	_pond_water_mat.set_shader_parameter("sky_reflect_tint", Color(0.88, 0.64, 0.54, 1.0))
+	_pond_water_mat.set_shader_parameter("sun_glint_color", Color(1.0, 0.78, 0.46, 1.0))
 	_pond_water_mat.set_shader_parameter("flow_dir", Vector2(0.05, 0.03))
 	_pond_water_mat.set_shader_parameter("ripple_scale", 1.35)
-	_pond_water_mat.set_shader_parameter("ripple_strength", 0.06)
+	_pond_water_mat.set_shader_parameter("ripple_strength", 0.055)
 	_pond_water_mat.set_shader_parameter("foam_edge_width", 0.065)
-	_pond_water_mat.set_shader_parameter("mirror_clarity", 0.72)
+	_pond_water_mat.set_shader_parameter("mirror_clarity", 0.78)
 
-	# 4. Sunlit Billowing Sea of Clouds Shader Layers
-	_cloud_sea_top_mat = _make_cloud_sea_mat(Color("#fff7ea"), Color("#f7d6be"), Color("#9cb2d4"), 0.16, 0.044, 1.8, 0.92, 0.12)
-	_cloud_sea_mid_mat = _make_cloud_sea_mat(Color("#ffe9d6"), Color("#ebc3ad"), Color("#8299bf"), 0.10, 0.034, 2.2, 0.96, 0.10)
-	_cloud_sea_deep_mat = _make_cloud_sea_mat(Color("#f2d8c7"), Color("#cca89c"), Color("#6b82ad"), 0.06, 0.024, 2.5, 0.98, 0.08)
+	# 4. Makoto Shinkai Golden-Twilight Sea of Clouds (Apricot-Gold crests + Rose-Plum midtones + Indigo troughs — ZERO white blowout!)
+	_cloud_sea_top_mat = _make_cloud_sea_mat(Color("#f0b97a"), Color("#c97e78"), Color("#424e78"), 0.15, 0.038, 2.0, 0.93, 0.10)
+	_cloud_sea_mid_mat = _make_cloud_sea_mat(Color("#e09c6e"), Color("#a66a75"), Color("#323d66"), 0.10, 0.030, 2.4, 0.96, 0.09)
+	_cloud_sea_deep_mat = _make_cloud_sea_mat(Color("#c48066"), Color("#7d546e"), Color("#242d52"), 0.06, 0.022, 2.8, 0.98, 0.08)
 
-	# 5. Gnarled Dark Sakura Bark Material (NoiseTexture2D + Normal Map)
+	# 5. Gnarled Dark Sakura Bark Material
 	var bark_noise := FastNoiseLite.new()
 	bark_noise.seed = 8191
 	bark_noise.frequency = 0.095
 	bark_noise.fractal_octaves = 4
 	var bark_grad := Gradient.new()
-	bark_grad.colors = PackedColorArray([Color("#291c18"), Color("#3e2a23"), Color("#543a30")])
+	bark_grad.colors = PackedColorArray([Color("#241714"), Color("#38241e"), Color("#4f352b")])
 	bark_grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	var bark_tex := NoiseTexture2D.new()
 	bark_tex.width = 128
@@ -257,70 +283,68 @@ func _init_materials() -> void:
 	bark_norm.height = 256
 	bark_norm.seamless = true
 	bark_norm.as_normal_map = true
-	bark_norm.bump_strength = 6.8
+	bark_norm.bump_strength = 7.2
 	bark_norm.noise = bark_noise
 
 	_bark_mat = StandardMaterial3D.new()
 	_bark_mat.albedo_texture = bark_tex
 	_bark_mat.normal_enabled = true
 	_bark_mat.normal_texture = bark_norm
-	_bark_mat.normal_scale = 0.85
+	_bark_mat.normal_scale = 0.90
 	_bark_mat.uv1_triplanar = true
 	_bark_mat.uv1_scale = Vector3(0.45, 0.22, 0.45)
 	_bark_mat.roughness = 0.92
 	_bark_mat.metallic = 0.0
 
-	# 6. Accent Metal, Brass & Warm Paper Lantern Materials
+	# 6. Accent Metal, Brass & High-Contrast Twilight Lantern Materials
 	_gold_brass_mat = StandardMaterial3D.new()
-	_gold_brass_mat.albedo_color = Color("#d9a946")
-	_gold_brass_mat.roughness = 0.28
-	_gold_brass_mat.metallic = 0.78
+	_gold_brass_mat.albedo_color = Color("#d9a43d")
+	_gold_brass_mat.roughness = 0.26
+	_gold_brass_mat.metallic = 0.80
 
 	_gold_ring_mat = StandardMaterial3D.new()
-	_gold_ring_mat.albedo_color = Color("#d9ab42")
+	_gold_ring_mat.albedo_color = Color("#dba83c")
 	_gold_ring_mat.emission_enabled = true
-	_gold_ring_mat.emission = Color("#f0ba42")
-	_gold_ring_mat.emission_energy_multiplier = 0.55
-	_gold_ring_mat.roughness = 0.26
-	_gold_ring_mat.metallic = 0.68
+	_gold_ring_mat.emission = Color("#f5b63b")
+	_gold_ring_mat.emission_energy_multiplier = 0.72
+	_gold_ring_mat.roughness = 0.24
+	_gold_ring_mat.metallic = 0.70
 
 	_dark_iron_mat = StandardMaterial3D.new()
-	_dark_iron_mat.albedo_color = Color("#242228")
-	_dark_iron_mat.roughness = 0.46
-	_dark_iron_mat.metallic = 0.65
+	_dark_iron_mat.albedo_color = Color("#201e26")
+	_dark_iron_mat.roughness = 0.44
+	_dark_iron_mat.metallic = 0.68
 
-	_sap_gold_mat = _make_emissive_mat(Color("#f7d674"), Color("#f0b83c"), 1.05)
-	_lantern_red_mat = _make_emissive_mat(Color("#e8543d"), Color("#ff6e3b"), 1.15)
-	_lantern_cream_mat = _make_emissive_mat(Color("#ffebc2"), Color("#ffbe5c"), 1.05)
-	_lantern_stone_glow_mat = _make_emissive_mat(Color("#ffe49e"), Color("#f5b849"), 1.02)
+	_sap_gold_mat = _make_emissive_mat(Color("#f7cf68"), Color("#f5b233"), 1.15)
+	_lantern_red_mat = _make_emissive_mat(Color("#e83d2e"), Color("#ff592b"), 1.55)
+	_lantern_cream_mat = _make_emissive_mat(Color("#ffe2a8"), Color("#ffad42"), 1.35)
+	_lantern_stone_glow_mat = _make_emissive_mat(Color("#ffd985"), Color("#f5a638"), 1.30)
+	_brazier_ember_mat = _make_emissive_mat(Color("#ff6a2b"), Color("#ff4719"), 1.85)
 
 	_crystal_orb_mat = StandardMaterial3D.new()
-	_crystal_orb_mat.albedo_color = Color("#28bfb8")
+	_crystal_orb_mat.albedo_color = Color("#26bdb6")
 	_crystal_orb_mat.emission_enabled = true
-	_crystal_orb_mat.emission = Color("#3ee8dc")
-	_crystal_orb_mat.emission_energy_multiplier = 0.92
+	_crystal_orb_mat.emission = Color("#42f0e4")
+	_crystal_orb_mat.emission_energy_multiplier = 1.05
 	_crystal_orb_mat.roughness = 0.14
 	_crystal_orb_mat.metallic = 0.28
 
-	# 7. Painterly Alpha-Cutout Sakura, Maple, Pine & Wisteria Foliage Card Materials (ZERO sphere trees!)
+	# 7. Painterly Alpha-Cutout Sakura, Maple, Pine & Wisteria Foliage Card Materials
 	_sakura_card_mats.clear()
 	for i in range(3):
-		var sm := _make_painted_foliage_card_mat("sakura_cluster_%d.png" % i, Color("#ffe5d4"), 0.085, 0.62, 0.06)
-		_sakura_card_mats.append(sm)
+		_sakura_card_mats.append(_make_painted_foliage_card_mat("sakura_cluster_%d.png" % i, Color("#ffd2a8"), 0.085, 0.58, 0.05))
 
 	_maple_card_mats.clear()
 	for i in range(2):
-		var mm := _make_painted_foliage_card_mat("maple_cluster_%d.png" % i, Color("#ffd199"), 0.075, 0.52, 0.05)
-		_maple_card_mats.append(mm)
+		_maple_card_mats.append(_make_painted_foliage_card_mat("maple_cluster_%d.png" % i, Color("#ffc480"), 0.075, 0.50, 0.05))
 
-	_pine_card_mat = _make_painted_foliage_card_mat("pine_bough_0.png", Color("#d9e8a8"), 0.055, 0.35, 0.02)
+	_pine_card_mat = _make_painted_foliage_card_mat("pine_bough_0.png", Color("#c7d698"), 0.055, 0.32, 0.02)
 
 	_wisteria_mats.clear()
 	for i in range(2):
-		var wm := _make_painted_foliage_card_mat("wisteria_garland_%d.png" % i, Color("#fff0c4"), 0.11, 0.68, 0.10)
-		_wisteria_mats.append(wm)
+		_wisteria_mats.append(_make_painted_foliage_card_mat("wisteria_garland_%d.png" % i, Color("#ffe3a3"), 0.11, 0.65, 0.09))
 
-	# 8. Sunlit Anime Cloud Bank Card Materials
+	# 8. Shinkai Twilight Cumulus Cloud Bank & High-Altitude Mist Wisp Materials
 	_cloud_bank_mats.clear()
 	for i in range(3):
 		var cm := StandardMaterial3D.new()
@@ -329,10 +353,18 @@ func _init_materials() -> void:
 		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		cm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		cm.albedo_texture = PixelArtFactory.get_cloudhaven_texture("cloud_bank_%d.png" % i)
-		cm.albedo_color = Color(1.0, 0.97, 0.94, 0.92)
+		cm.albedo_color = Color(0.96, 0.86, 0.80, 0.90)
 		_cloud_bank_mats.append(cm)
 
-	# 9. Cloth Noren Shop Curtains & Glowing Ofuda Talismans
+	_mist_wisp_mat = StandardMaterial3D.new()
+	_mist_wisp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mist_wisp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mist_wisp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mist_wisp_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_mist_wisp_mat.albedo_texture = PixelArtFactory.get_cloudhaven_texture("cloud_bank_1.png")
+	_mist_wisp_mat.albedo_color = Color(0.94, 0.78, 0.72, 0.18)
+
+	# 9. Cloth Noren Shop Curtains, Fluttering Dojo Silk Banners & Glowing Ofuda Talismans
 	_noren_mats.clear()
 	for kind in ["ramen", "tea", "masks", "bathhouse"]:
 		var nm := StandardMaterial3D.new()
@@ -344,6 +376,17 @@ func _init_materials() -> void:
 		nm.roughness = 0.85
 		_noren_mats[kind] = nm
 
+	_dojo_banner_mats.clear()
+	for bi in range(2):
+		var bm := StandardMaterial3D.new()
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		bm.alpha_scissor_threshold = 0.45
+		bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		bm.albedo_texture = PixelArtFactory.get_cloudhaven_texture("dojo_banner_%d.png" % bi)
+		bm.roughness = 0.74
+		_dojo_banner_mats.append(bm)
+
 	_ofuda_mat = StandardMaterial3D.new()
 	_ofuda_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_ofuda_mat.alpha_scissor_threshold = 0.45
@@ -351,17 +394,17 @@ func _init_materials() -> void:
 	_ofuda_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_ofuda_mat.albedo_texture = PixelArtFactory.get_cloudhaven_texture("ofuda_talisman.png")
 	_ofuda_mat.emission_enabled = true
-	_ofuda_mat.emission = Color("#ffe5a3")
-	_ofuda_mat.emission_energy_multiplier = 0.55
+	_ofuda_mat.emission = Color("#ffe094")
+	_ofuda_mat.emission_energy_multiplier = 0.68
 	_ofuda_mat.roughness = 0.72
 
 	# 10. Ground Mossy Grass & Blossom Tuft Cards
 	_tuft_mats.clear()
 	var tuft_palettes := [
-		[Color("#1e522d"), Color("#56ab52"), Color("#f2dc7e"), 0.28],
-		[Color("#24572d"), Color("#68b85c"), Color("#ffb5ce"), 0.55],
-		[Color("#2b4f2b"), Color("#78b556"), Color("#ffe085"), 0.42],
-		[Color("#1b4d42"), Color("#45ba9c"), Color("#ffc4d8"), 0.45],
+		[Color("#1b4a29"), Color("#4b9948"), Color("#ebd073"), 0.28],
+		[Color("#214f29"), Color("#5ea652"), Color("#f7a6c2"), 0.55],
+		[Color("#264726"), Color("#6ca34e"), Color("#fad578"), 0.42],
+		[Color("#18453b"), Color("#3da68b"), Color("#fab5cc"), 0.45],
 	]
 	for ti in range(tuft_palettes.size()):
 		var tp: Array = tuft_palettes[ti]
@@ -380,14 +423,8 @@ func _init_materials() -> void:
 
 
 func _make_wood_shoji_mat(
-	mode: int,
-	p_col: Color,
-	s_col: Color,
-	glow_col: Color,
-	glow_energy: float,
-	pat_scale: float,
-	weath: float,
-	moss: float
+	mode: int, p_col: Color, s_col: Color, glow_col: Color, glow_energy: float,
+	pat_scale: float, weath: float, moss: float
 ) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = WOOD_SHOJI_SHADER
@@ -403,14 +440,8 @@ func _make_wood_shoji_mat(
 
 
 func _make_cloud_sea_mat(
-	sun_c: Color,
-	peach_c: Color,
-	shad_c: Color,
-	speed: float,
-	scale_f: float,
-	billow_h: float,
-	opac: float,
-	edge_s: float
+	sun_c: Color, peach_c: Color, shad_c: Color, speed: float,
+	scale_f: float, billow_h: float, opac: float, edge_s: float
 ) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = CLOUD_SEA_SHADER
@@ -426,11 +457,7 @@ func _make_cloud_sea_mat(
 
 
 func _make_painted_foliage_card_mat(
-	tex_name: String,
-	rim_tint: Color,
-	sway: float,
-	trans: float,
-	warm_emit: float
+	tex_name: String, rim_tint: Color, sway: float, trans: float, warm_emit: float
 ) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FOLIAGE_SHADER
@@ -446,377 +473,681 @@ func _make_painted_foliage_card_mat(
 
 
 # ==============================================================================
-# PART 1 & 2: CONTINUOUS STONE SKY-TERRACE PROMENADE & BALUSTRADES
+# PART 2: 375m MULTI-ELEVATION PROMENADE & CLIMBABLE GRAND STAIRWAYS
 # ==============================================================================
-func _build_corridor_bounds_and_promenade() -> void:
-	# Standard Sector Zero 2.5D playable corridor depth bounds (Z: -2.02..+1.25, X: -15..+185)
+func _build_corridor_bounds_and_multi_elevation_promenade() -> void:
+	# Playable 2.5D corridor bounds spanning X = -15..+362, Y = -6..+36
 	var bounds := StaticBody3D.new()
 	bounds.name = "DepthBounds"
 	bounds.collision_layer = 1
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
-	_add_collider_box(bounds, Vector3(204.0, 26.0, 0.4), Vector3(85.0, 5.0, -2.02))
-	_add_collider_box(bounds, Vector3(204.0, 26.0, 0.4), Vector3(85.0, 5.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(WORLD_MIN_X - 0.6, 5.0, -0.4))
-	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(WORLD_MAX_X + 0.6, 5.0, -0.4))
+	_add_collider_box(bounds, Vector3(382.0, 44.0, 0.4), Vector3(173.5, 14.0, -2.02))
+	_add_collider_box(bounds, Vector3(382.0, 44.0, 0.4), Vector3(173.5, 14.0, 1.25))
+	_add_collider_box(bounds, Vector3(1.2, 44.0, 6.0), Vector3(WORLD_MIN_X - 0.6, 14.0, -0.4))
+	_add_collider_box(bounds, Vector3(1.2, 44.0, 6.0), Vector3(WORLD_MAX_X + 0.6, 14.0, -0.4))
 
-	# Carved Granite Sky-Terrace Promenade Slabs cleanly split around the Cloud-Fed Canal (X = +17.5..+26.5)
-	# Segment West: X = -26.0..+17.5 (width 43.5, center -4.25), Z = -2.45..+3.85 (depth 6.3)
-	_create_solid_block("SkyPromenadeWest", Vector3(43.5, 1.2, 6.3), Vector3(-4.25, -0.6, 0.70), _stone_promenade_mat)
-	# Segment East: X = +26.5..+196.0 (width 169.5, center +111.25), Z = -2.45..+3.85 (depth 6.3)
-	_create_solid_block("SkyPromenadeEast", Vector3(169.5, 1.2, 6.3), Vector3(111.25, -0.6, 0.70), _stone_promenade_mat)
-	# Sunken stone canal bed beneath the arched vermilion Taikobashi drum bridge
+	# 1. LOWER PROMENADE (Y = 0.0): X = -26..+17.5 (West) & X = +26.5..+168.4 (East)
+	_create_solid_block("SkyPromenadeLowerWest", Vector3(43.5, 1.2, 6.3), Vector3(-4.25, -0.6, 0.70), _stone_promenade_mat)
+	_create_solid_block("SkyPromenadeLowerEast", Vector3(141.9, 1.2, 6.3), Vector3(97.45, -0.6, 0.70), _stone_promenade_mat)
 	_create_solid_block("CanalRiverbed", Vector3(12.0, 0.8, 28.0), Vector3(22.0, -1.0, -6.0), _stone_cliff_mat)
 
-	# Heavy carved Japanese Ishigaki masonry retaining walls dropping below the sky-terrace into the clouds!
-	_create_visual_box("TerraceRetainingWest", Vector3(43.5, 5.8, 6.6), Vector3(-4.25, -4.1, 0.70), _stone_wall_mat, _backdrop_root)
-	_create_visual_box("TerraceRetainingEast", Vector3(172.0, 5.8, 6.6), Vector3(112.5, -4.1, 0.70), _stone_wall_mat, _backdrop_root)
-	# Stone cornice molding trim along the south cliff face (Z = +3.92)
-	_create_visual_box("SouthCorniceWest", Vector3(43.5, 0.34, 0.42), Vector3(-4.25, -0.17, 3.92), _stone_shrine_mat)
-	_create_visual_box("SouthCorniceEast", Vector3(170.0, 0.34, 0.42), Vector3(111.5, -0.17, 3.92), _stone_shrine_mat)
+	# Heavy Ishigaki masonry retaining walls dropping into the twilight Sea of Clouds
+	_create_visual_box("TerraceRetainingLowerW", Vector3(43.5, 6.2, 6.6), Vector3(-4.25, -4.3, 0.70), _stone_wall_mat, _backdrop_root)
+	_create_visual_box("TerraceRetainingLowerE", Vector3(144.0, 6.2, 6.6), Vector3(98.0, -4.3, 0.70), _stone_wall_mat, _backdrop_root)
+	_create_visual_box("SouthCorniceLowerW", Vector3(43.5, 0.34, 0.42), Vector3(-4.25, -0.17, 3.92), _stone_shrine_mat)
+	_create_visual_box("SouthCorniceLowerE", Vector3(142.0, 0.34, 0.42), Vector3(97.5, -0.17, 3.92), _stone_shrine_mat)
 
-	# Raised cedar boardwalk & stone shopfront terrace behind the playable lane for Sub-Zones 1 & 2 (Z = -2.45..-15.5)
+	# Raised town shopfront terraces & cedar verandas for Lower District (Z = -2.45..-15.5)
 	_create_visual_box("TownTerraceWest", Vector3(43.5, 1.4, 13.5), Vector3(-4.25, -0.65, -9.2), _stone_wall_mat, _backdrop_root)
-	_create_visual_box("TownTerraceMid", Vector3(79.5, 1.4, 13.5), Vector3(66.25, -0.65, -9.2), _stone_wall_mat, _backdrop_root)
+	_create_visual_box("TownTerraceMarket", Vector3(90.0, 1.4, 13.5), Vector3(71.5, -0.65, -9.2), _stone_wall_mat, _backdrop_root)
 	_create_visual_box("TownVerandaWest", Vector3(42.0, 0.10, 1.65), Vector3(-4.0, 0.03, -3.15), _cedar_warm_mat)
-	_create_visual_box("TownVerandaMid", Vector3(77.5, 0.10, 1.65), Vector3(65.5, 0.03, -3.15), _cedar_warm_mat)
-	# Eastern shrine cliff plateau behind Sub-Zone 4 (X = +152..+214, Z = -2.45..-22.0)
-	_create_visual_box("ShrineTerraceEast", Vector3(62.0, 1.4, 19.5), Vector3(183.0, -0.65, -12.2), _stone_wall_mat, _backdrop_root)
-	# Far bank behind Spirit Pond (X = +100..+156, Z = -18.5..-28.0)
-	_create_visual_box("SpiritPondFarTerrace", Vector3(56.0, 1.4, 10.0), Vector3(128.0, -0.58, -23.5), _stone_cliff_mat, _backdrop_root)
+	_create_visual_box("TownVerandaMarket", Vector3(88.0, 0.10, 1.65), Vector3(70.5, 0.03, -3.15), _cedar_warm_mat)
+	_create_visual_box("SpiritPondFarTerrace", Vector3(58.0, 1.4, 10.0), Vector3(142.0, -0.58, -23.5), _stone_cliff_mat, _backdrop_root)
 
-	# Central inlaid carved flagstone runner tiles along the playable promenade (skipping drum bridge X=16..28)
-	var fx := -13.0
+	# 2. UPPER CLOUD-CITADEL PROMENADE & DOJO COURTYARD (Y = +4.5): X = +195.6..+292.4
+	_create_solid_block("SkyPromenadeUpper", Vector3(96.8, 1.2, 6.5), Vector3(244.0, UPPER_Y - 0.6, 0.70), _stone_promenade_mat)
+	_create_visual_box("TerraceRetainingUpper", Vector3(98.0, 11.2, 6.8), Vector3(244.0, UPPER_Y - 6.8, 0.70), _stone_wall_mat, _backdrop_root)
+	_create_visual_box("SouthCorniceUpper", Vector3(96.8, 0.38, 0.46), Vector3(244.0, UPPER_Y - 0.19, 3.98), _stone_shrine_mat)
+	# Elevated Upper Terrace backdrop plateau (X = 195..294, Z = -2.5..-16.5, Y = +4.5)
+	_create_visual_box("UpperCitadelTerrace", Vector3(99.0, 10.5, 14.5), Vector3(244.5, UPPER_Y - 5.3, -9.8), _stone_wall_mat, _backdrop_root)
+	_create_visual_box("UpperVerandaDeck", Vector3(94.0, 0.12, 1.85), Vector3(243.5, UPPER_Y + 0.03, -3.25), _cedar_warm_mat)
+
+	# 3. SUMMIT SKY-TREE & 7-TIER PAGODA TERRACE (Y = +6.5): X = +307.6..+366.0
+	_create_solid_block("SkyPromenadeSummit", Vector3(58.4, 1.2, 7.2), Vector3(336.8, SUMMIT_Y - 0.6, 0.60), _stone_promenade_mat)
+	_create_visual_box("TerraceRetainingSummit", Vector3(60.0, 13.5, 7.6), Vector3(337.0, SUMMIT_Y - 7.9, 0.60), _stone_wall_mat, _backdrop_root)
+	_create_visual_box("SouthCorniceSummit", Vector3(58.4, 0.40, 0.48), Vector3(336.8, SUMMIT_Y - 0.20, 4.22), _stone_shrine_mat)
+	_create_visual_box("SummitSanctuaryPlateau", Vector3(64.0, 13.0, 21.0), Vector3(339.0, SUMMIT_Y - 6.6, -12.8), _stone_wall_mat, _backdrop_root)
+
+	# 4. GRAND CLIMBABLE STAIRWAYS (Smooth inclined ramp colliders + crisp stone treads & vermilion rails!)
+	_build_climbable_grand_stairway("GrandStairway_LowerToUpper", 168.0, 196.0, 0.0, UPPER_Y, 24, true)
+	_build_climbable_grand_stairway("GrandStairway_UpperToSummit", 292.0, 308.0, UPPER_Y, SUMMIT_Y, 12, false)
+
+	# 5. Inlaid carved flagstone runner tiles along Lower, Upper & Summit promenades
+	_build_flagstone_runner(-13.0, 166.0, 0.0, true)
+	_build_flagstone_runner(197.5, 290.5, UPPER_Y, false)
+	_build_flagstone_runner(309.5, 359.0, SUMMIT_Y, false)
+
+	# 6. Low Carved Stone & Vermilion Balustrades framing the Sky-Edge (low so NEVER occludes Player3D!)
+	_build_sky_balustrade_run(-18.0, 16.5, 0.0, 3.62, true)
+	_build_sky_balustrade_run(27.5, 167.8, 0.0, 3.62, true)
+	_build_sky_balustrade_run(196.2, 291.8, UPPER_Y, 3.68, true)
+	_build_sky_balustrade_run(308.2, 364.0, SUMMIT_Y, 3.88, true)
+
+	# Back-edge balustrades along open overlooks & Spirit Pond
+	_build_sky_balustrade_run(-18.0, -9.2, 0.0, -2.36, false)
+	_build_sky_balustrade_run(14.0, 16.6, 0.0, -2.36, false)
+	_build_sky_balustrade_run(27.4, 30.2, 0.0, -2.36, false)
+	_build_sky_balustrade_run(115.0, 167.5, 0.0, -2.36, false)
+	_build_sky_balustrade_run(196.5, 224.0, UPPER_Y, -2.36, false)
+	_build_sky_balustrade_run(284.0, 291.5, UPPER_Y, -2.36, false)
+	_build_sky_balustrade_run(308.5, 326.0, SUMMIT_Y, -2.42, false)
+
+
+func _build_climbable_grand_stairway(
+	sname: String,
+	x_start: float,
+	x_end: float,
+	y_start: float,
+	y_end: float,
+	step_count: int,
+	is_grand_first: bool
+) -> void:
+	## Walkable carved granite & vermilion Grand Stairway inspired by Hyakudan Kaidan!
+	## Uses a single continuous smooth inclined ramp collider (angle <= 9.2 deg — zero step snags!)
+	## beneath crisp carved stone steps, glowing Toro lanterns, ascending balustrades & overhead Torii arches.
+	var st_root := Node3D.new()
+	st_root.name = sname
+	_world_root.add_child(st_root)
+
+	var dx := x_end - x_start
+	var dy := y_end - y_start
+	var slope_rad := atan2(dy, dx)
+	var slope_deg := rad_to_deg(slope_rad)
+	var ramp_len := sqrt(dx * dx + dy * dy) + 0.55
+	var ramp_thick := 0.65
+	var mid_x := (x_start + x_end) * 0.5
+	var mid_y := (y_start + y_end) * 0.5
+
+	# Continuous smooth inclined ramp collider (top surface sits strictly on line (x_start,y_start)->(x_end,y_end))
+	var ramp_body := StaticBody3D.new()
+	ramp_body.name = sname + "_WalkableRamp"
+	ramp_body.collision_layer = 1
+	ramp_body.collision_mask = 0
+	ramp_body.position = Vector3(
+		mid_x + sin(slope_rad) * (ramp_thick * 0.5),
+		mid_y - cos(slope_rad) * (ramp_thick * 0.5),
+		0.45
+	)
+	ramp_body.rotation_degrees = Vector3(0.0, 0.0, slope_deg)
+	st_root.add_child(ramp_body)
+	_add_collider_box(ramp_body, Vector3(ramp_len, ramp_thick, 6.2), Vector3.ZERO)
+
+	# Continuous stone ramp spine & stepped Ishigaki cliff masonry underneath
+	var spine := _create_visual_box("StairSpine", Vector3(ramp_len, 0.42, 6.2), Vector3(0.0, 0.08, 0.0), _stone_promenade_mat, ramp_body)
+	spine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	# Ascending front (low 0.48m) & back (0.82m) vermilion stairway handrails
+	var f_rail := _create_visual_box("StairFrontRail", Vector3(ramp_len, 0.09, 0.14), Vector3(0.0, 0.80, 3.12), _vermilion_mat, ramp_body)
+	f_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var b_rail := _create_visual_box("StairBackRail", Vector3(ramp_len, 0.11, 0.16), Vector3(0.0, 1.12, -2.84), _vermilion_mat, ramp_body)
+	b_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Crisp visual stone treads & solid Ishigaki masonry piers stepping up cleanly
+	var step_w := dx / float(step_count)
+	var step_h := dy / float(step_count)
+	for i in range(step_count):
+		var sx := x_start + (float(i) + 0.5) * step_w
+		var top_y := y_start + float(i + 1) * step_h
+		var tread_h := top_y + 4.8
+		var tread := _create_visual_box(
+			"StepTread_%d" % i,
+			Vector3(step_w + 0.08, 0.18, 6.1),
+			Vector3(sx, top_y - 0.09, 0.55),
+			_stone_shrine_mat if (i % 4 == 0) else _stone_promenade_mat,
+			st_root
+		)
+		tread.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if i % 2 == 0:
+			_create_visual_box(
+				"StepFoundation_%d" % i,
+				Vector3(step_w * 2.1, tread_h, 6.4),
+				Vector3(sx + step_w * 0.5, top_y - tread_h * 0.5 - 0.12, 0.55),
+				_stone_wall_mat,
+				_backdrop_root
+			)
+		# Vermilion balustrade posts + glowing stone Toro lanterns lining the ascent!
+		if i % 4 == 1:
+			_create_visual_box("StairPostF_%d" % i, Vector3(0.14, 0.62, 0.14), Vector3(sx, top_y + 0.30, 3.56), _vermilion_mat, st_root)
+			_create_visual_box("StairPostB_%d" % i, Vector3(0.16, 0.96, 0.16), Vector3(sx, top_y + 0.46, -2.40), _vermilion_mat, st_root)
+			_spawn_toro_lantern(Vector3(sx, top_y, -2.55))
+
+	# Overhead ascending Vermilion Torii Arches spanning right over the Grand Stairway!
+	var torii_fracs: Array = [0.14, 0.40, 0.66, 0.90] if is_grand_first else [0.28, 0.78]
+	for ti in range(torii_fracs.size()):
+		var ft: float = float(torii_fracs[ti])
+		var tx := lerpf(x_start, x_end, ft)
+		var ty := lerpf(y_start, y_end, ft)
+		# Pillars sit at Z = -2.85 and Z = +2.65 (span 5.5m) — completely unobstructed walkable lane!
+		_spawn_torii_gate("%s_AscentTorii_%d" % [sname, ti], Vector3(tx, ty, -0.10), 5.5, 5.2, true, 90.0)
+
+
+func _build_flagstone_runner(x_start: float, x_end: float, y_lvl: float, skip_bridge: bool) -> void:
+	var fx := x_start
 	var fidx := 0
-	while fx <= 182.0:
-		if fx < 16.0 or fx > 28.0:
+	while fx <= x_end:
+		if not (skip_bridge and fx > 16.0 and fx < 28.0):
 			var tile := _create_visual_box(
-				"PromenadeFlagstone_%d" % fidx,
+				"PromenadeFlag_%d_%d" % [int(y_lvl * 10), fidx],
 				Vector3(2.15, 0.04, 1.68),
-				Vector3(fx, 0.015, -0.35),
+				Vector3(fx, y_lvl + 0.015, -0.35),
 				_stone_shrine_mat if (fidx % 4 == 0) else _stone_promenade_mat
 			)
 			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fx += 2.35
 		fidx += 1
 
-	# Low Carved Stone & Vermilion Wooden Balustrades framing the Sky-Edge (Z = +3.62) — low enough never to block Player3D!
-	_build_sky_balustrade_run(-18.0, 16.5, 3.62, true)
-	_build_sky_balustrade_run(27.5, 185.0, 3.62, true)
 
-	# Back-edge low vermilion balustrade along open water/overlook stretches (Z = -2.36)
-	_build_sky_balustrade_run(-18.0, -9.2, -2.36, false)
-	_build_sky_balustrade_run(14.0, 16.6, -2.36, false)
-	_build_sky_balustrade_run(27.4, 30.2, -2.36, false)
-	_build_sky_balustrade_run(104.5, 152.5, -2.36, false)
-	_build_sky_balustrade_run(155.5, 162.5, -2.36, false)
-
-
-func _build_sky_balustrade_run(x_start: float, x_end: float, z_pos: float, is_foreground: bool) -> void:
+func _build_sky_balustrade_run(x_start: float, x_end: float, y_lvl: float, z_pos: float, is_foreground: bool) -> void:
 	var length := x_end - x_start
 	if length < 1.2:
 		return
 	var cx := (x_start + x_end) * 0.5
-	var rail_h := 0.54 if is_foreground else 0.78
+	var rail_h := 0.52 if is_foreground else 0.78
 	var curb_h := 0.22 if is_foreground else 0.24
 
-	# Carved stone coping curb
-	var curb := _create_visual_box("BalCurb_%d_%d" % [int(x_start), int(z_pos * 10)], Vector3(length, curb_h, 0.28), Vector3(cx, curb_h * 0.5, z_pos), _stone_wall_mat)
+	var curb := _create_visual_box("BalCurb_%d_%d" % [int(x_start), int(z_pos * 10)], Vector3(length, curb_h, 0.28), Vector3(cx, y_lvl + curb_h * 0.5, z_pos), _stone_wall_mat)
 	curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Vermilion lacquered top & mid rails
-	var top_rail := _create_visual_box("BalTop_%d_%d" % [int(x_start), int(z_pos * 10)], Vector3(length, 0.08, 0.12), Vector3(cx, rail_h, z_pos), _vermilion_mat)
+	var top_rail := _create_visual_box("BalTop_%d_%d" % [int(x_start), int(z_pos * 10)], Vector3(length, 0.08, 0.12), Vector3(cx, y_lvl + rail_h, z_pos), _vermilion_mat)
 	top_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mid_rail := _create_visual_box("BalMid_%d_%d" % [int(x_start), int(z_pos * 10)], Vector3(length, 0.055, 0.08), Vector3(cx, curb_h + (rail_h - curb_h) * 0.48, z_pos), _cedar_dark_mat)
+	var mid_rail := _create_visual_box("BalMid_%d_%d" % [int(x_start), int(z_pos * 10)], Vector3(length, 0.055, 0.08), Vector3(cx, y_lvl + curb_h + (rail_h - curb_h) * 0.48, z_pos), _cedar_dark_mat)
 	mid_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Regular posts with ornate brass Giboshi finial caps
-	var step := 4.0 if is_foreground else 3.4
+	var step := 4.4 if is_foreground else 3.6
 	var px := x_start
 	var pidx := 0
 	while px <= x_end + 0.05:
-		var post := _create_visual_box("BalPost_%d_%d_%d" % [int(x_start), int(z_pos * 10), pidx], Vector3(0.14, rail_h + 0.06, 0.14), Vector3(minf(px, x_end), (rail_h + 0.06) * 0.5, z_pos), _vermilion_mat)
+		var post := _create_visual_box("BalPost_%d_%d_%d" % [int(x_start), int(z_pos * 10), pidx], Vector3(0.14, rail_h + 0.06, 0.14), Vector3(minf(px, x_end), y_lvl + (rail_h + 0.06) * 0.5, z_pos), _vermilion_mat)
 		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if pidx % 2 == 0:
-			var gib := _create_tapered_cyl("BalGiboshi_%d_%d" % [int(px), pidx], 0.03, 0.085, 0.14, Vector3(minf(px, x_end), rail_h + 0.12, z_pos), Vector3.ZERO, _gold_brass_mat)
+			var gib := _create_tapered_cyl("BalGiboshi_%d_%d" % [int(px), pidx], 0.03, 0.085, 0.14, Vector3(minf(px, x_end), y_lvl + rail_h + 0.12, z_pos), Vector3.ZERO, _gold_brass_mat)
 			gib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		px += step
 		pidx += 1
 
 
 # ==============================================================================
-# PART 3: SEA OF SUNLIT CLOUDS & LAYERS 3-4 PARALLAX SKY-CITY HORIZON
+# PART 3: 6 DISTINCT NON-REPEATING ANIME MEGACITY DEPTH LAYERS (Z = -2.4..-145)
 # ==============================================================================
-func _build_cloud_sea_and_sky_horizon() -> void:
-	## Continuous multi-layer Sea of Clouds below & behind Cloudhaven Sanctuary
-	## (X = -90..+320, Y = -3.2..-14.0) plus distant misty mountain peaks,
-	## floating sky-islands, distant 5-tier pagodas, suspension sky-bridges,
-	## and gently drifting sky-lanterns & horizon birds!
+func _build_six_megacity_depth_layers() -> void:
+	## Builds Cloudhaven as a sprawling, awe-inspiring 6-layer anime sky-metropolis spanning X = -70..+460:
+	## - Layer 1 (Z = -2.4..-6.5): Built in each District (street Machiya, stalls, Bathhouse, Dojo, Sky-Tree)
+	## - Layer 2 (Z = -9.0..-18.0): Terraced hillside alleyways, elevated wooden walkways, Shoji inns, aqueducts & waterfalls
+	## - Layer 3 (Z = -24.0..-38.0): Sprawling Multi-Tier Bathhouse Towers, Castle Keeps & suspended sky-bridges
+	## - Layer 4 (Z = -48.0..-68.0): Floating rocky Sky-Islands with sakura crowns, waterfalls, giant Torii & hillside villages
+	## - Layer 5 (Z = -80.0..-108.0): Towering misty Pagoda Spires & Celestial Citadel silhouettes
+	## - Layer 6 (Z = -115.0..-145.0): Jagged anime mountain silhouettes, twilight cumulus cloud-towers & drifting sky-lanterns
 
-	# 1. Three expansive animated Sea of Clouds layers spanning X = -90..+320 (width 410m!)
+	# Twilight Sea of Clouds spanning the entire 540m sky-metropolis horizon!
 	var sea_layers := [
-		["CloudSeaTop", Vector2(420.0, 125.0), Vector3(115.0, -3.5, -42.0), _cloud_sea_top_mat],
-		["CloudSeaMid", Vector2(440.0, 145.0), Vector3(115.0, -6.9, -46.0), _cloud_sea_mid_mat],
-		["CloudSeaDeep", Vector2(460.0, 170.0), Vector3(115.0, -11.4, -50.0), _cloud_sea_deep_mat],
+		["CloudSeaTop", Vector2(560.0, 170.0), Vector3(190.0, -4.0, -58.0), _cloud_sea_top_mat],
+		["CloudSeaMid", Vector2(590.0, 195.0), Vector3(190.0, -7.8, -68.0), _cloud_sea_mid_mat],
+		["CloudSeaDeep", Vector2(620.0, 225.0), Vector3(190.0, -12.6, -78.0), _cloud_sea_deep_mat],
 	]
 	for sl in sea_layers:
 		var mi := MeshInstance3D.new()
 		mi.name = str(sl[0])
 		var pm := PlaneMesh.new()
 		pm.size = sl[1] as Vector2
-		pm.subdivide_width = 48
-		pm.subdivide_depth = 18
+		pm.subdivide_width = 56
+		pm.subdivide_depth = 20
 		mi.mesh = pm
 		mi.material_override = sl[3] as Material
 		mi.position = sl[2] as Vector3
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_backdrop_root.add_child(mi)
 
-	# 2. Painterly Cumulus Cloud Bank Cards rising gently along the terrace cliffs & horizon
+	# --- LAYER 2 (Z = -9.0..-18.0): Terraced Mid-Ground Hillside Alleyways, Inns, Aqueducts & Waterfalls ---
+	var layer2 := Node3D.new()
+	layer2.name = "DepthLayer_2_MidTerraces"
+	_backdrop_root.add_child(layer2)
+
+	var l2_xs := [-22.0, -6.0, 10.5, 29.0, 46.0, 62.0, 98.0, 114.0, 156.0, 174.0, 189.0, 206.0, 224.0, 245.0, 268.0, 286.0, 304.0, 326.0, 366.0, 384.0]
+	for i in range(l2_xs.size()):
+		var lx := float(l2_xs[i])
+		var h_seed := fmod(sin(float(i) * 12.9898 + 4.1414) * 43758.5453, 1.0)
+		var v := absf(h_seed)
+		var base_y := 1.4 if lx < 168.0 else (UPPER_Y + 0.6 if lx < 296.0 else SUMMIT_Y + 0.4)
+		var lz := -10.2 - v * 6.8
+		var bw := 6.4 + fmod(v * 5.7, 5.2)
+		var tiers := 2 + (i % 2)
+		var base_h := 2.4 + fmod(v * 7.3, 3.4)
+		# Terraced Ishigaki cliff plinth supporting the hillside inn
+		_create_visual_box("L2_Cliff_%d" % i, Vector3(bw + 2.4, base_y + base_h + 3.0, 6.2), Vector3(lx, (base_y + base_h - 3.0) * 0.5, lz - 0.5), _stone_wall_mat, layer2)
+		_spawn_varied_hillside_inn(layer2, "L2_HillInn_%d" % i, Vector3(lx, base_y + base_h, lz), bw, tiers, i)
+		# Elevated wooden sky-walkways linking neighboring hillside inns!
+		if i > 0 and absf(lx - float(l2_xs[i - 1])) < 21.0 and i % 2 == 1:
+			var prev_x := float(l2_xs[i - 1])
+			var span := lx - prev_x
+			var wy := base_y + base_h + 2.8
+			_create_visual_box("L2_Walkway_%d" % i, Vector3(span, 0.28, 1.15), Vector3((lx + prev_x) * 0.5, wy, lz + 1.8), _cedar_warm_mat, layer2)
+			_create_visual_box("L2_WalkRail_%d" % i, Vector3(span, 0.10, 0.12), Vector3((lx + prev_x) * 0.5, wy + 0.72, lz + 2.3), _vermilion_mat, layer2)
+			_spawn_hanging_chochin(layer2, Vector3((lx + prev_x) * 0.5, wy - 0.45, lz + 2.35), (i % 3 == 0))
+
+	# Arched Stone Aqueducts & Cascading Hillside Waterfalls in Layer 2 (Z = -13.5..-17.5)
+	_spawn_layer2_aqueduct(layer2, Vector3(22.0, 4.2, -14.8), 24.0, 5)
+	_spawn_layer2_aqueduct(layer2, Vector3(182.0, 6.8, -14.5), 26.0, 5)
+	_spawn_layer2_aqueduct(layer2, Vector3(296.0, 8.6, -15.2), 22.0, 4)
+
+	# --- LAYER 3 (Z = -24.0..-38.0): Grand Bathhouse Towers, Castle Keeps & Suspended Sky-Bridges ---
+	var layer3 := Node3D.new()
+	layer3.name = "DepthLayer_3_Landmarks"
+	_backdrop_root.add_child(layer3)
+
+	var l3_landmarks := [
+		[-18.0, 1.5, -27.5, 13.5, 4, "bathhouse"],
+		[34.0, 3.2, -32.0, 15.0, 5, "castle"],
+		[92.0, 4.5, -29.0, 16.5, 5, "bathhouse"],
+		[148.0, 3.8, -34.5, 14.5, 4, "castle"],
+		[206.0, 6.2, -28.0, 17.0, 6, "bathhouse"],
+		[262.0, 7.0, -33.5, 16.0, 5, "castle"],
+		[318.0, 8.2, -29.5, 15.5, 5, "bathhouse"],
+		[386.0, 7.5, -35.0, 17.5, 6, "castle"],
+	]
+	for li in range(l3_landmarks.size()):
+		var lm: Array = l3_landmarks[li]
+		_spawn_layer3_grand_landmark(layer3, li, Vector3(float(lm[0]), float(lm[1]), float(lm[2])), float(lm[3]), int(lm[4]), str(lm[5]))
+
+	# Suspended lantern-lit vermilion sky-bridges arcing between Layer 3 cliffs!
+	_spawn_distant_sky_bridge(layer3, Vector3(-18.0, 6.5, -27.5), Vector3(34.0, 8.5, -32.0), true)
+	_spawn_distant_sky_bridge(layer3, Vector3(92.0, 9.5, -29.0), Vector3(148.0, 8.6, -34.5), true)
+	_spawn_distant_sky_bridge(layer3, Vector3(206.0, 12.2, -28.0), Vector3(262.0, 12.8, -33.5), true)
+	_spawn_distant_sky_bridge(layer3, Vector3(318.0, 13.8, -29.5), Vector3(386.0, 13.2, -35.0), true)
+
+	# --- LAYER 4 (Z = -48.0..-68.0): Floating Rocky Sky-Islands, Waterfalls, Giant Torii & Hillside Villages ---
+	var layer4 := Node3D.new()
+	layer4.name = "DepthLayer_4_SkyIslands"
+	_backdrop_root.add_child(layer4)
+
+	var l4_islands := [
+		[-38.0, 5.5, -52.0, 14.0, 4, true, false],
+		[14.0, 9.2, -62.0, 17.5, 5, true, true],
+		[66.0, 6.4, -50.0, 15.0, 3, false, false],
+		[118.0, 11.0, -64.0, 19.0, 5, true, true],
+		[170.0, 8.5, -54.0, 16.0, 4, true, false],
+		[224.0, 13.2, -60.0, 20.0, 6, true, true],
+		[278.0, 10.5, -52.0, 16.5, 4, false, false],
+		[332.0, 14.8, -65.0, 21.0, 6, true, true],
+		[384.0, 11.2, -55.0, 18.0, 5, true, false],
+		[430.0, 14.0, -62.0, 19.5, 5, true, true],
+	]
+	for ii in range(l4_islands.size()):
+		var isp: Array = l4_islands[ii]
+		_spawn_layer4_floating_island(
+			layer4, ii, Vector3(float(isp[0]), float(isp[1]), float(isp[2])),
+			float(isp[3]), int(isp[4]), bool(isp[5]), bool(isp[6])
+		)
+
+	# --- LAYER 5 (Z = -80.0..-108.0): Towering Misty Pagoda Spires & Celestial Citadel Silhouettes ---
+	var layer5 := Node3D.new()
+	layer5.name = "DepthLayer_5_PagodaSpires"
+	_backdrop_root.add_child(layer5)
+
+	var l5_spire_mat := StandardMaterial3D.new()
+	l5_spire_mat.albedo_color = Color("#464b73")
+	l5_spire_mat.roughness = 0.94
+	var l5_roof_mat := StandardMaterial3D.new()
+	l5_roof_mat.albedo_color = Color("#2e3559")
+	l5_roof_mat.roughness = 0.92
+	var l5_win_mat := _make_emissive_mat(Color("#f7c873"), Color("#ffaa42"), 0.85)
+
+	var l5_specs := [
+		[-50.0, 6.0, -86.0, 5, 1.05],
+		[4.0, 10.0, -96.0, 7, 1.35],
+		[56.0, 7.5, -84.0, 4, 0.95],
+		[108.0, 12.0, -102.0, 7, 1.45],
+		[158.0, 8.5, -88.0, 5, 1.15],
+		[210.0, 13.5, -98.0, 8, 1.55],
+		[262.0, 9.5, -85.0, 5, 1.10],
+		[312.0, 14.5, -104.0, 7, 1.50],
+		[362.0, 12.0, -90.0, 6, 1.30],
+		[414.0, 15.0, -100.0, 8, 1.60],
+		[454.0, 11.0, -92.0, 5, 1.20],
+	]
+	for si in range(l5_specs.size()):
+		var sp: Array = l5_specs[si]
+		_spawn_layer5_citadel_spire(layer5, si, Vector3(float(sp[0]), float(sp[1]), float(sp[2])), int(sp[3]), float(sp[4]), l5_spire_mat, l5_roof_mat, l5_win_mat)
+
+	# --- LAYER 6 (Z = -115.0..-145.0): Jagged Anime Mountain Silhouettes, Shinkai Cloud-Towers & Horizon Lanterns ---
+	var layer6 := Node3D.new()
+	layer6.name = "DepthLayer_6_MountainsAndClouds"
+	_backdrop_root.add_child(layer6)
+
+	var peak_indigo := StandardMaterial3D.new()
+	peak_indigo.albedo_color = Color("#343d63")
+	peak_indigo.roughness = 0.98
+	var peak_plum := StandardMaterial3D.new()
+	peak_plum.albedo_color = Color("#544c6e")
+	peak_plum.roughness = 0.98
+	var peak_rose := StandardMaterial3D.new()
+	peak_rose.albedo_color = Color("#7a5a6e")
+	peak_rose.roughness = 0.98
+
+	var l6_mountains := [
+		[-85.0, 20.0, -124.0, 78.0, 44.0, 26.0, peak_plum],
+		[-20.0, 18.0, -118.0, 68.0, 38.0, 24.0, peak_indigo],
+		[48.0, 24.0, -134.0, 92.0, 54.0, 30.0, peak_rose],
+		[118.0, 19.0, -122.0, 74.0, 42.0, 24.0, peak_indigo],
+		[188.0, 26.0, -138.0, 98.0, 58.0, 32.0, peak_rose],
+		[256.0, 21.0, -125.0, 82.0, 46.0, 26.0, peak_plum],
+		[324.0, 28.0, -142.0, 105.0, 62.0, 34.0, peak_rose],
+		[396.0, 24.0, -128.0, 88.0, 52.0, 28.0, peak_plum],
+		[462.0, 22.0, -135.0, 84.0, 48.0, 28.0, peak_indigo],
+	]
+	for mi_idx in range(l6_mountains.size()):
+		var ms: Array = l6_mountains[mi_idx]
+		var pm_node := MeshInstance3D.new()
+		pm_node.name = "AnimePeak_%d" % mi_idx
+		var prism := PrismMesh.new()
+		prism.left_to_right = 0.34 + float(mi_idx % 4) * 0.11
+		prism.size = Vector3(float(ms[3]), float(ms[4]), float(ms[5]))
+		pm_node.mesh = prism
+		pm_node.material_override = ms[6] as Material
+		pm_node.position = Vector3(float(ms[0]), float(ms[1]) - float(ms[4]) * 0.25, float(ms[2]))
+		pm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		layer6.add_child(pm_node)
+
+	# Colossal Shinkai Apricot-Gold & Dusk-Rose Cumulus Cloud Towers + Under-Terrace Cloud Puffs
 	var cloud_specs := [
-		# Foreground/under-terrace billowing cloud puffs (south drop-off Z = +5.6..+8.5, Y = -3.8..-2.2)
-		[-20.0, -2.8, 6.2, 18.0, 8.2, 0.35],
-		[8.0, -3.1, 6.5, 22.0, 9.0, 0.28],
-		[38.0, -2.9, 6.0, 20.0, 8.5, 0.32],
-		[72.0, -3.2, 6.4, 24.0, 9.2, 0.25],
-		[108.0, -2.8, 6.2, 22.0, 8.6, 0.30],
-		[146.0, -3.1, 6.5, 24.0, 9.4, 0.26],
-		[182.0, -2.7, 6.0, 26.0, 9.8, 0.30],
-		[212.0, -2.5, 5.5, 24.0, 10.5, 0.22],
-		# Mid-horizon towering sunlit cumulus banks (Z = -26..-48, Y = -2.0..+10.5)
-		[-55.0, 1.5, -34.0, 36.0, 17.0, 0.22],
-		[-16.0, 2.2, -32.0, 34.0, 16.5, 0.24],
-		[24.0, 3.0, -36.0, 38.0, 18.0, 0.20],
-		[66.0, 3.8, -42.0, 42.0, 19.5, 0.18],
-		[114.0, 2.6, -34.0, 36.0, 17.0, 0.22],
-		[158.0, 3.2, -38.0, 38.0, 18.5, 0.20],
-		[206.0, 4.2, -34.0, 40.0, 19.5, 0.18],
-		[252.0, 5.0, -40.0, 44.0, 21.0, 0.16],
-		# High golden-hour sky clouds (Z = -58..-74, Y = +9.0..+15.5)
-		[-40.0, 11.5, -62.0, 54.0, 22.0, 0.14],
-		[22.0, 12.8, -66.0, 58.0, 24.0, 0.12],
-		[92.0, 13.2, -68.0, 62.0, 25.0, 0.13],
-		[162.0, 12.4, -64.0, 56.0, 23.0, 0.14],
-		[234.0, 13.8, -68.0, 64.0, 26.0, 0.12],
+		# Under-terrace billowing twilight cloud puffs (south drop-off Z = +6.5..+9.0)
+		[-22.0, -3.2, 6.8, 22.0, 9.5, 0.30],
+		[22.0, -3.4, 7.0, 25.0, 10.0, 0.26],
+		[68.0, -3.5, 6.8, 26.0, 10.2, 0.24],
+		[118.0, -3.2, 7.2, 26.0, 9.8, 0.28],
+		[168.0, -2.5, 7.0, 28.0, 10.6, 0.25],
+		[224.0, -0.5, 7.2, 30.0, 11.4, 0.24],
+		[280.0, 0.2, 7.2, 30.0, 11.4, 0.22],
+		[338.0, 1.5, 7.5, 32.0, 12.0, 0.22],
+		[388.0, 2.2, 7.2, 34.0, 12.5, 0.20],
+		# Layer 5/6 Colossal Sunset Cumulus Cloud-Towers (Z = -116..-144)
+		[-55.0, 16.0, -118.0, 76.0, 34.0, 0.14],
+		[15.0, 20.0, -126.0, 86.0, 38.0, 0.12],
+		[92.0, 18.0, -120.0, 80.0, 36.0, 0.13],
+		[172.0, 23.0, -132.0, 94.0, 42.0, 0.11],
+		[248.0, 21.0, -124.0, 88.0, 39.0, 0.12],
+		[328.0, 26.0, -136.0, 98.0, 44.0, 0.10],
+		[408.0, 24.0, -128.0, 92.0, 40.0, 0.12],
+		[470.0, 22.0, -134.0, 88.0, 38.0, 0.12],
 	]
 	for ci in range(cloud_specs.size()):
 		var cs: Array = cloud_specs[ci]
 		var q := MeshInstance3D.new()
-		q.name = "CumulusCloudCard_%d" % ci
+		q.name = "CumulusCloudTower_%d" % ci
 		var qm := QuadMesh.new()
 		qm.size = Vector2(float(cs[3]), float(cs[4]))
 		q.mesh = qm
 		q.material_override = _cloud_bank_mats[ci % _cloud_bank_mats.size()]
 		q.position = Vector3(float(cs[0]), float(cs[1]), float(cs[2]))
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_backdrop_root.add_child(q)
+		layer6.add_child(q)
 		_drifting_clouds.append({
-			"node": q,
-			"base_x": float(cs[0]),
-			"base_y": float(cs[1]),
-			"speed": float(cs[5]),
-			"phase": float(ci) * 0.85
+			"node": q, "base_x": float(cs[0]), "base_y": float(cs[1]),
+			"speed": float(cs[5]), "phase": float(ci) * 0.85
 		})
 
-	# 3. Layered Misty Distant Japanese Mountain Peaks (faceted triangular PrismMesh peaks — zero blob spheres!)
-	var peak_near_mat := StandardMaterial3D.new()
-	peak_near_mat.albedo_color = Color("#5d6e82")
-	peak_near_mat.roughness = 0.96
-	var peak_far_mat := StandardMaterial3D.new()
-	peak_far_mat.albedo_color = Color("#8792a6")
-	peak_far_mat.roughness = 0.98
-	var peak_sun_mat := StandardMaterial3D.new()
-	peak_sun_mat.albedo_color = Color("#b5a6ab")
-	peak_sun_mat.roughness = 0.98
-
-	var mountain_specs := [
-		[-52.0, 14.0, -56.0, 48.0, 26.0, 18.0, peak_far_mat],
-		[-4.0, 11.5, -52.0, 42.0, 22.0, 16.0, peak_near_mat],
-		[44.0, 15.5, -62.0, 56.0, 30.0, 20.0, peak_sun_mat],
-		[102.0, 12.0, -55.0, 46.0, 24.0, 16.0, peak_near_mat],
-		[154.0, 16.5, -64.0, 58.0, 32.0, 22.0, peak_sun_mat],
-		[212.0, 17.5, -52.0, 54.0, 34.0, 20.0, peak_near_mat],
-		[264.0, 16.0, -60.0, 56.0, 32.0, 20.0, peak_far_mat],
-	]
-	for mi_idx in range(mountain_specs.size()):
-		var ms: Array = mountain_specs[mi_idx]
-		var pm_node := MeshInstance3D.new()
-		pm_node.name = "DistantPeak_%d" % mi_idx
-		var prism := PrismMesh.new()
-		prism.left_to_right = 0.42 + float(mi_idx % 3) * 0.12
-		prism.size = Vector3(float(ms[3]), float(ms[4]), float(ms[5]))
-		pm_node.mesh = prism
-		pm_node.material_override = ms[6] as Material
-		pm_node.position = Vector3(float(ms[0]), float(ms[1]) - float(ms[4]) * 0.25, float(ms[2]))
-		pm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_backdrop_root.add_child(pm_node)
-
-	# 4. Distant Floating Sky-Islands with Silhouetted Japanese Pagodas & Suspension Sky-Bridges (Z = -34..-58)
-	var island_specs := [
-		[-12.0, 3.8, -38.0, 11.5, 4, true],
-		[38.0, 6.2, -46.0, 14.0, 5, true],
-		[102.0, 4.5, -42.0, 12.5, 4, true],
-		[152.0, 6.8, -48.0, 14.5, 5, true],
-		[216.0, 5.2, -36.0, 15.0, 5, false],
-	]
-	for ii in range(island_specs.size()):
-		var isp: Array = island_specs[ii]
-		_spawn_distant_floating_island(ii, Vector3(float(isp[0]), float(isp[1]), float(isp[2])), float(isp[3]), int(isp[4]), bool(isp[5]))
-
-	# Sweeping distant vermilion suspension sky-bridges connecting floating islands
-	_spawn_distant_sky_bridge(Vector3(-12.0, 4.6, -38.0), Vector3(38.0, 7.0, -46.0))
-	_spawn_distant_sky_bridge(Vector3(102.0, 5.3, -42.0), Vector3(152.0, 7.6, -48.0))
-
-	# 5. Tiny Glowing Distant Sky-Lanterns & Soaring Horizon Birds
-	var bird_mat := StandardMaterial3D.new()
-	bird_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bird_mat.albedo_color = Color("#2e2938")
-	for bi in range(10):
-		var b_pivot := Node3D.new()
-		b_pivot.name = "HorizonBird_%d" % bi
-		var bpos := Vector3(-20.0 + float(bi) * 24.0, 8.5 + float(bi % 4) * 2.2, -26.0 - float(bi % 3) * 8.0)
-		b_pivot.position = bpos
-		_backdrop_root.add_child(b_pivot)
-		for side in [-1.0, 1.0]:
-			var wing := _create_visual_box("W", Vector3(0.45, 0.04, 0.14), Vector3(side * 0.22, 0.0, 0.0), bird_mat, b_pivot)
-			wing.rotation_degrees.z = -side * 18.0
-			wing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_sky_birds.append({"node": b_pivot, "base": bpos, "speed": 1.4 + float(bi % 3) * 0.45, "phase": float(bi) * 1.1})
-
-	for sli in range(16):
-		var sl_pos := Vector3(-15.0 + float(sli) * 14.5, 4.0 + float(sli % 5) * 2.4, -22.0 - float((sli * 3) % 7) * 4.5)
-		var lbox := _create_visual_box("SkyLantern_%d" % sli, Vector3(0.28, 0.40, 0.28), sl_pos, _lantern_cream_mat, _vfx_root)
+	# Tiny golden drifting sky-lanterns floating across the distant twilight horizon!
+	for sli in range(32):
+		var sl_pos := Vector3(-30.0 + float(sli) * 14.5, 6.0 + float(sli % 6) * 3.2, -32.0 - float((sli * 7) % 11) * 9.5)
+		var lbox := _create_visual_box("HorizonSkyLantern_%d" % sli, Vector3(0.34, 0.48, 0.34), sl_pos, _lantern_cream_mat if sli % 2 == 0 else _lantern_red_mat, layer6)
 		lbox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_sky_lanterns.append({"node": lbox, "base": sl_pos, "phase": float(sli) * 0.9})
+		_sky_lanterns.append({"node": lbox, "base": sl_pos, "phase": float(sli) * 0.72})
 
 
-func _spawn_distant_floating_island(idx: int, pos: Vector3, width: float, pagoda_tiers: int, has_fall: bool) -> void:
+func _spawn_varied_hillside_inn(parent: Node3D, iname: String, pos: Vector3, width: float, tiers: int, seed_idx: int) -> void:
+	var inn := Node3D.new()
+	inn.name = iname
+	inn.position = pos
+	parent.add_child(inn)
+	var cur_y := 0.0
+	var depth := 4.4 + float(seed_idx % 3) * 0.8
+	for ti in range(tiers):
+		var w := width * (1.0 - float(ti) * 0.14)
+		var h := 2.85 + float((seed_idx + ti) % 3) * 0.35
+		var wall_mat := _cedar_dark_mat if ((ti + seed_idx) % 2 == 0) else _shikkui_plaster_mat
+		var body := _create_visual_box("InnBody_%d" % ti, Vector3(w, h, depth), Vector3(0.0, cur_y + h * 0.5, 0.0), wall_mat, inn)
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var win_mat := _shoji_amber_mat if ((seed_idx + ti) % 2 == 0) else _shoji_warm_mat
+		var win_count := 2 if w < 8.5 else 3
+		for wi in range(win_count):
+			var wx := lerpf(-w * 0.32, w * 0.32, float(wi) / maxf(1.0, float(win_count - 1)))
+			var sh := _create_visual_box("InnWin_%d_%d" % [ti, wi], Vector3(w * 0.24, h * 0.54, 0.14), Vector3(wx, cur_y + h * 0.52, depth * 0.505), win_mat, inn)
+			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_spawn_kawara_eave(inn, Vector3(0.0, cur_y + h + 0.12, 0.0), w + 1.55, depth + 1.4, 0.44)
+		cur_y += h + 0.38
+	if seed_idx % 3 == 0:
+		_spawn_hanging_chochin(inn, Vector3(-width * 0.35, 2.2, depth * 0.62), true)
+		_spawn_hanging_chochin(inn, Vector3(width * 0.35, 2.2, depth * 0.62), false)
+
+
+func _spawn_layer2_aqueduct(parent: Node3D, pos: Vector3, width: float, arches: int) -> void:
+	var aq := Node3D.new()
+	aq.name = "SkyAqueduct_%d" % int(pos.x)
+	aq.position = pos
+	parent.add_child(aq)
+	_create_visual_box("AqDeck", Vector3(width, 0.72, 2.2), Vector3(0.0, 0.0, 0.0), _stone_wall_mat, aq)
+	_create_visual_box("AqTrim", Vector3(width, 0.16, 2.4), Vector3(0.0, 0.40, 0.0), _vermilion_mat, aq)
+	var span := width / float(arches)
+	for i in range(arches + 1):
+		var px := -width * 0.5 + float(i) * span
+		_create_visual_box("AqPier_%d" % i, Vector3(0.85, 8.5, 1.9), Vector3(px, -4.4, 0.0), _stone_wall_mat, aq)
+	# Turquoise water ribbon spilling through the aqueduct
+	var fall := MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2(2.6, 8.8)
+	fall.mesh = fq
+	fall.material_override = _waterfall_mat
+	fall.position = Vector3(0.0, -4.2, 1.15)
+	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aq.add_child(fall)
+
+
+func _spawn_layer3_grand_landmark(parent: Node3D, idx: int, pos: Vector3, base_w: float, tiers: int, kind: String) -> void:
+	var lm := Node3D.new()
+	lm.name = "L3_%s_%d" % [kind.capitalize(), idx]
+	lm.position = pos
+	parent.add_child(lm)
+
+	# Massive Ishigaki stone castle cliff foundation
+	_create_visual_box("L3_CliffBase", Vector3(base_w * 1.25, 12.0, base_w * 0.85), Vector3(0.0, -5.5, 0.0), _stone_cliff_mat, lm)
+
+	var cur_y := 0.5
+	for ti in range(tiers):
+		var sc := 1.0 - float(ti) * (0.14 if kind == "castle" else 0.10)
+		var bw := base_w * sc
+		var bh := 3.1 if kind == "bathhouse" else 2.75
+		var mat := _shikkui_plaster_mat if (kind == "castle" or ti % 2 == 1) else _cedar_dark_mat
+		var b := _create_visual_box("L3_Tier_%d" % ti, Vector3(bw, bh, bw * 0.72), Vector3(0.0, cur_y + bh * 0.5, 0.0), mat, lm)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Glowing amber bathhouse / castle shoji strip
+		var win_m := _shoji_amber_mat if kind == "bathhouse" else _shoji_warm_mat
+		var wbox := _create_visual_box("L3_Win_%d" % ti, Vector3(bw * 0.74, bh * 0.44, 0.18), Vector3(0.0, cur_y + bh * 0.52, bw * 0.365), win_m, lm)
+		wbox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind == "bathhouse" and ti == 1:
+			_create_visual_box("L3_VermBand", Vector3(bw * 1.04, 0.36, bw * 0.76), Vector3(0.0, cur_y + 0.2, 0.0), _vermilion_mat, lm)
+		_spawn_kawara_eave(lm, Vector3(0.0, cur_y + bh + 0.18, 0.0), bw * 1.38, bw * 1.02, 0.56)
+		cur_y += bh + 0.44
+
+	# Golden Shachihoko finials or Bathhouse Chimney!
+	if kind == "bathhouse":
+		_create_visual_box("L3_Chimney", Vector3(1.5, 6.8, 1.5), Vector3(base_w * 0.28, cur_y + 2.2, -1.6), _stone_wall_mat, lm)
+		_create_visual_box("L3_ChimneyCap", Vector3(1.85, 0.4, 1.85), Vector3(base_w * 0.28, cur_y + 5.7, -1.6), _dark_iron_mat, lm)
+	else:
+		_create_visual_box("L3_KeepRidge", Vector3(base_w * 0.55, 0.65, 0.75), Vector3(0.0, cur_y + 0.45, 0.0), _kawara_shrine_mat, lm)
+		for sx in [-base_w * 0.26, base_w * 0.26]:
+			_create_tapered_cyl("L3_Finial_%d" % int(sx), 0.10, 0.30, 1.1, Vector3(sx, cur_y + 1.15, 0.0), Vector3.ZERO, _gold_brass_mat, lm)
+
+
+func _spawn_layer4_floating_island(
+	parent: Node3D, idx: int, pos: Vector3, width: float, pagoda_tiers: int, has_fall: bool, has_giant_torii: bool
+) -> void:
 	var isl := Node3D.new()
 	isl.name = "FloatingSkyIsland_%d" % idx
 	isl.position = pos
-	_backdrop_root.add_child(isl)
+	parent.add_child(isl)
 
 	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_color = Color("#5f6675")
-	rock_mat.roughness = 0.92
+	rock_mat.albedo_color = Color("#4d536b")
+	rock_mat.roughness = 0.94
 	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color("#567063")
-	cap_mat.roughness = 0.90
+	cap_mat.albedo_color = Color("#3e5954")
+	cap_mat.roughness = 0.92
 
-	# Inverted tapered rocky island underside (sharp faceted cone/cylinder, zero spheres!)
-	var under := _create_tapered_cyl("IslandUnder", width * 0.52, width * 0.10, width * 0.72, Vector3(0.0, -width * 0.36, 0.0), Vector3.ZERO, rock_mat, isl)
+	var under := _create_tapered_cyl("IslandUnder", width * 0.54, width * 0.09, width * 0.78, Vector3(0.0, -width * 0.38, 0.0), Vector3.ZERO, rock_mat, isl)
 	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var top_deck := _create_tapered_cyl("IslandTop", width * 0.46, width * 0.54, 1.35, Vector3(0.0, 0.55, 0.0), Vector3.ZERO, cap_mat, isl)
+	var top_deck := _create_tapered_cyl("IslandTop", width * 0.48, width * 0.56, 1.45, Vector3(0.0, 0.55, 0.0), Vector3.ZERO, cap_mat, isl)
 	top_deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Distant Multi-Tiered Japanese Pagoda Silhouette crowning the island!
+	# Distant Multi-Tier Pagoda OR Giant Vermilion Torii Monolith + Glowing Village Cluster!
 	var pag_wall := StandardMaterial3D.new()
-	pag_wall.albedo_color = Color("#945552")
-	pag_wall.roughness = 0.85
+	pag_wall.albedo_color = Color("#80454a")
+	pag_wall.roughness = 0.88
 	var pag_roof := StandardMaterial3D.new()
-	pag_roof.albedo_color = Color("#3a4257")
-	pag_roof.roughness = 0.82
+	pag_roof.albedo_color = Color("#2c344f")
+	pag_roof.roughness = 0.86
 
 	var cur_y := 1.25
 	for ti in range(pagoda_tiers):
-		var s := 1.0 - float(ti) * 0.14
-		var bw := 3.6 * s
-		var bh := 1.85 * s
+		var s := 1.0 - float(ti) * 0.13
+		var bw := 4.2 * s
+		var bh := 2.05 * s
 		var body := _create_visual_box("FarPagBody_%d" % ti, Vector3(bw, bh, bw * 0.8), Vector3(0.0, cur_y + bh * 0.5, 0.0), pag_wall, isl)
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var glow_win := _create_visual_box("FarPagWin_%d" % ti, Vector3(bw * 0.55, bh * 0.42, 0.12), Vector3(0.0, cur_y + bh * 0.5, bw * 0.41), _lantern_cream_mat, isl)
-		glow_win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var roof := _create_visual_box("FarPagRoof_%d" % ti, Vector3(bw * 1.62, 0.44, bw * 1.28), Vector3(0.0, cur_y + bh + 0.18, 0.0), pag_roof, isl)
+		var win := _create_visual_box("FarPagWin_%d" % ti, Vector3(bw * 0.58, bh * 0.40, 0.14), Vector3(0.0, cur_y + bh * 0.5, bw * 0.41), _lantern_cream_mat, isl)
+		win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var roof := _create_visual_box("FarPagRoof_%d" % ti, Vector3(bw * 1.66, 0.48, bw * 1.28), Vector3(0.0, cur_y + bh + 0.20, 0.0), pag_roof, isl)
 		roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cur_y += bh + 0.36
-
-	# Golden pagoda spire
-	var spire := _create_tapered_cyl("FarPagSpire", 0.06, 0.22, 3.2, Vector3(0.0, cur_y + 1.5, 0.0), Vector3.ZERO, _gold_brass_mat, isl)
+		cur_y += bh + 0.38
+	var spire := _create_tapered_cyl("FarPagSpire", 0.07, 0.24, 3.6, Vector3(0.0, cur_y + 1.6, 0.0), Vector3.ZERO, _gold_brass_mat, isl)
 	spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Flanking painted sakura silhouettes on the floating island
+	# Clustered glowing hillside village lanterns flanking the island
+	for vi in range(4):
+		var vx := lerpf(-width * 0.36, width * 0.36, float(vi) / 3.0)
+		if absf(vx) < 2.2:
+			continue
+		var hut := _create_visual_box("IslHut_%d" % vi, Vector3(2.2, 1.6, 1.8), Vector3(vx, 1.8, 1.8), pag_roof, isl)
+		hut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hl := _create_visual_box("IslHutGlow_%d" % vi, Vector3(1.1, 0.65, 0.12), Vector3(vx, 1.8, 2.75), _lantern_red_mat if vi % 2 == 0 else _lantern_cream_mat, isl)
+		hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	if has_giant_torii:
+		_spawn_torii_gate("IslandMonolithTorii_%d" % idx, Vector3(-width * 0.32, 1.1, 1.6), 4.6, 6.2, false, 0.0)
+
+	# Massive painted Sakura & Pine silhouettes crowning the floating island
 	for side in [-1.0, 1.0]:
 		var card := MeshInstance3D.new()
 		var qm := QuadMesh.new()
-		qm.size = Vector2(5.2, 3.9)
+		qm.size = Vector2(6.8, 5.0)
 		card.mesh = qm
-		card.material_override = _sakura_card_mats[idx % _sakura_card_mats.size()]
-		card.position = Vector3(side * width * 0.34, 2.9, 0.6)
+		card.material_override = _sakura_card_mats[idx % _sakura_card_mats.size()] if side < 0.0 else _pine_card_mat
+		card.position = Vector3(side * width * 0.34, 3.6, 0.8)
 		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		isl.add_child(card)
 
-	# Delicate distant cloud-waterfall ribbon spilling off the island into the clouds
 	if has_fall:
 		var fall := MeshInstance3D.new()
 		var fq := QuadMesh.new()
-		fq.size = Vector2(1.4, 12.5)
+		fq.size = Vector2(1.8, 15.5)
 		fall.mesh = fq
 		fall.material_override = _waterfall_mat
-		fall.position = Vector3(width * 0.22, -5.8, 0.9)
+		fall.position = Vector3(width * 0.22, -6.8, 1.0)
 		fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		isl.add_child(fall)
 
 
-func _spawn_distant_sky_bridge(p_a: Vector3, p_b: Vector3) -> void:
-	var segs := 12
+func _spawn_layer5_citadel_spire(
+	parent: Node3D, idx: int, pos: Vector3, tiers: int, scale_mult: float,
+	body_mat: Material, roof_mat: Material, win_mat: Material
+) -> void:
+	var sp := Node3D.new()
+	sp.name = "L5_CitadelSpire_%d" % idx
+	sp.position = pos
+	parent.add_child(sp)
+	var cur_y := 0.0
+	for ti in range(tiers):
+		var sc := (1.0 - float(ti) * 0.105) * scale_mult
+		var bw := 6.2 * sc
+		var bh := 2.9 * sc
+		var body := _create_visual_box("SpBody_%d" % ti, Vector3(bw, bh, bw * 0.7), Vector3(0.0, cur_y + bh * 0.5, 0.0), body_mat, sp)
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if ti % 2 == 0:
+			var win := _create_visual_box("SpWin_%d" % ti, Vector3(bw * 0.45, bh * 0.30, 0.2), Vector3(0.0, cur_y + bh * 0.5, bw * 0.36), win_mat, sp)
+			win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var roof := _create_visual_box("SpRoof_%d" % ti, Vector3(bw * 1.72, 0.65 * scale_mult, bw * 1.15), Vector3(0.0, cur_y + bh + 0.24 * scale_mult, 0.0), roof_mat, sp)
+		roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cur_y += bh + 0.48 * scale_mult
+	var finial := _create_tapered_cyl("SpFinial", 0.12, 0.42, 6.2 * scale_mult, Vector3(0.0, cur_y + 2.8 * scale_mult, 0.0), Vector3.ZERO, roof_mat, sp)
+	finial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _spawn_distant_sky_bridge(parent: Node3D, p_a: Vector3, p_b: Vector3, with_lanterns: bool) -> void:
+	var segs := 14
 	var bridge_mat := StandardMaterial3D.new()
-	bridge_mat.albedo_color = Color("#a84e48")
+	bridge_mat.albedo_color = Color("#963838")
 	bridge_mat.roughness = 0.85
 	for i in range(segs):
 		var t0 := float(i) / float(segs)
 		var t1 := float(i + 1) / float(segs)
 		var tm := (t0 + t1) * 0.5
-		var sag := sin(tm * PI) * 2.8
+		var sag := sin(tm * PI) * 3.4
 		var pos := p_a.lerp(p_b, tm) - Vector3(0.0, sag, 0.0)
-		var p0 := p_a.lerp(p_b, t0) - Vector3(0.0, sin(t0 * PI) * 2.8, 0.0)
-		var p1 := p_a.lerp(p_b, t1) - Vector3(0.0, sin(t1 * PI) * 2.8, 0.0)
-		var seg := _create_visual_box("SkyBridgeSeg_%d" % i, Vector3(p0.distance_to(p1) + 0.15, 0.32, 0.45), pos, bridge_mat, _backdrop_root)
+		var p0 := p_a.lerp(p_b, t0) - Vector3(0.0, sin(t0 * PI) * 3.4, 0.0)
+		var p1 := p_a.lerp(p_b, t1) - Vector3(0.0, sin(t1 * PI) * 3.4, 0.0)
+		var seg := _create_visual_box("SkyBridgeSeg_%d" % i, Vector3(p0.distance_to(p1) + 0.18, 0.38, 0.52), pos, bridge_mat, parent)
 		seg.look_at(p1, Vector3.UP)
 		seg.rotate_object_local(Vector3.UP, PI * 0.5)
 		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if with_lanterns and i % 3 == 1:
+			var bl := _create_visual_box("SkyBridgeLan_%d" % i, Vector3(0.32, 0.42, 0.32), pos + Vector3(0.0, 0.65, 0.35), _lantern_cream_mat, parent)
+			bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ==============================================================================
-# SUB-ZONE 1 (X = -15..+45): VERMILION TORII SKY-GATE & MACHIYA LANTERN PROMENADE
+# DISTRICT 1 (X = -15..+115, Y = 0.0): LANTERN ARRIVAL & CLOUD-CANAL MARKET
 # ==============================================================================
-func _build_subzone_1_torii_gate_and_machiya_promenade() -> void:
-	# 1. Grand Vermilion Torii Arrival Gate beside the Outskirts Return Portal (X = -6.0)
+func _build_district_1_lower_lantern_market() -> void:
+	# 1. Grand Vermilion Arrival Torii & Outskirts Return Portal (X = -6.0)
 	_spawn_return_torii_gate(Vector3(-6.0, 0.0, -2.55))
-
-	# Interactive return portal trigger at X = -6.0 (exact existing zone hook!)
 	_spawn_prop(InteractableProp.PropKind.SANCTUARY_PORTAL, Vector3(-6.0, 0.0, -0.75), {
 		"title": "RETURN TO GOLDEN-HOUR OUTSKIRTS",
 		"target_zone_id": "outskirts_sanctuary_gate"
 	})
 
-	# West entrance shrine retaining wall & framing sakura grove (X = -16..-22, zero abrupt left cut-off!)
+	# West entrance shrine retaining wall & framing sakura/maple grove
 	_create_visual_box("WestEntryWall", Vector3(3.6, 5.2, 8.5), Vector3(-18.5, 2.2, -3.5), _stone_wall_mat, _backdrop_root)
 	_spawn_torii_gate("WestEdgeTorii", Vector3(-16.2, 0.0, -0.8), 3.4, 4.4, true, 90.0)
-	_spawn_sakura_or_maple_tree("WestEdgeSakuraA", Vector3(-17.8, 0.0, -4.5), 6.2, "sakura")
-	_spawn_sakura_or_maple_tree("WestEdgeMapleB", Vector3(-12.2, 0.0, -4.8), 5.6, "maple")
+	_spawn_sakura_or_maple_tree("D1_WestSakura", Vector3(-17.8, 0.0, -4.5), 6.2, "sakura")
+	_spawn_sakura_or_maple_tree("D1_WestMaple", Vector3(-12.2, 0.0, -4.8), 5.6, "maple")
 
-	# 2. Dense Row of 2-Story Traditional Japanese Machiya Townhouses (Z = -4.2..-5.4)
-	_spawn_machiya_townhouse("Machiya_Wagashi", Vector3(1.2, 0.0, -4.6), 7.4, 2, "tea", true)
-	_spawn_machiya_townhouse("Machiya_LanternShop", Vector3(10.0, 0.0, -4.5), 7.8, 2, "ramen", false)
-	_spawn_machiya_townhouse("Machiya_CanalInn", Vector3(33.2, 0.0, -4.6), 7.8, 2, "masks", true)
-	_spawn_machiya_townhouse("Machiya_ChimeHouse", Vector3(41.8, 0.0, -4.5), 7.2, 2, "tea", false)
+	# 2. Varied 2 & 3-Story Machiya Townhouses flanking Arrival & Canal (with panoramic sky-city vista gap X=+6..+30!)
+	_spawn_machiya_townhouse("Machiya_Wagashi", Vector3(0.8, 0.0, -4.8), 6.8, 2, "tea", true)
+	_spawn_machiya_townhouse("Machiya_LanternShop", Vector3(33.4, 0.0, -4.7), 7.6, 3, "ramen", false)
+	_spawn_machiya_townhouse("Machiya_CanalInn", Vector3(42.2, 0.0, -4.8), 7.4, 2, "masks", true)
 
-	# 3. Overhead Festooned Warm Chochin Paper Lantern Strings arching between Machiya eaves!
+	# Low open back balustrade along the Arrival Panoramic Overlook (X = +4.8..+16.6) revealing all 6 megacity depth layers!
+	_build_sky_balustrade_run(4.8, 16.6, 0.0, -2.36, false)
+
+	# Overhead festooned warm red-and-cream Chochin paper lantern strings
 	_spawn_chochin_lantern_string(Vector3(-3.2, 4.9, -2.85), Vector3(14.5, 4.9, -2.85), 7, 0.55)
 	_spawn_chochin_lantern_string(Vector3(29.0, 4.9, -2.85), Vector3(45.5, 4.9, -2.85), 7, 0.55)
+	_spawn_chochin_lantern_string(Vector3(46.0, 4.85, -2.75), Vector3(62.5, 5.10, -2.85), 7, 0.48)
+	_spawn_chochin_lantern_string(Vector3(66.5, 5.10, -2.85), Vector3(94.0, 5.30, -2.90), 9, 0.62)
 
-	# 4. Carved Stone Toro Garden Lanterns & Traditional Wooden Notice Board (Kousatsuba)
-	for lx in [-1.8, 6.2, 14.2, 29.8, 38.2, 45.2]:
+	for lx in [-1.8, 6.2, 14.2, 29.8, 38.2, 45.2, 52.8, 60.2, 68.5, 92.5, 104.5, 112.0]:
 		_spawn_toro_lantern(Vector3(lx, 0.0, -2.42))
 	_spawn_wooden_notice_board(Vector3(-1.2, 0.0, -3.15))
 
-	# 5. Painterly Layered Sakura & Crimson Maple Trees (ZERO plastic sphere blobs!)
-	_spawn_sakura_or_maple_tree("SZ1_Sakura_0", Vector3(-2.5, 0.0, -6.8), 6.8, "sakura")
-	_spawn_sakura_or_maple_tree("SZ1_Sakura_1", Vector3(15.0, 0.0, -3.9), 5.6, "sakura")
-	_spawn_sakura_or_maple_tree("SZ1_Maple_2", Vector3(15.2, 0.0, -8.5), 6.8, "maple")
-	_spawn_sakura_or_maple_tree("SZ1_Sakura_3", Vector3(29.2, 0.0, -4.0), 5.8, "sakura")
-	_spawn_sakura_or_maple_tree("SZ1_Maple_4", Vector3(37.6, 0.0, -7.8), 6.6, "maple")
-
-	# 6. Shimmering Turquoise Cloud-Fed Canal flowing under the Vermilion Drum Bridge (X = +17..+27)
+	# 3. Shimmering Turquoise Cloud-Fed Canal & Arched Vermilion Taikobashi Drum Bridge (X = +16.5..+27.5)
 	var canal := MeshInstance3D.new()
 	canal.name = "CloudFedCanalWater"
 	var cplane := PlaneMesh.new()
@@ -829,44 +1160,766 @@ func _build_subzone_1_torii_gate_and_machiya_promenade() -> void:
 	canal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world_root.add_child(canal)
 
-	# Cascading turquoise canal waterfall spilling cleanly off the south terrace stone lip into the Sea of Clouds!
 	var canal_spill := MeshInstance3D.new()
 	canal_spill.name = "CanalCloudWaterfall"
 	var sq := QuadMesh.new()
-	sq.size = Vector2(9.2, 5.8)
+	sq.size = Vector2(9.2, 6.4)
 	canal_spill.mesh = sq
 	canal_spill.material_override = _waterfall_mat
-	canal_spill.position = Vector3(22.0, -3.15, 3.82)
+	canal_spill.position = Vector3(22.0, -3.45, 3.82)
 	canal_spill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world_root.add_child(canal_spill)
 
-	# Carved granite canal quay walls framing the channel all the way to the south lip
 	_create_visual_box("CanalQuayWest", Vector3(1.1, 2.2, 23.0), Vector3(17.1, -0.82, -7.0), _stone_wall_mat)
 	_create_visual_box("CanalQuayEast", Vector3(1.1, 2.2, 23.0), Vector3(26.9, -0.82, -7.0), _stone_wall_mat)
-
-	# 7. Arched Vermilion Taikobashi Wooden Drum Bridge (X = +16.5..+27.5, smooth walkable!)
 	_build_vermilion_drum_bridge(22.0)
 
-	# Traveler Loot Chest preserved cleanly near canal landing
+	# 4. Cloud-Market Stalls, Archivist Lyra (X = +64.0), Towering Dogo Onsen Sky-Bathhouse (X = +81.5)
+	_spawn_market_stall("Stall_SkyRamen", Vector3(49.2, 0.0, -3.55), "ramen", "SKY RAMEN")
+	_spawn_market_stall("Stall_MatchaTea", Vector3(56.4, 0.0, -3.55), "tea", "CLOUD TEA")
+	_spawn_market_stall("Stall_KitsuneMasks", Vector3(97.8, 0.0, -3.55), "masks", "SPIRIT MASKS")
+	_spawn_market_stall("Stall_TwilightSake", Vector3(106.5, 0.0, -3.55), "ramen", "ONSEN SAKE")
+
+	_spawn_machiya_townhouse("Machiya_MarketWest", Vector3(52.5, 0.0, -8.2), 11.2, 2, "ramen", true)
+	_spawn_machiya_townhouse("Machiya_MarketEast", Vector3(102.0, 0.0, -6.8), 10.6, 2, "masks", true)
+
+	_build_lyra_shrine_kiosk(Vector3(64.0, 0.0, -3.35))
+	var lyra := NPC_CONTACT_SCRIPT.new() as NPCContact
+	lyra.name = "NPC_ArchivistLyra"
+	_entities_root.add_child(lyra)
+	lyra.setup_npc("lyra", "Archivist Lyra", "Cloudhaven Shrine Archivist", Vector3(64.0, 0.0, -1.15), {
+		"archetype": "archivist_lyra",
+		"flip_h": true,
+		"rim_color": Color("#ffdba6")
+	})
+	lyra.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
+
+	_build_grand_sky_bathhouse(Vector3(81.5, 0.0, -8.2))
+	_build_waterfall_cliff_complex()
+
+	_spawn_sake_barrel_stack(Vector3(45.8, 0.0, -2.95))
+	_spawn_sake_barrel_stack(Vector3(70.2, 0.0, -3.05))
+	_spawn_sake_barrel_stack(Vector3(93.2, 0.0, -3.05))
+
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(34.5, 0.0, -1.35), {
 		"title": "Sky-Merchant Lacquer Chest", "scrap": 18, "credits": 75, "stims": 1
 	})
 
-	# Ground moss & blossom grass tufts tucked neatly along stone edges (Z <= -2.45)
-	for wi in range(14):
-		var wx := -12.0 + float(wi) * 4.0
+	# Painterly Sakura & Crimson Maple trees across District 1
+	_spawn_sakura_or_maple_tree("D1_Sakura_0", Vector3(-2.5, 0.0, -6.8), 6.8, "sakura")
+	_spawn_sakura_or_maple_tree("D1_Sakura_1", Vector3(15.0, 0.0, -3.9), 5.6, "sakura")
+	_spawn_sakura_or_maple_tree("D1_Maple_2", Vector3(15.2, 0.0, -8.5), 6.8, "maple")
+	_spawn_sakura_or_maple_tree("D1_Sakura_3", Vector3(29.2, 0.0, -4.0), 5.8, "sakura")
+	_spawn_sakura_or_maple_tree("D1_Maple_4", Vector3(37.6, 0.0, -7.8), 6.6, "maple")
+	_spawn_sakura_or_maple_tree("D1_Sakura_5", Vector3(60.6, 0.0, -5.8), 6.2, "sakura")
+	_spawn_sakura_or_maple_tree("D1_Maple_6", Vector3(71.4, 0.0, -4.4), 5.8, "maple")
+	_spawn_sakura_or_maple_tree("D1_Sakura_7", Vector3(92.8, 0.0, -5.2), 6.4, "sakura")
+	_spawn_sakura_or_maple_tree("D1_Sakura_8", Vector3(111.5, 0.0, -4.2), 6.0, "sakura")
+
+	for wi in range(18):
+		var wx := -12.0 + float(wi) * 6.5
 		if wx > 15.5 and wx < 28.5:
 			continue
 		_spawn_wildflower_tuft(Vector3(wx, 0.0, -2.55 - float(wi % 2) * 0.45), wi)
 
 
+# ==============================================================================
+# DISTRICT 2 (X = +115..+215, Y = 0.0 -> +4.5): SPIRIT POND & GRAND STAIRWAY
+# ==============================================================================
+func _build_district_2_spirit_pond_and_grand_stairway() -> void:
+	# 1. Mirror-Reflective Spirit Pond Surface (X = +115..+167, Z = -2.6..-19.2)
+	var pond := MeshInstance3D.new()
+	pond.name = "SpiritPondMirrorWater"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(52.0, 16.8)
+	pm.subdivide_width = 24
+	pm.subdivide_depth = 14
+	pond.mesh = pm
+	pond.material_override = _pond_water_mat
+	pond.position = Vector3(141.0, -0.05, -11.0)
+	pond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world_root.add_child(pond)
+
+	var basin := _create_visual_box("SpiritPondBasin", Vector3(54.0, 0.45, 18.0), Vector3(141.0, -0.60, -11.0), _stone_cliff_mat, _backdrop_root)
+	basin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2. Rhythmic Colonnade of Vermilion Senbon-Torii Gates lining Spirit Pond
+	var torii_xs := [117.5, 124.5, 132.0, 141.0, 149.5, 157.0, 164.0]
+	for ti in range(torii_xs.size()):
+		_spawn_torii_gate("SenbonTorii_%d" % ti, Vector3(float(torii_xs[ti]), 0.0, -2.95), 3.2, 4.45, (ti % 2 == 0), 0.0)
+
+	# Iconic Floating Water Torii Gate rising from center of Spirit Pond!
+	_spawn_torii_gate("SpiritPondWaterTorii", Vector3(141.0, -0.35, -10.8), 5.8, 7.0, true, 0.0)
+
+	# 3. Mossy Carved Stone Guardian Fox / Komainu Statues & Lantern Piers
+	for ki in range(4):
+		var kx: float = [119.5, 136.0, 146.0, 161.5][ki]
+		_spawn_guardian_fox_statue("GuardianFox_%d" % ki, Vector3(kx, 0.0, -2.62), (ki % 2 == 0))
+	for lx in [121.0, 130.0, 141.0, 152.5, 165.5]:
+		_spawn_toro_lantern(Vector3(lx, 0.0, -2.42))
+
+	# 4. Floating Glowing Spirit Paper Talismans (Ofuda) & Lily Pads
+	for ofi in range(14):
+		var ox := 119.0 + float(ofi) * 3.4
+		var oy := 1.65 + float(ofi % 3) * 0.62
+		var oz := -2.55 - float((ofi * 5) % 4) * 0.65
+		var of_mi := MeshInstance3D.new()
+		of_mi.name = "FloatingOfuda_%d" % ofi
+		var oq := QuadMesh.new()
+		oq.size = Vector2(0.28, 0.56)
+		of_mi.mesh = oq
+		of_mi.material_override = _ofuda_mat
+		of_mi.position = Vector3(ox, oy, oz)
+		of_mi.rotation_degrees = Vector3(0.0, float((ofi * 23) % 30 - 15), float((ofi % 2) * 8 - 4))
+		of_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vfx_root.add_child(of_mi)
+		_floating_ofuda.append({"node": of_mi, "base": Vector3(ox, oy, oz), "phase": float(ofi) * 0.78})
+
+	var pad_mat := StandardMaterial3D.new()
+	pad_mat.albedo_color = Color("#24613c")
+	pad_mat.roughness = 0.72
+	var lotus_mat := _make_emissive_mat(Color("#ffd6e5"), Color("#ff8ab8"), 0.58)
+	for li in range(18):
+		var lx := 118.0 + float(li) * 2.75 + sin(float(li) * 2.1) * 0.8
+		var lz := -4.4 - float((li * 5) % 8) * 1.15
+		var pad := _create_tapered_cyl("LilyPad_%d" % li, 0.42 + float(li % 3) * 0.10, 0.42 + float(li % 3) * 0.10, 0.03, Vector3(lx, -0.02, lz), Vector3.ZERO, pad_mat, _backdrop_root)
+		pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if li % 2 == 0:
+			var lotus := _create_tapered_cyl("Lotus_%d" % li, 0.04, 0.16, 0.14, Vector3(lx, 0.06, lz), Vector3.ZERO, lotus_mat, _backdrop_root)
+			lotus.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Weeping Sakura & Crimson Maple trees reflecting in Spirit Pond + framing the Grand Stairway ascent!
+	for fti in range(5):
+		var style := "sakura" if (fti % 2 == 0) else "maple"
+		_spawn_sakura_or_maple_tree("PondFarTree_%d" % fti, Vector3(120.0 + float(fti) * 10.6, 0.0, -19.6 - float(fti % 2) * 1.5), 7.0 + float(fti % 2) * 1.0, style)
+
+	# Stepped hillside terrace balconies & sakura framing behind the Grand Climbable Stairway (leaves twilight skyline wide open!)
+	_create_visual_box("StairHillsideTerraceA", Vector3(14.0, 5.2, 8.0), Vector3(175.0, -1.6, -8.5), _stone_cliff_mat, _backdrop_root)
+	_create_visual_box("StairHillsideTerraceB", Vector3(14.0, 6.8, 8.0), Vector3(190.0, -0.4, -8.5), _stone_cliff_mat, _backdrop_root)
+	_spawn_machiya_townhouse("StairTerraceTeahouseA", Vector3(172.0, 1.0, -9.2), 7.2, 2, "tea", true)
+	_spawn_machiya_townhouse("StairTerraceShrineB", Vector3(192.5, 3.0, -9.6), 7.6, 2, "masks", true)
+	_spawn_sakura_or_maple_tree("StairSakuraLow", Vector3(168.5, 0.0, -5.2), 6.0, "sakura")
+	_spawn_sakura_or_maple_tree("StairMapleMid", Vector3(183.0, 2.2, -6.8), 5.6, "maple")
+	_spawn_sakura_or_maple_tree("StairSakuraHigh", Vector3(196.5, UPPER_Y, -5.2), 6.0, "sakura")
+
+	# Glowing spirit firefly orbs drifting above Spirit Pond
+	for oi in range(12):
+		var ox := 118.0 + float(oi) * 4.2
+		var oy := 1.2 + float(oi % 3) * 0.75
+		var oz := -4.0 - float((oi * 3) % 7) * 1.15
+		_spawn_spirit_firefly_orb(Vector3(ox, oy, oz), oi)
+
+	# 5. Old World Memory Plinth #1 (X = +122.0, Y = 0.0 — exact quest ID "plinth_west"!)
+	_spawn_prop(InteractableProp.PropKind.EDEN_MEMORY_PLINTH, Vector3(122.0, 0.0, -1.45), {
+		"title": "Old World Memory Plinth [Spirit Pond]",
+		"quest_item_id": "plinth_west"
+	})
+
+
+# ==============================================================================
+# DISTRICT 3 (X = +196..+310, Y = +4.5): UPPER CLOUD-CITADEL & CELESTIAL DOJO
+# ==============================================================================
+func _build_district_3_upper_citadel_and_celestial_dojo() -> void:
+	# 1. Elevated Cloud-Citadel Overlook Promenade (X = +196..+225, Y = +4.5)
+	_spawn_machiya_townhouse("UpperPromenadeInn", Vector3(204.5, UPPER_Y, -5.2), 8.2, 2, "tea", true)
+	_spawn_market_stall("UpperSkyTeaPavilion", Vector3(214.5, UPPER_Y, -3.65), "tea", "CITADEL TEA")
+	_spawn_chochin_lantern_string(Vector3(197.5, UPPER_Y + 4.8, -2.75), Vector3(222.0, UPPER_Y + 5.0, -2.85), 8, 0.50)
+
+	for lx in [199.0, 208.5, 218.5, 226.5, 236.5, 248.0, 260.0, 272.0, 283.5, 290.5]:
+		_spawn_toro_lantern(Vector3(lx, UPPER_Y, -2.44))
+
+	_spawn_sakura_or_maple_tree("UpperSakuraW", Vector3(221.5, UPPER_Y, -5.4), 6.2, "sakura")
+	_spawn_sakura_or_maple_tree("UpperMapleE", Vector3(286.5, UPPER_Y, -5.4), 6.4, "maple")
+
+	# 2. ORNATE CELESTIAL DOJO COURTYARD (X = +225..+285, Y = +4.5)
+	# Grand open-air Dojo Pavilion backdrop with sweeping curved Kawara roof, vermilion columns & glowing amber Shoji!
+	_build_celestial_dojo_pavilion(Vector3(256.0, UPPER_Y, -8.0))
+
+	# Ceremonial entrance & exit Torii framing the Celestial Dojo duel arena
+	_spawn_torii_gate("DojoEntryTorii", Vector3(227.5, UPPER_Y, -0.10), 5.4, 5.2, true, 90.0)
+	_spawn_torii_gate("DojoExitTorii", Vector3(285.5, UPPER_Y, -0.10), 5.4, 5.2, true, 90.0)
+
+	# Fluttering Crimson-and-Gold Silk Dojo Banners flanking the courtyard!
+	var banner_xs := [230.0, 239.0, 248.5, 263.5, 273.0, 282.0]
+	for bi in range(banner_xs.size()):
+		_spawn_fluttering_dojo_banner(Vector3(float(banner_xs[bi]), UPPER_Y, -2.75), bi)
+
+	# Glowing Bronze Incense Braziers with warm crackling ember light!
+	for bzx in [234.5, 245.5, 266.5, 277.5]:
+		_spawn_bronze_incense_brazier(Vector3(bzx, UPPER_Y, -2.52))
+
+	# Inlaid sacred bronze-gold Dojo duel circle strictly inside the stone promenade (Z = -2.4..+3.4)
+	for r_rad in [2.1, 3.3]:
+		var dring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r_rad - 0.055
+		tm.outer_radius = r_rad + 0.055
+		dring.mesh = tm
+		dring.material_override = _gold_ring_mat
+		dring.position = Vector3(256.0, UPPER_Y + 0.04, -0.55)
+		dring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_world_root.add_child(dring)
+
+	# 3. Old World Memory Plinth #2 (X = +232.0, Y = +4.5 — exact quest ID "plinth_east"!)
+	_spawn_prop(InteractableProp.PropKind.EDEN_MEMORY_PLINTH, Vector3(232.0, UPPER_Y, -1.45), {
+		"title": "Old World Memory Plinth [Celestial Dojo]",
+		"quest_item_id": "plinth_east"
+	})
+
+	# Bonus Upper Citadel Lacquer Treasure Chest near the Overlook
+	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(209.0, UPPER_Y, -1.35), {
+		"title": "Citadel Tea-Master Chest", "scrap": 24, "credits": 110, "stims": 1
+	})
+
+	# Grass/blossom tufts along the Upper Promenade edge
+	for wi in range(12):
+		_spawn_wildflower_tuft(Vector3(198.0 + float(wi) * 7.8, UPPER_Y, -2.58), wi + 3)
+
+
+func _build_celestial_dojo_pavilion(pos: Vector3) -> void:
+	## Monumental 2-tier Japanese Celestial Dojo Hall framing the Upper Courtyard (X = +256, Y = +4.5)
+	var dojo := Node3D.new()
+	dojo.name = "CelestialDojoPavilion"
+	dojo.position = pos
+	_world_root.add_child(dojo)
+
+	# Raised carved stone dojo foundation & wooden engawa veranda
+	_create_visual_box("DojoPlinth", Vector3(28.0, 0.85, 7.6), Vector3(0.0, 0.425, 0.0), _stone_shrine_mat, dojo)
+	_create_visual_box("DojoEngawa", Vector3(27.0, 0.14, 2.2), Vector3(0.0, 0.90, 2.9), _cedar_warm_mat, dojo)
+
+	# Ground Hall: dark cedar & Shikkui plaster + tall glowing amber Shoji dojo screens + vermilion columns
+	_create_visual_box("DojoMainWall", Vector3(25.6, 4.4, 5.8), Vector3(0.0, 3.05, -0.4), _shikkui_plaster_mat, dojo)
+	for cx in [-12.2, -8.2, -4.0, 0.0, 4.0, 8.2, 12.2]:
+		_create_visual_box("DojoCol_%d" % int(cx * 10), Vector3(0.36, 4.45, 0.36), Vector3(cx, 3.05, 2.55), _vermilion_mat, dojo)
+	for wx in [-10.2, -6.1, -2.0, 2.0, 6.1, 10.2]:
+		_create_visual_box("DojoShoji_%d" % int(wx * 10), Vector3(3.3, 3.0, 0.15), Vector3(wx, 2.95, 2.52), _shoji_amber_mat, dojo)
+
+	# Sweeping lower Kawara dojo roof
+	_spawn_kawara_eave(dojo, Vector3(0.0, 5.45, 0.2), 29.8, 8.8, 0.64)
+
+	# Second Tier Celestial Belfry Gable
+	_create_visual_box("DojoUpperWall", Vector3(15.2, 3.4, 4.8), Vector3(0.0, 7.45, -0.5), _cedar_dark_mat, dojo)
+	for wx in [-4.4, 0.0, 4.4]:
+		_create_visual_box("DojoUpShoji_%d" % int(wx * 10), Vector3(3.4, 2.15, 0.14), Vector3(wx, 7.45, 1.92), _shoji_warm_mat, dojo)
+	_spawn_kawara_eave(dojo, Vector3(0.0, 9.35, -0.5), 19.2, 7.0, 0.72)
+	_create_visual_box("DojoRidge", Vector3(13.5, 0.55, 0.65), Vector3(0.0, 10.25, -0.5), _kawara_shrine_mat, dojo)
+	for sx in [-6.8, 6.8]:
+		_create_tapered_cyl("DojoFinial_%d" % int(sx), 0.10, 0.28, 0.92, Vector3(sx, 10.85, -0.5), Vector3(0.0, 0.0, -sx * 2.5), _gold_brass_mat, dojo)
+
+	# Crisp carved wooden Dojo Plaque ("CELESTIAL DOJO")
+	_create_visual_box("DojoPlaque", Vector3(5.2, 0.85, 0.16), Vector3(0.0, 5.05, 3.85), _cedar_dark_mat, dojo)
+	var lbl := Label3D.new()
+	lbl.text = "CELESTIAL DOJO"
+	lbl.font_size = 34
+	lbl.pixel_size = 0.0062
+	lbl.modulate = Color("#ffe296")
+	lbl.outline_size = 6
+	lbl.outline_modulate = Color(0.08, 0.04, 0.02, 0.98)
+	lbl.shaded = false
+	lbl.position = Vector3(0.0, 5.05, 3.96)
+	dojo.add_child(lbl)
+
+	# Warm golden courtyard light spilling across the combat floor
+	var d_light := OmniLight3D.new()
+	d_light.light_color = Color("#ffbd66")
+	d_light.light_energy = 1.05
+	d_light.omni_range = 16.0
+	d_light.light_volumetric_fog_energy = 0.0
+	d_light.position = Vector3(0.0, 4.2, 5.2)
+	dojo.add_child(d_light)
+
+
+func _spawn_fluttering_dojo_banner(pos: Vector3, idx: int) -> void:
+	var b_root := Node3D.new()
+	b_root.name = "DojoSilkBanner_%d" % idx
+	b_root.position = pos
+	_world_root.add_child(b_root)
+	_create_tapered_cyl("BannerPole", 0.055, 0.075, 4.4, Vector3(0.0, 2.2, 0.0), Vector3.ZERO, _vermilion_mat, b_root)
+	_create_tapered_cyl("BannerCap", 0.03, 0.09, 0.16, Vector3(0.0, 4.48, 0.0), Vector3.ZERO, _gold_brass_mat, b_root)
+	var cloth := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.88, 2.65)
+	cloth.mesh = qm
+	cloth.material_override = _dojo_banner_mats[idx % _dojo_banner_mats.size()]
+	cloth.position = Vector3(0.46, 2.95, 0.04)
+	cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b_root.add_child(cloth)
+	_dojo_banners.append({"node": cloth, "phase": float(idx) * 1.15})
+
+
+func _spawn_bronze_incense_brazier(pos: Vector3) -> void:
+	var bz := Node3D.new()
+	bz.name = "BronzeBrazier_%d" % int(pos.x)
+	bz.position = pos
+	_world_root.add_child(bz)
+	_create_tapered_cyl("BrazierBase", 0.34, 0.44, 0.32, Vector3(0.0, 0.16, 0.0), Vector3.ZERO, _stone_shrine_mat, bz)
+	_create_tapered_cyl("BrazierStem", 0.16, 0.22, 0.56, Vector3(0.0, 0.58, 0.0), Vector3.ZERO, _dark_iron_mat, bz)
+	_create_tapered_cyl("BrazierBowl", 0.48, 0.28, 0.38, Vector3(0.0, 1.02, 0.0), Vector3.ZERO, _gold_brass_mat, bz)
+	var ember := _create_tapered_cyl("BrazierCoal", 0.38, 0.32, 0.12, Vector3(0.0, 1.22, 0.0), Vector3.ZERO, _brazier_ember_mat, bz)
+	ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var lgt := OmniLight3D.new()
+	lgt.light_color = Color("#ff8a3d")
+	lgt.light_energy = 0.78
+	lgt.omni_range = 6.8
+	lgt.light_volumetric_fog_energy = 0.0
+	lgt.position = Vector3(0.0, 1.55, 0.55)
+	bz.add_child(lgt)
+
+
+# ==============================================================================
+# DISTRICT 4 (X = +310..+365, Y = +6.5): 7-TIER CELESTIAL PAGODA & SAKURA SUMMIT
+# ==============================================================================
+func _build_district_4_summit_pagoda_and_sakura_skytree() -> void:
+	var sy := SUMMIT_Y
+	# 1. Circular Carved Granite Sanctuary Dais inlaid with glowing sacred golden rings (X = +344.0, Y = +6.5)
+	var terrace := _create_tapered_cyl("SanctuaryAltarDais", 5.2, 5.5, 0.18, Vector3(344.0, sy - 0.04, -1.25), Vector3.ZERO, _stone_shrine_mat)
+	terrace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	for r_rad in [2.1, 3.4, 4.7]:
+		var tring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r_rad - 0.075
+		tm.outer_radius = r_rad + 0.075
+		tring.mesh = tm
+		tring.material_override = _gold_ring_mat
+		tring.position = Vector3(344.0, sy + 0.055, -1.25)
+		tring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_world_root.add_child(tring)
+
+	# Grand Approach Vermilion Torii & flanking Stone Toro Lanterns
+	_spawn_torii_gate("SummitApproachTorii", Vector3(322.0, sy, -0.10), 5.4, 5.6, true, 90.0)
+	for lx in [314.0, 326.5, 335.0, 353.0, 360.5]:
+		_spawn_toro_lantern(Vector3(lx, sy, -2.55))
+	_spawn_guardian_fox_statue("SummitFoxW", Vector3(332.5, sy, -2.65), true)
+	_spawn_guardian_fox_statue("SummitFoxE", Vector3(355.5, sy, -2.65), false)
+
+	# 2. COLOSSAL ANCIENT SAKURA SKY-TREE (X = +344.0, Y = +6.5, Z = -8.8)
+	_build_colossal_sakura_skytree(Vector3(344.0, sy, -8.8))
+
+	# 3. MONUMENTAL 7-TIER CELESTIAL PAGODA rising majestically behind the Summit vista (X = +355.5, Y = +5.2, Z = -20.0)
+	_build_grand_seven_tier_pagoda(Vector3(355.5, sy - 1.3, -20.0))
+
+	# 4. Seamless Panoramic East Horizon Parapet Overlook (X = +363.2, Y = +6.5 — ZERO dead-end blocking wall!)
+	_create_visual_box("SummitEastParapetCurb", Vector3(0.45, 0.36, 7.2), Vector3(363.2, sy + 0.18, 0.55), _stone_shrine_mat)
+	_create_visual_box("SummitEastParapetRail", Vector3(0.14, 0.10, 7.0), Vector3(363.2, sy + 0.82, 0.55), _vermilion_mat)
+	for pz in [-2.6, 0.5, 3.6]:
+		_create_visual_box("SummitEastPost_%d" % int(pz * 10), Vector3(0.16, 0.88, 0.16), Vector3(363.2, sy + 0.44, pz), _vermilion_mat)
+		_create_tapered_cyl("SummitEastGib_%d" % int(pz * 10), 0.04, 0.10, 0.18, Vector3(363.2, sy + 0.96, pz), Vector3.ZERO, _gold_brass_mat)
+	_spawn_toro_lantern(Vector3(362.0, sy, -2.35))
+	_spawn_toro_lantern(Vector3(362.0, sy, 2.85))
+
+	# 5. Controlled Soft Diagonal Golden Twilight Sunbeam Shafts (low alpha 0.12..0.18, ZERO white blowout!)
+	var shaft_specs := [
+		[Vector3(338.0, sy + 5.6, -3.5), 0.42, 1.75, 13.0, -25.0, 0.13],
+		[Vector3(341.2, sy + 6.0, -2.9), 0.52, 2.15, 14.0, -27.0, 0.16],
+		[Vector3(344.2, sy + 6.2, -2.6), 0.58, 2.35, 14.5, -26.0, 0.18],
+		[Vector3(347.5, sy + 5.7, -3.1), 0.48, 2.00, 13.5, -28.0, 0.14],
+		# Subtle secondary sunbeams catching the Grand Climbable Stairway!
+		[Vector3(181.0, 7.8, -3.4), 0.45, 1.95, 13.0, -26.0, 0.12],
+		[Vector3(186.5, 8.6, -3.2), 0.42, 1.85, 12.5, -27.0, 0.11],
+	]
+	for si in range(shaft_specs.size()):
+		var sh: Array = shaft_specs[si]
+		var beam_h: float = float(sh[3])
+		var smat := ShaderMaterial.new()
+		smat.shader = BEAM_SHADER
+		smat.set_shader_parameter("beam_color", Color("#f5b864"))
+		smat.set_shader_parameter("beam_opacity", float(sh[5]))
+		smat.set_shader_parameter("beam_intensity", 0.92)
+		smat.set_shader_parameter("half_height", beam_h * 0.5)
+		smat.set_shader_parameter("fresnel_power", 1.75)
+		var cone := MeshInstance3D.new()
+		cone.name = "TwilightSunbeam_%d" % si
+		var cm := CylinderMesh.new()
+		cm.top_radius = float(sh[1])
+		cm.bottom_radius = float(sh[2])
+		cm.height = beam_h
+		cm.radial_segments = 16
+		cm.cap_top = false
+		cm.cap_bottom = false
+		cone.mesh = cm
+		cone.material_override = smat
+		cone.position = sh[0] as Vector3
+		cone.rotation_degrees = Vector3(0.0, 0.0, float(sh[4]))
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vfx_root.add_child(cone)
+
+	# 6. Interactive Resonance Altar (X = +344.0, Y = +6.5, Z = -1.35 — exact quest hook!)
+	var altar := _spawn_prop(InteractableProp.PropKind.EDEN_RESONANCE_ALTAR, Vector3(344.0, sy, -1.35), {
+		"title": "Sakura Sky-Tree Resonance Altar"
+	})
+	if altar != null:
+		altar.eden_altar_pulsed.connect(_on_altar_pulsed)
+
+	# Flanking Sakura & Crimson Maple trees framing the Summit vista cleanly
+	_spawn_sakura_or_maple_tree("SummitSakuraW", Vector3(316.0, sy, -5.6), 6.5, "sakura")
+	_spawn_sakura_or_maple_tree("SummitMapleW", Vector3(329.0, sy, -6.2), 5.8, "maple")
+	_spawn_sakura_or_maple_tree("SummitSakuraE", Vector3(361.0, sy, -5.6), 5.6, "sakura")
+
+
+func _build_grand_seven_tier_pagoda(pos: Vector3) -> void:
+	## Monumental 7-Tier Celestial Pagoda soaring ~29m above the Summit Terrace!
+	var pag := Node3D.new()
+	pag.name = "GrandSevenTierCelestialPagoda"
+	pag.position = pos
+	_backdrop_root.add_child(pag)
+
+	_create_visual_box("PagBaseLow", Vector3(11.4, 2.8, 11.4), Vector3(0.0, 1.4, 0.0), _stone_wall_mat, pag)
+	_create_visual_box("PagBaseTop", Vector3(9.6, 1.0, 9.6), Vector3(0.0, 3.3, 0.0), _stone_shrine_mat, pag)
+
+	var cur_y := 3.8
+	for tier in range(7):
+		var scale_f := 1.0 - float(tier) * 0.088
+		var body_w := 6.6 * scale_f
+		var body_h := 2.42 * (1.0 - float(tier) * 0.04)
+
+		_create_visual_box("PagTierBody_%d" % tier, Vector3(body_w, body_h, body_w), Vector3(0.0, cur_y + body_h * 0.5, 0.0), _shikkui_plaster_mat, pag)
+		var hw := body_w * 0.48
+		for cx in [-hw, hw]:
+			for cz in [-hw, hw]:
+				_create_visual_box("PagCol_%d_%d_%d" % [tier, int(cx * 10), int(cz * 10)], Vector3(0.28, body_h + 0.08, 0.28), Vector3(cx, cur_y + body_h * 0.5, cz), _vermilion_mat, pag)
+		_create_visual_box("PagShojiF_%d" % tier, Vector3(body_w * 0.64, body_h * 0.56, 0.15), Vector3(0.0, cur_y + body_h * 0.52, body_w * 0.506), _shoji_amber_mat, pag)
+		_create_visual_box("PagShojiL_%d" % tier, Vector3(0.15, body_h * 0.56, body_w * 0.64), Vector3(-body_w * 0.506, cur_y + body_h * 0.52, 0.0), _shoji_warm_mat, pag)
+		_spawn_kawara_eave(pag, Vector3(0.0, cur_y + body_h + 0.16, 0.0), body_w * 1.68, body_w * 1.68, 0.48)
+		cur_y += body_h + 0.56
+
+	# Golden bronze Sorin sacred pagoda spire finial
+	_create_visual_box("PagSpireBase", Vector3(1.25, 0.62, 1.25), Vector3(0.0, cur_y + 0.30, 0.0), _kawara_shrine_mat, pag)
+	_create_tapered_cyl("PagSorinSpire", 0.07, 0.30, 5.2, Vector3(0.0, cur_y + 3.0, 0.0), Vector3.ZERO, _gold_brass_mat, pag)
+	for ri in range(5):
+		var sr := MeshInstance3D.new()
+		var stm := TorusMesh.new()
+		stm.inner_radius = 0.30 - float(ri) * 0.03
+		stm.outer_radius = 0.39 - float(ri) * 0.03
+		sr.mesh = stm
+		sr.material_override = _gold_brass_mat
+		sr.position = Vector3(0.0, cur_y + 1.35 + float(ri) * 0.54, 0.0)
+		sr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pag.add_child(sr)
+
+
+# ==============================================================================
+# PART 4: UPGRADED TOWNSFOLK (LOWER + UPPER) & LIVING JAPANESE FOLKLORE CREATURES
+# ==============================================================================
+func _build_cloudhaven_townsfolk() -> void:
+	## 12 upgraded kimono/yukata townsfolk, merchants & shrine keepers strolling
+	## across BOTH the Lower Cloud-Market AND the new Upper Cloud-Citadel Promenade!
+	var specs := [
+		# Lower District (Y = 0.0)
+		["town_sakura_1", "Hana", "Cloudhaven Stroller", "cloud_kimono_sakura", Vector3(4.5, 0.04, -2.62), 3.0, "Golden twilight above the clouds feels like a dream.", Color("#ffd1e0")],
+		["town_lantern_1", "Kenji", "Lantern Keeper", "cloud_lantern_bearer", Vector3(12.2, 0.04, -2.72), 2.4, "Paper chochin lit for the dusk breeze!", Color("#ffc270")],
+		["town_yukata_1", "Ren", "Canal Poet", "cloud_yukata_indigo", Vector3(34.8, 0.04, -2.64), 2.8, "Watch the golden sky-koi circle the bathhouse eaves!", Color("#b8d4ff")],
+		["town_merchant_1", "Taro", "Sky-Ramen Chef", "cloud_merchant_tea", Vector3(49.4, 0.04, -2.60), 1.6, "Hot broth and mountain bamboo — even the Tanuki loves it!", Color("#ffba78")],
+		["town_shrine_1", "Aoi", "Shrine Attendant", "cloud_shrine_attendant", Vector3(58.4, 0.04, -2.70), 2.2, "Archivist Lyra waits ahead by the archive pavilion.", Color("#ffe0b8")],
+		["town_scholar_1", "Master Haru", "Cloud Scholar", "cloud_elder_scholar", Vector3(73.2, 0.04, -2.76), 2.6, "Climb the Grand Stairway past Spirit Pond to see the Upper Citadel.", Color("#d4e8bf")],
+		["town_sakura_2", "Mei", "Bathhouse Guest", "cloud_kimono_sakura", Vector3(86.2, 0.04, -2.66), 3.0, "Warm cedar steam from Dogo Sky-Bathhouse melts every worry.", Color("#ffd1e0")],
+		["town_lantern_2", "Sora-Maru", "Mask Artisan", "cloud_lantern_bearer", Vector3(99.5, 0.04, -2.62), 2.2, "A winged Tengu Blademaster has claimed the Upper Celestial Dojo!", Color("#ffc270")],
+		# Upper Cloud-Citadel Promenade (Y = +4.5) & Summit Approach (Y = +6.5)
+		["town_upper_sakura", "Yuki", "Citadel Stroller", "cloud_kimono_sakura", Vector3(203.5, UPPER_Y + 0.04, -2.64), 3.0, "From up here you can see all six tiers of the sky-city!", Color("#ffd1e0")],
+		["town_upper_yukata", "Kaito", "Cloud Calligrapher", "cloud_yukata_indigo", Vector3(216.0, UPPER_Y + 0.04, -2.68), 2.6, "Careful ahead — the Celestial Dojo rings with steel!", Color("#b8d4ff")],
+		["town_summit_shrine", "Satsuki", "Summit Shrine Maiden", "cloud_shrine_attendant", Vector3(317.5, SUMMIT_Y + 0.04, -2.66), 2.4, "The 7-Tier Celestial Pagoda has stood here for five centuries.", Color("#ffe0b8")],
+		["town_summit_scholar", "Elder Jin", "Sky-Tree Keeper", "cloud_elder_scholar", Vector3(329.5, SUMMIT_Y + 0.04, -2.72), 2.2, "White Kitsune gather whenever the ancient Sakura awakens.", Color("#d4e8bf")],
+	]
+	for idx in range(specs.size()):
+		var sp: Array = specs[idx]
+		var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
+		npc.name = "CloudhavenNPC_%s" % str(sp[0])
+		_entities_root.add_child(npc)
+		npc.setup_npc(str(sp[0]), str(sp[1]), str(sp[2]), sp[4] as Vector3, {
+			"ambient": true,
+			"archetype": str(sp[3]),
+			"variant": idx,
+			"patrol_radius": float(sp[5]),
+			"bubble_text": str(sp[6]),
+			"talk_line": str(sp[6]),
+			"flip_h": (idx % 2 == 1),
+			"rim_color": sp[7] as Color,
+		})
+		npc.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
+
+
+func _build_folklore_creatures() -> void:
+	## Living non-hostile Japanese folklore ambient creatures (TEXTURE_FILTER_NEAREST, zero combat interference!)
+	# 1. White Kitsune Spirit Foxes (4 foxes trotting & wagging fluffy tails near Torii gates & Plinths)
+	var kitsune_specs := [
+		["Kitsune_Arrival", Vector3(8.2, 0.03, -2.42), 2.8, false],
+		["Kitsune_SpiritPond", Vector3(120.2, 0.03, -2.48), 2.8, true],
+		["Kitsune_UpperCitadel", Vector3(211.5, UPPER_Y + 0.03, -2.48), 2.8, false],
+		["Kitsune_SummitSakura", Vector3(338.0, SUMMIT_Y + 0.03, -2.52), 3.0, true],
+	]
+	for ks in kitsune_specs:
+		_spawn_creature(str(ks[0]), "creature_kitsune", ks[1] as Vector3, {
+			"mode": "patrol", "patrol_radius": float(ks[2]), "speed": 1.6,
+			"flip_h": bool(ks[3]), "rim_color": Color("#ffe5c7")
+		})
+
+	# 2. Floating Luminous Golden Sky-Koi swimming gracefully around Bathhouse, Stairway & 7-Tier Pagoda eaves!
+	var koi_specs := [
+		["SkyKoi_BathhouseA", Vector3(76.5, 4.4, -3.6), 4.8, 0.45, 0.0],
+		["SkyKoi_BathhouseB", Vector3(85.5, 5.6, -4.4), 5.2, 0.50, 2.1],
+		["SkyKoi_StairwayA", Vector3(178.5, 4.8, -3.8), 4.6, 0.42, 1.0],
+		["SkyKoi_StairwayB", Vector3(190.5, 6.8, -4.2), 4.8, 0.46, 3.4],
+		["SkyKoi_SummitA", Vector3(341.0, SUMMIT_Y + 4.8, -4.2), 5.4, 0.55, 0.6],
+		["SkyKoi_SummitB", Vector3(353.0, SUMMIT_Y + 7.2, -6.5), 6.0, 0.60, 2.8],
+	]
+	for sk in koi_specs:
+		_spawn_creature(str(sk[0]), "creature_sky_koi", sk[1] as Vector3, {
+			"mode": "swim", "patrol_radius": float(sk[2]), "bob_amp": float(sk[3]),
+			"phase": float(sk[4]), "speed": 1.15, "with_light": true
+		})
+
+	# 3. Origami Spirit Cranes gliding gracefully across Layer 2!
+	var crane_specs := [
+		["OrigamiCrane_0", Vector3(40.0, 8.8, -11.5), 1.0, 75.0, 0.0],
+		["OrigamiCrane_1", Vector3(115.0, 10.2, -13.8), -1.0, 80.0, 1.4],
+		["OrigamiCrane_2", Vector3(185.0, 12.0, -11.2), 1.0, 82.0, 2.7],
+		["OrigamiCrane_3", Vector3(255.0, 13.8, -14.2), -1.0, 85.0, 0.8],
+		["OrigamiCrane_4", Vector3(330.0, 15.8, -12.4), 1.0, 90.0, 2.1],
+		["OrigamiCrane_5", Vector3(355.0, 17.4, -16.0), -1.0, 95.0, 3.6],
+	]
+	for cr in crane_specs:
+		_spawn_creature(str(cr[0]), "creature_crane", cr[1] as Vector3, {
+			"mode": "glide", "flip_h": float(cr[2]) < 0.0, "glide_span": float(cr[3]),
+			"phase": float(cr[4]), "speed": 2.6, "bob_amp": 0.55, "rim_color": Color("#ffdcb5")
+		})
+
+	# 4. Playful Leaf-Hatted Tanuki lounging outside Arrival Teahouse, Sky-Ramen & Upper Tea Pavilion!
+	_spawn_creature("Tanuki_ArrivalTeahouse", "creature_tanuki", Vector3(4.6, 0.02, -2.55), {
+		"mode": "idle_bob", "bob_amp": 0.0, "flip_h": false, "rim_color": Color("#ffcf99")
+	})
+	_spawn_creature("Tanuki_MarketStall", "creature_tanuki", Vector3(46.6, 0.02, -2.62), {
+		"mode": "idle_bob", "bob_amp": 0.0, "flip_h": false, "rim_color": Color("#ffcf99")
+	})
+	_spawn_creature("Tanuki_UpperTea", "creature_tanuki", Vector3(207.2, UPPER_Y + 0.02, -2.62), {
+		"mode": "idle_bob", "bob_amp": 0.0, "flip_h": true, "rim_color": Color("#ffcf99")
+	})
+
+	# 5. Shy Emerald Pond Kappa peeking beside Spirit Pond!
+	_spawn_creature("Kappa_SpiritPondW", "creature_kappa", Vector3(127.2, -0.02, -3.05), {
+		"mode": "idle_bob", "bob_amp": 0.03, "bob_freq": 1.3, "flip_h": false, "rim_color": Color("#9ef5d4")
+	})
+	_spawn_creature("Kappa_SpiritPondE", "creature_kappa", Vector3(153.5, -0.02, -3.05), {
+		"mode": "idle_bob", "bob_amp": 0.03, "bob_freq": 1.5, "flip_h": true, "rim_color": Color("#9ef5d4")
+	})
+
+	# 6. Tiny Glowing Kodama Tree Spirits gently bobbing around ancient sakura roots!
+	var kodama_positions := [
+		Vector3(137.8, 0.10, -3.25),
+		Vector3(221.2, UPPER_Y + 0.12, -3.45),
+		Vector3(339.2, SUMMIT_Y + 0.15, -4.15),
+		Vector3(344.2, SUMMIT_Y + 0.25, -4.55),
+		Vector3(348.8, SUMMIT_Y + 0.15, -4.20),
+	]
+	for ki in range(kodama_positions.size()):
+		_spawn_creature("Kodama_%d" % ki, "creature_kodama", kodama_positions[ki], {
+			"mode": "idle_bob", "bob_amp": 0.10, "bob_freq": 1.8 + float(ki) * 0.2,
+			"phase": float(ki) * 1.3, "with_light": (ki % 2 == 0)
+		})
+
+
+func _spawn_creature(cname: String, c_type: String, pos: Vector3, opts: Dictionary) -> CloudhavenCreature:
+	var cr := CREATURE_SCRIPT.new() as CloudhavenCreature
+	cr.name = cname
+	_creatures_root.add_child(cr)
+	cr.setup_creature(c_type, pos, opts)
+	return cr
+
+
+# ==============================================================================
+# PART 5: TRUE CLOSE-QUARTERS MELEE DUELISTS (SHRINE RONIN & TENGU BLADEMASTER)
+# ==============================================================================
+func _build_zone4_melee_duelists() -> void:
+	## 90% close-quarters choreographed melee swordplay (ZERO ranged-only spam!):
+	## - Spirit Pond Guard (clamped X = 124..160, Y = 0.0): Shrine Ronin
+	## - Upper Celestial Dojo Courtyard (clamped X = 230..282, Y = +4.5):
+	##     1) Winged Tengu Blademaster (crimson-masked sword duelist)
+	##     2) Corrupted Shrine Ronin (katana duelist)
+	##     3) 1 Hovering Spirit Lantern Wisp (hackable [Q] support unit)
+	var qm := get_node_or_null("/root/QuestManager")
+	var purged_list: Array = qm.get("eden_trespassers_purged") if qm != null else []
+
+	if not purged_list.has("eden_enforcer_mid"):
+		_spawn_melee_duelist("eden_enforcer_mid", "shrine_ronin", Vector3(140.0, 0.0, -0.3), POND_CLAMP_MIN_X, POND_CLAMP_MAX_X)
+	if not purged_list.has("eden_tengu_dojo"):
+		_spawn_melee_duelist("eden_tengu_dojo", "tengu_blademaster", Vector3(250.5, UPPER_Y, -0.3), DOJO_CLAMP_MIN_X, DOJO_CLAMP_MAX_X)
+	if not purged_list.has("eden_ronin_dojo"):
+		_spawn_melee_duelist("eden_ronin_dojo", "shrine_ronin", Vector3(262.0, UPPER_Y, -0.3), DOJO_CLAMP_MIN_X, DOJO_CLAMP_MAX_X)
+	if not purged_list.has("eden_drone_west"):
+		_spawn_spirit_lantern_wisp("eden_drone_west", Vector3(273.0, UPPER_Y + 2.35, -0.3), DOJO_CLAMP_MIN_X, DOJO_CLAMP_MAX_X)
+
+
+func _spawn_melee_duelist(enemy_id: String, arch: String, pos: Vector3, min_x: float, max_x: float) -> void:
+	var duelist := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
+	duelist.name = "CloudhavenDuelist_%s_%s" % [arch, enemy_id]
+	duelist.enemy_archetype = arch
+	duelist.position = pos
+	_entities_root.add_child(duelist)
+	duelist.set_patrol_bounds(min_x, max_x)
+	duelist.add_to_group("eden_trespassers")
+	duelist.set_meta("eden_enemy_id", enemy_id)
+	if duelist.health != null:
+		duelist.health.died.connect(func() -> void: _on_eden_trespasser_died(enemy_id, duelist.global_position), CONNECT_ONE_SHOT)
+
+
+func _spawn_spirit_lantern_wisp(enemy_id: String, pos: Vector3, min_x: float, max_x: float) -> void:
+	var wisp := ENEMY_DRONE_SCRIPT.new() as EnemyDrone
+	wisp.name = "CloudhavenSpiritWisp_%s" % enemy_id
+	wisp.enemy_archetype = "spirit_wisp"
+	wisp.position = pos
+	_entities_root.add_child(wisp)
+	wisp.set_patrol_bounds(min_x, max_x)
+	wisp.add_to_group("eden_trespassers")
+	wisp.set_meta("eden_enemy_id", enemy_id)
+	if wisp.health != null:
+		wisp.health.died.connect(func() -> void: _on_eden_trespasser_died(enemy_id, wisp.global_position), CONNECT_ONE_SHOT)
+
+
+func _on_eden_trespasser_died(enemy_id: String, world_pos: Vector3) -> void:
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null and qm.has_method("register_eden_trespasser_purged"):
+		qm.call("register_eden_trespasser_purged", enemy_id, world_pos)
+
+
+# ==============================================================================
+# LAYERED TWILIGHT ANIME SKY-CITY WEATHER (PETALS, LANTERN EMBERS, CLOUD MIST)
+# ==============================================================================
+func _build_twilight_sky_city_weather() -> void:
+	# 1. Slow High-Altitude Drifting Cloud-Mist Wisps weaving between Depth Layers (Z = -18, -42, -74)
+	var wisp_specs := [
+		[-10.0, 5.2, -19.5, 36.0, 9.5, 0.35],
+		[80.0, 6.4, -21.0, 42.0, 10.5, 0.30],
+		[178.0, 8.8, -20.0, 44.0, 11.0, 0.32],
+		[268.0, 11.2, -22.0, 46.0, 11.5, 0.28],
+		[350.0, 13.0, -21.0, 48.0, 12.0, 0.30],
+		[45.0, 10.0, -44.0, 64.0, 16.0, 0.20],
+		[210.0, 14.0, -46.0, 72.0, 18.0, 0.18],
+		[365.0, 16.5, -45.0, 70.0, 17.0, 0.19],
+	]
+	for wi in range(wisp_specs.size()):
+		var ws: Array = wisp_specs[wi]
+		var q := MeshInstance3D.new()
+		q.name = "HighAltitudeMistWisp_%d" % wi
+		var qm := QuadMesh.new()
+		qm.size = Vector2(float(ws[3]), float(ws[4]))
+		q.mesh = qm
+		q.material_override = _mist_wisp_mat
+		q.position = Vector3(float(ws[0]), float(ws[1]), float(ws[2]))
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vfx_root.add_child(q)
+		_mist_wisps.append({"node": q, "base_x": float(ws[0]), "base_y": float(ws[1]), "speed": float(ws[5]), "phase": float(wi) * 1.1})
+
+	if DisplayServer.get_name() == "headless":
+		return
+
+	# 2. Drifting Golden-Rim Sakura Petals spanning Lower & Mid Districts (X = -15..+195)
+	_spawn_sakura_petal_emitter("CloudhavenPetalsLower", Vector3(85.0, 6.2, -2.5), Vector3(95.0, 5.5, 7.5), 185)
+	# 3. Drifting Sakura Petals spanning Upper Cloud-Citadel & Summit (X = +195..+365)
+	_spawn_sakura_petal_emitter("CloudhavenPetalsUpper", Vector3(280.0, 11.5, -2.5), Vector3(85.0, 6.0, 7.5), 175)
+
+	# 4. Warm Rising Lantern Embers floating upward across the twilight sky-city!
+	var embers := GPUParticles3D.new()
+	embers.name = "TwilightLanternEmbers"
+	embers.amount = 180
+	embers.lifetime = 5.6
+	embers.preprocess = 4.2
+	embers.visibility_aabb = AABB(Vector3(-195, -4, -18), Vector3(390, 26, 32))
+	var eproc := ParticleProcessMaterial.new()
+	eproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	eproc.emission_box_extents = Vector3(185.0, 4.5, 9.0)
+	eproc.direction = Vector3(0.16, 0.92, 0.04)
+	eproc.spread = 36.0
+	eproc.gravity = Vector3(0.04, 0.12, 0.0)
+	eproc.initial_velocity_min = 0.22
+	eproc.initial_velocity_max = 0.56
+	embers.process_material = eproc
+	var emesh := QuadMesh.new()
+	emesh.size = Vector2(0.09, 0.09)
+	var emat := StandardMaterial3D.new()
+	emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	emat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	emat.albedo_color = Color("#ffcf75")
+	emat.emission_enabled = true
+	emat.emission = Color("#ff9838")
+	emat.emission_energy_multiplier = 1.65
+	emesh.material = emat
+	embers.draw_pass_1 = emesh
+	embers.position = Vector3(175.0, 5.2, -3.5)
+	_vfx_root.add_child(embers)
+
+	# 5. Cascading Pink-and-Gold Sakura Petals swirling down from the Colossal Summit Sky-Tree (X = +344, Y = +6.5)
+	var sky_petals := GPUParticles3D.new()
+	sky_petals.name = "SummitSkyTreePetals"
+	sky_petals.amount = 140
+	sky_petals.lifetime = 7.4
+	sky_petals.preprocess = 5.0
+	sky_petals.visibility_aabb = AABB(Vector3(-18, -2, -12), Vector3(36, 24, 24))
+	var sproc := ParticleProcessMaterial.new()
+	sproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sproc.emission_box_extents = Vector3(11.5, 2.4, 5.2)
+	sproc.direction = Vector3(0.32, -0.82, 0.15)
+	sproc.spread = 24.0
+	sproc.gravity = Vector3(0.08, -0.26, 0.0)
+	sproc.initial_velocity_min = 0.40
+	sproc.initial_velocity_max = 0.90
+	sky_petals.process_material = sproc
+	var smesh := QuadMesh.new()
+	smesh.size = Vector2(0.17, 0.11)
+	var spmat := StandardMaterial3D.new()
+	spmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	spmat.albedo_color = Color("#ffdae8")
+	spmat.emission_enabled = true
+	spmat.emission = Color("#ffbf85")
+	spmat.emission_energy_multiplier = 0.72
+	smesh.material = spmat
+	sky_petals.draw_pass_1 = smesh
+	sky_petals.position = Vector3(344.0, SUMMIT_Y + 12.2, -3.6)
+	_vfx_root.add_child(sky_petals)
+
+
+func _spawn_sakura_petal_emitter(ename: String, pos: Vector3, extents: Vector3, amt: int) -> void:
+	var petals := GPUParticles3D.new()
+	petals.name = ename
+	petals.amount = amt
+	petals.lifetime = 6.8
+	petals.preprocess = 5.0
+	petals.visibility_aabb = AABB(-extents - Vector3(10, 6, 8), extents * 2.0 + Vector3(20, 14, 16))
+	var pproc := ParticleProcessMaterial.new()
+	pproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pproc.emission_box_extents = extents
+	pproc.direction = Vector3(0.75, -0.42, 0.10)
+	pproc.spread = 28.0
+	pproc.gravity = Vector3(0.18, -0.22, 0.0)
+	pproc.initial_velocity_min = 0.35
+	pproc.initial_velocity_max = 0.88
+	pproc.angular_velocity_min = -55.0
+	pproc.angular_velocity_max = 55.0
+	petals.process_material = pproc
+	var pmesh := QuadMesh.new()
+	pmesh.size = Vector2(0.15, 0.10)
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	pmat.albedo_color = Color("#ffd4e3")
+	pmat.emission_enabled = true
+	pmat.emission = Color("#ffb98a")
+	pmat.emission_energy_multiplier = 0.55
+	pmesh.material = pmat
+	petals.draw_pass_1 = pmesh
+	petals.position = pos
+	_vfx_root.add_child(petals)
+
+
+# ==============================================================================
+# ARCHITECTURAL & NATURAL BUILDER HELPERS (DRUM BRIDGE, BATHHOUSE, KIOSK, TREES)
+# ==============================================================================
 func _build_vermilion_drum_bridge(center_x: float) -> void:
 	var bridge := Node3D.new()
 	bridge.name = "VermilionTaikobashiBridge"
 	bridge.position = Vector3(center_x, 0.0, -0.35)
 	_world_root.add_child(bridge)
 
-	# Stone abutments & vermilion corner newel posts with brass Giboshi + warm hanging chochin
 	for side_v in [-1.0, 1.0]:
 		var side: float = float(side_v)
 		_create_visual_box("BridgeAbut_%d" % int(side), Vector3(1.5, 0.82, 4.1), Vector3(side * 5.25, -0.18, 0.0), _stone_wall_mat, bridge)
@@ -874,7 +1927,6 @@ func _build_vermilion_drum_bridge(center_x: float) -> void:
 		_create_tapered_cyl("BridgeGiboshi_%d" % int(side), 0.06, 0.16, 0.28, Vector3(side * 4.88, 1.62, -1.96), Vector3.ZERO, _gold_brass_mat, bridge)
 		_create_visual_box("BridgeLantern_%d" % int(side), Vector3(0.28, 0.36, 0.28), Vector3(side * 4.88, 1.24, -1.58), _lantern_cream_mat, bridge)
 
-	# 5 smooth walkable arched deck segments with solid colliders (crest Y = +0.52)
 	var deck_spans := [
 		[-4.2, 0.14, 2.35, 8.2],
 		[-2.1, 0.40, 2.25, 5.4],
@@ -900,12 +1952,8 @@ func _build_vermilion_drum_bridge(center_x: float) -> void:
 
 		var deck_vis := _create_visual_box("DeckPlank_%d" % si, Vector3(sw + 0.10, 0.20, 3.72), Vector3.ZERO, _cedar_warm_mat, seg_body)
 		deck_vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-		# Curved vermilion arch girders beneath deck
 		_create_visual_box("ArchGirderBack_%d" % si, Vector3(sw + 0.14, 0.34, 0.26), Vector3(0.0, -0.22, -1.78), _vermilion_mat, seg_body)
 		_create_visual_box("ArchGirderFront_%d" % si, Vector3(sw + 0.14, 0.34, 0.26), Vector3(0.0, -0.22, 1.78), _vermilion_mat, seg_body)
-
-		# Back ornate vermilion Taikobashi handrail (Z = -1.96, unobstructed lane!)
 		_create_visual_box("TopRail_%d" % si, Vector3(sw + 0.16, 0.12, 0.14), Vector3(0.0, 1.02, -1.96), _vermilion_mat, seg_body)
 		_create_visual_box("MidRail_%d" % si, Vector3(sw + 0.14, 0.07, 0.09), Vector3(0.0, 0.56, -1.96), _vermilion_mat, seg_body)
 		_create_visual_box("RailPost_%d" % si, Vector3(0.13, 1.04, 0.13), Vector3(-sw * 0.44, 0.52, -1.96), _vermilion_mat, seg_body)
@@ -913,125 +1961,67 @@ func _build_vermilion_drum_bridge(center_x: float) -> void:
 			_create_tapered_cyl("CrestGiboshi", 0.04, 0.11, 0.20, Vector3(0.0, 1.18, -1.96), Vector3.ZERO, _gold_brass_mat, seg_body)
 
 
-# ==============================================================================
-# SUB-ZONE 2 (X = +45..+105): CLOUD-MARKET ALLEY & SKY-BATHHOUSE / TEAHOUSE PLAZA
-# ==============================================================================
-func _build_subzone_2_cloud_market_and_bathhouse_plaza() -> void:
-	# 1. Street-Side Cloud-Market Stalls with Split Noren Curtains, Sake Barrels & Warm Lanterns
-	_spawn_market_stall("Stall_SkyRamen", Vector3(49.2, 0.0, -3.55), "ramen", "SKY RAMEN")
-	_spawn_market_stall("Stall_MatchaTea", Vector3(56.4, 0.0, -3.55), "tea", "CLOUD TEA")
-	_spawn_market_stall("Stall_KitsuneMasks", Vector3(95.2, 0.0, -3.55), "masks", "SPIRIT MASKS")
-
-	# Machiya backdrop townhouses behind the market stalls for rich layered anime street depth!
-	_spawn_machiya_townhouse("Machiya_MarketWest", Vector3(52.5, 0.0, -8.2), 11.2, 2, "ramen", true)
-	_spawn_machiya_townhouse("Machiya_MarketEast", Vector3(98.5, 0.0, -6.2), 8.2, 2, "masks", false)
-
-	# 2. Archivist Lyra's Carved Vermilion & Cedar Shrine Archivist Kiosk (X = +64.0, Z = -3.35)
-	_build_lyra_shrine_kiosk(Vector3(64.0, 0.0, -3.35))
-
-	# Peaceful Pixel-Art NPC Archivist Lyra (X = +64.0, Z = -1.15) — new red-and-ivory Miko Shrine Archivist sprite!
-	var lyra := NPC_CONTACT_SCRIPT.new() as NPCContact
-	lyra.name = "NPC_ArchivistLyra"
-	_entities_root.add_child(lyra)
-	lyra.setup_npc("lyra", "Archivist Lyra", "Cloudhaven Shrine Archivist", Vector3(64.0, 0.0, -1.15), {
-		"archetype": "archivist_lyra",
-		"flip_h": true,
-		"rim_color": Color("#ffe5b8")
-	})
-	lyra.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
-
-	# 3. Monumental 3-Tier Sky-Bathhouse / Grand Teahouse Centerpiece (X = +79.5, Z = -6.55 — leaves cedar veranda wide open for strolling townsfolk!)
-	_build_grand_sky_bathhouse(Vector3(79.5, 0.0, -6.55))
-
-	# Overhead Chochin lantern festoon strings crisscrossing the bustling Cloud-Market Alley!
-	_spawn_chochin_lantern_string(Vector3(46.0, 4.85, -2.75), Vector3(62.5, 5.10, -2.85), 7, 0.48)
-	_spawn_chochin_lantern_string(Vector3(66.5, 5.10, -2.85), Vector3(92.0, 5.30, -2.90), 9, 0.62)
-
-	# Stacked wooden cedar sake/tea barrels & garden stone Toro lanterns
-	_spawn_sake_barrel_stack(Vector3(45.8, 0.0, -2.95))
-	_spawn_sake_barrel_stack(Vector3(69.2, 0.0, -3.05))
-	_spawn_sake_barrel_stack(Vector3(90.5, 0.0, -3.05))
-	for lx in [52.8, 60.2, 68.0, 89.2, 101.2]:
-		_spawn_toro_lantern(Vector3(lx, 0.0, -2.42))
-
-	# 4. Dramatic Sunlit Waterfall Cascading Off Upper Cloud-Terrace Cliff Behind Town (Z = -15..-23)
-	_build_waterfall_cliff_complex()
-
-	# Layered Sakura & Maple trees framing the plaza & bathhouse courtyard
-	_spawn_sakura_or_maple_tree("SZ2_Sakura_0", Vector3(60.6, 0.0, -5.8), 6.2, "sakura")
-	_spawn_sakura_or_maple_tree("SZ2_Maple_1", Vector3(70.4, 0.0, -4.4), 5.8, "maple")
-	_spawn_sakura_or_maple_tree("SZ2_Sakura_2", Vector3(90.8, 0.0, -5.2), 6.4, "sakura")
-	_spawn_sakura_or_maple_tree("SZ2_Sakura_3", Vector3(102.6, 0.0, -4.2), 6.0, "sakura")
-
-
 func _build_grand_sky_bathhouse(pos: Vector3) -> void:
-	## Iconic 3-tier Spirited Away-inspired Sky-Bathhouse / Grand Teahouse facade with
-	## vermilion columns, cantilevered wooden balconies, curved Kawara roofs, glowing Shoji screens,
-	## blue onsen Noren curtain, brass chimney, and gently rising bathhouse steam!
+	## Iconic 4-tier Dogo Onsen / Spirited Away-inspired Sky-Bathhouse facade with ornate eaves & rising steam!
 	var bh := Node3D.new()
 	bh.name = "GrandSkyBathhouse"
 	bh.position = pos
 	_world_root.add_child(bh)
 
-	# Raised carved granite foundation plinth
-	_create_visual_box("BH_Plinth", Vector3(16.2, 0.65, 6.4), Vector3(0.0, 0.325, 0.0), _stone_wall_mat, bh)
+	_create_visual_box("BH_Plinth", Vector3(17.4, 0.65, 6.6), Vector3(0.0, 0.325, 0.0), _stone_wall_mat, bh)
 
-	# TIER 1 (Y = 0.65..4.15): Warm Shikkui & dark cedar facade, entrance portico with blue bathhouse Noren
-	_create_visual_box("BH_T1_Wall", Vector3(15.2, 3.5, 5.4), Vector3(0.0, 2.40, -0.2), _shikkui_plaster_mat, bh)
-	for sx in [-7.2, -4.6, -2.0, 2.0, 4.6, 7.2]:
-		_create_visual_box("BH_T1_Col_%d" % int(sx * 10), Vector3(0.32, 3.55, 0.32), Vector3(sx, 2.40, 2.55), _vermilion_mat, bh)
-	# Warm Shoji windows flanking entrance
-	for wx in [-5.9, -3.3, 3.3, 5.9]:
-		_create_visual_box("BH_T1_Shoji_%d" % int(wx * 10), Vector3(2.15, 2.1, 0.14), Vector3(wx, 2.35, 2.52), _shoji_warm_mat, bh)
-	# Grand entrance doorway with warm inner light & bathhouse Noren curtain
-	_create_visual_box("BH_DoorGlow", Vector3(3.4, 2.65, 0.16), Vector3(0.0, 2.0, 2.48), _shoji_amber_mat, bh)
+	# TIER 1
+	_create_visual_box("BH_T1_Wall", Vector3(16.4, 3.5, 5.6), Vector3(0.0, 2.40, -0.2), _shikkui_plaster_mat, bh)
+	for sx in [-7.8, -5.0, -2.1, 2.1, 5.0, 7.8]:
+		_create_visual_box("BH_T1_Col_%d" % int(sx * 10), Vector3(0.32, 3.55, 0.32), Vector3(sx, 2.40, 2.65), _vermilion_mat, bh)
+	for wx in [-6.4, -3.5, 3.5, 6.4]:
+		_create_visual_box("BH_T1_Shoji_%d" % int(wx * 10), Vector3(2.25, 2.1, 0.14), Vector3(wx, 2.35, 2.62), _shoji_warm_mat, bh)
+	_create_visual_box("BH_DoorGlow", Vector3(3.6, 2.65, 0.16), Vector3(0.0, 2.0, 2.58), _shoji_amber_mat, bh)
 	var noren := MeshInstance3D.new()
 	var nq := QuadMesh.new()
-	nq.size = Vector2(3.35, 1.55)
+	nq.size = Vector2(3.55, 1.55)
 	noren.mesh = nq
 	noren.material_override = _noren_mats["bathhouse"]
-	noren.position = Vector3(0.0, 2.75, 2.74)
+	noren.position = Vector3(0.0, 2.75, 2.84)
 	noren.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bh.add_child(noren)
-	# Entrance gable roof & glowing red entrance chochin lanterns
-	_spawn_kawara_eave(bh, Vector3(0.0, 4.15, 2.2), 5.6, 2.2, 0.42)
-	for lx in [-2.3, 2.3]:
-		_spawn_hanging_chochin(bh, Vector3(lx, 3.35, 3.15), true)
+	_spawn_kawara_eave(bh, Vector3(0.0, 4.15, 2.3), 5.8, 2.3, 0.44)
+	for lx in [-2.4, 2.4]:
+		_spawn_hanging_chochin(bh, Vector3(lx, 3.35, 3.25), true)
+	_spawn_kawara_eave(bh, Vector3(0.0, 4.25, 0.0), 19.0, 7.4, 0.54)
 
-	# Wide Tier 1 upturned Kawara eave
-	_spawn_kawara_eave(bh, Vector3(0.0, 4.25, 0.0), 17.8, 7.2, 0.52)
+	# TIER 2: Cantilevered vermilion balcony & glowing amber Shoji
+	_create_visual_box("BH_T2_Wall", Vector3(14.2, 3.3, 4.8), Vector3(0.0, 6.15, -0.3), _cedar_dark_mat, bh)
+	_create_visual_box("BH_T2_BalDeck", Vector3(15.6, 0.18, 1.4), Vector3(0.0, 4.62, 2.55), _cedar_warm_mat, bh)
+	_create_visual_box("BH_T2_BalRail", Vector3(15.6, 0.10, 0.12), Vector3(0.0, 5.45, 3.18), _vermilion_mat, bh)
+	for bx in [-7.4, -4.9, -2.4, 0.0, 2.4, 4.9, 7.4]:
+		_create_visual_box("BH_T2_Post_%d" % int(bx * 10), Vector3(0.16, 0.92, 0.16), Vector3(bx, 5.05, 3.18), _vermilion_mat, bh)
+	for wx in [-5.1, -1.7, 1.7, 5.1]:
+		_create_visual_box("BH_T2_Shoji_%d" % int(wx * 10), Vector3(2.75, 2.30, 0.14), Vector3(wx, 6.10, 2.12), _shoji_amber_mat, bh)
+	_spawn_kawara_eave(bh, Vector3(0.0, 7.95, -0.2), 17.2, 6.8, 0.58)
 
-	# TIER 2 (Y = 4.5..7.8): Cantilevered vermilion wooden veranda balcony + glowing amber Shoji screens!
-	_create_visual_box("BH_T2_Wall", Vector3(13.2, 3.2, 4.6), Vector3(0.0, 6.1, -0.3), _cedar_dark_mat, bh)
-	_create_visual_box("BH_T2_BalDeck", Vector3(14.6, 0.18, 1.35), Vector3(0.0, 4.62, 2.45), _cedar_warm_mat, bh)
-	_create_visual_box("BH_T2_BalRail", Vector3(14.6, 0.10, 0.12), Vector3(0.0, 5.45, 3.05), _vermilion_mat, bh)
-	for bx in [-6.8, -4.5, -2.2, 0.0, 2.2, 4.5, 6.8]:
-		_create_visual_box("BH_T2_Post_%d" % int(bx * 10), Vector3(0.16, 0.92, 0.16), Vector3(bx, 5.05, 3.05), _vermilion_mat, bh)
-	for wx in [-4.8, -1.6, 1.6, 4.8]:
-		_create_visual_box("BH_T2_Shoji_%d" % int(wx * 10), Vector3(2.6, 2.25, 0.14), Vector3(wx, 6.05, 2.02), _shoji_amber_mat, bh)
-	_spawn_kawara_eave(bh, Vector3(0.0, 7.85, -0.2), 16.0, 6.6, 0.56)
+	# TIER 3: Ornate imperial gable hall
+	_create_visual_box("BH_T3_Wall", Vector3(10.2, 2.95, 4.0), Vector3(0.0, 9.70, -0.4), _shikkui_plaster_mat, bh)
+	for wx in [-3.1, 0.0, 3.1]:
+		_create_visual_box("BH_T3_Shoji_%d" % int(wx * 10), Vector3(2.25, 1.95, 0.14), Vector3(wx, 9.70, 1.62), _shoji_amber_mat, bh)
+	_spawn_kawara_eave(bh, Vector3(0.0, 11.35, -0.4), 13.4, 6.0, 0.65)
 
-	# TIER 3 (Y = 8.1..11.2): Ornate imperial curved gable hall & golden roof crest
-	_create_visual_box("BH_T3_Wall", Vector3(9.2, 2.85, 3.8), Vector3(0.0, 9.55, -0.4), _shikkui_plaster_mat, bh)
-	for wx in [-2.8, 0.0, 2.8]:
-		_create_visual_box("BH_T3_Shoji_%d" % int(wx * 10), Vector3(2.05, 1.85, 0.14), Vector3(wx, 9.55, 1.52), _shoji_warm_mat, bh)
-	_spawn_kawara_eave(bh, Vector3(0.0, 11.15, -0.4), 12.2, 5.8, 0.65)
-	# Ridge beam & golden Shachihoko roof finials
-	_create_visual_box("BH_Ridge", Vector3(8.6, 0.45, 0.55), Vector3(0.0, 11.95, -0.4), _kawara_shrine_mat, bh)
-	for sx in [-4.3, 4.3]:
-		_create_tapered_cyl("BH_Finial_%d" % int(sx), 0.08, 0.24, 0.72, Vector3(sx, 12.45, -0.4), Vector3(0.0, 0.0, -sx * 3.5), _gold_brass_mat, bh)
+	# TIER 4: Dogo Onsen Shinrokaku red-glass turret pavilion crowning the roof!
+	_create_visual_box("BH_T4_Turret", Vector3(4.6, 2.4, 3.2), Vector3(0.0, 12.9, -0.4), _vermilion_mat, bh)
+	_create_visual_box("BH_T4_Glow", Vector3(3.2, 1.5, 0.16), Vector3(0.0, 12.9, 1.22), _shoji_amber_mat, bh)
+	_spawn_kawara_eave(bh, Vector3(0.0, 14.3, -0.4), 6.8, 4.6, 0.55)
+	_create_tapered_cyl("BH_EgretFinial", 0.06, 0.24, 1.15, Vector3(0.0, 15.2, -0.4), Vector3.ZERO, _gold_brass_mat, bh)
 
-	# Tall Bathhouse Chimney Stack + Gentle Rising Bathhouse Steam!
-	_create_visual_box("BH_Chimney", Vector3(1.15, 5.8, 1.15), Vector3(5.6, 12.6, -2.0), _stone_wall_mat, bh)
-	_create_visual_box("BH_ChimneyRim", Vector3(1.42, 0.32, 1.42), Vector3(5.6, 15.5, -2.0), _dark_iron_mat, bh)
+	# Tall Bathhouse Chimney Stack + Gentle Rising Steam
+	_create_visual_box("BH_Chimney", Vector3(1.25, 6.8, 1.25), Vector3(6.2, 13.4, -2.0), _stone_wall_mat, bh)
+	_create_visual_box("BH_ChimneyRim", Vector3(1.52, 0.34, 1.52), Vector3(6.2, 16.8, -2.0), _dark_iron_mat, bh)
 
-	# Warm golden bathhouse plaza light spill
 	var bh_light := OmniLight3D.new()
-	bh_light.light_color = Color("#ffca7a")
-	bh_light.light_energy = 0.85
-	bh_light.omni_range = 11.5
+	bh_light.light_color = Color("#ffae54")
+	bh_light.light_energy = 1.18
+	bh_light.omni_range = 13.5
 	bh_light.light_volumetric_fog_energy = 0.0
-	bh_light.position = Vector3(0.0, 3.6, 4.2)
+	bh_light.position = Vector3(0.0, 3.6, 4.4)
 	bh.add_child(bh_light)
 
 	if DisplayServer.get_name() != "headless":
@@ -1059,15 +2049,14 @@ func _build_grand_sky_bathhouse(pos: Vector3) -> void:
 		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		smat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		smat.albedo_texture = PixelArtFactory.get_cloudhaven_texture("cloud_bank_0.png")
-		smat.albedo_color = Color(1.0, 0.96, 0.90, 0.22)
+		smat.albedo_color = Color(0.98, 0.86, 0.78, 0.24)
 		sm.material = smat
 		steam.draw_pass_1 = sm
-		steam.position = Vector3(5.6, 15.8, -2.0)
+		steam.position = Vector3(6.2, 17.1, -2.0)
 		bh.add_child(steam)
 
 
 func _build_lyra_shrine_kiosk(pos: Vector3) -> void:
-	## Carved vermilion & dark-cedar Japanese Shrine Archivist Kiosk for Archivist Lyra (X = +64.0)
 	var kiosk := Node3D.new()
 	kiosk.name = "LyraShrineArchivistKiosk"
 	kiosk.position = pos
@@ -1077,16 +2066,13 @@ func _build_lyra_shrine_kiosk(pos: Vector3) -> void:
 	for cx in [-1.95, 1.95]:
 		for cz in [-0.95, 0.95]:
 			_create_visual_box("KioskCol_%d_%d" % [int(cx * 10), int(cz * 10)], Vector3(0.24, 3.1, 0.24), Vector3(cx, 1.85, cz), _vermilion_mat, kiosk)
-	# Glowing warm Shoji lattice back wall & archive scroll counter
 	_create_visual_box("KioskBackShoji", Vector3(3.65, 2.75, 0.16), Vector3(0.0, 1.72, -0.92), _shoji_warm_mat, kiosk)
 	_create_visual_box("KioskDesk", Vector3(2.85, 0.96, 0.78), Vector3(0.0, 0.82, 0.35), _cedar_dark_mat, kiosk)
 	_create_visual_box("KioskDeskTop", Vector3(3.05, 0.10, 0.90), Vector3(0.0, 1.32, 0.35), _vermilion_mat, kiosk)
-	# Curved Kawara shrine canopy roof + hanging chochin lanterns
 	_spawn_kawara_eave(kiosk, Vector3(0.0, 3.55, 0.0), 5.8, 3.6, 0.45)
 	_spawn_hanging_chochin(kiosk, Vector3(-1.85, 2.95, 1.25), false)
 	_spawn_hanging_chochin(kiosk, Vector3(1.85, 2.95, 1.25), false)
 
-	# Rotating golden-turquoise biosphere scroll/orb hovering above Lyra's archive desk
 	_shrine_holo_pivot = Node3D.new()
 	_shrine_holo_pivot.position = Vector3(0.0, 2.02, 0.35)
 	kiosk.add_child(_shrine_holo_pivot)
@@ -1107,17 +2093,15 @@ func _build_lyra_shrine_kiosk(pos: Vector3) -> void:
 	_shrine_holo_pivot.add_child(hring)
 
 	var sl := OmniLight3D.new()
-	sl.light_color = Color("#ffdb9e")
-	sl.light_energy = 0.72
-	sl.omni_range = 6.2
+	sl.light_color = Color("#ffc878")
+	sl.light_energy = 0.92
+	sl.omni_range = 7.2
 	sl.light_volumetric_fog_energy = 0.0
 	sl.position = Vector3(0.0, 2.4, 1.4)
 	kiosk.add_child(sl)
 
 
 func _build_waterfall_cliff_complex() -> void:
-	## Dramatic sunlit waterfall cascading off an upper cloud-terrace cliff behind the town (Z = -15..-23)
-	## Crowned with painterly Sakura & Pine cards (ZERO plastic spheres!).
 	var wf_root := Node3D.new()
 	wf_root.name = "WaterfallCliffComplex"
 	_backdrop_root.add_child(wf_root)
@@ -1133,7 +2117,6 @@ func _build_waterfall_cliff_complex() -> void:
 		var cb: Array = cliff_blocks[ci]
 		_create_visual_box("CliffTerrace_%d" % ci, cb[1] as Vector3, cb[0] as Vector3, _stone_cliff_mat, wf_root)
 
-	# Painterly Japanese Pine & Sakura cluster cards crowning the upper waterfall cliff crest (ZERO spheres!)
 	for cti in range(10):
 		var cx := 54.0 + float(cti) * 4.4
 		var cy := 15.2 + (3.2 if (cx > 64.0 and cx < 84.0) else 0.0)
@@ -1146,7 +2129,6 @@ func _build_waterfall_cliff_complex() -> void:
 		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wf_root.add_child(card)
 
-	# Three dramatic cascading turquoise waterfall sheets (Z = -15.4)
 	var falls_specs := [
 		[Vector3(73.2, 8.6, -15.4), Vector2(7.6, 17.2)],
 		[Vector3(66.8, 6.0, -15.6), Vector2(2.8, 12.2)],
@@ -1164,7 +2146,6 @@ func _build_waterfall_cliff_complex() -> void:
 		fall_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wf_root.add_child(fall_mi)
 
-	# Turquoise plunge pool at base of the waterfall
 	var plunge := MeshInstance3D.new()
 	plunge.name = "WaterfallPlungePool"
 	var pp := PlaneMesh.new()
@@ -1175,236 +2156,6 @@ func _build_waterfall_cliff_complex() -> void:
 	plunge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wf_root.add_child(plunge)
 
-	# Delicate sunlit waterfall spray mist (using soft painted cloud card — zero spheres!)
-	if DisplayServer.get_name() != "headless":
-		var mist := GPUParticles3D.new()
-		mist.name = "WaterfallSunlitSpray"
-		mist.amount = 38
-		mist.lifetime = 2.2
-		mist.preprocess = 1.6
-		mist.visibility_aabb = AABB(Vector3(-10, -1, -3), Vector3(20, 5, 6))
-		var mproc := ParticleProcessMaterial.new()
-		mproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		mproc.emission_box_extents = Vector3(6.5, 0.4, 0.7)
-		mproc.direction = Vector3(0.0, 1.0, 0.06)
-		mproc.spread = 22.0
-		mproc.gravity = Vector3(0.0, 0.08, 0.0)
-		mproc.initial_velocity_min = 0.25
-		mproc.initial_velocity_max = 0.65
-		mproc.scale_min = 0.65
-		mproc.scale_max = 1.35
-		mist.process_material = mproc
-		var mq := QuadMesh.new()
-		mq.size = Vector2(1.4, 0.85)
-		var mmat := StandardMaterial3D.new()
-		mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mmat.albedo_texture = PixelArtFactory.get_cloudhaven_texture("cloud_bank_1.png")
-		mmat.albedo_color = Color(0.92, 0.98, 1.0, 0.16)
-		mq.material = mmat
-		mist.draw_pass_1 = mq
-		mist.position = Vector3(73.2, 0.65, -14.8)
-		wf_root.add_child(mist)
-
-
-# ==============================================================================
-# SUB-ZONE 3 (X = +105..+152): SENBON-TORII CORRIDOR, SPIRIT POND & GUARDIANS
-# ==============================================================================
-func _build_subzone_3_senbon_torii_and_spirit_pond() -> void:
-	# 1. Mirror-Reflective Spirit Pond Surface (X = +104..+154, Z = -2.6..-19.2)
-	var pond := MeshInstance3D.new()
-	pond.name = "SpiritPondMirrorWater"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(50.0, 16.8)
-	pm.subdivide_width = 24
-	pm.subdivide_depth = 14
-	pond.mesh = pm
-	pond.material_override = _pond_water_mat
-	pond.position = Vector3(129.0, -0.05, -11.0)
-	pond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_world_root.add_child(pond)
-
-	# Dark stone underwater basin beneath Spirit Pond
-	var basin := _create_visual_box("SpiritPondBasin", Vector3(52.0, 0.45, 18.0), Vector3(129.0, -0.60, -11.0), _stone_cliff_mat, _backdrop_root)
-	basin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 2. Rhythmic Colonnade of Weathered Vermilion Senbon-Torii Gates lining the pond edge (Z = -2.75)
-	var torii_xs := [107.0, 113.5, 120.5, 129.0, 137.5, 144.5, 150.5]
-	for ti in range(torii_xs.size()):
-		var tx: float = float(torii_xs[ti])
-		_spawn_torii_gate("SenbonTorii_%d" % ti, Vector3(tx, 0.0, -2.95), 3.1, 4.35, (ti % 2 == 0), 0.0)
-
-	# Iconic Floating Water Torii Gate (Itsukushima-style!) rising from the middle of Spirit Pond!
-	_spawn_torii_gate("SpiritPondWaterTorii", Vector3(129.0, -0.35, -10.8), 5.6, 6.8, true, 0.0)
-
-	# 3. Mossy Carved Stone Guardian Fox / Komainu Statues on Pedestals
-	for ki in range(4):
-		var kx: float = [109.8, 124.8, 133.2, 148.2][ki]
-		_spawn_guardian_fox_statue("GuardianFox_%d" % ki, Vector3(kx, 0.0, -2.62), (ki % 2 == 0))
-
-	# 4. Floating Glowing Spirit Paper Talismans (Ofuda) bobbing along the corrupted shrine walkway!
-	for ofi in range(12):
-		var ox := 110.5 + float(ofi) * 3.45
-		var oy := 1.65 + float(ofi % 3) * 0.62
-		var oz := -2.55 - float((ofi * 5) % 4) * 0.65
-		var of_mi := MeshInstance3D.new()
-		of_mi.name = "FloatingOfuda_%d" % ofi
-		var oq := QuadMesh.new()
-		oq.size = Vector2(0.28, 0.56)
-		of_mi.mesh = oq
-		of_mi.material_override = _ofuda_mat
-		of_mi.position = Vector3(ox, oy, oz)
-		of_mi.rotation_degrees = Vector3(0.0, float((ofi * 23) % 30 - 15), float((ofi % 2) * 8 - 4))
-		of_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_vfx_root.add_child(of_mi)
-		_floating_ofuda.append({"node": of_mi, "base": Vector3(ox, oy, oz), "phase": float(ofi) * 0.78})
-
-	# Floating lily pads & lotus blossoms (flat disks + crossed blossom cards — zero spheres!)
-	var pad_mat := StandardMaterial3D.new()
-	pad_mat.albedo_color = Color("#286942")
-	pad_mat.roughness = 0.72
-	var lotus_mat := _make_emissive_mat(Color("#ffdbe9"), Color("#ff9cc6"), 0.52)
-	for li in range(16):
-		var lx := 107.5 + float(li) * 2.85 + sin(float(li) * 2.1) * 0.8
-		var lz := -4.4 - float((li * 5) % 8) * 1.15
-		var pad := _create_tapered_cyl("LilyPad_%d" % li, 0.42 + float(li % 3) * 0.10, 0.42 + float(li % 3) * 0.10, 0.03, Vector3(lx, -0.02, lz), Vector3.ZERO, pad_mat, _backdrop_root)
-		pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if li % 2 == 0:
-			var lotus := _create_tapered_cyl("Lotus_%d" % li, 0.04, 0.16, 0.14, Vector3(lx, 0.06, lz), Vector3.ZERO, lotus_mat, _backdrop_root)
-			lotus.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Far-bank painterly Sakura & Maple trees reflecting in Spirit Pond (Z = -19.6)
-	for fti in range(5):
-		var style := "sakura" if (fti % 2 == 0) else "maple"
-		_spawn_sakura_or_maple_tree("PondFarTree_%d" % fti, Vector3(109.0 + float(fti) * 10.2, 0.0, -19.6 - float(fti % 2) * 1.5), 6.8 + float(fti % 2) * 1.0, style)
-
-	# Glowing spirit firefly cards drifting above Spirit Pond
-	for oi in range(10):
-		var ox := 108.0 + float(oi) * 4.4
-		var oy := 1.2 + float(oi % 3) * 0.75
-		var oz := -4.0 - float((oi * 3) % 7) * 1.15
-		var orb_mi := MeshInstance3D.new()
-		var oqm := QuadMesh.new()
-		oqm.size = Vector2(0.18, 0.18)
-		orb_mi.mesh = oqm
-		var omat := StandardMaterial3D.new()
-		omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		omat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		omat.albedo_color = Color("#7ef7ec") if (oi % 2 == 0) else Color("#ffe48c")
-		omat.emission_enabled = true
-		omat.emission = omat.albedo_color
-		omat.emission_energy_multiplier = 1.4
-		orb_mi.material_override = omat
-		orb_mi.position = Vector3(ox, oy, oz)
-		orb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_vfx_root.add_child(orb_mi)
-		_spirit_orbs.append({"node": orb_mi, "base": Vector3(ox, oy, oz), "phase": float(oi) * 0.9})
-
-	# 5. Two Interactive Old World Memory Plinths (X = +116.0 & X = +142.0 — exact quest IDs!)
-	_spawn_prop(InteractableProp.PropKind.EDEN_MEMORY_PLINTH, Vector3(116.0, 0.0, -1.45), {
-		"title": "Old World Memory Plinth [West]",
-		"quest_item_id": "plinth_west"
-	})
-	_spawn_prop(InteractableProp.PropKind.EDEN_MEMORY_PLINTH, Vector3(142.0, 0.0, -1.45), {
-		"title": "Old World Memory Plinth [East]",
-		"quest_item_id": "plinth_east"
-	})
-
-	# 6. Zone-4 Harmonized Enemies (ZERO Sector 04 soldiers or green drones! Strictly clamped X = 112..148)
-	# Exact quest enemy IDs preserved so QuestManager's side_eden_01_lost_garden works 100% seamlessly!
-	var qm := get_node_or_null("/root/QuestManager")
-	var purged_list: Array = qm.get("eden_trespassers_purged") if qm != null else []
-
-	if not purged_list.has("eden_drone_west"):
-		_spawn_spirit_lantern_wisp("eden_drone_west", Vector3(122.0, 2.25, -0.3))
-	if not purged_list.has("eden_enforcer_mid"):
-		_spawn_shrine_ronin("eden_enforcer_mid", Vector3(130.0, 0.0, -0.3))
-	if not purged_list.has("eden_drone_east"):
-		_spawn_spirit_lantern_wisp("eden_drone_east", Vector3(138.0, 2.35, -0.3))
-
-
-# ==============================================================================
-# SUB-ZONE 4 (X = +152..+188): GRAND SKY-PAGODA TERRACE & COLOSSAL SAKURA TREE
-# ==============================================================================
-func _build_subzone_4_pagoda_terrace_and_sakura_skytree() -> void:
-	# 1. Circular Carved Granite Sanctuary Dais inlaid with glowing golden sacred rings (strictly inside terrace bounds Z=-5.8..+3.4!)
-	var terrace := _create_tapered_cyl("SanctuaryAltarDais", 4.5, 4.75, 0.16, Vector3(172.0, -0.04, -1.25), Vector3.ZERO, _stone_shrine_mat)
-	terrace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	for r_rad in [1.95, 3.10, 4.25]:
-		var tring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = r_rad - 0.075
-		tm.outer_radius = r_rad + 0.075
-		tring.mesh = tm
-		tring.material_override = _gold_ring_mat
-		tring.position = Vector3(172.0, 0.055, -1.25)
-		tring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_world_root.add_child(tring)
-
-	# Grand approach vermilion Torii framing the entrance to the Sky-Tree terrace (X = +158.0)
-	_spawn_torii_gate("GrandTerraceApproachTorii", Vector3(157.5, 0.0, -3.4), 4.6, 5.6, true, 0.0)
-	for lx in [162.5, 166.8, 177.2, 181.5]:
-		_spawn_toro_lantern(Vector3(lx, 0.0, -2.55))
-
-	# 2. COLOSSAL ANCIENT SAKURA SKY-TREE (X = +172.0, Z = -8.6) — ZERO SPHERES!
-	# Sculpted dark gnarled bark trunk, arching root buttresses, sweeping sculptural boughs,
-	# ~42 layered painterly alpha-cutout Sakura blossom cluster cards, hanging wisteria garlands & sunbeams!
-	_build_colossal_sakura_skytree(Vector3(172.0, 0.0, -8.6))
-
-	# 3. MONUMENTAL 5-TIER GRAND SKY-PAGODA rising prominently behind the eastern sanctuary (X = +183.2, Z = -14.2)
-	_build_grand_five_tier_pagoda(Vector3(183.2, 0.0, -14.2))
-
-	# 4. GRAND ELEVATED SHRINE SANCTUARY CLIFF WALL & TIERED STONE STAIRWAYS (X = +182..+208)
-	# Completely encloses the far-right end so the map NEVER looks cut off in mid-air!
-	_build_eastern_sanctuary_cliff_enclosure()
-
-	# 5. Angled Volumetric Golden Sunbeam Shafts pouring diagonally through the Sakura Sky-Tree onto the Altar!
-	var shaft_specs := [
-		[Vector3(165.4, 5.4, -3.5), 0.45, 1.85, 13.0, -25.0, 0.22],
-		[Vector3(168.6, 5.8, -2.9), 0.55, 2.25, 14.0, -27.0, 0.28],
-		[Vector3(172.0, 6.0, -2.5), 0.65, 2.55, 14.5, -26.0, 0.32],
-		[Vector3(175.4, 5.6, -3.1), 0.50, 2.10, 13.5, -28.0, 0.26],
-		[Vector3(178.6, 5.2, -3.7), 0.42, 1.75, 12.5, -26.0, 0.20],
-	]
-	for si in range(shaft_specs.size()):
-		var sh: Array = shaft_specs[si]
-		var beam_h: float = float(sh[3])
-		var smat := ShaderMaterial.new()
-		smat.shader = BEAM_SHADER
-		smat.set_shader_parameter("beam_color", Color("#ffe085"))
-		smat.set_shader_parameter("beam_opacity", float(sh[5]))
-		smat.set_shader_parameter("beam_intensity", 1.32)
-		smat.set_shader_parameter("half_height", beam_h * 0.5)
-		smat.set_shader_parameter("fresnel_power", 1.55)
-		var cone := MeshInstance3D.new()
-		cone.name = "SkyTreeSunbeam_%d" % si
-		var cm := CylinderMesh.new()
-		cm.top_radius = float(sh[1])
-		cm.bottom_radius = float(sh[2])
-		cm.height = beam_h
-		cm.radial_segments = 16
-		cm.cap_top = false
-		cm.cap_bottom = false
-		cone.mesh = cm
-		cone.material_override = smat
-		cone.position = sh[0] as Vector3
-		cone.rotation_degrees = Vector3(0.0, 0.0, float(sh[4]))
-		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_vfx_root.add_child(cone)
-
-	# 6. Interactive Resonance Altar (X = +172.0, Z = -1.35 — exact quest reward & healing pulse hook!)
-	var altar := _spawn_prop(InteractableProp.PropKind.EDEN_RESONANCE_ALTAR, Vector3(172.0, 0.0, -1.35), {
-		"title": "Sakura Sky-Tree Resonance Altar"
-	})
-	if altar != null:
-		altar.eden_altar_pulsed.connect(_on_altar_pulsed)
-
-	# Flanking Sakura & Crimson Maple trees framing the glade (leaving clear sightline to 5-Tier Sky-Pagoda!)
-	_spawn_sakura_or_maple_tree("SZ4_SakuraW", Vector3(155.8, 0.0, -5.6), 6.4, "sakura")
-	_spawn_sakura_or_maple_tree("SZ4_MapleE", Vector3(180.6, 0.0, -5.2), 4.9, "maple")
-
 
 func _build_colossal_sakura_skytree(pos: Vector3) -> void:
 	var tree_root := Node3D.new()
@@ -1412,23 +2163,19 @@ func _build_colossal_sakura_skytree(pos: Vector3) -> void:
 	tree_root.position = pos
 	_world_root.add_child(tree_root)
 
-	# Stepped carved mossy stone sanctuary mound cradling the roots (zero smooth sphere!)
 	_create_tapered_cyl("SkyTreeRootTerraceBot", 6.8, 7.6, 0.85, Vector3(0.0, 0.40, -0.4), Vector3.ZERO, _stone_wall_mat, tree_root)
 	_create_tapered_cyl("SkyTreeRootTerraceTop", 4.8, 5.5, 0.72, Vector3(0.0, 1.05, -0.2), Vector3.ZERO, _stone_shrine_mat, tree_root)
+	_create_tapered_cyl("SkyTreeMainTrunk", 1.35, 2.60, 8.4, Vector3(0.0, 4.4, 0.0), Vector3.ZERO, _bark_mat, tree_root)
 
-	# Monumental tapered fluted dark Sakura bark trunk + sacred Shimenawa rope collar!
-	_create_tapered_cyl("SkyTreeMainTrunk", 1.32, 2.55, 8.2, Vector3(0.0, 4.3, 0.0), Vector3.ZERO, _bark_mat, tree_root)
-	# Sacred twisted golden Shimenawa shrine rope & hanging paper shide around trunk
 	var shim := MeshInstance3D.new()
 	var stm := TorusMesh.new()
-	stm.inner_radius = 1.98
-	stm.outer_radius = 2.26
+	stm.inner_radius = 2.02
+	stm.outer_radius = 2.30
 	shim.mesh = stm
 	shim.material_override = _gold_ring_mat
-	shim.position = Vector3(0.0, 2.75, 0.0)
+	shim.position = Vector3(0.0, 2.80, 0.0)
 	tree_root.add_child(shim)
 
-	# Multi-segment curved tapering root buttresses gripping the stone sanctuary terrace
 	var root_specs := [
 		[-1.0, 0.34, 3.6], [1.0, 0.34, 3.8],
 		[-0.72, 0.68, 3.0], [0.72, 0.66, 3.0],
@@ -1442,55 +2189,47 @@ func _build_colossal_sakura_skytree(pos: Vector3) -> void:
 		_create_tapered_cyl("RootUpper_%d" % ri, 0.54, 0.78, 2.5, Vector3(dx * 1.9, 1.85, dz * 1.4), Vector3(dz * 26.0, 0.0, -dx * 36.0), _bark_mat, tree_root)
 		_create_tapered_cyl("RootLower_%d" % ri, 0.58, 0.22, 2.8, Vector3(dx * reach, 0.85, dz * 2.2), Vector3(dz * 48.0, 0.0, -dx * 64.0), _bark_mat, tree_root)
 
-	# Subtle glowing golden sap veins rising up the ancient bark trunk
 	for vi in range(4):
 		var vang := deg_to_rad(-42.0 + float(vi) * 28.0)
-		var vein := _create_tapered_cyl("SapVein_%d" % vi, 0.06, 0.08, 7.2, Vector3(sin(vang) * 1.86, 4.2, cos(vang) * 1.86), Vector3(0.0, 0.0, sin(vang) * 6.5), _sap_gold_mat, tree_root)
+		var vein := _create_tapered_cyl("SapVein_%d" % vi, 0.06, 0.08, 7.2, Vector3(sin(vang) * 1.88, 4.2, cos(vang) * 1.88), Vector3(0.0, 0.0, sin(vang) * 6.5), _sap_gold_mat, tree_root)
 		vein.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Sweeping sculptural gnarled primary & secondary boughs arching wide into the upper vista!
 	var boughs := [
-		[Vector3(-4.2, 7.1, 0.6), Vector3(0.0, 0.0, 58.0), 8.2, 0.30, 0.74],
-		[Vector3(4.2, 7.2, 0.6), Vector3(0.0, 0.0, -58.0), 8.2, 0.30, 0.74],
-		[Vector3(-2.6, 8.7, 1.3), Vector3(14.0, 0.0, 34.0), 6.2, 0.25, 0.56],
-		[Vector3(2.6, 8.8, 1.2), Vector3(14.0, 0.0, -34.0), 6.2, 0.25, 0.56],
-		[Vector3(0.0, 9.2, -0.3), Vector3(-8.0, 0.0, 3.0), 5.2, 0.30, 0.60],
-		[Vector3(-6.8, 8.6, 1.2), Vector3(6.0, 0.0, 74.0), 5.0, 0.16, 0.34],
-		[Vector3(6.8, 8.7, 1.1), Vector3(6.0, 0.0, -74.0), 5.0, 0.16, 0.34],
+		[Vector3(-4.4, 7.2, 0.6), Vector3(0.0, 0.0, 58.0), 8.6, 0.30, 0.74],
+		[Vector3(4.4, 7.3, 0.6), Vector3(0.0, 0.0, -58.0), 8.6, 0.30, 0.74],
+		[Vector3(-2.6, 8.8, 1.3), Vector3(14.0, 0.0, 34.0), 6.4, 0.25, 0.56],
+		[Vector3(2.6, 8.9, 1.2), Vector3(14.0, 0.0, -34.0), 6.4, 0.25, 0.56],
+		[Vector3(0.0, 9.4, -0.3), Vector3(-8.0, 0.0, 3.0), 5.4, 0.30, 0.60],
+		[Vector3(-7.0, 8.7, 1.2), Vector3(6.0, 0.0, 74.0), 5.2, 0.16, 0.34],
+		[Vector3(7.0, 8.8, 1.1), Vector3(6.0, 0.0, -74.0), 5.2, 0.16, 0.34],
 	]
 	for bi in range(boughs.size()):
 		var b: Array = boughs[bi]
 		_create_tapered_cyl("SkyTreeBough_%d" % bi, float(b[3]), float(b[4]), float(b[2]), b[0] as Vector3, b[1] as Vector3, _bark_mat, tree_root)
 
-	# LAYERED PAINTERLY SAKURA BLOSSOM CANOPY CLUSTER CARDS (ZERO plastic spheres!)
-	# Rich multi-tiered overlapping cloud-like blossom shelves across X = -10..+10, Y = 5.6..13.5!
 	var cluster_specs := [
-		# Front-facing sweeping low blossom boughs framing the upper Shot 4 vista prominently!
-		[Vector3(-9.2, 6.2, 2.1), Vector2(5.6, 4.2), 0.0, 8.0],
-		[Vector3(-6.2, 6.7, 2.7), Vector2(5.8, 4.4), -14.0, 5.0],
-		[Vector3(-3.0, 7.0, 3.0), Vector2(5.6, 4.2), 12.0, -4.0],
-		[Vector3(0.0, 6.9, 3.3), Vector2(6.0, 4.4), -6.0, 0.0],
-		[Vector3(3.0, 7.1, 3.0), Vector2(5.6, 4.2), -12.0, 4.0],
-		[Vector3(6.2, 6.8, 2.6), Vector2(5.8, 4.4), 14.0, -5.0],
-		[Vector3(9.2, 6.3, 2.1), Vector2(5.6, 4.2), 0.0, -8.0],
-		# Angled depth-cross cards so canopy has lush 3D parallax volume
-		[Vector3(-7.6, 8.0, 1.1), Vector2(6.0, 4.5), 24.0, 6.0],
-		[Vector3(-4.5, 8.5, 1.7), Vector2(6.2, 4.6), -20.0, 4.0],
-		[Vector3(-1.4, 8.6, 1.9), Vector2(6.4, 4.7), 16.0, -3.0],
-		[Vector3(1.6, 8.7, 1.9), Vector2(6.4, 4.7), -16.0, 3.0],
-		[Vector3(4.6, 8.4, 1.6), Vector2(6.2, 4.6), 20.0, -4.0],
-		[Vector3(7.6, 8.1, 1.1), Vector2(6.0, 4.5), -24.0, -6.0],
-		# Back & mid lush crown volume
-		[Vector3(-8.4, 9.6, -0.5), Vector2(6.4, 4.7), -12.0, 5.0],
-		[Vector3(-5.0, 10.2, 0.2), Vector2(6.6, 4.9), 14.0, -3.0],
-		[Vector3(-1.8, 10.5, 0.6), Vector2(6.8, 5.0), -10.0, 2.0],
-		[Vector3(1.8, 10.6, 0.5), Vector2(6.8, 5.0), 10.0, -2.0],
-		[Vector3(5.0, 10.2, 0.1), Vector2(6.6, 4.9), -14.0, 3.0],
-		[Vector3(8.4, 9.7, -0.6), Vector2(6.4, 4.7), 12.0, -5.0],
-		# Sunlit summit crown clusters
-		[Vector3(-3.8, 12.0, 0.0), Vector2(6.4, 4.7), 18.0, 4.0],
-		[Vector3(0.0, 12.8, 0.3), Vector2(7.0, 5.1), 0.0, 0.0],
-		[Vector3(3.8, 12.1, -0.1), Vector2(6.4, 4.7), -18.0, -4.0],
+		[Vector3(-9.4, 6.2, 2.1), Vector2(5.8, 4.3), 0.0, 8.0],
+		[Vector3(-6.2, 6.8, 2.7), Vector2(6.0, 4.5), -14.0, 5.0],
+		[Vector3(-3.0, 7.1, 3.0), Vector2(5.8, 4.3), 12.0, -4.0],
+		[Vector3(0.0, 7.0, 3.3), Vector2(6.2, 4.5), -6.0, 0.0],
+		[Vector3(3.0, 7.2, 3.0), Vector2(5.8, 4.3), -12.0, 4.0],
+		[Vector3(6.2, 6.9, 2.6), Vector2(6.0, 4.5), 14.0, -5.0],
+		[Vector3(9.4, 6.3, 2.1), Vector2(5.8, 4.3), 0.0, -8.0],
+		[Vector3(-7.6, 8.2, 1.1), Vector2(6.2, 4.6), 24.0, 6.0],
+		[Vector3(-4.5, 8.7, 1.7), Vector2(6.4, 4.7), -20.0, 4.0],
+		[Vector3(-1.4, 8.8, 1.9), Vector2(6.6, 4.8), 16.0, -3.0],
+		[Vector3(1.6, 8.9, 1.9), Vector2(6.6, 4.8), -16.0, 3.0],
+		[Vector3(4.6, 8.6, 1.6), Vector2(6.4, 4.7), 20.0, -4.0],
+		[Vector3(7.6, 8.3, 1.1), Vector2(6.2, 4.6), -24.0, -6.0],
+		[Vector3(-8.4, 9.8, -0.5), Vector2(6.6, 4.8), -12.0, 5.0],
+		[Vector3(-5.0, 10.4, 0.2), Vector2(6.8, 5.0), 14.0, -3.0],
+		[Vector3(-1.8, 10.7, 0.6), Vector2(7.0, 5.1), -10.0, 2.0],
+		[Vector3(1.8, 10.8, 0.5), Vector2(7.0, 5.1), 10.0, -2.0],
+		[Vector3(5.0, 10.4, 0.1), Vector2(6.8, 5.0), -14.0, 3.0],
+		[Vector3(8.4, 9.9, -0.6), Vector2(6.6, 4.8), 12.0, -5.0],
+		[Vector3(-3.8, 12.2, 0.0), Vector2(6.6, 4.8), 18.0, 4.0],
+		[Vector3(0.0, 13.0, 0.3), Vector2(7.2, 5.2), 0.0, 0.0],
+		[Vector3(3.8, 12.3, -0.1), Vector2(6.6, 4.8), -18.0, -4.0],
 	]
 	for ci in range(cluster_specs.size()):
 		var cs: Array = cluster_specs[ci]
@@ -1498,7 +2237,6 @@ func _build_colossal_sakura_skytree(pos: Vector3) -> void:
 		var csz: Vector2 = cs[1] as Vector2
 		var ry: float = float(cs[2])
 		var rz: float = float(cs[3])
-		# Crossed pair per cluster anchor for full volumetric painterly density
 		for sub in range(2):
 			var q := MeshInstance3D.new()
 			q.name = "SkyTreeBlossomCard_%d_%d" % [ci, sub]
@@ -1511,10 +2249,9 @@ func _build_colossal_sakura_skytree(pos: Vector3) -> void:
 			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tree_root.add_child(q)
 
-	# Delicate hanging Sakura & Golden Wisteria blossom garlands draping below the sweeping boughs!
 	for gi in range(9):
 		var gx := -7.8 + float(gi) * 1.95
-		var gy := 6.6 + (0.55 if absf(gx) < 3.6 else 0.0)
+		var gy := 6.7 + (0.55 if absf(gx) < 3.6 else 0.0)
 		var gq := MeshInstance3D.new()
 		var qm := QuadMesh.new()
 		qm.size = Vector2(1.45, 2.35 + float(gi % 3) * 0.45)
@@ -1525,152 +2262,17 @@ func _build_colossal_sakura_skytree(pos: Vector3) -> void:
 		gq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tree_root.add_child(gq)
 
-	# Warm golden-blossom crown bounce light (balanced, zero blowout!)
 	var canopy_light := OmniLight3D.new()
 	canopy_light.name = "SkyTreeGoldenCanopyLight"
-	canopy_light.light_color = Color("#ffde9c")
-	canopy_light.light_energy = 1.10
-	canopy_light.omni_range = 18.0
+	canopy_light.light_color = Color("#ffbe78")
+	canopy_light.light_energy = 1.25
+	canopy_light.omni_range = 19.0
 	canopy_light.light_volumetric_fog_energy = 0.0
-	canopy_light.position = Vector3(0.0, 7.6, 4.8)
+	canopy_light.position = Vector3(0.0, 7.6, 5.2)
 	tree_root.add_child(canopy_light)
 
 
-func _build_grand_five_tier_pagoda(pos: Vector3) -> void:
-	## Monumental 5-Tier Japanese Sky-Pagoda (Gojunoto) anchoring the eastern shrine horizon!
-	var pag := Node3D.new()
-	pag.name = "GrandFiveTierSkyPagoda"
-	pag.position = pos
-	_backdrop_root.add_child(pag)
-
-	# Tiered stone pagoda foundation base
-	_create_visual_box("PagBaseLow", Vector3(9.4, 2.4, 9.4), Vector3(0.0, 1.2, 0.0), _stone_wall_mat, pag)
-	_create_visual_box("PagBaseTop", Vector3(8.0, 0.9, 8.0), Vector3(0.0, 2.85, 0.0), _stone_shrine_mat, pag)
-
-	var cur_y := 3.30
-	for tier in range(5):
-		var scale_f := 1.0 - float(tier) * 0.115
-		var body_w := 5.6 * scale_f
-		var body_h := 2.45 * (1.0 - float(tier) * 0.05)
-
-		# Shikkui plaster core + vermilion corner columns + warm glowing Shoji lattice windows
-		_create_visual_box("PagTierBody_%d" % tier, Vector3(body_w, body_h, body_w), Vector3(0.0, cur_y + body_h * 0.5, 0.0), _shikkui_plaster_mat, pag)
-		var hw := body_w * 0.48
-		for cx in [-hw, hw]:
-			for cz in [-hw, hw]:
-				_create_visual_box("PagCol_%d_%d_%d" % [tier, int(cx * 10), int(cz * 10)], Vector3(0.28, body_h + 0.08, 0.28), Vector3(cx, cur_y + body_h * 0.5, cz), _vermilion_mat, pag)
-		# Front & side glowing warm Shoji windows
-		_create_visual_box("PagShojiF_%d" % tier, Vector3(body_w * 0.62, body_h * 0.56, 0.14), Vector3(0.0, cur_y + body_h * 0.52, body_w * 0.505), _shoji_amber_mat, pag)
-		_create_visual_box("PagShojiL_%d" % tier, Vector3(0.14, body_h * 0.56, body_w * 0.62), Vector3(-body_w * 0.505, cur_y + body_h * 0.52, 0.0), _shoji_warm_mat, pag)
-
-		# Sweeping upturned dark-slate Kawara pagoda eaves
-		_spawn_kawara_eave(pag, Vector3(0.0, cur_y + body_h + 0.16, 0.0), body_w * 1.66, body_w * 1.66, 0.46)
-		cur_y += body_h + 0.56
-
-	# Golden bronze Sorin sacred pagoda spire finial
-	_create_visual_box("PagSpireBase", Vector3(1.1, 0.55, 1.1), Vector3(0.0, cur_y + 0.28, 0.0), _kawara_shrine_mat, pag)
-	_create_tapered_cyl("PagSorinSpire", 0.06, 0.26, 4.2, Vector3(0.0, cur_y + 2.55, 0.0), Vector3.ZERO, _gold_brass_mat, pag)
-	for ri in range(4):
-		var sr := MeshInstance3D.new()
-		var stm := TorusMesh.new()
-		stm.inner_radius = 0.26 - float(ri) * 0.03
-		stm.outer_radius = 0.34 - float(ri) * 0.03
-		sr.mesh = stm
-		sr.material_override = _gold_brass_mat
-		sr.position = Vector3(0.0, cur_y + 1.25 + float(ri) * 0.52, 0.0)
-		sr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pag.add_child(sr)
-
-
-func _build_eastern_sanctuary_cliff_enclosure() -> void:
-	## Properly frames the far-right end (X = +182..+208) with a grand elevated Shrine Sanctuary
-	## Cliff Wall, tiered stone stairways climbing toward the upper Pagoda, sacred vermilion Torii
-	## gates, stone parapet overlook, and towering layered Sakura/Pine groves above the Cloud Sea —
-	## guaranteeing ZERO abrupt cut-off world edge from X = 172..185!
-	var enc := Node3D.new()
-	enc.name = "EasternShrineCliffEnclosure"
-	_world_root.add_child(enc)
-
-	# Carved stone sanctuary end-balustrade & gateway framing X = +185.2
-	_create_visual_box("EastParapetCurb", Vector3(0.65, 0.95, 6.2), Vector3(185.4, 0.48, 0.65), _stone_shrine_mat, enc)
-	_create_visual_box("EastParapetRail", Vector3(0.18, 0.14, 6.1), Vector3(185.4, 1.06, 0.65), _vermilion_mat, enc)
-	_spawn_toro_lantern(Vector3(184.4, 0.0, -1.95))
-	_spawn_toro_lantern(Vector3(184.4, 0.0, 2.35))
-
-	# Grand ascending carved stone sanctuary staircase climbing eastward up the shrine cliff (X = +185.6..+200.0)
-	for st in range(12):
-		var sx := 186.0 + float(st) * 1.15
-		var sy := 0.22 + float(st) * 0.44
-		_create_visual_box("ShrineCliffStep_%d" % st, Vector3(1.35, sy * 2.0 + 1.4, 5.2), Vector3(sx, sy - 0.7, -0.5), _stone_shrine_mat, enc)
-		# Vermilion stairway rail posts rising with the stairs
-		if st % 3 == 0:
-			_create_visual_box("StepPostBack_%d" % st, Vector3(0.16, 1.15, 0.16), Vector3(sx, sy + 0.58, -2.95), _vermilion_mat, enc)
-			_create_visual_box("StepPostFront_%d" % st, Vector3(0.16, 0.95, 0.16), Vector3(sx, sy + 0.48, 2.05), _vermilion_mat, enc)
-
-	# Two sacred ascending Vermilion Torii Gates crowning the eastern shrine stairway!
-	_spawn_torii_gate("EastStairTorii_0", Vector3(187.4, 0.85, -0.5), 3.6, 4.6, true, 90.0)
-	_spawn_torii_gate("EastStairTorii_1", Vector3(193.6, 3.25, -0.5), 3.6, 4.6, true, 90.0)
-
-	# Massive tiered mossy stone Sanctuary Cliff Walls rising seamlessly behind & south-east of the stairs
-	var cliff_tiers := [
-		[Vector3(196.5, 4.8, -6.5), Vector3(16.0, 10.5, 11.0)],
-		[Vector3(204.0, 7.6, -3.0), Vector3(14.0, 16.5, 18.0)],
-		[Vector3(194.0, 2.4, 4.2), Vector3(15.0, 6.2, 4.5)],
-		[Vector3(205.5, 5.8, 3.8), Vector3(14.0, 12.8, 6.5)],
-		[Vector3(196.0, -3.8, 0.5), Vector3(26.0, 6.4, 16.0)],
-	]
-	for ci in range(cliff_tiers.size()):
-		var ct: Array = cliff_tiers[ci]
-		_create_visual_box("EastCliffWall_%d" % ci, ct[1] as Vector3, ct[0] as Vector3, _stone_cliff_mat, _backdrop_root)
-
-	# Lush painterly Sakura, Maple & Pine trees crowning the Eastern Sanctuary Cliff (zero spheres!)
-	_spawn_sakura_or_maple_tree("EastCliffSakura_0", Vector3(188.5, 2.0, -4.8), 6.2, "sakura")
-	_spawn_sakura_or_maple_tree("EastCliffPine_1", Vector3(195.5, 5.2, -5.2), 6.8, "pine")
-	_spawn_sakura_or_maple_tree("EastCliffSakura_2", Vector3(198.0, 4.2, 3.2), 5.6, "sakura")
-	_spawn_sakura_or_maple_tree("EastCliffMaple_3", Vector3(202.5, 8.2, -2.5), 6.4, "maple")
-
-
-# ==============================================================================
-# PART 4: LIVING CLOUDHAVEN TOWNSFOLK (KIMONO / YUKATA / MERCHANTS / ATTENDANTS)
-# ==============================================================================
-func _build_cloudhaven_townsfolk() -> void:
-	## 8 varied Japanese kimono/yukata townsfolk, teahouse merchants, lantern-bearers,
-	## shrine attendants & scholars strolling peacefully at Z = -2.55..-2.88 in Sub-Zones 1 & 2!
-	var specs := [
-		["town_sakura_1", "Hana", "Cloudhaven Stroller", "cloud_kimono_sakura", Vector3(4.5, 0.04, -2.62), 3.0, "The cherry blossoms never fade above the cloud line.", Color("#ffd6e5")],
-		["town_lantern_1", "Kenji", "Lantern Keeper", "cloud_lantern_bearer", Vector3(12.2, 0.04, -2.72), 2.4, "Fresh paper chochin lit for the golden-hour breeze!", Color("#ffcf87")],
-		["town_yukata_1", "Ren", "Canal Poet", "cloud_yukata_indigo", Vector3(34.8, 0.04, -2.64), 2.8, "Listen to the cloud-spring rushing beneath the red drum bridge.", Color("#b8d4ff")],
-		["town_merchant_1", "Taro", "Sky-Ramen Chef", "cloud_merchant_tea", Vector3(49.4, 0.04, -2.60), 1.6, "Hot broth and mountain bamboo — step under the noren!", Color("#ffc285")],
-		["town_shrine_1", "Aoi", "Shrine Attendant", "cloud_shrine_attendant", Vector3(58.4, 0.04, -2.70), 2.2, "Archivist Lyra waits ahead by the sacred archive pavilion.", Color("#ffe8c7")],
-		["town_scholar_1", "Master Haru", "Cloud Scholar", "cloud_elder_scholar", Vector3(72.6, 0.04, -2.76), 2.6, "Before the Spire fell, cities like Cloudhaven touched the sun.", Color("#d4e8bf")],
-		["town_sakura_2", "Mei", "Bathhouse Guest", "cloud_kimono_sakura", Vector3(83.8, 0.04, -2.66), 3.0, "Warm cedar steam from the sky-bathhouse clears every sorrow.", Color("#ffd6e5")],
-		["town_lantern_2", "Sora-Maru", "Mask Artisan", "cloud_lantern_bearer", Vector3(95.4, 0.04, -2.62), 2.0, "Beware the Spirit Pond east of here — cursed masks stir by the Torii.", Color("#ffcf87")],
-	]
-	for idx in range(specs.size()):
-		var sp: Array = specs[idx]
-		var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
-		npc.name = "CloudhavenNPC_%s" % str(sp[0])
-		_entities_root.add_child(npc)
-		npc.setup_npc(str(sp[0]), str(sp[1]), str(sp[2]), sp[4] as Vector3, {
-			"ambient": true,
-			"archetype": str(sp[3]),
-			"variant": idx,
-			"patrol_radius": float(sp[5]),
-			"bubble_text": str(sp[6]),
-			"talk_line": str(sp[6]),
-			"flip_h": (idx % 2 == 1),
-			"rim_color": sp[7] as Color,
-		})
-		npc.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
-
-
-# ==============================================================================
-# ARCHITECTURAL & NATURAL BUILDER HELPERS (ZERO SPHERE TREES!)
-# ==============================================================================
 func _spawn_sakura_or_maple_tree(tname: String, pos: Vector3, height: float, style: String) -> void:
-	## Painterly pixel-PBR Japanese Sakura, Crimson Maple, or Black Pine tree:
-	## Sculpted dark gnarled bark trunk + angled asymmetric branching boughs +
-	## multi-layered crossed alpha-cutout painted blossom/leaf cluster cards (ZERO spheres!).
 	var tr := Node3D.new()
 	tr.name = tname
 	tr.position = pos
@@ -1678,11 +2280,9 @@ func _spawn_sakura_or_maple_tree(tname: String, pos: Vector3, height: float, sty
 
 	var lean := sin(pos.x * 0.73) * 6.5
 	var trunk_h := height * 0.52
-	# Flared lower trunk + angled upper trunk segment
 	_create_tapered_cyl("TrunkLow", 0.21, 0.36, trunk_h * 0.58, Vector3(0.0, trunk_h * 0.28, 0.0), Vector3(0.0, 0.0, lean * 0.6), _bark_mat, tr)
 	_create_tapered_cyl("TrunkUp", 0.12, 0.22, trunk_h * 0.52, Vector3(-sin(deg_to_rad(lean)) * 0.35, trunk_h * 0.76, 0.0), Vector3(0.0, 0.0, lean * 1.15), _bark_mat, tr)
 
-	# 4 Asymmetric angled sculptural boughs reaching outward into the blossom crown
 	var bough_defs := [
 		[Vector3(-0.78, trunk_h * 0.94, 0.15), Vector3(6.0, 0.0, 44.0), height * 0.32],
 		[Vector3(0.82, trunk_h * 0.98, -0.10), Vector3(-5.0, 0.0, -42.0), height * 0.34],
@@ -1693,7 +2293,6 @@ func _spawn_sakura_or_maple_tree(tname: String, pos: Vector3, height: float, sty
 		var bd: Array = bough_defs[bi]
 		_create_tapered_cyl("Bough_%d" % bi, 0.055, 0.12, float(bd[2]), bd[0] as Vector3, bd[1] as Vector3, _bark_mat, tr)
 
-	# Select painterly alpha-cutout foliage card material pool
 	var card_pool: Array[ShaderMaterial] = _sakura_card_mats
 	if style == "maple":
 		card_pool = _maple_card_mats
@@ -1715,7 +2314,6 @@ func _spawn_sakura_or_maple_tree(tname: String, pos: Vector3, height: float, sty
 		var csz: Vector2 = cl[1] as Vector2
 		var ry: float = float(cl[2])
 		var rz: float = float(cl[3])
-		# Crossed pair per cluster so silhouettes stay lush, airy, and dimensional from every angle!
 		for sub in range(2):
 			var q := MeshInstance3D.new()
 			q.name = "LeafCard_%d_%d" % [ci, sub]
@@ -1730,9 +2328,6 @@ func _spawn_sakura_or_maple_tree(tname: String, pos: Vector3, height: float, sty
 
 
 func _spawn_machiya_townhouse(mname: String, pos: Vector3, width: float, floors: int, noren_kind: String, has_balcony: bool) -> void:
-	## Authentic 2-story Japanese Machiya wooden townhouse with Shikkui plaster walls,
-	## dark cedar kigumi framing, curved Kawara eaves, warm glowing Shoji lattice windows,
-	## cloth Noren doorway curtain & hanging warm paper Chochin lanterns.
 	var m := Node3D.new()
 	m.name = mname
 	m.position = pos
@@ -1742,20 +2337,14 @@ func _spawn_machiya_townhouse(mname: String, pos: Vector3, width: float, floors:
 	var f1_h := 3.15
 	var f2_h := 2.75
 
-	# Stone foundation plinth
 	_create_visual_box("Plinth", Vector3(width + 0.25, 0.34, depth + 0.25), Vector3(0.0, 0.17, 0.0), _stone_wall_mat, m)
-
-	# Ground Floor (dark cedar storefront + warm Shoji sliding doors + cloth Noren)
 	_create_visual_box("F1_Body", Vector3(width, f1_h, depth), Vector3(0.0, 0.34 + f1_h * 0.5, 0.0), _cedar_dark_mat, m)
-	# Corner & center cedar posts
 	for px in [-width * 0.48, -width * 0.18, width * 0.18, width * 0.48]:
 		_create_visual_box("Post_%d" % int(px * 10), Vector3(0.22, f1_h, 0.22), Vector3(px, 0.34 + f1_h * 0.5, depth * 0.50), _cedar_warm_mat, m)
-	# Warm glowing Shoji sliding doors across storefront
 	_create_visual_box("F1_ShojiL", Vector3(width * 0.28, 2.15, 0.14), Vector3(-width * 0.33, 1.50, depth * 0.502), _shoji_warm_mat, m)
 	_create_visual_box("F1_ShojiC", Vector3(width * 0.28, 2.25, 0.14), Vector3(0.0, 1.52, depth * 0.502), _shoji_amber_mat, m)
 	_create_visual_box("F1_ShojiR", Vector3(width * 0.28, 2.15, 0.14), Vector3(width * 0.33, 1.50, depth * 0.502), _shoji_warm_mat, m)
 
-	# Split cloth Noren curtain over shop entrance
 	var noren := MeshInstance3D.new()
 	var nq := QuadMesh.new()
 	nq.size = Vector2(2.05, 1.08)
@@ -1765,30 +2354,35 @@ func _spawn_machiya_townhouse(mname: String, pos: Vector3, width: float, floors:
 	noren.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.add_child(noren)
 
-	# Lower storefront pent Kawara eave + warm hanging Chochin lanterns
 	_spawn_kawara_eave(m, Vector3(0.0, 3.55, 0.45), width + 1.15, depth + 1.35, 0.36)
 	_spawn_hanging_chochin(m, Vector3(-width * 0.34, 2.95, depth * 0.62), true)
 	_spawn_hanging_chochin(m, Vector3(width * 0.34, 2.95, depth * 0.62), false)
 
-	# Second Story (white Shikkui plaster + dark cedar beams + upper Shoji windows + optional veranda)
+	var top_y := 3.68
 	if floors >= 2:
-		var f2_y := 3.68 + f2_h * 0.5
+		var f2_y := top_y + f2_h * 0.5
 		_create_visual_box("F2_Body", Vector3(width * 0.94, f2_h, depth * 0.92), Vector3(0.0, f2_y, -0.10), _shikkui_plaster_mat, m)
 		for wx in [-width * 0.24, width * 0.24]:
-			_create_visual_box("F2_Shoji_%d" % int(wx * 10), Vector3(width * 0.34, 1.58, 0.14), Vector3(wx, f2_y + 0.05, depth * 0.455), _shoji_warm_mat, m)
+			_create_visual_box("F2_Shoji_%d" % int(wx * 10), Vector3(width * 0.34, 1.58, 0.14), Vector3(wx, f2_y + 0.05, depth * 0.455), _shoji_amber_mat, m)
 		if has_balcony:
 			_create_visual_box("BalFloor", Vector3(width * 0.88, 0.12, 0.72), Vector3(0.0, 3.82, depth * 0.52), _cedar_warm_mat, m)
 			_create_visual_box("BalTop", Vector3(width * 0.88, 0.08, 0.10), Vector3(0.0, 4.48, depth * 0.84), _vermilion_mat, m)
 			for bx in [-width * 0.40, -width * 0.14, width * 0.14, width * 0.40]:
 				_create_visual_box("BalP_%d" % int(bx * 10), Vector3(0.10, 0.68, 0.10), Vector3(bx, 4.16, depth * 0.84), _cedar_dark_mat, m)
-		# Main curved upper Kawara roof + ridge cap
-		_spawn_kawara_eave(m, Vector3(0.0, 6.48, -0.10), width + 1.65, depth + 1.65, 0.52)
-		_create_visual_box("RoofRidge", Vector3(width + 0.55, 0.34, 0.42), Vector3(0.0, 7.12, -0.10), _kawara_shrine_mat, m)
+		_spawn_kawara_eave(m, Vector3(0.0, 6.48, -0.10), width + 1.65, depth + 1.65, 0.50)
+		top_y = 6.72
+	if floors >= 3:
+		var f3_h := 2.35
+		var f3_y := top_y + f3_h * 0.5
+		_create_visual_box("F3_Body", Vector3(width * 0.72, f3_h, depth * 0.76), Vector3(0.0, f3_y, -0.15), _cedar_dark_mat, m)
+		_create_visual_box("F3_Shoji", Vector3(width * 0.42, 1.35, 0.14), Vector3(0.0, f3_y, depth * 0.34), _shoji_warm_mat, m)
+		_spawn_kawara_eave(m, Vector3(0.0, top_y + f3_h + 0.12, -0.15), width * 1.02, depth * 1.08, 0.48)
+		_create_visual_box("RoofRidge3", Vector3(width * 0.76, 0.34, 0.42), Vector3(0.0, top_y + f3_h + 0.72, -0.15), _kawara_shrine_mat, m)
+	elif floors >= 2:
+		_create_visual_box("RoofRidge2", Vector3(width + 0.55, 0.34, 0.42), Vector3(0.0, 7.12, -0.10), _kawara_shrine_mat, m)
 
 
 func _spawn_market_stall(sname: String, pos: Vector3, noren_kind: String, sign_text: String) -> void:
-	## Bustling anime street stall (Ramen / Matcha Tea / Kitsune Masks) with cedar frame,
-	## curved Kawara awning, split cloth Noren curtain, warm lantern & stacked wooden counter!
 	var st := Node3D.new()
 	st.name = sname
 	st.position = pos
@@ -1796,16 +2390,13 @@ func _spawn_market_stall(sname: String, pos: Vector3, noren_kind: String, sign_t
 
 	var sw := 4.4
 	var sd := 2.1
-	# Timber corner posts
 	for cx in [-sw * 0.46, sw * 0.46]:
 		for cz in [-sd * 0.45, sd * 0.45]:
 			_create_visual_box("StPost_%d_%d" % [int(cx * 10), int(cz * 10)], Vector3(0.18, 2.85, 0.18), Vector3(cx, 1.425, cz), _cedar_dark_mat, st)
-	# Counter & glowing warm rear Shoji screen
 	_create_visual_box("StCounter", Vector3(sw * 0.92, 0.98, 0.72), Vector3(0.0, 0.49, 0.48), _cedar_warm_mat, st)
 	_create_visual_box("StCounterTop", Vector3(sw * 0.98, 0.10, 0.88), Vector3(0.0, 1.00, 0.50), _vermilion_mat, st)
 	_create_visual_box("StBackShoji", Vector3(sw * 0.88, 2.35, 0.14), Vector3(0.0, 1.45, -sd * 0.44), _shoji_amber_mat, st)
 
-	# Split cloth Noren curtain hanging beneath front eave
 	var noren := MeshInstance3D.new()
 	var nq := QuadMesh.new()
 	nq.size = Vector2(3.65, 0.96)
@@ -1815,7 +2406,6 @@ func _spawn_market_stall(sname: String, pos: Vector3, noren_kind: String, sign_t
 	noren.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	st.add_child(noren)
 
-	# Pitched Kawara stall roof + glowing Chochin lanterns + crisp carved wooden signboard
 	_spawn_kawara_eave(st, Vector3(0.0, 2.95, 0.05), sw + 0.95, sd + 1.05, 0.34)
 	_spawn_hanging_chochin(st, Vector3(-sw * 0.44, 2.32, 1.10), true)
 	_spawn_hanging_chochin(st, Vector3(sw * 0.44, 2.32, 1.10), false)
@@ -1834,14 +2424,12 @@ func _spawn_market_stall(sname: String, pos: Vector3, noren_kind: String, sign_t
 
 
 func _spawn_kawara_eave(parent: Node3D, center: Vector3, width: float, depth: float, height: float) -> void:
-	## Sculpted Japanese Kawara tiled roof with upturned corner wings & warm timber soffit!
 	var eave := Node3D.new()
 	eave.position = center
 	parent.add_child(eave)
 	_create_visual_box("Soffit", Vector3(width * 0.94, 0.12, depth * 0.92), Vector3(0.0, -height * 0.25, 0.0), _cedar_warm_mat, eave)
 	_create_visual_box("RoofMain", Vector3(width, height * 0.65, depth), Vector3(0.0, 0.08, 0.0), _kawara_roof_mat, eave)
 	_create_visual_box("RoofUpper", Vector3(width * 0.82, height * 0.55, depth * 0.72), Vector3(0.0, height * 0.56, 0.0), _kawara_shrine_mat, eave)
-	# Iconic Japanese upturned corner eaves
 	for side_v in [-1.0, 1.0]:
 		var side: float = float(side_v)
 		var wing := _create_visual_box("Upturn_%d" % int(side), Vector3(0.85, height * 0.42, depth * 0.98), Vector3(side * (width * 0.5 + 0.18), 0.18, 0.0), _kawara_roof_mat, eave)
@@ -1860,15 +2448,12 @@ func _spawn_hanging_chochin(parent: Node3D, pos: Vector3, is_red: bool) -> void:
 
 
 func _spawn_chochin_lantern_string(p_a: Vector3, p_b: Vector3, count: int, sag_max: float) -> void:
-	## Overhead festoon string of warm glowing red-and-cream Chochin paper lanterns!
-	var rope_mat := _dark_iron_mat
 	for i in range(count + 1):
 		var t0 := float(i) / float(count + 1)
 		var t1 := float(i + 1) / float(count + 1)
-		var tm := (t0 + t1) * 0.5
 		var pos0 := p_a.lerp(p_b, t0) - Vector3(0.0, sin(t0 * PI) * sag_max, 0.0)
 		var pos1 := p_a.lerp(p_b, t1) - Vector3(0.0, sin(t1 * PI) * sag_max, 0.0)
-		var rope := _create_visual_box("LanternRope_%d" % i, Vector3(pos0.distance_to(pos1) + 0.05, 0.035, 0.035), (pos0 + pos1) * 0.5, rope_mat, _world_root)
+		var rope := _create_visual_box("LanternRope_%d" % i, Vector3(pos0.distance_to(pos1) + 0.05, 0.035, 0.035), (pos0 + pos1) * 0.5, _dark_iron_mat, _world_root)
 		rope.look_at(pos1, Vector3.UP)
 		rope.rotate_object_local(Vector3.UP, PI * 0.5)
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1878,19 +2463,16 @@ func _spawn_chochin_lantern_string(p_a: Vector3, p_b: Vector3, count: int, sag_m
 			_spawn_hanging_chochin(_world_root, lpos, (i % 2 == 0))
 			if i % 3 == 1:
 				var lgt := OmniLight3D.new()
-				lgt.light_color = Color("#ffbd6b")
-				lgt.light_energy = 0.52
-				lgt.omni_range = 6.5
+				lgt.light_color = Color("#ff9f4d") if (i % 2 == 0) else Color("#ffc46b")
+				lgt.light_energy = 0.72
+				lgt.omni_range = 7.5
 				lgt.light_volumetric_fog_energy = 0.0
 				lgt.position = lpos + Vector3(0.0, -0.35, 0.9)
 				_world_root.add_child(lgt)
 
 
 func _spawn_return_torii_gate(pos: Vector3) -> void:
-	## Grand Vermilion Torii Arrival Gate beside the Outskirts return portal (X = -6.0)
 	var gate := _spawn_torii_gate("OutskirtsReturnToriiGate", pos, 4.4, 5.4, true, -12.0)
-
-	# Crisp dark-cedar & gold-lettered wooden header plaque
 	_create_visual_box("RetPlaqueFrame", Vector3(3.35, 0.54, 0.14), Vector3(0.0, 4.35, 0.44), _cedar_dark_mat, gate)
 	var lbl := Label3D.new()
 	lbl.name = "ReturnArchLabel"
@@ -1904,14 +2486,13 @@ func _spawn_return_torii_gate(pos: Vector3) -> void:
 	lbl.position = Vector3(0.0, 4.35, 0.53)
 	gate.add_child(lbl)
 
-	# Golden sunlit portal shimmer halo beneath the Torii gate
 	var halo_mat := ShaderMaterial.new()
 	halo_mat.shader = BEAM_SHADER
-	halo_mat.set_shader_parameter("beam_color", Color("#ffe496"))
-	halo_mat.set_shader_parameter("beam_opacity", 0.24)
-	halo_mat.set_shader_parameter("beam_intensity", 1.18)
+	halo_mat.set_shader_parameter("beam_color", Color("#f5c26b"))
+	halo_mat.set_shader_parameter("beam_opacity", 0.20)
+	halo_mat.set_shader_parameter("beam_intensity", 1.05)
 	halo_mat.set_shader_parameter("half_height", 2.35)
-	halo_mat.set_shader_parameter("fresnel_power", 1.65)
+	halo_mat.set_shader_parameter("fresnel_power", 1.70)
 	var halo := MeshInstance3D.new()
 	var hm := CylinderMesh.new()
 	hm.top_radius = 0.85
@@ -1928,8 +2509,6 @@ func _spawn_return_torii_gate(pos: Vector3) -> void:
 
 
 func _spawn_torii_gate(gname: String, pos: Vector3, span: float, height: float, with_lanterns: bool, rot_y_deg: float) -> Node3D:
-	## Authentic Japanese Myojin Vermilion Torii Gate with black stone Nemaki bases,
-	## tapered vermilion Hashira pillars, Nuki tie-beam, curved Kasagi & black-slate Shimaki lintel!
 	var g := Node3D.new()
 	g.name = gname
 	g.position = pos
@@ -1940,18 +2519,12 @@ func _spawn_torii_gate(gname: String, pos: Vector3, span: float, height: float, 
 	for side_v in [-1.0, 1.0]:
 		var side: float = float(side_v)
 		var px := side * half_w
-		# Black stone nemaki column foot
 		_create_tapered_cyl("Nemaki_%d" % int(side), 0.26, 0.34, 0.58, Vector3(px, 0.29, 0.0), Vector3.ZERO, _dark_iron_mat, g)
-		# Slightly inward-battered vermilion column (Hashira)
 		_create_tapered_cyl("Hashira_%d" % int(side), 0.19, 0.25, height * 0.86, Vector3(px - side * 0.06, height * 0.46, 0.0), Vector3(0.0, 0.0, side * 2.2), _vermilion_mat, g)
 
-	# Lower tie-beam (Nuki) extending past both columns
 	_create_visual_box("NukiBeam", Vector3(span + 1.35, 0.28, 0.26), Vector3(0.0, height * 0.78, 0.0), _vermilion_mat, g)
-	# Central vertical strut (Gakuzuka) with gold shrine tablet
 	_create_visual_box("Gakuzuka", Vector3(0.46, height * 0.16, 0.22), Vector3(0.0, height * 0.87, 0.0), _cedar_dark_mat, g)
 	_create_visual_box("GakuzukaGold", Vector3(0.32, height * 0.11, 0.25), Vector3(0.0, height * 0.87, 0.0), _gold_brass_mat, g)
-
-	# Upper lintel (Shimaki vermilion + Kasagi dark slate cap with upturned wings!)
 	_create_visual_box("Shimaki", Vector3(span + 1.55, 0.26, 0.36), Vector3(0.0, height * 0.94, 0.0), _vermilion_mat, g)
 	_create_visual_box("KasagiCenter", Vector3(span + 1.45, 0.28, 0.48), Vector3(0.0, height * 1.00, 0.0), _kawara_shrine_mat, g)
 	for side_v in [-1.0, 1.0]:
@@ -1966,7 +2539,6 @@ func _spawn_torii_gate(gname: String, pos: Vector3, span: float, height: float, 
 
 
 func _spawn_toro_lantern(pos: Vector3) -> void:
-	## Traditional carved granite Japanese Toro garden stone lantern with warm amber core
 	var l := Node3D.new()
 	l.position = pos
 	_world_root.add_child(l)
@@ -1978,26 +2550,23 @@ func _spawn_toro_lantern(pos: Vector3) -> void:
 	_create_tapered_cyl("ToroHoju", 0.04, 0.12, 0.20, Vector3(0.0, 1.78, 0.0), Vector3.ZERO, _stone_shrine_mat, l)
 
 	var light := OmniLight3D.new()
-	light.light_color = Color("#ffd580")
-	light.light_energy = 0.44
-	light.omni_range = 5.0
+	light.light_color = Color("#ffbd66")
+	light.light_energy = 0.68
+	light.omni_range = 6.2
 	light.light_volumetric_fog_energy = 0.0
 	light.position = Vector3(0.0, 1.44, 0.48)
 	l.add_child(light)
 
 
 func _spawn_guardian_fox_statue(fname: String, pos: Vector3, facing_right: bool) -> void:
-	## Mossy carved granite Inari Guardian Fox (Kitsune) / Komainu statue with sacred vermilion bib!
 	var f := Node3D.new()
 	f.name = fname
 	f.position = pos
 	f.rotation_degrees.y = 18.0 if facing_right else -18.0
 	_world_root.add_child(f)
 
-	# Stepped mossy stone pedestal
 	_create_visual_box("FoxPedLow", Vector3(0.92, 0.34, 0.84), Vector3(0.0, 0.17, 0.0), _stone_wall_mat, f)
 	_create_visual_box("FoxPedTop", Vector3(0.74, 0.56, 0.68), Vector3(0.0, 0.62, 0.0), _stone_shrine_mat, f)
-	# Seated sculpted fox body, chest, proud snout, pointed ears & upright bushy stone tail
 	_create_tapered_cyl("FoxBody", 0.18, 0.26, 0.76, Vector3(0.0, 1.28, -0.02), Vector3(8.0, 0.0, 0.0), _stone_shrine_mat, f)
 	_create_visual_box("FoxBib", Vector3(0.32, 0.28, 0.08), Vector3(0.0, 1.38, 0.20), _vermilion_mat, f)
 	_create_visual_box("FoxHead", Vector3(0.28, 0.24, 0.36), Vector3(0.0, 1.74, 0.08), _stone_shrine_mat, f)
@@ -2008,7 +2577,6 @@ func _spawn_guardian_fox_statue(fname: String, pos: Vector3, facing_right: bool)
 
 
 func _spawn_wooden_notice_board(pos: Vector3) -> void:
-	## Traditional Japanese Kousatsuba roofed wooden notice board
 	var nb := Node3D.new()
 	nb.name = "WoodenNoticeBoard"
 	nb.position = pos
@@ -2016,14 +2584,12 @@ func _spawn_wooden_notice_board(pos: Vector3) -> void:
 	for sx in [-0.82, 0.82]:
 		_create_visual_box("NBPost_%d" % int(sx * 10), Vector3(0.14, 2.25, 0.14), Vector3(sx, 1.125, 0.0), _cedar_dark_mat, nb)
 	_create_visual_box("NBPanel", Vector3(1.58, 0.96, 0.10), Vector3(0.0, 1.48, 0.0), _cedar_warm_mat, nb)
-	# Paper scrolls pinned onto the notice board
 	for px in [-0.42, 0.02, 0.44]:
 		_create_visual_box("NBScroll_%d" % int(px * 10), Vector3(0.32, 0.48, 0.04), Vector3(px, 1.48, 0.06), _lantern_cream_mat, nb)
 	_spawn_kawara_eave(nb, Vector3(0.0, 2.30, 0.0), 2.15, 0.88, 0.24)
 
 
 func _spawn_sake_barrel_stack(pos: Vector3) -> void:
-	## Stacked traditional cedar Komodaru sake & tea barrels wrapped in ivory straw bands
 	var st := Node3D.new()
 	st.position = pos
 	_world_root.add_child(st)
@@ -2051,139 +2617,23 @@ func _spawn_wildflower_tuft(pos: Vector3, idx: int) -> void:
 		_backdrop_root.add_child(q)
 
 
-# ==============================================================================
-# PART 4: ZONE-4 HARMONIZED ENEMIES (SPIRIT LANTERN WISPS & SHRINE RONIN)
-# ==============================================================================
-func _spawn_spirit_lantern_wisp(enemy_id: String, pos: Vector3) -> void:
-	var wisp := ENEMY_DRONE_SCRIPT.new() as EnemyDrone
-	wisp.name = "CloudhavenSpiritWisp_%s" % enemy_id
-	wisp.enemy_archetype = "spirit_wisp"
-	wisp.position = pos
-	_entities_root.add_child(wisp)
-	wisp.set_patrol_bounds(POND_CLAMP_MIN_X, POND_CLAMP_MAX_X)
-	wisp.add_to_group("eden_trespassers")
-	wisp.set_meta("eden_enemy_id", enemy_id)
-	if wisp.health != null:
-		wisp.health.died.connect(func() -> void: _on_eden_trespasser_died(enemy_id, wisp.global_position), CONNECT_ONE_SHOT)
-
-
-func _spawn_shrine_ronin(enemy_id: String, pos: Vector3) -> void:
-	var ronin := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
-	ronin.name = "CloudhavenShrineRonin_%s" % enemy_id
-	ronin.enemy_archetype = "shrine_ronin"
-	ronin.position = pos
-	_entities_root.add_child(ronin)
-	ronin.set_patrol_bounds(POND_CLAMP_MIN_X, POND_CLAMP_MAX_X)
-	ronin.add_to_group("eden_trespassers")
-	ronin.set_meta("eden_enemy_id", enemy_id)
-	if ronin.health != null:
-		ronin.health.died.connect(func() -> void: _on_eden_trespasser_died(enemy_id, ronin.global_position), CONNECT_ONE_SHOT)
-
-
-func _on_eden_trespasser_died(enemy_id: String, world_pos: Vector3) -> void:
-	var qm := get_node_or_null("/root/QuestManager")
-	if qm != null and qm.has_method("register_eden_trespasser_purged"):
-		qm.call("register_eden_trespasser_purged", enemy_id, world_pos)
-
-
-# ==============================================================================
-# AMBIENT SAKURA PETALS, GOLDEN POLLEN & RESONANCE ALTAR PULSE VFX (ZERO RAIN!)
-# ==============================================================================
-func _build_ambient_sanctuary_particles() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-
-	# 1. Drifting pink-white Sakura petals across Sub-Zones 1 & 2 (X = -10..+105)
-	var petals := GPUParticles3D.new()
-	petals.name = "CloudhavenSakuraPetals"
-	petals.amount = 165
-	petals.lifetime = 6.8
-	petals.preprocess = 5.0
-	petals.visibility_aabb = AABB(Vector3(-64, -4, -14), Vector3(128, 20, 24))
-	var pproc := ParticleProcessMaterial.new()
-	pproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pproc.emission_box_extents = Vector3(58.0, 5.5, 7.5)
-	pproc.direction = Vector3(0.75, -0.42, 0.10)
-	pproc.spread = 28.0
-	pproc.gravity = Vector3(0.18, -0.22, 0.0)
-	pproc.initial_velocity_min = 0.35
-	pproc.initial_velocity_max = 0.88
-	pproc.angular_velocity_min = -55.0
-	pproc.angular_velocity_max = 55.0
-	petals.process_material = pproc
-	var pmesh := QuadMesh.new()
-	pmesh.size = Vector2(0.15, 0.10)
-	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	pmat.albedo_color = Color("#ffdae7")
-	pmat.emission_enabled = true
-	pmat.emission = Color("#ffc8dc")
-	pmat.emission_energy_multiplier = 0.45
-	pmesh.material = pmat
-	petals.draw_pass_1 = pmesh
-	petals.position = Vector3(45.0, 5.8, -2.5)
-	_vfx_root.add_child(petals)
-
-	# 2. Floating golden sunlit pollen & shrine embers across Sub-Zones 2..4 (X = +60..+182)
-	var pollen := GPUParticles3D.new()
-	pollen.name = "CloudhavenGoldenPollen"
-	pollen.amount = 140
-	pollen.lifetime = 5.2
-	pollen.preprocess = 4.0
-	pollen.visibility_aabb = AABB(Vector3(-68, -4, -16), Vector3(136, 18, 28))
-	var gproc := ParticleProcessMaterial.new()
-	gproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	gproc.emission_box_extents = Vector3(62.0, 4.2, 8.0)
-	gproc.direction = Vector3(0.15, 0.45, 0.05)
-	gproc.spread = 55.0
-	gproc.gravity = Vector3(0.0, 0.06, 0.0)
-	gproc.initial_velocity_min = 0.14
-	gproc.initial_velocity_max = 0.36
-	pollen.process_material = gproc
-	var gmesh := QuadMesh.new()
-	gmesh.size = Vector2(0.09, 0.09)
-	var gmat := StandardMaterial3D.new()
-	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	gmat.albedo_color = Color("#fff2b3")
-	gmat.emission_enabled = true
-	gmat.emission = Color("#ffe078")
-	gmat.emission_energy_multiplier = 1.65
-	gmesh.material = gmat
-	pollen.draw_pass_1 = gmesh
-	pollen.position = Vector3(122.0, 3.2, -3.5)
-	_vfx_root.add_child(pollen)
-
-	# 3. Cascading sunlit pink-and-gold Sakura petals swirling down from the Colossal Sakura Sky-Tree (X = +172)
-	var sky_petals := GPUParticles3D.new()
-	sky_petals.name = "SkyTreeCascadingPetals"
-	sky_petals.amount = 135
-	sky_petals.lifetime = 7.4
-	sky_petals.preprocess = 5.0
-	sky_petals.visibility_aabb = AABB(Vector3(-16, -2, -12), Vector3(32, 22, 22))
-	var sproc := ParticleProcessMaterial.new()
-	sproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	sproc.emission_box_extents = Vector3(10.5, 2.2, 4.8)
-	sproc.direction = Vector3(0.32, -0.82, 0.15)
-	sproc.spread = 24.0
-	sproc.gravity = Vector3(0.08, -0.26, 0.0)
-	sproc.initial_velocity_min = 0.40
-	sproc.initial_velocity_max = 0.90
-	sky_petals.process_material = sproc
-	var smesh := QuadMesh.new()
-	smesh.size = Vector2(0.17, 0.11)
-	var spmat := StandardMaterial3D.new()
-	spmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	spmat.albedo_color = Color("#ffe3ee")
-	spmat.emission_enabled = true
-	spmat.emission = Color("#ffd9a8")
-	spmat.emission_energy_multiplier = 0.68
-	smesh.material = spmat
-	sky_petals.draw_pass_1 = smesh
-	sky_petals.position = Vector3(172.0, 12.2, -3.6)
-	_vfx_root.add_child(sky_petals)
+func _spawn_spirit_firefly_orb(pos: Vector3, idx: int) -> void:
+	var orb_mi := MeshInstance3D.new()
+	var oqm := QuadMesh.new()
+	oqm.size = Vector2(0.18, 0.18)
+	orb_mi.mesh = oqm
+	var omat := StandardMaterial3D.new()
+	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	omat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	omat.albedo_color = Color("#7ef7ec") if (idx % 2 == 0) else Color("#ffcf6b")
+	omat.emission_enabled = true
+	omat.emission = omat.albedo_color
+	omat.emission_energy_multiplier = 1.5
+	orb_mi.material_override = omat
+	orb_mi.position = pos
+	orb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vfx_root.add_child(orb_mi)
+	_spirit_orbs.append({"node": orb_mi, "base": pos, "phase": float(idx) * 0.9})
 
 
 func _on_altar_pulsed(world_pos: Vector3, newly_blessed: bool) -> void:
@@ -2197,31 +2647,27 @@ func _on_altar_pulsed(world_pos: Vector3, newly_blessed: bool) -> void:
 	var rmat := StandardMaterial3D.new()
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rmat.albedo_color = Color(1.0, 0.92, 0.56, 0.90)
+	rmat.albedo_color = Color(1.0, 0.88, 0.48, 0.90)
 	rmat.emission_enabled = true
-	rmat.emission = Color("#ffe578")
-	rmat.emission_energy_multiplier = 2.4 if newly_blessed else 1.6
+	rmat.emission = Color("#ffcf5c")
+	rmat.emission_energy_multiplier = 2.2 if newly_blessed else 1.5
 	ring_mi.material_override = rmat
 	ring_mi.position = world_pos + Vector3(0.0, 0.35, 0.0)
 	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_vfx_root.add_child(ring_mi)
 
 	var flash := OmniLight3D.new()
-	flash.light_color = Color("#fff0a8")
-	flash.light_energy = 5.5 if newly_blessed else 3.2
+	flash.light_color = Color("#ffe08a")
+	flash.light_energy = 4.8 if newly_blessed else 2.8
 	flash.omni_range = 18.0
 	flash.light_volumetric_fog_energy = 0.0
 	flash.position = world_pos + Vector3(0.0, 2.2, 0.6)
 	_vfx_root.add_child(flash)
 
 	_pulse_waves.append({
-		"ring": ring_mi,
-		"mat": rmat,
-		"light": flash,
-		"age": 0.0,
-		"duration": 1.65 if newly_blessed else 1.15,
-		"max_scale": 9.5 if newly_blessed else 6.0,
-		"start_energy": flash.light_energy
+		"ring": ring_mi, "mat": rmat, "light": flash,
+		"age": 0.0, "duration": 1.65 if newly_blessed else 1.15,
+		"max_scale": 9.5 if newly_blessed else 6.0, "start_energy": flash.light_energy
 	})
 
 
@@ -2254,32 +2700,27 @@ func _register_spawn_markers() -> void:
 func _process(delta: float) -> void:
 	_fx_time += delta
 
-	# Gentle cloud bank drift
 	for dc in _drifting_clouds:
 		var node := dc["node"] as Node3D
 		if node != null and is_instance_valid(node):
 			var ph := float(dc["phase"])
-			node.position.x = float(dc["base_x"]) + sin(_fx_time * 0.08 * float(dc["speed"]) + ph) * 3.2
-			node.position.y = float(dc["base_y"]) + sin(_fx_time * 0.22 + ph) * 0.22
+			node.position.x = float(dc["base_x"]) + sin(_fx_time * 0.08 * float(dc["speed"]) + ph) * 3.8
+			node.position.y = float(dc["base_y"]) + sin(_fx_time * 0.22 + ph) * 0.25
 
-	# Soaring distant horizon birds
-	for sb in _sky_birds:
-		var bnode := sb["node"] as Node3D
-		if bnode != null and is_instance_valid(bnode):
-			var base: Vector3 = sb["base"]
-			var ph := float(sb["phase"])
-			var dx := fmod(_fx_time * float(sb["speed"]) + ph * 8.0, 260.0) - 40.0
-			bnode.position = Vector3(dx, base.y + sin(_fx_time * 1.4 + ph) * 0.65, base.z)
+	for mw in _mist_wisps:
+		var mnode := mw["node"] as Node3D
+		if mnode != null and is_instance_valid(mnode):
+			var ph := float(mw["phase"])
+			mnode.position.x = float(mw["base_x"]) + sin(_fx_time * 0.14 * float(mw["speed"]) + ph) * 6.5
+			mnode.position.y = float(mw["base_y"]) + cos(_fx_time * 0.28 + ph) * 0.35
 
-	# Drifting distant glowing sky-lanterns
 	for sl in _sky_lanterns:
 		var lnode := sl["node"] as Node3D
 		if lnode != null and is_instance_valid(lnode):
 			var base: Vector3 = sl["base"]
 			var ph := float(sl["phase"])
-			lnode.position = base + Vector3(sin(_fx_time * 0.35 + ph) * 0.9, sin(_fx_time * 0.55 + ph) * 0.55, 0.0)
+			lnode.position = base + Vector3(sin(_fx_time * 0.32 + ph) * 1.1, sin(_fx_time * 0.52 + ph) * 0.65, 0.0)
 
-	# Floating glowing Ofuda shrine talismans in Sub-Zone 3
 	for fo in _floating_ofuda:
 		var fnode := fo["node"] as Node3D
 		if fnode != null and is_instance_valid(fnode):
@@ -2287,6 +2728,13 @@ func _process(delta: float) -> void:
 			var ph := float(fo["phase"])
 			fnode.position.y = base.y + sin(_fx_time * 1.65 + ph) * 0.16
 			fnode.rotation_degrees.z = sin(_fx_time * 1.35 + ph) * 7.0
+
+	for db in _dojo_banners:
+		var bnode := db["node"] as Node3D
+		if bnode != null and is_instance_valid(bnode):
+			var ph := float(db["phase"])
+			bnode.rotation_degrees.y = sin(_fx_time * 2.1 + ph) * 9.5
+			bnode.rotation_degrees.z = sin(_fx_time * 1.7 + ph * 0.8) * 3.2
 
 	if _shrine_holo_pivot != null and is_instance_valid(_shrine_holo_pivot):
 		_shrine_holo_pivot.rotation.y += delta * 0.85
@@ -2364,14 +2812,8 @@ func _create_visual_box(bname: String, sz: Vector3, pos: Vector3, mat: Material,
 
 
 func _create_tapered_cyl(
-	cname: String,
-	top_rad: float,
-	bot_rad: float,
-	height: float,
-	pos: Vector3,
-	rot_deg: Vector3,
-	mat: Material,
-	parent: Node = null
+	cname: String, top_rad: float, bot_rad: float, height: float,
+	pos: Vector3, rot_deg: Vector3, mat: Material, parent: Node = null
 ) -> MeshInstance3D:
 	var host := parent if parent != null else _world_root
 	var mi := MeshInstance3D.new()

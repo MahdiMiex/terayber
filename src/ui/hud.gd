@@ -1859,20 +1859,21 @@ func resolve_active_waypoint() -> Dictionary:
 				raw_label = "ARCHIVIST LYRA"
 			elif bool(qm.call("can_attune_eden_altar")):
 				var altar := _find_prop(InteractableProp.PropKind.EDEN_RESONANCE_ALTAR)
-				raw_pos = altar.global_position if altar != null else Vector3(172.0, 0.0, -1.35)
+				raw_pos = altar.global_position if altar != null else Vector3(344.0, 6.5, -1.35)
 				raw_label = "RESONANCE ALTAR"
 			else:
+				var need_purge := int(qm.call("get_eden_trespasser_count")) < 3
 				var best_plinth := _find_nearest_unactivated_eden_plinth(player_pos)
-				var best_intruder := _find_nearest_eden_intruder(player_pos)
+				var best_intruder := _find_nearest_eden_intruder(player_pos) if need_purge else null
 				if best_intruder != null and (best_plinth == null or player_pos.distance_to(best_intruder.global_position) <= player_pos.distance_to(best_plinth.global_position)):
 					raw_pos = best_intruder.global_position
-					raw_label = "SPIRIT POND INTRUDER"
+					raw_label = "SHRINE DUELIST"
 				elif best_plinth != null:
 					raw_pos = best_plinth.global_position
 					raw_label = "MEMORY PLINTH"
 				else:
-					raw_pos = Vector3(128.0, 0.0, -0.5)
-					raw_label = "SPIRIT POND"
+					raw_pos = Vector3(232.0, 4.5, -1.45)
+					raw_label = "UPPER DOJO"
 			target_layer = "surface"
 
 		_:
