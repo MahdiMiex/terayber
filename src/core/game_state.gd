@@ -153,33 +153,33 @@ const DISTRICTS: Dictionary = {
 		"spawn": Vector3(204.0, 0.05, -0.3)
 	},
 	"eden_sanctuary": {
-		"title": "VERDANT SANCTUARY // LOST BIOSPHERE",
-		"short": "Verdant Sanctuary",
-		"subtitle": "Blossom Gate, Floating Crystal Grove, Spirit Pond & Sky-Tree",
+		"title": "CLOUDHAVEN SANCTUARY // SKY-CITY ABOVE THE CLOUDS",
+		"short": "Cloudhaven Sanctuary",
+		"subtitle": "Torii Sky-Gate, Cloud-Market, Spirit Pond & Sakura Sky-Tree",
 		"spawn": Vector3(-3.2, 0.05, -0.3)
 	},
 	"eden_blossom_gate": {
-		"title": "VERDANT SANCTUARY // BLOSSOM GATE & SUNLIT BROOK",
-		"short": "Blossom Gate",
-		"subtitle": "Limestone Flagstones, Timber Footbridge & Drifting Petals",
+		"title": "CLOUDHAVEN // TORII SKY-GATE & LANTERN PROMENADE",
+		"short": "Torii Sky-Gate",
+		"subtitle": "Machiya Townhouses, Chochin Lanterns & Vermilion Drum Bridge",
 		"spawn": Vector3(-3.2, 0.05, -0.3)
 	},
 	"eden_crystal_grove": {
-		"title": "VERDANT SANCTUARY // FLOATING CRYSTAL GROVE",
-		"short": "Crystal Grove",
-		"subtitle": "Solarpunk Marble Ruins, Waterfall Cliff & Archivist Lyra",
+		"title": "CLOUDHAVEN // CLOUD-MARKET & SKY-BATHHOUSE",
+		"short": "Cloud-Market Plaza",
+		"subtitle": "Grand Teahouse, Noren Stalls, Waterfall Cliff & Archivist Lyra",
 		"spawn": Vector3(64.0, 0.05, -0.3)
 	},
 	"eden_spirit_pond": {
-		"title": "VERDANT SANCTUARY // SPIRIT POND",
+		"title": "CLOUDHAVEN // SENBON-TORII & SPIRIT POND",
 		"short": "Spirit Pond",
-		"subtitle": "Mirror Lagoon, Old World Memory Plinths & Spirit Fireflies",
+		"subtitle": "Crimson Torii Colonnade, Mirror Pond & Corrupted Shrine Guardians",
 		"spawn": Vector3(116.0, 0.05, -0.3)
 	},
 	"eden_skytree": {
-		"title": "VERDANT SANCTUARY // THE LUMINOUS SKY-TREE",
-		"short": "Luminous Sky-Tree",
-		"subtitle": "Colossal Sunlit Canopy & Resonance Altar",
+		"title": "CLOUDHAVEN // SKY-PAGODA & SAKURA SKY-TREE",
+		"short": "Sakura Sky-Tree",
+		"subtitle": "Grand Pagoda Terrace, Colossal Sakura & Resonance Altar",
 		"spawn": Vector3(168.0, 0.05, -0.3)
 	}
 }

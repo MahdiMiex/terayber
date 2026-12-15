@@ -8,6 +8,7 @@ const OVERRIDE_DIR: String = "res://assets/sprites/"
 const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
 const NPCS_DIR: String = "res://assets/sprites/npcs/"
 const OUTSKIRTS_SPRITES_DIR: String = "res://assets/sprites/outskirts/"
+const CLOUDHAVEN_SPRITES_DIR: String = "res://assets/sprites/cloudhaven/"
 const PACK_WARPED: String = "res://assets/packs/warped_city/warped city files/"
 const PACK_STREET: String = "res://assets/packs/cyberpunk_street/cyberpunk-street-files/PNG/"
 const PACK_TOWNSPEOPLE: String = "res://assets/packs/townspeople_cyberpunk/"
@@ -49,7 +50,13 @@ const NPC_ARCHETYPES: Array[String] = [
 	"town_8",
 	"town_10",
 	"town_11",
-	"town_12"
+	"town_12",
+	"cloud_kimono_sakura",
+	"cloud_yukata_indigo",
+	"cloud_merchant_tea",
+	"cloud_lantern_bearer",
+	"cloud_shrine_attendant",
+	"cloud_elder_scholar"
 ]
 const PEDESTRIAN_ARCHETYPES: Array[String] = [
 	"commuter_umbrella",
@@ -582,6 +589,11 @@ static func get_outskirts_grass_texture(variant_idx: int) -> Texture2D:
 	return load_pack_texture(OUTSKIRTS_SPRITES_DIR + "grass_tuft_%d.png" % posmod(variant_idx, 4))
 
 
+static func get_cloudhaven_texture(filename: String) -> Texture2D:
+	ensure_initialized()
+	return load_pack_texture(CLOUDHAVEN_SPRITES_DIR + filename)
+
+
 static func get_outskirts_grass_material(variant_idx: int, dark_variant: bool = false) -> Material:
 	ensure_initialized()
 	var pool: Array[Material] = _outskirts_grass_dark_mats if dark_variant else _outskirts_grass_mats
@@ -1029,6 +1041,12 @@ static func _build_sprite_frames() -> void:
 		["broker_nyx", _npc_frames_map.get("broker_nyx", _kael_frames) as SpriteFrames],
 		["lyra", _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames],
 		["archivist_lyra", _npc_frames_map.get("archivist_lyra", _kael_frames) as SpriteFrames],
+		["cloud_kimono_sakura", _npc_frames_map.get("cloud_kimono_sakura", _kael_frames) as SpriteFrames],
+		["cloud_yukata_indigo", _npc_frames_map.get("cloud_yukata_indigo", _kael_frames) as SpriteFrames],
+		["cloud_merchant_tea", _npc_frames_map.get("cloud_merchant_tea", _kael_frames) as SpriteFrames],
+		["cloud_lantern_bearer", _npc_frames_map.get("cloud_lantern_bearer", _kael_frames) as SpriteFrames],
+		["cloud_shrine_attendant", _npc_frames_map.get("cloud_shrine_attendant", _kael_frames) as SpriteFrames],
+		["cloud_elder_scholar", _npc_frames_map.get("cloud_elder_scholar", _kael_frames) as SpriteFrames],
 		["commuter_umbrella", _npc_frames_map["commuter_umbrella"] as SpriteFrames],
 		["street_punk", _npc_frames_map["street_punk"] as SpriteFrames],
 		["armored_guard", _npc_frames_map["armored_guard"] as SpriteFrames],
@@ -1422,6 +1440,23 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
+	# Phase 8B: Dedicated Japanese anime sky-city pixel sprites for Zone 4 (Archivist Lyra Miko + Cloudhaven townsfolk)
+	if arch_name == "archivist_lyra" or arch_name.begins_with("cloud_"):
+		var file_stem := "archivist_lyra_miko" if arch_name == "archivist_lyra" else arch_name
+		var ch_idle := CLOUDHAVEN_SPRITES_DIR + file_stem + "_idle.png"
+		var ch_walk := CLOUDHAVEN_SPRITES_DIR + file_stem + "_walk.png"
+		if FileAccess.file_exists(ProjectSettings.globalize_path(ch_idle)):
+			_add_spritesheet_strip(sf, "idle", ch_idle, 71, 67, 4.6, true)
+			if FileAccess.file_exists(ProjectSettings.globalize_path(ch_walk)):
+				_add_spritesheet_strip(sf, "walk", ch_walk, 71, 67, 7.2, true)
+			else:
+				_add_spritesheet_strip(sf, "walk", ch_idle, 71, 67, 4.6, true)
+			_npc_sprite_paths[arch_name] = {
+				"idle": ch_idle,
+				"walk": ch_walk
+			}
+			return sf
+
 	var cp_paths := _craftpix_npc_paths(arch_name)
 	if not cp_paths.is_empty():
 		var cp_idle := str(cp_paths["idle"])
@@ -1718,6 +1753,33 @@ static func _build_enemy_and_boss_frames() -> void:
 		"death": ["Death.png", 9.5, false],
 	}, 96, 96, 144)
 	_enemy_meta_map["blade_dasher"] = {"pixel_size": 0.044, "frame_h": 96.0}
+
+	# 8. Phase 8B Zone-4 Harmonized Enemies: Corrupted Spirit Lantern (spirit_wisp) & Corrupted Shrine Ronin (shrine_ronin)
+	var wisp_sf := SpriteFrames.new()
+	if wisp_sf.has_animation("default"):
+		wisp_sf.remove_animation("default")
+	_add_spritesheet_strip(wisp_sf, "idle", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_idle.png", 56, 56, 6.0, true)
+	_add_spritesheet_strip(wisp_sf, "walk", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_walk.png", 56, 56, 7.5, true)
+	_add_spritesheet_strip(wisp_sf, "attack", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_attack.png", 56, 56, 9.5, false)
+	_add_spritesheet_strip(wisp_sf, "hurt", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_hurt.png", 56, 56, 8.0, false)
+	_add_spritesheet_strip(wisp_sf, "stunned", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_stunned.png", 56, 56, 5.0, true)
+	_add_spritesheet_strip(wisp_sf, "explode", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_death.png", 56, 56, 10.0, false)
+	_add_spritesheet_strip(wisp_sf, "death", CLOUDHAVEN_SPRITES_DIR + "spirit_wisp_death.png", 56, 56, 10.0, false)
+	_enemy_frames_map["spirit_wisp"] = wisp_sf
+	_enemy_meta_map["spirit_wisp"] = {"pixel_size": 0.031, "frame_h": 56.0}
+
+	var ronin_sf := SpriteFrames.new()
+	if ronin_sf.has_animation("default"):
+		ronin_sf.remove_animation("default")
+	_add_spritesheet_strip(ronin_sf, "idle", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_idle.png", 71, 67, 5.2, true)
+	_add_spritesheet_strip(ronin_sf, "walk", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_walk.png", 71, 67, 8.8, true)
+	_add_spritesheet_strip(ronin_sf, "attack", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_attack.png", 71, 67, 12.0, false)
+	_add_spritesheet_strip(ronin_sf, "attack_heavy", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_attack_heavy.png", 71, 67, 11.5, false)
+	_add_spritesheet_strip(ronin_sf, "hurt", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_hurt.png", 71, 67, 8.0, false)
+	_add_spritesheet_strip(ronin_sf, "stunned", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_stunned.png", 71, 67, 4.5, true)
+	_add_spritesheet_strip(ronin_sf, "death", CLOUDHAVEN_SPRITES_DIR + "shrine_ronin_death.png", 71, 67, 8.0, false)
+	_enemy_frames_map["shrine_ronin"] = ronin_sf
+	_enemy_meta_map["shrine_ronin"] = {"pixel_size": 0.036, "frame_h": 67.0}
 
 	_enforcer_frames = _enemy_frames_map["bat_brawler"] as SpriteFrames
 	_drone_frames = _enemy_frames_map["security_drone"] as SpriteFrames

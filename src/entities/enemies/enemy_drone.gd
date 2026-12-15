@@ -12,8 +12,10 @@ var _shadow_ray: RayCast3D
 
 
 func _ready() -> void:
-	enemy_archetype = "security_drone"
-	max_hp = 52.0
+	if enemy_archetype != "spirit_wisp":
+		enemy_archetype = "security_drone"
+	var is_wisp := (enemy_archetype == "spirit_wisp")
+	max_hp = 56.0 if is_wisp else 52.0
 	move_speed = 2.6
 	detect_range = 12.5
 	attack_range = 7.5
@@ -23,12 +25,12 @@ func _ready() -> void:
 
 	if _sprite != null:
 		_configure_sprite_for_frames(
-			PixelArtFactory.get_enemy_frames("security_drone"),
-			PixelArtFactory.get_enemy_pixel_size("security_drone"),
-			PixelArtFactory.get_enemy_sprite_height("security_drone"),
-			0.36, 0.18, Color("#8ceeff")
+			PixelArtFactory.get_enemy_frames(enemy_archetype),
+			PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
+			PixelArtFactory.get_enemy_sprite_height(enemy_archetype),
+			0.36, 0.18, Color("#ff88a8") if is_wisp else Color("#8ceeff")
 		)
-		_sprite.position = Vector3(0.0, 0.55, 0.0)
+		_sprite.position = Vector3(0.0, 0.58 if is_wisp else 0.55, 0.0)
 
 	_shadow_ray = RayCast3D.new()
 	_shadow_ray.name = "DroneShadowRay"
@@ -37,14 +39,14 @@ func _ready() -> void:
 	add_child(_shadow_ray)
 
 	if _telegraph_sprite != null:
-		_telegraph_y = 1.35
+		_telegraph_y = 1.48 if is_wisp else 1.35
 		_telegraph_sprite.position = Vector3(0.0, _telegraph_y, 0.12)
 
 	add_to_group("hackables")
 	hackable = HackableComponent.new()
 	hackable.name = "HackableComponent"
 	hackable.ram_cost = 1
-	hackable.action_label = "DISABLE DRONE"
+	hackable.action_label = "DISRUPT SPIRIT LANTERN" if is_wisp else "DISABLE DRONE"
 	hackable.one_shot = false
 	hackable.reset_cooldown = 7.0
 	add_child(hackable)
@@ -95,8 +97,12 @@ func _on_drone_hacked(_by: Node3D) -> void:
 	_state_timer = 4.0
 	health.apply_stun(4.0)
 	_show_telegraph(PixelArtFactory.get_icon_stun_stars())
-	GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "EMP STUN", Color("#4ecdc4"))
-	GameState.push_notification("DRONE SHORT-CIRCUITED — VULNERABLE!")
+	if enemy_archetype == "spirit_wisp":
+		GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "WARD BROKEN", Color("#b88cff"))
+		GameState.push_notification("SPIRIT LANTERN DISRUPTED — VULNERABLE!")
+	else:
+		GameState.spawn_floating_text(global_position + Vector3(0, 1.3, 0), "EMP STUN", Color("#4ecdc4"))
+		GameState.push_notification("DRONE SHORT-CIRCUITED — VULNERABLE!")
 
 
 func _update_ai(delta: float) -> void:
@@ -206,9 +212,10 @@ func _spawn_laser_beam(start_p: Vector3, end_p: Vector3) -> void:
 	beam.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("#ff3b4e")
+	var is_wisp := (enemy_archetype == "spirit_wisp")
+	mat.albedo_color = Color("#ff4fa3") if is_wisp else Color("#ff3b4e")
 	mat.emission_enabled = true
-	mat.emission = Color("#ff2038")
+	mat.emission = Color("#d92bff") if is_wisp else Color("#ff2038")
 	mat.emission_energy_multiplier = 2.0
 	beam.material_override = mat
 	get_tree().current_scene.add_child(beam)

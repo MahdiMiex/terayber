@@ -95,6 +95,23 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"dash_speed": 11.0,
 		"recover": 0.65,
 	},
+	"shrine_ronin": {
+		"hp": 102.0,
+		"speed": 4.15,
+		"detect": 13.0,
+		"range": 2.85,
+		"scrap": 18,
+		"dmg_yellow": 18.0,
+		"dmg_red": 28.0,
+		"windup_yellow": 0.44,
+		"windup_red": 0.56,
+		"dash_speed": 9.8,
+		"shockwave": true,
+		"kb_scale": 0.65,
+		"shadow_rx": 0.48,
+		"shadow_rz": 0.24,
+		"recover": 0.72,
+	},
 }
 
 var _attack_counter: int = 0
@@ -115,7 +132,7 @@ func _ready() -> void:
 	super._ready()
 
 	if not _is_boss_unit and _sprite != null:
-		var rim_c := Color("#ffaa5c") if enemy_archetype == "heavy_trooper" else Color("#ffd8a6")
+		var rim_c := Color("#ffaa5c") if enemy_archetype == "heavy_trooper" else (Color("#ff6b81") if enemy_archetype == "shrine_ronin" else Color("#ffd8a6"))
 		_configure_sprite_for_frames(
 			PixelArtFactory.get_enemy_frames(enemy_archetype),
 			PixelArtFactory.get_enemy_pixel_size(enemy_archetype),
