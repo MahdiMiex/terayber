@@ -528,9 +528,22 @@ func _clear_active_projectiles() -> void:
 
 
 func _spawn_heavy_slam_fx(center_pos: Vector3, max_radius: float, col: Color) -> void:
-	_spawn_shockwave_ring(center_pos, max_radius, col)
-	_spawn_shockwave_ring(center_pos, max_radius * 0.56, Color("#ffcf7a"))
 	var scene_root := _get_vfx_host()
+	var is_boss := self is EnemyBoss
+	if scene_root != null:
+		CombatImpactVFX.spawn_shockwave_ring(scene_root, center_pos, "crimson_slam", max_radius, 0.24)
+		CombatImpactVFX.spawn_impact_sparks(scene_root, center_pos + Vector3(0.0, 0.22, 0.08), Vector3(0.0, 1.0, 0.0), col, 14, 1.05)
+
+	if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(center_pos) <= (15.0 if is_boss else 10.0):
+		var cfx := get_node_or_null("/root/CombatFXManager")
+		var shake_amt := 0.46 if is_boss else 0.24
+		if cfx != null and cfx.has_method("request_shake"):
+			cfx.call("request_shake", shake_amt, Vector2(0.0, -0.4))
+		else:
+			var rig := _player_ref.get("camera_rig") as Node3D
+			if rig != null and rig.has_method("add_shake"):
+				rig.call("add_shake", shake_amt, Vector2(0.0, -0.4))
+
 	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
 
@@ -560,11 +573,6 @@ func _spawn_heavy_slam_fx(center_pos: Vector3, max_radius: float, col: Color) ->
 	scene_root.add_child(dust)
 	dust.global_position = center_pos + Vector3(0.0, 0.08, 0.0)
 	get_tree().create_timer(0.7, true, false, true).timeout.connect(dust.queue_free)
-
-	if _player_ref != null and is_instance_valid(_player_ref) and _player_ref.global_position.distance_to(center_pos) <= 10.0:
-		var rig := _player_ref.get("camera_rig") as Node3D
-		if rig != null and rig.has_method("add_shake"):
-			rig.call("add_shake", 0.20, Vector2(0.0, -0.4))
 
 
 func _spawn_shockwave_ring(center_pos: Vector3, max_radius: float, col: Color) -> void:
@@ -623,6 +631,9 @@ func _on_died() -> void:
 	collision_layer = 0
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("check_and_trigger_enemy_defeat_finisher"):
+		cfx.call("check_and_trigger_enemy_defeat_finisher", self, false, enemy_title)
 	var drop_credits := maxi(10, scrap_drop * 2)
 	var drop_chips := 1 if (scrap_drop >= 14) else 0
 	_drop_loot_pickups(scrap_drop, drop_credits, drop_chips, 0, 0)

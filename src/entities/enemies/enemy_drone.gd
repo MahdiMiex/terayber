@@ -305,6 +305,9 @@ func _on_died() -> void:
 	collision_layer = 0
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("check_and_trigger_enemy_defeat_finisher"):
+		cfx.call("check_and_trigger_enemy_defeat_finisher", self, false, enemy_title)
 	var floor_est := -5.5 if global_position.y < -1.5 else 0.0
 	_drop_loot_pickups(scrap_drop, 25, 1, 0, 0, floor_est)
 	if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("explode"):

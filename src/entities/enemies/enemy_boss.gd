@@ -655,6 +655,9 @@ func _on_died() -> void:
 	_clear_orbital_telegraph()
 	_clear_active_projectiles()
 	collision_layer = 0
+	var cfx_boss := get_node_or_null("/root/CombatFXManager")
+	if cfx_boss != null and cfx_boss.has_method("check_and_trigger_enemy_defeat_finisher"):
+		cfx_boss.call("check_and_trigger_enemy_defeat_finisher", self, true, boss_title)
 	var am_boss := get_node_or_null("/root/AudioManager")
 	if am_boss != null and am_boss.has_method("play_sfx"):
 		am_boss.call("play_sfx", "boss_defeat", 0.0, 0.02)

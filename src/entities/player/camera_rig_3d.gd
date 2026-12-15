@@ -23,6 +23,15 @@ var _current_pitch_deg: float = BASE_PITCH_DEG
 var _current_lookahead_x: float = 0.0
 var _shake_trauma: float = 0.0
 var _shake_kick: Vector2 = Vector2.ZERO
+var _shake_time: float = 0.0
+var _shake_roll_deg: float = 0.0
+var _zoom_punch_target_fov: float = 0.0
+var _zoom_punch_current_fov: float = 0.0
+var _zoom_punch_target_z: float = 0.0
+var _zoom_punch_current_z: float = 0.0
+var _zoom_punch_hold_timer: float = 0.0
+var _zoom_punch_return_sec: float = 0.42
+var _last_wall_usec: int = 0
 var _menu_time: float = 0.0
 var _sprint_hold_timer: float = 0.0
 var _rain_particles: GPUParticles3D
@@ -31,6 +40,7 @@ var _rain_active: bool = true
 
 
 func _ready() -> void:
+	_last_wall_usec = Time.get_ticks_usec()
 	camera = get_node_or_null("Camera3D") as Camera3D
 	if camera == null:
 		camera = Camera3D.new()
@@ -53,7 +63,37 @@ func _ready() -> void:
 	attrs.dof_blur_amount = 0.08
 	camera.attributes = attrs
 
+	_connect_combat_fx_signals()
 	_setup_rain_and_splashes()
+
+
+func _connect_combat_fx_signals() -> void:
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx == null:
+		return
+	if cfx.has_signal("trauma_shake_requested") and not cfx.is_connected("trauma_shake_requested", add_shake):
+		cfx.connect("trauma_shake_requested", add_shake)
+	if cfx.has_signal("camera_zoom_punch_requested") and not cfx.is_connected("camera_zoom_punch_requested", trigger_zoom_punch):
+		cfx.connect("camera_zoom_punch_requested", trigger_zoom_punch)
+	if cfx.has_signal("screen_shake_setting_changed") and not cfx.is_connected("screen_shake_setting_changed", _on_screen_shake_setting_changed):
+		cfx.connect("screen_shake_setting_changed", _on_screen_shake_setting_changed)
+
+
+func _on_screen_shake_setting_changed(enabled: bool) -> void:
+	if not enabled:
+		_shake_trauma = 0.0
+		_shake_kick = Vector2.ZERO
+		_shake_roll_deg = 0.0
+		if camera != null:
+			camera.position = Vector3.ZERO
+			camera.rotation_degrees.z = 0.0
+
+
+func _is_shake_allowed() -> bool:
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("is_screen_shake_enabled"):
+		return bool(cfx.call("is_screen_shake_enabled"))
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -137,16 +177,52 @@ func _setup_rain_and_splashes() -> void:
 
 
 func add_shake(amount: float, dir: Vector2 = Vector2.ZERO) -> void:
-	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 0.48)
+	if not _is_shake_allowed():
+		_shake_trauma = 0.0
+		_shake_kick = Vector2.ZERO
+		_shake_roll_deg = 0.0
+		return
+	if amount <= 0.0:
+		return
+	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 1.0)
 	if dir.length_squared() > 0.0001:
-		_shake_kick += dir.normalized() * clampf(amount * 0.62, 0.035, 0.20)
-		if _shake_kick.length() > 0.24:
-			_shake_kick = _shake_kick.normalized() * 0.24
+		_shake_kick += dir.normalized() * clampf(amount * 0.45, 0.03, 0.22)
+		if _shake_kick.length() > 0.26:
+			_shake_kick = _shake_kick.normalized() * 0.26
+
+
+func trigger_zoom_punch(fov_delta: float, z_delta: float = -0.60, hold_sec: float = 0.14, return_sec: float = 0.42) -> void:
+	var clamped_fov := clampf(fov_delta, -6.0, 0.0)
+	var clamped_z := clampf(z_delta, -1.0, 0.0)
+	_zoom_punch_target_fov = minf(_zoom_punch_target_fov, clamped_fov) if _zoom_punch_hold_timer > 0.0 else clamped_fov
+	_zoom_punch_target_z = minf(_zoom_punch_target_z, clamped_z) if _zoom_punch_hold_timer > 0.0 else clamped_z
+	_zoom_punch_hold_timer = maxf(_zoom_punch_hold_timer, maxf(0.02, hold_sec))
+	_zoom_punch_return_sec = clampf(return_sec, 0.30, 0.70)
+
+
+func get_shake_trauma() -> float:
+	return _shake_trauma
+
+
+func get_zoom_punch_fov() -> float:
+	return _zoom_punch_current_fov
+
+
+func get_zoom_punch_z() -> float:
+	return _zoom_punch_current_z
 
 
 func snap_to_target() -> void:
 	if target == null:
 		return
+	_shake_trauma = 0.0
+	_shake_kick = Vector2.ZERO
+	_shake_roll_deg = 0.0
+	_zoom_punch_target_fov = 0.0
+	_zoom_punch_current_fov = 0.0
+	_zoom_punch_target_z = 0.0
+	_zoom_punch_current_z = 0.0
+	_zoom_punch_hold_timer = 0.0
 	var framing := _compute_desired_framing(0.0)
 	_current_offset = framing["offset"]
 	_current_pitch_deg = framing["pitch"]
@@ -154,6 +230,7 @@ func snap_to_target() -> void:
 	global_position = target.global_position + _current_offset
 	if camera != null:
 		camera.fov = framing["fov"]
+		camera.position = Vector3.ZERO
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
 	_update_rain_visibility()
 	_update_splash_height()
@@ -164,8 +241,18 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 
+	var now_usec := Time.get_ticks_usec()
+	var real_dt := clampf(float(now_usec - _last_wall_usec) / 1000000.0, 0.0, 0.05) if _last_wall_usec > 0 else clampf(delta, 0.0, 0.05)
+	_last_wall_usec = now_usec
+
 	if GameState.is_modal_open("main_menu"):
 		_menu_time += delta
+		_shake_trauma = 0.0
+		_shake_kick = Vector2.ZERO
+		_shake_roll_deg = 0.0
+		_zoom_punch_current_fov = 0.0
+		_zoom_punch_current_z = 0.0
+		_zoom_punch_hold_timer = 0.0
 		var vista_pos := Vector3(
 			-7.5 + sin(_menu_time * 0.32) * 1.6,
 			7.25 + cos(_menu_time * 0.25) * 0.20,
@@ -182,16 +269,35 @@ func _process(delta: float) -> void:
 	if target == null:
 		return
 
+	# Update dynamic parry/finisher camera punch-in zoom in real wall-clock time
+	if _zoom_punch_hold_timer > 0.0:
+		_zoom_punch_hold_timer = maxf(0.0, _zoom_punch_hold_timer - real_dt)
+		var punch_in_blend := 1.0 - exp(-22.0 * real_dt)
+		_zoom_punch_current_fov = lerpf(_zoom_punch_current_fov, _zoom_punch_target_fov, punch_in_blend)
+		_zoom_punch_current_z = lerpf(_zoom_punch_current_z, _zoom_punch_target_z, punch_in_blend)
+		if _zoom_punch_hold_timer <= 0.0:
+			_zoom_punch_target_fov = 0.0
+			_zoom_punch_target_z = 0.0
+	else:
+		var return_rate := 5.6 / maxf(0.25, _zoom_punch_return_sec)
+		var return_blend := 1.0 - exp(-return_rate * real_dt)
+		_zoom_punch_current_fov = lerpf(_zoom_punch_current_fov, 0.0, return_blend)
+		_zoom_punch_current_z = lerpf(_zoom_punch_current_z, 0.0, return_blend)
+		if absf(_zoom_punch_current_fov) < 0.015:
+			_zoom_punch_current_fov = 0.0
+		if absf(_zoom_punch_current_z) < 0.008:
+			_zoom_punch_current_z = 0.0
+
 	var framing := _compute_desired_framing(delta)
 	var desired_offset: Vector3 = framing["offset"]
 	var desired_pitch: float = framing["pitch"]
-	var desired_fov: float = framing["fov"]
+	var desired_fov: float = clampf(float(framing["fov"]) + _zoom_punch_current_fov, 28.0, 50.0)
 
 	var blend := 1.0 - exp(-4.5 * delta)
 	_current_offset = _current_offset.lerp(desired_offset, blend)
 	_current_pitch_deg = lerpf(_current_pitch_deg, desired_pitch, blend)
-	camera.fov = lerpf(camera.fov, desired_fov, blend)
-	camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
+	var fov_blend := 1.0 - exp((-16.0 if absf(_zoom_punch_current_fov) > 0.05 else -4.5) * real_dt)
+	camera.fov = lerpf(camera.fov, desired_fov, fov_blend)
 
 	var lookahead_target := 0.0
 	if not bool(framing.get("lock_lookahead", false)):
@@ -201,10 +307,11 @@ func _process(delta: float) -> void:
 		lookahead_target = facing * 1.6
 	_current_lookahead_x = lerpf(_current_lookahead_x, lookahead_target, 1.0 - exp(-4.2 * delta))
 
+	var desired_z := maxf(8.2, _current_offset.z + _zoom_punch_current_z)
 	var desired_pos := Vector3(
 		target.global_position.x + _current_offset.x + _current_lookahead_x,
 		target.global_position.y + _current_offset.y,
-		_current_offset.z
+		desired_z
 	)
 	var blend_xz := 1.0 - exp(-7.8 * delta)
 	var is_climbing_target := target.has_method("is_climbing") and bool(target.call("is_climbing"))
@@ -216,13 +323,29 @@ func _process(delta: float) -> void:
 		lerpf(global_position.z, desired_pos.z, blend_xz)
 	)
 
-	if _shake_trauma > 0.0 or _shake_kick.length_squared() > 0.00001:
-		_shake_trauma = maxf(0.0, _shake_trauma - delta * 1.8)
-		_shake_kick = _shake_kick.lerp(Vector2.ZERO, 1.0 - exp(-26.0 * delta))
-		var mag := _shake_trauma * 0.28
-		camera.position = Vector3(_shake_kick.x + randf_range(-mag, mag), _shake_kick.y + randf_range(-mag, mag), 0.0)
-	else:
+	# Decaying nonlinear (trauma^2) horizontal/vertical + slight roll screen shake
+	if not _is_shake_allowed():
+		_shake_trauma = 0.0
+		_shake_kick = Vector2.ZERO
+		_shake_roll_deg = 0.0
 		camera.position = Vector3.ZERO
+	elif _shake_trauma > 0.0 or _shake_kick.length_squared() > 0.00001:
+		_shake_time += real_dt
+		var shake_sq := _shake_trauma * _shake_trauma
+		var ox := (sin(_shake_time * 31.0) * 0.65 + sin(_shake_time * 53.0 + 1.3) * 0.35) * 0.42 * shake_sq
+		var oy := (cos(_shake_time * 27.0 + 0.7) * 0.65 + sin(_shake_time * 47.0 + 2.1) * 0.35) * 0.30 * shake_sq
+		_shake_roll_deg = (sin(_shake_time * 23.0 + 0.4) * 0.65 + cos(_shake_time * 41.0) * 0.35) * 1.95 * shake_sq
+		camera.position = Vector3(_shake_kick.x + ox, _shake_kick.y + oy, 0.0)
+		_shake_trauma = maxf(0.0, _shake_trauma - real_dt * 1.55)
+		_shake_kick = _shake_kick.lerp(Vector2.ZERO, 1.0 - exp(-24.0 * real_dt))
+		if _shake_trauma <= 0.0001:
+			_shake_trauma = 0.0
+			_shake_roll_deg = 0.0
+	else:
+		_shake_roll_deg = 0.0
+		camera.position = Vector3.ZERO
+
+	camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, _shake_roll_deg)
 
 	_update_rain_visibility()
 	_update_splash_height()

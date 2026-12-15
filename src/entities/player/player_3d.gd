@@ -427,9 +427,10 @@ func _physics_process(delta: float) -> void:
 		if _sprite != null:
 			_sprite.rotation_degrees.z = -26.0 * float(_facing_dir) * dive_arc
 			_sprite.scale = Vector3(1.0 + 0.20 * dive_arc, 1.0 - 0.16 * dive_arc, 1.0)
-		var ghost_marks := [0.10, 0.34, 0.60]
-		while _dodge_ghosts_spawned < ghost_marks.size() and dodge_t >= float(ghost_marks[_dodge_ghosts_spawned]):
-			_spawn_dodge_afterimage()
+		# Spawn 3 staggered cyan-tinted pixel-art afterimage ghosts inside the dive-dodge i-frame window
+		var ghost_marks := [0.06, 0.28, 0.52]
+		while _dodge_ghosts_spawned < ghost_marks.size() and combat.is_dodge_invulnerable() and dodge_t >= float(ghost_marks[_dodge_ghosts_spawned]):
+			_spawn_dodge_afterimage(_dodge_ghosts_spawned)
 			_dodge_ghosts_spawned += 1
 		_was_dodging = true
 	else:
@@ -739,33 +740,51 @@ func _spawn_dodge_spray(world_pos: Vector3, dir: int, takeoff: bool) -> void:
 	get_tree().create_timer(0.5, true, false, true).timeout.connect(spray.queue_free)
 
 
-func _spawn_dodge_afterimage() -> void:
+func _spawn_dodge_afterimage(ghost_idx: int = 0) -> void:
 	var scene_root := _get_vfx_host()
-	if DisplayServer.get_name() == "headless" or _sprite == null or scene_root == null:
+	if _sprite == null or scene_root == null:
 		return
 	var sf := _sprite.sprite_frames
 	if sf == null:
 		return
-	var tex := sf.get_frame_texture(_sprite.animation, _sprite.frame)
+	var anim := _sprite.animation
+	if not sf.has_animation(anim):
+		return
+	var fcount := sf.get_frame_count(anim)
+	if fcount <= 0:
+		return
+	var tex := sf.get_frame_texture(anim, clampi(_sprite.frame, 0, fcount - 1))
 	if tex == null:
 		return
 
 	var ghost := Sprite3D.new()
+	ghost.name = "DodgeAfterimage_%d" % ghost_idx
+	ghost.add_to_group("dodge_afterimages")
+	ghost.add_to_group("combat_vfx")
 	ghost.texture = tex
 	ghost.pixel_size = PixelArtFactory.get_player_pixel_size(_active_archetype)
 	ghost.flip_h = _sprite.flip_h
 	ghost.rotation_degrees = _sprite.rotation_degrees
 	ghost.scale = _sprite.scale
 	ghost.shaded = false
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	var glow_col := GameState.get_active_glow_color(false).lerp(Color("#d2e6f5"), 0.42)
-	ghost.modulate = Color(glow_col.r, glow_col.g, glow_col.b, 0.34)
+	# Crisp translucent cyan-tinted pixel-art ghost (alpha 0.42 -> 0.0 over 0.22s, zero bloom blowout)
+	ghost.modulate = Color(0.42, 0.93, 1.0, 0.42)
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("create_cyan_afterimage_material"):
+		ghost.material_override = cfx.call("create_cyan_afterimage_material", tex, 0.42)
 	scene_root.add_child(ghost)
-	ghost.global_position = _sprite.global_position - Vector3(float(_facing_dir) * 0.08, 0.0, 0.05)
+	var trail_back := 0.14 + float(ghost_idx) * 0.06
+	var z_back := 0.06 + float(ghost_idx) * 0.015
+	ghost.global_position = _sprite.global_position - Vector3(float(_facing_dir) * trail_back, 0.0, z_back)
 
-	var tw := ghost.create_tween()
-	tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
-	tw.finished.connect(ghost.queue_free)
+	if cfx != null and cfx.has_method("register_fade_ghost"):
+		cfx.call("register_fade_ghost", ghost, 0.42, 0.22)
+	else:
+		var tw := ghost.create_tween()
+		tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
+		tw.finished.connect(ghost.queue_free)
 
 
 func is_climbing() -> bool:
@@ -950,6 +969,9 @@ func _update_run_cycle_footsteps() -> void:
 
 
 func _on_player_died() -> void:
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("on_player_died_or_respawned"):
+		cfx.call("on_player_died_or_respawned")
 	if _climbing_ladder != null:
 		_stop_climbing(false)
 	_cleanup_pass_through_exceptions(true)

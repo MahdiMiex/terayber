@@ -26,6 +26,7 @@ ZoneManager="*res://src/core/zone_manager.gd"
 TutorialManager="*res://src/core/tutorial_manager.gd"
 SaveManager="*res://src/core/save_manager.gd"
 AudioManager="*res://src/core/audio_manager.gd"
+CombatFXManager="*res://src/core/combat_fx_manager.gd"
 
 [display]
 

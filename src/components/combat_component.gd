@@ -270,6 +270,13 @@ func try_attack(facing_dir: int) -> bool:
 func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult: float, locked_target: Node3D = null) -> void:
 	if player == null or get_tree() == null:
 		return
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	var arc_origin := player.global_position + Vector3(0.0, 1.06, 0.06)
+	if cfx != null and cfx.has_method("spawn_melee_slash_arc"):
+		cfx.call("spawn_melee_slash_arc", arc_origin, facing_dir, current_step, false)
+	else:
+		SlashArcVFX.spawn_slash_arc(_get_vfx_host(), arc_origin, facing_dir, current_step, false)
+
 	var hit_any := false
 	var heavy_hit := (current_step == 2)
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
@@ -296,12 +303,13 @@ func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult
 				heavy_hit = true
 			var col := Color("#ffbe4f") if is_crit else Color.WHITE
 			GameState.spawn_floating_text(enemy.global_position + Vector3(0, 1.85, 0), "-%d" % int(round(dmg)), col)
-			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.05, 0.12), Color("#ff9f3b"), facing_dir)
+			var spark_tint := Color("#ffd25a") if is_crit else Color("#8cf4ff")
+			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.05, 0.12), spark_tint, facing_dir, 14 if is_crit else 10)
 
 	if hit_any:
 		_play_combat_sfx("melee_hit_heavy" if heavy_hit else "melee_hit", -1.5 if heavy_hit else -2.5, 0.06)
-		_trigger_hit_stop(HIT_STOP_HEAVY if heavy_hit else HIT_STOP_NORMAL)
-		_trigger_shake(0.20 if heavy_hit else 0.12, Vector2(float(facing_dir), 0.18))
+		_trigger_hit_stop(HIT_STOP_HEAVY if heavy_hit else HIT_STOP_NORMAL, heavy_hit)
+		_trigger_shake(0.24 if heavy_hit else 0.16, Vector2(float(facing_dir), 0.18))
 
 
 func try_parry(facing_dir: int) -> bool:
@@ -340,15 +348,20 @@ func try_parry(facing_dir: int) -> bool:
 func _execute_parry_counter(enemy: Node3D, facing_dir: int) -> void:
 	_parry_active_timer = 0.0
 	var counter_dmg := PARRY_COUNTER_DAMAGE + float(GameState.melee_upgrade_level) * 6.0 + (10.0 if GameState.weapon_mk2_unlocked else 0.0) + (5.0 if GameState.sora_weapon_upgraded else 0.0)
+	var enemy_pos := enemy.global_position
 	if enemy.has_method("apply_parry_counter"):
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
 	_play_combat_sfx("parry_clang", 0.0, 0.04)
-	_trigger_hit_stop(HIT_STOP_HEAVY)
-	_trigger_shake(0.24, Vector2(float(facing_dir), 0.25))
-	_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.15, 0.15), Color("#ffcf4a"), facing_dir, 16)
-	GameState.spawn_floating_text(enemy.global_position + Vector3(0, 2.0, 0), "COUNTER -%d" % int(round(counter_dmg)), Color("#ffe24a"))
-	combat_callout.emit("PARRY COUNTER!", enemy.global_position + Vector3(0, 2.3, 0), Color("#ffe24a"))
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("trigger_parry_impact"):
+		cfx.call("trigger_parry_impact", enemy_pos, facing_dir, player.global_position)
+	else:
+		_trigger_hit_stop(HIT_STOP_HEAVY, true)
+		_trigger_shake(0.38, Vector2(float(facing_dir), 0.25))
+		_spawn_impact_sparks(enemy_pos + Vector3(0.0, 1.15, 0.15), Color("#ffd25a"), facing_dir, 18)
+	GameState.spawn_floating_text(enemy_pos + Vector3(0, 2.0, 0), "COUNTER -%d" % int(round(counter_dmg)), Color("#ffe24a"))
+	combat_callout.emit("PARRY COUNTER!", enemy_pos + Vector3(0, 2.3, 0), Color("#ffe24a"))
 
 
 func try_dodge(move_dir: int) -> bool:
@@ -419,15 +432,15 @@ func try_shoot(facing_dir: int) -> bool:
 			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.5, 2.1, 0.0))
 		var glow_col := GameState.get_active_glow_color(false)
 		_spawn_impact_sparks(end_pos, Color("#ffae52"), facing_dir, 16)
-		_trigger_hit_stop(HIT_STOP_HEAVY if is_finisher else HIT_STOP_NORMAL)
-		_trigger_shake(0.26 if is_finisher else 0.18, Vector2(-float(facing_dir), 0.15))
+		_trigger_hit_stop(HIT_STOP_HEAVY if is_finisher else HIT_STOP_NORMAL, is_finisher)
+		_trigger_shake(0.26 if is_finisher else 0.12, Vector2(-float(facing_dir), 0.15))
 		GameState.spawn_floating_text(end_pos + Vector3(0, 0.9, 0), ("FINISHER -%d" if is_finisher else "-%d") % int(round(dmg)), Color("#ffcf7a"))
 		if is_finisher:
 			combat_callout.emit("POINT-BLANK FINISHER!", best_enemy.global_position + Vector3(0, 2.3, 0), glow_col)
 		else:
 			combat_callout.emit("CHARGED SHOT!", best_enemy.global_position + Vector3(0, 2.3, 0), Color("#ffcf7a"))
 	else:
-		_trigger_shake(0.14, Vector2(-float(facing_dir), 0.10))
+		_trigger_shake(0.12, Vector2(-float(facing_dir), 0.10))
 
 	_spawn_muzzle_fx(muzzle, end_pos, facing_dir)
 	return true
@@ -462,8 +475,8 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 	if health_component != null:
 		if health_component.take_damage(damage, attacker):
 			var hit_dir := 1.0 if (attacker == null or player.global_position.x >= attacker.global_position.x) else -1.0
-			_trigger_shake(0.20, Vector2(hit_dir, 0.20))
-			_spawn_impact_sparks(player.global_position + Vector3(0, 1.0, 0.1), Color("#ff4256"), int(hit_dir))
+			_trigger_shake(0.34, Vector2(hit_dir, 0.20))
+			_spawn_impact_sparks(player.global_position + Vector3(0, 1.0, 0.1), Color("#ff4256"), int(hit_dir), 14)
 			GameState.spawn_floating_text(player.global_position + Vector3(0, 1.9, 0), "-%d" % int(round(damage)), Color("#ff4d5e"))
 			return "HIT"
 	return "IGNORED"
@@ -471,9 +484,9 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 
 func trigger_boss_stagger_feedback(world_pos: Vector3) -> void:
 	_play_combat_sfx("enemy_stagger", -1.5, 0.05)
-	_trigger_hit_stop(HIT_STOP_HEAVY)
-	_trigger_shake(0.24, Vector2(0.0, -0.35))
-	_spawn_impact_sparks(world_pos + Vector3(0.0, 1.1, 0.15), Color("#ffcf7a"), 1, 14)
+	_trigger_hit_stop(HIT_STOP_HEAVY, true)
+	_trigger_shake(0.28, Vector2(0.0, -0.35))
+	_spawn_impact_sparks(world_pos + Vector3(0.0, 1.1, 0.15), Color("#ffd25a"), 1, 16)
 
 
 func _play_combat_sfx(sfx_id: String, volume_db: float = 0.0, pitch_jitter: float = 0.06, base_pitch: float = 1.0) -> void:
@@ -482,7 +495,11 @@ func _play_combat_sfx(sfx_id: String, volume_db: float = 0.0, pitch_jitter: floa
 		am.call("play_sfx", sfx_id, volume_db, pitch_jitter, base_pitch)
 
 
-func _trigger_hit_stop(duration: float) -> void:
+func _trigger_hit_stop(duration: float, heavy: bool = false) -> void:
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("trigger_melee_hitstop"):
+		cfx.call("trigger_melee_hitstop", heavy)
+		return
 	if get_tree() == null or duration <= 0.0:
 		return
 	var dur := clampf(duration, 0.015, 0.12)
@@ -510,6 +527,10 @@ func _end_hit_stop() -> void:
 
 
 func _trigger_shake(strength: float, dir: Vector2 = Vector2.ZERO) -> void:
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("request_shake"):
+		cfx.call("request_shake", strength, dir)
+		return
 	if camera_rig != null and camera_rig.has_method("add_shake"):
 		camera_rig.call("add_shake", strength, dir)
 
@@ -526,37 +547,10 @@ func _get_vfx_host() -> Node:
 
 func _spawn_impact_sparks(world_pos: Vector3, tint: Color, dir_x: int = 1, amount_ct: int = 12) -> void:
 	var scene_root := _get_vfx_host()
-	if DisplayServer.get_name() == "headless" or scene_root == null:
+	if scene_root == null:
 		return
-
-	var particles := GPUParticles3D.new()
-	particles.one_shot = true
-	particles.amount = amount_ct
-	particles.lifetime = 0.32
-	particles.explosiveness = 0.96
-	particles.emitting = true
-	particles.draw_pass_1 = _spark_mesh
-
-	var mat := _spark_mat.duplicate() as StandardMaterial3D
-	mat.albedo_color = tint.lightened(0.20)
-	mat.emission = tint
-	mat.emission_energy_multiplier = 2.6
-	particles.material_override = mat
-
-	var proc := ParticleProcessMaterial.new()
-	proc.particle_flag_align_y = true
-	proc.direction = Vector3(float(dir_x) * 0.65, 0.55, 0.15)
-	proc.spread = 115.0
-	proc.initial_velocity_min = 3.2
-	proc.initial_velocity_max = 7.4
-	proc.gravity = Vector3(0.0, -12.0, 0.0)
-	proc.scale_min = 0.55
-	proc.scale_max = 1.25
-	particles.process_material = proc
-
-	scene_root.add_child(particles)
-	particles.global_position = world_pos
-	get_tree().create_timer(0.55, true, false, true).timeout.connect(particles.queue_free)
+	var hit_vec := Vector3(float(dir_x), 0.32, 0.0)
+	CombatImpactVFX.spawn_impact_sparks(scene_root, world_pos, hit_vec, tint, amount_ct, 1.0)
 
 
 func _update_muzzle_vfx(unscaled_dt: float) -> void:

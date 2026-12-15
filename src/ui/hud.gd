@@ -9,6 +9,7 @@ extends CanvasLayer
 ## - Floating pixel damage/loot numbers & combat slow-mo tutorial prompt
 
 var _hud_root: Control
+var _hud_margin: MarginContainer
 var _floating_layer: Control
 var _letterbox_top: ColorRect
 var _letterbox_bot: ColorRect
@@ -45,6 +46,31 @@ var _boss_hp_segments: Array[ColorRect] = []
 var _boss_hp_val: float = 0.0
 var _boss_hp_max: float = 100.0
 var _boss_active: bool = false
+var _boss_bar_reveal_alpha: float = 1.0
+
+enum BossIntroPhase { IDLE, SLIDE_IN, HOLD, RETRACT }
+
+const BOSS_INTRO_BAR_HEIGHT_RATIO: float = 0.09
+const BOSS_INTRO_SLIDE_IN_SEC: float = 0.28
+const BOSS_INTRO_HOLD_SEC: float = 1.55
+const BOSS_INTRO_RETRACT_SEC: float = 0.35
+
+var _boss_intro_overlay: Control
+var _boss_intro_bar_top: ColorRect
+var _boss_intro_bar_bot: ColorRect
+var _boss_intro_card_anchor: Control
+var _boss_intro_card: PanelContainer
+var _boss_intro_card_style: StyleBoxFlat
+var _boss_intro_rule: ColorRect
+var _boss_intro_tag_label: Label
+var _boss_intro_title_label: Label
+var _boss_intro_subtitle_label: Label
+var _boss_intro_phase: int = BossIntroPhase.IDLE
+var _boss_intro_timer: float = 0.0
+var _boss_intro_bar_ratio: float = 0.0
+var _boss_intro_active_id: String = ""
+var _shown_boss_intros: Dictionary = {}
+var _last_hud_wall_usec: int = 0
 
 var _debug_panel: PanelContainer
 var _debug_label: Label
@@ -84,11 +110,21 @@ var _ambient_tooltip_lbl: Label
 
 func _ready() -> void:
 	layer = 10
+	_last_hud_wall_usec = Time.get_ticks_usec()
 	PixelArtFactory.ensure_initialized()
 	_build_ui()
 	_connect_signals()
 	_refresh_all()
 	_sync_visibility()
+
+
+func _exit_tree() -> void:
+	cancel_boss_intro()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		cancel_boss_intro()
 
 
 func _connect_signals() -> void:
@@ -123,6 +159,9 @@ func _connect_signals() -> void:
 			tm.connect("hint_hidden", _on_context_hint_hidden)
 		if tm.has_signal("hints_reset") and not tm.is_connected("hints_reset", _on_context_hints_reset):
 			tm.connect("hints_reset", _on_context_hints_reset)
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null and zm.has_signal("zone_travel_started") and not zm.is_connected("zone_travel_started", _on_zone_travel_started):
+		zm.connect("zone_travel_started", _on_zone_travel_started)
 
 
 func bind_player(player: Player3D) -> void:
@@ -153,8 +192,14 @@ func toggle_debug_overlay() -> void:
 		_debug_panel.visible = _debug_visible
 
 
-func _on_modal_changed(_is_open: bool) -> void:
+func _on_modal_changed(is_open: bool) -> void:
+	if is_open:
+		cancel_boss_intro()
 	_sync_visibility()
+
+
+func _on_zone_travel_started(_zone_id: String) -> void:
+	cancel_boss_intro()
 
 
 func _sync_visibility() -> void:
@@ -168,6 +213,12 @@ func _sync_visibility() -> void:
 
 
 func _process(delta: float) -> void:
+	var now_usec := Time.get_ticks_usec()
+	var real_dt := clampf(float(now_usec - _last_hud_wall_usec) / 1000000.0, 0.0, 0.05) if _last_hud_wall_usec > 0 else clampf(delta, 0.0, 0.05)
+	_last_hud_wall_usec = now_usec
+
+	_update_boss_intro(real_dt)
+
 	if _toast_timer > 0.0:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and _toast_label != null:
@@ -195,8 +246,16 @@ func _process(delta: float) -> void:
 			_district_banner_panel.visible = false
 
 	if _boss_panel != null:
-		var in_boss_zone: bool = (_player_ref != null and (_player_ref.global_position.x >= 162.0 or _player_ref.global_position.y <= -28.0))
-		_boss_panel.visible = _boss_active and in_boss_zone and not GameState.is_ui_open()
+		var in_boss_zone: bool = (_player_ref == null or _player_ref.global_position.x >= 158.0 or _player_ref.global_position.y <= -28.0)
+		var intro_hiding_bar := (_boss_intro_phase == BossIntroPhase.SLIDE_IN or _boss_intro_phase == BossIntroPhase.HOLD)
+		if _boss_active and in_boss_zone and not GameState.is_ui_open() and not intro_hiding_bar:
+			_boss_bar_reveal_alpha = minf(1.0, _boss_bar_reveal_alpha + real_dt / maxf(0.12, BOSS_INTRO_RETRACT_SEC))
+			_boss_panel.visible = _boss_bar_reveal_alpha > 0.01
+			_boss_panel.modulate.a = _boss_bar_reveal_alpha
+		else:
+			if intro_hiding_bar:
+				_boss_bar_reveal_alpha = 0.0
+			_boss_panel.visible = false
 
 	if _onboarding_panel != null:
 		var has_tm := get_node_or_null("/root/TutorialManager") != null
@@ -299,6 +358,7 @@ func _build_ui() -> void:
 
 	# Safe area inside letterbox bars
 	var margin := MarginContainer.new()
+	_hud_margin = margin
 	margin.anchor_left = 0.0
 	margin.anchor_top = 0.04
 	margin.anchor_right = 1.0
@@ -678,6 +738,7 @@ func _build_ui() -> void:
 
 	_build_context_hint_ui()
 	_build_waypoint_ui()
+	_build_boss_intro_ui()
 
 
 func _make_icon(icon_key: String) -> TextureRect:
@@ -747,6 +808,7 @@ func _on_district_changed(district_id: String) -> void:
 
 
 func _on_boss_status_changed(active: bool, hp_val: float, max_hp_val: float, boss_name: String) -> void:
+	var was_active := _boss_active
 	_boss_active = active
 	_boss_hp_val = clampf(hp_val, 0.0, maxf(1.0, max_hp_val))
 	_boss_hp_max = maxf(1.0, max_hp_val)
@@ -758,6 +820,291 @@ func _on_boss_status_changed(active: bool, hp_val: float, max_hp_val: float, bos
 		lit_count = 0
 	for bi in range(_boss_hp_segments.size()):
 		_boss_hp_segments[bi].color = Color("#ff3b4e") if (bi < lit_count) else Color("#1c1015")
+
+	if active and _boss_hp_val > 0.0 and not boss_name.is_empty():
+		var spec := _resolve_boss_intro_spec(boss_name)
+		var bid := str(spec.get("id", ""))
+		if not bid.is_empty() and not _shown_boss_intros.has(bid):
+			_shown_boss_intros[bid] = true
+			if not GameState.is_ui_open() and (get_tree() == null or not get_tree().paused):
+				_start_boss_intro(spec)
+			else:
+				_boss_bar_reveal_alpha = 1.0
+		elif not was_active:
+			_boss_bar_reveal_alpha = 1.0
+	elif not active and _boss_intro_phase != BossIntroPhase.IDLE:
+		cancel_boss_intro()
+
+
+# ==============================================================================
+# PART 4: CINEMATIC BOSS INTRO LETTERBOXING & RETRO-PIXEL TITLE CARD
+# ==============================================================================
+
+func _resolve_boss_intro_spec(boss_name: String) -> Dictionary:
+	var up := boss_name.to_upper()
+	if up.contains("DIRECTOR VEX") or up.contains("LAZARUS PRIME"):
+		return {
+			"id": "lazarus_prime",
+			"title": "DIRECTOR VEX // LAZARUS PRIME",
+			"subtitle": "SYNDICATE BIO-LAB ARCHITECT",
+			"accent": Color("#ff3558"),
+		}
+	if up.contains("VARKEN") or up.contains("EXO-COMMANDER"):
+		return {
+			"id": "exo_commander",
+			"title": "EXO-COMMANDER VARKEN",
+			"subtitle": "DISTRICT 07 OVERPASS WARDEN",
+			"accent": Color("#ff4d6d"),
+		}
+	if up.contains("CHROME WARDEN") or up.contains("CYBER_ENFORCER") or up.contains("T-MART"):
+		return {
+			"id": "cyber_enforcer",
+			"title": "CHROME WARDEN",
+			"subtitle": "SECTOR 04 ENFORCEMENT CAPTAIN",
+			"accent": Color("#5ce8ff"),
+		}
+	if up.contains("JUGGERNAUT"):
+		return {
+			"id": "juggernaut",
+			"title": "SECTOR JUGGERNAUT",
+			"subtitle": "HEAVY RIOT EXO-UNIT",
+			"accent": Color("#ff7654"),
+		}
+	return {
+		"id": up.strip_edges().to_lower().replace(" ", "_"),
+		"title": up.strip_edges(),
+		"subtitle": "HIGH-THREAT SECTOR TARGET",
+		"accent": Color("#ff3b4e"),
+	}
+
+
+func _build_boss_intro_ui() -> void:
+	_boss_intro_overlay = Control.new()
+	_boss_intro_overlay.name = "BossIntroCinematicOverlay"
+	_boss_intro_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_boss_intro_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_overlay.z_index = 25
+	_hud_root.add_child(_boss_intro_overlay)
+
+	# 2.39:1 matte-black top & bottom letterbox bars (retract fully to 0 height when idle)
+	_boss_intro_bar_top = ColorRect.new()
+	_boss_intro_bar_top.name = "BossIntroLetterboxTop"
+	_boss_intro_bar_top.anchor_left = 0.0
+	_boss_intro_bar_top.anchor_right = 1.0
+	_boss_intro_bar_top.anchor_top = 0.0
+	_boss_intro_bar_top.anchor_bottom = 0.0
+	_boss_intro_bar_top.color = Color(0.008, 0.010, 0.016, 0.98)
+	_boss_intro_bar_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_bar_top.visible = false
+	_boss_intro_overlay.add_child(_boss_intro_bar_top)
+
+	_boss_intro_bar_bot = ColorRect.new()
+	_boss_intro_bar_bot.name = "BossIntroLetterboxBot"
+	_boss_intro_bar_bot.anchor_left = 0.0
+	_boss_intro_bar_bot.anchor_right = 1.0
+	_boss_intro_bar_bot.anchor_top = 1.0
+	_boss_intro_bar_bot.anchor_bottom = 1.0
+	_boss_intro_bar_bot.color = Color(0.008, 0.010, 0.016, 0.98)
+	_boss_intro_bar_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_bar_bot.visible = false
+	_boss_intro_overlay.add_child(_boss_intro_bar_bot)
+
+	# Stylized lower-third retro-pixel Boss Title Card anchored cleanly above bottom bar
+	_boss_intro_card_anchor = Control.new()
+	_boss_intro_card_anchor.name = "BossIntroTitleAnchor"
+	_boss_intro_card_anchor.anchor_left = 0.22
+	_boss_intro_card_anchor.anchor_right = 0.78
+	_boss_intro_card_anchor.anchor_top = 0.720
+	_boss_intro_card_anchor.anchor_bottom = 0.888
+	_boss_intro_card_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_overlay.add_child(_boss_intro_card_anchor)
+
+	var card_center := CenterContainer.new()
+	card_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_card_anchor.add_child(card_center)
+
+	_boss_intro_card = PanelContainer.new()
+	_boss_intro_card.name = "BossIntroTitleCard"
+	_boss_intro_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_intro_card.visible = false
+	_boss_intro_card.custom_minimum_size = Vector2(460, 0)
+	_boss_intro_card_style = StyleBoxFlat.new()
+	_boss_intro_card_style.bg_color = Color(0.024, 0.032, 0.052, 0.88)
+	_boss_intro_card_style.border_color = Color("#ff3558")
+	_boss_intro_card_style.border_width_left = 3
+	_boss_intro_card_style.border_width_right = 3
+	_boss_intro_card_style.border_width_top = 1
+	_boss_intro_card_style.border_width_bottom = 1
+	_boss_intro_card_style.set_corner_radius_all(0)
+	_boss_intro_card_style.content_margin_left = 20
+	_boss_intro_card_style.content_margin_right = 20
+	_boss_intro_card_style.content_margin_top = 9
+	_boss_intro_card_style.content_margin_bottom = 9
+	_boss_intro_card.add_theme_stylebox_override("panel", _boss_intro_card_style)
+	card_center.add_child(_boss_intro_card)
+
+	var cvbox := VBoxContainer.new()
+	cvbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cvbox.add_theme_constant_override("separation", 4)
+	_boss_intro_card.add_child(cvbox)
+
+	_boss_intro_tag_label = Label.new()
+	_boss_intro_tag_label.text = "// HOSTILE BOSS SIGNATURE DETECTED"
+	_boss_intro_tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_intro_tag_label.add_theme_font_size_override("font_size", 9)
+	_boss_intro_tag_label.add_theme_color_override("font_color", Color("#ff8a96"))
+	cvbox.add_child(_boss_intro_tag_label)
+
+	_boss_intro_title_label = Label.new()
+	_boss_intro_title_label.text = "DIRECTOR VEX // LAZARUS PRIME"
+	_boss_intro_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_intro_title_label.add_theme_font_size_override("font_size", 20)
+	_boss_intro_title_label.add_theme_color_override("font_color", Color("#f2f7ff"))
+	_boss_intro_title_label.add_theme_color_override("font_outline_color", Color("#05080f"))
+	_boss_intro_title_label.add_theme_constant_override("outline_size", 4)
+	cvbox.add_child(_boss_intro_title_label)
+
+	_boss_intro_rule = ColorRect.new()
+	_boss_intro_rule.name = "BossIntroAccentRule"
+	_boss_intro_rule.custom_minimum_size = Vector2(360, 2)
+	_boss_intro_rule.color = Color("#ff3558")
+	_boss_intro_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cvbox.add_child(_boss_intro_rule)
+
+	_boss_intro_subtitle_label = Label.new()
+	_boss_intro_subtitle_label.text = "SYNDICATE BIO-LAB ARCHITECT"
+	_boss_intro_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_intro_subtitle_label.add_theme_font_size_override("font_size", 11)
+	_boss_intro_subtitle_label.add_theme_color_override("font_color", Color("#ffd86b"))
+	cvbox.add_child(_boss_intro_subtitle_label)
+
+
+func _start_boss_intro(spec: Dictionary) -> void:
+	var accent: Color = spec.get("accent", Color("#ff3558"))
+	_boss_intro_active_id = str(spec.get("id", ""))
+	if _boss_intro_title_label != null:
+		_boss_intro_title_label.text = str(spec.get("title", "BOSS"))
+	if _boss_intro_subtitle_label != null:
+		_boss_intro_subtitle_label.text = str(spec.get("subtitle", ""))
+		_boss_intro_subtitle_label.add_theme_color_override("font_color", accent.lerp(Color("#ffe599"), 0.35))
+	if _boss_intro_tag_label != null:
+		_boss_intro_tag_label.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.25))
+	if _boss_intro_card_style != null:
+		_boss_intro_card_style.border_color = accent
+	if _boss_intro_rule != null:
+		_boss_intro_rule.color = accent
+
+	_boss_intro_phase = BossIntroPhase.SLIDE_IN
+	_boss_intro_timer = 0.0
+	_boss_intro_bar_ratio = 0.0
+	_boss_bar_reveal_alpha = 0.0
+	_apply_boss_intro_visuals(0.0, 0.0)
+
+
+func cancel_boss_intro() -> void:
+	_boss_intro_phase = BossIntroPhase.IDLE
+	_boss_intro_timer = 0.0
+	_boss_intro_bar_ratio = 0.0
+	_boss_bar_reveal_alpha = 1.0
+	_apply_boss_intro_visuals(0.0, 0.0)
+
+
+func _update_boss_intro(real_dt: float) -> void:
+	if _boss_intro_phase == BossIntroPhase.IDLE:
+		return
+	if GameState.is_ui_open() or (get_tree() != null and get_tree().paused):
+		cancel_boss_intro()
+		return
+
+	_boss_intro_timer += real_dt
+	match _boss_intro_phase:
+		BossIntroPhase.SLIDE_IN:
+			var t := clampf(_boss_intro_timer / BOSS_INTRO_SLIDE_IN_SEC, 0.0, 1.0)
+			var ease_out := 1.0 - pow(1.0 - t, 3.0)
+			_boss_intro_bar_ratio = BOSS_INTRO_BAR_HEIGHT_RATIO * ease_out
+			var card_alpha := clampf((t - 0.28) / 0.72, 0.0, 1.0)
+			_apply_boss_intro_visuals(_boss_intro_bar_ratio, card_alpha)
+			if _boss_intro_timer >= BOSS_INTRO_SLIDE_IN_SEC:
+				_boss_intro_phase = BossIntroPhase.HOLD
+				_boss_intro_timer = 0.0
+		BossIntroPhase.HOLD:
+			_boss_intro_bar_ratio = BOSS_INTRO_BAR_HEIGHT_RATIO
+			_apply_boss_intro_visuals(_boss_intro_bar_ratio, 1.0)
+			if _boss_intro_timer >= BOSS_INTRO_HOLD_SEC:
+				_boss_intro_phase = BossIntroPhase.RETRACT
+				_boss_intro_timer = 0.0
+		BossIntroPhase.RETRACT:
+			var t := clampf(_boss_intro_timer / BOSS_INTRO_RETRACT_SEC, 0.0, 1.0)
+			var smooth_t := t * t * (3.0 - 2.0 * t)
+			_boss_intro_bar_ratio = BOSS_INTRO_BAR_HEIGHT_RATIO * (1.0 - smooth_t)
+			var card_alpha := clampf(1.0 - (t / 0.65), 0.0, 1.0)
+			_apply_boss_intro_visuals(_boss_intro_bar_ratio, card_alpha)
+			if _boss_intro_timer >= BOSS_INTRO_RETRACT_SEC:
+				_boss_intro_phase = BossIntroPhase.IDLE
+				_boss_intro_timer = 0.0
+				_boss_intro_bar_ratio = 0.0
+				_apply_boss_intro_visuals(0.0, 0.0)
+
+
+func _apply_boss_intro_visuals(bar_ratio: float, card_alpha: float) -> void:
+	var clamped_bar := clampf(bar_ratio, 0.0, BOSS_INTRO_BAR_HEIGHT_RATIO)
+	var show_bars := clamped_bar > 0.0005
+	if _boss_intro_bar_top != null:
+		_boss_intro_bar_top.anchor_top = 0.0
+		_boss_intro_bar_top.anchor_bottom = clamped_bar if show_bars else 0.0
+		_boss_intro_bar_top.visible = show_bars
+	if _boss_intro_bar_bot != null:
+		_boss_intro_bar_bot.anchor_top = (1.0 - clamped_bar) if show_bars else 1.0
+		_boss_intro_bar_bot.anchor_bottom = 1.0
+		_boss_intro_bar_bot.visible = show_bars
+	if _boss_intro_card != null:
+		var clamped_a := clampf(card_alpha, 0.0, 1.0)
+		_boss_intro_card.visible = clamped_a > 0.01
+		_boss_intro_card.modulate.a = clamped_a
+	# Smoothly duck outer HUD chrome while 9% cinematic bars are expanded so bars NEVER clip HUD cards
+	var hud_duck := clampf(1.0 - clampf((clamped_bar - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)
+	if _hud_margin != null:
+		_hud_margin.modulate.a = hud_duck
+	if _waypoint_panel != null:
+		_waypoint_panel.modulate.a = _waypoint_alpha * hud_duck
+
+
+func is_boss_intro_active() -> bool:
+	return _boss_intro_phase != BossIntroPhase.IDLE
+
+
+func get_boss_intro_phase_name() -> String:
+	match _boss_intro_phase:
+		BossIntroPhase.SLIDE_IN:
+			return "SLIDE_IN"
+		BossIntroPhase.HOLD:
+			return "HOLD"
+		BossIntroPhase.RETRACT:
+			return "RETRACT"
+		_:
+			return "IDLE"
+
+
+func get_boss_intro_bar_height_ratio() -> float:
+	return _boss_intro_bar_ratio
+
+
+func get_boss_intro_title_text() -> String:
+	return _boss_intro_title_label.text if _boss_intro_title_label != null else ""
+
+
+func get_boss_intro_subtitle_text() -> String:
+	return _boss_intro_subtitle_label.text if _boss_intro_subtitle_label != null else ""
+
+
+func has_boss_intro_triggered(boss_id: String) -> bool:
+	return _shown_boss_intros.has(boss_id)
+
+
+func reset_boss_intro_history() -> void:
+	_shown_boss_intros.clear()
+	cancel_boss_intro()
 
 
 func _update_citizen_speech_bubbles() -> void:
@@ -1228,8 +1575,9 @@ func _update_objective_waypoint(delta: float) -> void:
 	var wp := resolve_active_waypoint()
 	if not bool(wp.get("valid", false)):
 		_waypoint_alpha = lerpf(_waypoint_alpha, 0.0, 1.0 - exp(-10.0 * delta))
-		_waypoint_panel.modulate.a = _waypoint_alpha
-		_waypoint_panel.visible = _waypoint_alpha > 0.02
+		var duck_invalid := clampf(1.0 - clampf((_boss_intro_bar_ratio - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)
+		_waypoint_panel.modulate.a = _waypoint_alpha * duck_invalid
+		_waypoint_panel.visible = (_waypoint_alpha * duck_invalid) > 0.02
 		_last_waypoint_state = {"visible": _waypoint_panel.visible, "valid": false}
 		return
 
@@ -1283,8 +1631,9 @@ func _update_objective_waypoint(delta: float) -> void:
 	var edge_y := clampf(vp_size.y * 0.24, 96.0, 210.0)
 	var edge_x := 14.0 if side == "left" else maxf(14.0, vp_size.x - psize.x - 14.0)
 	_waypoint_panel.position = Vector2(edge_x, edge_y)
-	_waypoint_panel.modulate.a = _waypoint_alpha
-	_waypoint_panel.visible = _waypoint_alpha > 0.02
+	var hud_duck := clampf(1.0 - clampf((_boss_intro_bar_ratio - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)
+	_waypoint_panel.modulate.a = _waypoint_alpha * hud_duck
+	_waypoint_panel.visible = (_waypoint_alpha * hud_duck) > 0.02
 
 	_last_waypoint_state = {
 		"valid": true,

@@ -16,6 +16,7 @@ var _reset_hints_btn: Button
 var _audio_sliders: Dictionary = {}
 var _audio_pct_labels: Dictionary = {}
 var _mute_btn: Button
+var _shake_btn: Button
 var _syncing_audio_ui: bool = false
 
 
@@ -28,7 +29,11 @@ func _ready() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and am.has_signal("audio_settings_changed"):
 		am.connect("audio_settings_changed", _sync_audio_controls)
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_signal("screen_shake_setting_changed"):
+		cfx.connect("screen_shake_setting_changed", _sync_screen_shake_button)
 	_sync_audio_controls()
+	_sync_screen_shake_button()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -49,6 +54,7 @@ func open_pause() -> void:
 	_sync_god_button(GameState.god_mode)
 	_sync_reset_hints_button(false)
 	_sync_audio_controls()
+	_sync_screen_shake_button()
 	close_controls_guide()
 	visible = true
 	GameState.set_modal_open("pause_menu", true)
@@ -72,6 +78,10 @@ func get_audio_slider(bus_name: String) -> HSlider:
 
 func get_audio_mute_button() -> Button:
 	return _mute_btn
+
+
+func get_screen_shake_button() -> Button:
+	return _shake_btn
 
 
 func open_controls_guide() -> void:
@@ -272,6 +282,20 @@ func _build_ui() -> void:
 	)
 	avbox.add_child(_mute_btn)
 
+	avbox.add_child(HSeparator.new())
+
+	_shake_btn = _make_button("SCREEN SHAKE: ON", Color("#4ecdc4"))
+	_shake_btn.name = "ScreenShakeToggleButton"
+	_shake_btn.custom_minimum_size = Vector2(246, 34)
+	_shake_btn.pressed.connect(func() -> void:
+		var cfx := get_node_or_null("/root/CombatFXManager")
+		if cfx != null and cfx.has_method("toggle_screen_shake"):
+			cfx.call("toggle_screen_shake", true)
+		_sync_screen_shake_button()
+		_play_ui_click()
+	)
+	avbox.add_child(_shake_btn)
+
 	# --- CONTROLS / FIELD GUIDE OVERLAY ---
 	_guide_panel = PanelContainer.new()
 	_guide_panel.name = "PauseControlsGuideOverlay"
@@ -452,6 +476,19 @@ func _sync_audio_controls() -> void:
 			_mute_btn.text = "[ MUTE AUDIO: OFF ]"
 			_mute_btn.add_theme_color_override("font_color", Color("#4ecdc4"))
 	_syncing_audio_ui = false
+
+
+func _sync_screen_shake_button(_enabled_arg: bool = true) -> void:
+	if _shake_btn == null:
+		return
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	var enabled := bool(cfx.call("is_screen_shake_enabled")) if (cfx != null and cfx.has_method("is_screen_shake_enabled")) else true
+	if enabled:
+		_shake_btn.text = "[ SCREEN SHAKE: ON ]"
+		_shake_btn.add_theme_color_override("font_color", Color("#4ecdc4"))
+	else:
+		_shake_btn.text = "[ SCREEN SHAKE: OFF ]"
+		_shake_btn.add_theme_color_override("font_color", Color("#ff8a96"))
 
 
 func _play_ui_click() -> void:
