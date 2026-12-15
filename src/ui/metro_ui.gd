@@ -31,6 +31,9 @@ func open_metro(_station_id: String = "") -> void:
 	_refresh()
 	visible = true
 	GameState.set_modal_open("metro", true)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_chime", -6.5, 0.04)
 	var tm := get_node_or_null("/root/TutorialManager")
 	if tm != null and tm.has_method("notify_action_performed"):
 		tm.call("notify_action_performed", "metro_open")
@@ -39,6 +42,9 @@ func open_metro(_station_id: String = "") -> void:
 func close_metro() -> void:
 	visible = false
 	GameState.set_modal_open("metro", false)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_click", -7.5, 0.05)
 
 
 func _build_ui() -> void:

@@ -187,10 +187,10 @@ func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3)
 		_sprite.scale = Vector3(0.86, 1.16, 1.0)
 	velocity.x = kdir * 3.8 * _knockback_scale
 	_slow_timer = 1.8 # 50% speed penalty after recovering from parry stagger
-	trigger_stagger_window(stun_duration)
+	trigger_stagger_window(stun_duration, "", false)
 
 
-func trigger_stagger_window(duration: float, callout_text: String = "") -> void:
+func trigger_stagger_window(duration: float, callout_text: String = "", play_stagger_sfx: bool = true) -> void:
 	if not is_alive():
 		return
 	state = AIState.STUNNED
@@ -198,6 +198,10 @@ func trigger_stagger_window(duration: float, callout_text: String = "") -> void:
 	_hurt_timer = maxf(_hurt_timer, 0.22)
 	health.apply_stun(duration)
 	_show_telegraph(PixelArtFactory.get_icon_stun_stars())
+	if play_stagger_sfx:
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_sfx"):
+			am.call("play_sfx", "enemy_stagger", -3.0, 0.06)
 	if not callout_text.is_empty() and _stagger_label_cooldown <= 0.0:
 		_stagger_label_cooldown = 0.8
 		GameState.spawn_floating_text(global_position + Vector3(0.0, _telegraph_y + 0.35, 0.0), callout_text, Color("#ffe24a"))
@@ -309,6 +313,12 @@ func _show_telegraph(tex: ImageTexture) -> void:
 		var tm := get_node_or_null("/root/TutorialManager")
 		if tm != null and tm.has_method("trigger_hint"):
 			tm.call("trigger_hint", "hint_combat_telegraph", true)
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_sfx"):
+			if state == AIState.TELEGRAPH_YELLOW:
+				am.call("play_sfx", "telegraph_gold", -3.0, 0.04)
+			else:
+				am.call("play_sfx", "telegraph_red", -2.5, 0.04)
 	if _telegraph_sprite == null:
 		return
 	_telegraph_sprite.texture = tex

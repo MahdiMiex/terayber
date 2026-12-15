@@ -43,5 +43,8 @@ func try_hack(by_actor: Node3D) -> bool:
 	is_hacked = true
 	if not one_shot:
 		_cooldown_timer = reset_cooldown
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "hack_pulse", -2.5, 0.05)
 	hacked.emit(by_actor)
 	return true

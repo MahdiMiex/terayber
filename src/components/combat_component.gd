@@ -238,6 +238,7 @@ func try_attack(facing_dir: int) -> bool:
 	var kb_mult := 1.0 + float(GameState.melee_upgrade_level) * 0.18
 	var current_step := combo_step
 	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
+	_play_combat_sfx("melee_swing", -3.0, 0.07, 1.0 + float(current_step) * 0.05)
 
 	var target := _find_magnetic_target(facing_dir, MAGNETIC_LUNGE_RANGE, false)
 	if target != null:
@@ -298,6 +299,7 @@ func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult
 			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.05, 0.12), Color("#ff9f3b"), facing_dir)
 
 	if hit_any:
+		_play_combat_sfx("melee_hit_heavy" if heavy_hit else "melee_hit", -1.5 if heavy_hit else -2.5, 0.06)
 		_trigger_hit_stop(HIT_STOP_HEAVY if heavy_hit else HIT_STOP_NORMAL)
 		_trigger_shake(0.20 if heavy_hit else 0.12, Vector2(float(facing_dir), 0.18))
 
@@ -341,6 +343,7 @@ func _execute_parry_counter(enemy: Node3D, facing_dir: int) -> void:
 	if enemy.has_method("apply_parry_counter"):
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
+	_play_combat_sfx("parry_clang", 0.0, 0.04)
 	_trigger_hit_stop(HIT_STOP_HEAVY)
 	_trigger_shake(0.24, Vector2(float(facing_dir), 0.25))
 	_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.15, 0.15), Color("#ffcf4a"), facing_dir, 16)
@@ -363,6 +366,7 @@ func try_dodge(move_dir: int) -> bool:
 	_dodge_iframes_timer = DODGE_IFRAMES
 	_dodge_cooldown_timer = DODGE_COOLDOWN * (0.75 if GameState.mara_reflex_installed else 1.0)
 	_parry_active_timer = 0.0
+	_play_combat_sfx("dive_dodge", -3.0, 0.06)
 	action_triggered.emit("dodge")
 	return true
 
@@ -397,6 +401,7 @@ func try_shoot(facing_dir: int) -> bool:
 		return false
 
 	_shoot_anim_timer = 0.24
+	_play_combat_sfx("gun_fire", -1.2, 0.05)
 	action_triggered.emit("shoot")
 
 	var muzzle := player.global_position + Vector3(float(facing_dir) * 0.58, 1.24, 0.10)
@@ -465,9 +470,16 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 
 
 func trigger_boss_stagger_feedback(world_pos: Vector3) -> void:
+	_play_combat_sfx("enemy_stagger", -1.5, 0.05)
 	_trigger_hit_stop(HIT_STOP_HEAVY)
 	_trigger_shake(0.24, Vector2(0.0, -0.35))
 	_spawn_impact_sparks(world_pos + Vector3(0.0, 1.1, 0.15), Color("#ffcf7a"), 1, 14)
+
+
+func _play_combat_sfx(sfx_id: String, volume_db: float = 0.0, pitch_jitter: float = 0.06, base_pitch: float = 1.0) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_id, volume_db, pitch_jitter, base_pitch)
 
 
 func _trigger_hit_stop(duration: float) -> void:

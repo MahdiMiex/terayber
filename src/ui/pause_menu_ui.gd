@@ -13,6 +13,10 @@ var _guide_panel: PanelContainer
 var _guide_content: ControlsGuidePanel
 var _god_btn: Button
 var _reset_hints_btn: Button
+var _audio_sliders: Dictionary = {}
+var _audio_pct_labels: Dictionary = {}
+var _mute_btn: Button
+var _syncing_audio_ui: bool = false
 
 
 func _ready() -> void:
@@ -21,6 +25,10 @@ func _ready() -> void:
 	_build_ui()
 	GameState.god_mode_changed.connect(_sync_god_button)
 	_sync_god_button(GameState.god_mode)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_signal("audio_settings_changed"):
+		am.connect("audio_settings_changed", _sync_audio_controls)
+	_sync_audio_controls()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -40,15 +48,30 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_pause() -> void:
 	_sync_god_button(GameState.god_mode)
 	_sync_reset_hints_button(false)
+	_sync_audio_controls()
 	close_controls_guide()
 	visible = true
 	GameState.set_modal_open("pause_menu", true)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_chime", -6.5, 0.04)
 
 
 func close_pause() -> void:
 	close_controls_guide()
 	visible = false
 	GameState.set_modal_open("pause_menu", false)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_click", -7.5, 0.04)
+
+
+func get_audio_slider(bus_name: String) -> HSlider:
+	return _audio_sliders.get(bus_name, null) as HSlider
+
+
+func get_audio_mute_button() -> Button:
+	return _mute_btn
 
 
 func open_controls_guide() -> void:
@@ -145,39 +168,109 @@ func _build_ui() -> void:
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
+	var body_hbox := HBoxContainer.new()
+	body_hbox.add_theme_constant_override("separation", 18)
+	vbox.add_child(body_hbox)
+
+	var left_col := VBoxContainer.new()
+	left_col.add_theme_constant_override("separation", 9)
+	body_hbox.add_child(left_col)
+
 	var resume_btn := _make_button("RESUME  [ESC]", Color("#4ecdc4"))
 	resume_btn.pressed.connect(close_pause)
-	vbox.add_child(resume_btn)
+	left_col.add_child(resume_btn)
 
 	var guide_btn := _make_button("CONTROLS / GUIDE", Color("#e8a848"))
 	guide_btn.name = "PauseControlsGuideButton"
-	guide_btn.pressed.connect(open_controls_guide)
-	vbox.add_child(guide_btn)
+	guide_btn.pressed.connect(func() -> void:
+		_play_ui_click()
+		open_controls_guide()
+	)
+	left_col.add_child(guide_btn)
 
 	_reset_hints_btn = _make_button("RESET TUTORIAL HINTS", Color("#79c9c3"))
 	_reset_hints_btn.name = "PauseResetHintsButton"
-	_reset_hints_btn.pressed.connect(reset_tutorial_hints)
-	vbox.add_child(_reset_hints_btn)
+	_reset_hints_btn.pressed.connect(func() -> void:
+		_play_ui_click()
+		reset_tutorial_hints()
+	)
+	left_col.add_child(_reset_hints_btn)
 
 	_god_btn = _make_button("GOD MODE: OFF  [F4]", Color("#ffd86b"))
 	_god_btn.pressed.connect(func() -> void:
+		_play_ui_click()
 		GameState.toggle_god_mode()
 	)
-	vbox.add_child(_god_btn)
+	left_col.add_child(_god_btn)
 
 	var dbg_btn := _make_button("DEBUG OVERLAY  [F3]", Color("#a8d4e6"))
 	dbg_btn.pressed.connect(func() -> void:
+		_play_ui_click()
 		close_pause()
 		debug_overlay_requested.emit()
 	)
-	vbox.add_child(dbg_btn)
+	left_col.add_child(dbg_btn)
 
 	var menu_btn := _make_button("MAIN MENU", Color("#d96b73"))
 	menu_btn.pressed.connect(func() -> void:
+		_play_ui_click()
 		close_pause()
 		main_menu_requested.emit()
 	)
-	vbox.add_child(menu_btn)
+	left_col.add_child(menu_btn)
+
+	# --- AUDIO SETTINGS SECTION ---
+	var audio_panel := PanelContainer.new()
+	audio_panel.name = "AudioSettingsPanel"
+	audio_panel.custom_minimum_size = Vector2(276, 0)
+	var astyle := StyleBoxFlat.new()
+	astyle.bg_color = Color(0.032, 0.048, 0.076, 0.95)
+	astyle.border_color = Color("#2f5568")
+	astyle.set_border_width_all(1)
+	astyle.set_corner_radius_all(0)
+	astyle.set_content_margin_all(14)
+	audio_panel.add_theme_stylebox_override("panel", astyle)
+	body_hbox.add_child(audio_panel)
+
+	var avbox := VBoxContainer.new()
+	avbox.add_theme_constant_override("separation", 9)
+	audio_panel.add_child(avbox)
+
+	var a_hdr := Label.new()
+	a_hdr.text = "AUDIO SETTINGS"
+	a_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	a_hdr.add_theme_font_size_override("font_size", 13)
+	a_hdr.add_theme_color_override("font_color", Color("#4ecdc4"))
+	avbox.add_child(a_hdr)
+
+	var a_sub := Label.new()
+	a_sub.text = "DYNAMIC MIX // BUS LEVELS"
+	a_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	a_sub.add_theme_font_size_override("font_size", 9)
+	a_sub.add_theme_color_override("font_color", Color("#79a7bd"))
+	avbox.add_child(a_sub)
+
+	avbox.add_child(HSeparator.new())
+
+	for spec in [
+		{"bus": "Master", "label": "MASTER", "accent": Color("#eef5fb")},
+		{"bus": "Music", "label": "MUSIC", "accent": Color("#4ecdc4")},
+		{"bus": "Ambience", "label": "AMBIENCE", "accent": Color("#8ab0d1")},
+		{"bus": "SFX", "label": "SFX", "accent": Color("#ffd86b")},
+	]:
+		_add_audio_slider_row(avbox, str(spec["bus"]), str(spec["label"]), spec["accent"] as Color)
+
+	_mute_btn = _make_button("AUDIO: ACTIVE (MUTE)", Color("#4ecdc4"))
+	_mute_btn.name = "AudioMuteButton"
+	_mute_btn.custom_minimum_size = Vector2(246, 34)
+	_mute_btn.pressed.connect(func() -> void:
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("toggle_mute"):
+			am.call("toggle_mute", true)
+		_sync_audio_controls()
+		_play_ui_click()
+	)
+	avbox.add_child(_mute_btn)
 
 	# --- CONTROLS / FIELD GUIDE OVERLAY ---
 	_guide_panel = PanelContainer.new()
@@ -271,3 +364,97 @@ func _make_button(label_text: String, accent: Color) -> Button:
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	return btn
+
+
+func _add_audio_slider_row(parent: VBoxContainer, bus_name: String, display_label: String, accent: Color) -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	parent.add_child(row)
+
+	var top := HBoxContainer.new()
+	row.add_child(top)
+
+	var lbl := Label.new()
+	lbl.text = display_label
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", accent)
+	top.add_child(lbl)
+
+	var pct := Label.new()
+	pct.text = "85%"
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pct.add_theme_font_size_override("font_size", 11)
+	pct.add_theme_color_override("font_color", Color("#9ec4d6"))
+	top.add_child(pct)
+	_audio_pct_labels[bus_name] = pct
+
+	var slider := HSlider.new()
+	slider.name = "Audio%sSlider" % bus_name
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = 0.85
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.custom_minimum_size = Vector2(246, 18)
+
+	var bg_box := StyleBoxFlat.new()
+	bg_box.bg_color = Color(0.08, 0.12, 0.18, 0.95)
+	bg_box.border_color = Color("#2a4256")
+	bg_box.set_border_width_all(1)
+	bg_box.content_margin_top = 4
+	bg_box.content_margin_bottom = 4
+
+	var fill_box := StyleBoxFlat.new()
+	fill_box.bg_color = accent
+	fill_box.content_margin_top = 4
+	fill_box.content_margin_bottom = 4
+
+	slider.add_theme_stylebox_override("slider", bg_box)
+	slider.add_theme_stylebox_override("grabber_area", fill_box)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill_box)
+
+	slider.value_changed.connect(func(val: float) -> void:
+		if _syncing_audio_ui:
+			return
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("set_bus_volume"):
+			am.call("set_bus_volume", bus_name, val, true)
+		_update_pct_label(bus_name, val)
+	)
+	row.add_child(slider)
+	_audio_sliders[bus_name] = slider
+
+
+func _update_pct_label(bus_name: String, val: float) -> void:
+	var lbl := _audio_pct_labels.get(bus_name, null) as Label
+	if lbl != null:
+		lbl.text = "%d%%" % int(round(clampf(val, 0.0, 1.0) * 100.0))
+
+
+func _sync_audio_controls() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am == null:
+		return
+	_syncing_audio_ui = true
+	for bus_name in ["Master", "Music", "Ambience", "SFX"]:
+		var val := float(am.call("get_bus_volume", bus_name)) if am.has_method("get_bus_volume") else 0.85
+		var slider := _audio_sliders.get(bus_name, null) as HSlider
+		if slider != null:
+			slider.value = val
+		_update_pct_label(bus_name, val)
+	var muted := bool(am.call("is_muted")) if am.has_method("is_muted") else false
+	if _mute_btn != null:
+		if muted:
+			_mute_btn.text = "[ AUDIO: MUTED (UNMUTE) ]"
+			_mute_btn.add_theme_color_override("font_color", Color("#ff6b78"))
+		else:
+			_mute_btn.text = "[ MUTE AUDIO: OFF ]"
+			_mute_btn.add_theme_color_override("font_color", Color("#4ecdc4"))
+	_syncing_audio_ui = false
+
+
+func _play_ui_click() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_click", -7.5, 0.05)

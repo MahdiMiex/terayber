@@ -46,7 +46,8 @@ func _setup_voice_synth() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_blip_player = AudioStreamPlayer.new()
-	_blip_player.volume_db = -18.0
+	_blip_player.bus = "SFX"
+	_blip_player.volume_db = -17.0
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = 22050.0
 	gen.buffer_length = 0.08
@@ -299,12 +300,14 @@ func _play_voice_blip() -> void:
 	var frames := mini(_blip_playback.get_frames_available(), 340)
 	if frames <= 0:
 		return
-	var freq := 310.0 * _voice_pitch + randf_range(-24.0, 28.0)
+	var freq := 275.0 * _voice_pitch + randf_range(-18.0, 22.0)
 	var inc := freq / 22050.0
 	for i in range(frames):
 		_blip_phase = fmod(_blip_phase + inc, 1.0)
-		var env := 1.0 - float(i) / float(frames)
-		var sample := (1.0 if _blip_phase < 0.5 else -1.0) * 0.14 * env
+		var norm_t := float(i) / float(frames)
+		var env := sin(PI * norm_t) * (1.0 - 0.35 * norm_t)
+		var ph := _blip_phase * TAU
+		var sample := (sin(ph) * 0.72 + sin(ph * 2.0) * 0.22 + sin(ph * 3.0) * 0.06) * 0.16 * env
 		_blip_playback.push_frame(Vector2(sample, sample))
 
 

@@ -452,8 +452,12 @@ func _ensure_fade_overlay() -> void:
 func _play_sanctuary_cue() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx") and bool(am.call("play_sfx", "eden_chime", -2.0, 0.02)):
+		return
 	if _train_player == null or not is_instance_valid(_train_player):
 		_train_player = AudioStreamPlayer.new()
+		_train_player.bus = "SFX"
 		_train_player.volume_db = -12.0
 		add_child(_train_player)
 	if _sanctuary_stream == null:
@@ -493,8 +497,12 @@ func _synthesize_sanctuary_chime() -> AudioStreamWAV:
 func _play_train_cue() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx") and bool(am.call("play_sfx", "metro_chime", -2.0, 0.02)):
+		return
 	if _train_player == null or not is_instance_valid(_train_player):
 		_train_player = AudioStreamPlayer.new()
+		_train_player.bus = "SFX"
 		_train_player.volume_db = -12.0
 		add_child(_train_player)
 	if _train_stream == null:

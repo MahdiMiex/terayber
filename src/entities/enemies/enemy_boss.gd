@@ -652,6 +652,9 @@ func _on_died() -> void:
 	_clear_orbital_telegraph()
 	_clear_active_projectiles()
 	collision_layer = 0
+	var am_boss := get_node_or_null("/root/AudioManager")
+	if am_boss != null and am_boss.has_method("play_sfx"):
+		am_boss.call("play_sfx", "boss_defeat", 0.0, 0.02)
 	if _contact_shadow != null:
 		_contact_shadow.visible = false
 	if _shield_ring_mesh != null and is_instance_valid(_shield_ring_mesh):
@@ -748,6 +751,9 @@ func _enter_lazarus_phase2() -> void:
 		_sprite_mat.set_shader_parameter("rim_color", Color("#ff2846"))
 		_sprite_mat.set_shader_parameter("hit_flash_amount", minf(0.40, MAX_BOSS_HIT_FLASH))
 	_spawn_heavy_slam_fx(global_position, 5.4, Color("#ff2846"))
+	var am_p2 := get_node_or_null("/root/AudioManager")
+	if am_p2 != null and am_p2.has_method("play_sfx"):
+		am_p2.call("play_sfx", "enemy_stagger", -1.0, 0.03)
 
 	# Summon 2 hackable shield drones flanking Director Vex inside the Core Arena (X = 202..248)
 	_shield_drones.clear()

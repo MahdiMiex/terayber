@@ -61,12 +61,18 @@ func open_pda(initial_tab: int = -1) -> void:
 		tm.call("notify_action_performed", "open_pda")
 	_sync_customize_preview_layout()
 	_refresh()
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_chime", -6.5, 0.04)
 
 
 func close_pda() -> void:
 	visible = false
 	GameState.set_modal_open("pda_customize", false)
 	GameState.set_modal_open("pda", false)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_click", -7.5, 0.05)
 
 
 func _build_ui() -> void:
@@ -148,6 +154,9 @@ func _build_ui() -> void:
 
 func _select_tab(tab_idx: int) -> void:
 	_current_tab = tab_idx
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_click", -7.5, 0.05)
 	_sync_customize_preview_layout()
 	_refresh()
 

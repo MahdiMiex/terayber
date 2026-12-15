@@ -1409,6 +1409,9 @@ func interact(actor: Node3D) -> void:
 			var qm_p := get_node_or_null("/root/QuestManager")
 			if qm_p != null and qm_p.has_method("activate_eden_plinth"):
 				qm_p.call("activate_eden_plinth", quest_item_id, global_position)
+			var am_p := get_node_or_null("/root/AudioManager")
+			if am_p != null and am_p.has_method("play_sfx"):
+				am_p.call("play_sfx", "eden_chime", -1.5, 0.03)
 			_refresh_prop_quest_state()
 
 		PropKind.EDEN_RESONANCE_ALTAR:
@@ -1417,6 +1420,9 @@ func interact(actor: Node3D) -> void:
 			if qm_a != null and qm_a.has_method("attune_eden_altar"):
 				var ok := bool(qm_a.call("attune_eden_altar", global_position))
 				if ok:
+					var am_a := get_node_or_null("/root/AudioManager")
+					if am_a != null and am_a.has_method("play_sfx"):
+						am_a.call("play_sfx", "eden_chime", -1.0, 0.02)
 					eden_altar_pulsed.emit(global_position, not was_done)
 			_refresh_prop_quest_state()
 
@@ -1481,6 +1487,9 @@ func _on_biolab_override_triggered(_by: Node3D) -> void:
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_method("complete_spire_biolab_override"):
 		qm.call("complete_spire_biolab_override", global_position)
+	var am_bio := get_node_or_null("/root/AudioManager")
+	if am_bio != null and am_bio.has_method("play_sfx"):
+		am_bio.call("play_sfx", "hack_pulse", -2.0, 0.04)
 	GameState.spawn_floating_text(global_position + Vector3(0, 1.65, 0), "BLAST GATE #2 UNLOCKED", Color("#5ce8ff"))
 	biolab_override_activated.emit()
 	_refresh_prop_quest_state()

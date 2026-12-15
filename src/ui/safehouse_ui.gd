@@ -35,6 +35,9 @@ func open_hub(focused_station: String = "") -> void:
 	_refresh()
 	visible = true
 	GameState.set_modal_open("safehouse", true)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_chime", -6.5, 0.04)
 	var tm := get_node_or_null("/root/TutorialManager")
 	if tm != null:
 		if str(tm.call("get_active_hint_id")) == "hint_safehouse_hub":
@@ -46,6 +49,9 @@ func open_hub(focused_station: String = "") -> void:
 func close_hub() -> void:
 	visible = false
 	GameState.set_modal_open("safehouse", false)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "ui_click", -7.5, 0.05)
 
 
 func _build_ui() -> void:

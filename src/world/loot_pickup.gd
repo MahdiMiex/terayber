@@ -239,12 +239,17 @@ func _collect() -> void:
 func _play_pickup_chime() -> void:
 	if DisplayServer.get_name() == "headless" or get_tree() == null or get_tree().current_scene == null:
 		return
+	var pitch := 1.18 if pickup_kind in [PickupKind.DATA_CHIP, PickupKind.POWER_CELL, PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else 1.0
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx") and bool(am.call("play_sfx", "loot_pickup", -5.5, 0.05, pitch)):
+		return
 	if _chime_stream == null:
 		_chime_stream = _make_pickup_chime_wav()
 	var ap := AudioStreamPlayer.new()
+	ap.bus = "SFX"
 	ap.stream = _chime_stream
 	ap.volume_db = -16.0
-	ap.pitch_scale = 1.25 if pickup_kind in [PickupKind.DATA_CHIP, PickupKind.POWER_CELL, PickupKind.METRO_KEYCARD, PickupKind.SPIRE_CIPHER] else 1.0
+	ap.pitch_scale = pitch
 	get_tree().current_scene.add_child(ap)
 	ap.play()
 	ap.finished.connect(ap.queue_free)

@@ -1,0 +1,663 @@
+extends Node
+
+## Central Dynamic AudioManager Autoload for SECTOR ZERO (Phase 9).
+##
+## Features:
+## - Manages 4-bus professional mix (Master + Limiter, Music + LowPass ducking, Ambience, SFX)
+##   with persistent user volume & mute settings in user://sector_zero_audio.cfg.
+## - Dual-deck smooth Music crossfader (~1.8s) with automatic scene detection, dynamic Boss
+##   Music Override, and tasteful low-pass ducking during Pause Menu / Dialogue.
+## - Context-aware dual-deck Environmental Ambience crossfader (~1.4s): City Rain outdoors,
+##   Underground Hum when player.y < -2.5, Spire Facility inside Syndicate Spire, and Eden
+##   Nature inside Verdant Sanctuary.
+## - Elevated 4-car Metro train pass-by Doppler rumble cue with proximity detection & cooldown.
+## - Pooled SFX playback with ±6% pitch jitter and surface-aware footstep material selection.
+
+signal audio_settings_changed
+signal music_track_changed(track_id: String)
+signal ambience_track_changed(ambience_id: String)
+
+const AUDIO_CFG_PATH: String = "user://sector_zero_audio.cfg"
+const HEADLESS_AUDIO_CFG_PATH: String = "user://sector_zero_audio_headless_test.cfg"
+
+const BUS_NAMES: Array[String] = ["Master", "Music", "Ambience", "SFX"]
+const DEFAULT_VOLUMES: Dictionary = {
+	"Master": 0.85,
+	"Music": 0.72,
+	"Ambience": 0.75,
+	"SFX": 0.85,
+}
+
+const MUSIC_CROSSFADE_SEC: float = 1.8
+const AMBIENCE_CROSSFADE_SEC: float = 1.4
+const MUSIC_BASE_DB: float = -6.0
+const AMBIENCE_BASE_DB: float = -10.5
+const SILENCE_DB: float = -80.0
+const DUCK_CUTOFF_HZ: float = 1150.0
+const NORMAL_CUTOFF_HZ: float = 20500.0
+const DUCK_GAIN_DB: float = -4.5
+
+const METRO_PASSBY_RANGE_X: float = 28.0
+const METRO_PASSBY_COOLDOWN_SEC: float = 7.5
+
+const MUSIC_TRACKS: Dictionary = {
+	"sector04_noir": "res://assets/audio/music/ost_sector04_noir.wav",
+	"district07_slums": "res://assets/audio/music/ost_district07_slums.wav",
+	"spire_scifi": "res://assets/audio/music/ost_spire_scifi.wav",
+	"eden_sanctuary": "res://assets/audio/music/ost_eden_sanctuary.wav",
+	"boss_combat": "res://assets/audio/music/ost_boss_combat.wav",
+}
+
+const AMBIENCE_TRACKS: Dictionary = {
+	"city_rain": "res://assets/audio/ambience/amb_city_rain.wav",
+	"underground_hum": "res://assets/audio/ambience/amb_underground_hum.wav",
+	"spire_facility": "res://assets/audio/ambience/amb_spire_facility.wav",
+	"eden_nature": "res://assets/audio/ambience/amb_eden_nature.wav",
+}
+
+const SFX_PATHS: Dictionary = {
+	"step_wet_1": "res://assets/audio/sfx/sfx_step_wet_1.wav",
+	"step_wet_2": "res://assets/audio/sfx/sfx_step_wet_2.wav",
+	"step_wet_3": "res://assets/audio/sfx/sfx_step_wet_3.wav",
+	"step_metal_1": "res://assets/audio/sfx/sfx_step_metal_1.wav",
+	"step_metal_2": "res://assets/audio/sfx/sfx_step_metal_2.wav",
+	"step_metal_3": "res://assets/audio/sfx/sfx_step_metal_3.wav",
+	"step_nature_1": "res://assets/audio/sfx/sfx_step_nature_1.wav",
+	"step_nature_2": "res://assets/audio/sfx/sfx_step_nature_2.wav",
+	"step_nature_3": "res://assets/audio/sfx/sfx_step_nature_3.wav",
+	"melee_swing": "res://assets/audio/sfx/sfx_melee_swing.wav",
+	"melee_hit": "res://assets/audio/sfx/sfx_melee_hit.wav",
+	"melee_hit_heavy": "res://assets/audio/sfx/sfx_melee_hit_heavy.wav",
+	"telegraph_gold": "res://assets/audio/sfx/sfx_telegraph_gold.wav",
+	"telegraph_red": "res://assets/audio/sfx/sfx_telegraph_red.wav",
+	"parry_clang": "res://assets/audio/sfx/sfx_parry_clang.wav",
+	"dive_dodge": "res://assets/audio/sfx/sfx_dive_dodge.wav",
+	"gun_fire": "res://assets/audio/sfx/sfx_gun_fire.wav",
+	"enemy_stagger": "res://assets/audio/sfx/sfx_enemy_stagger.wav",
+	"boss_defeat": "res://assets/audio/sfx/sfx_boss_defeat.wav",
+	"player_hurt": "res://assets/audio/sfx/sfx_player_hurt.wav",
+	"metro_passby": "res://assets/audio/sfx/sfx_metro_passby.wav",
+	"blast_gate_open": "res://assets/audio/sfx/sfx_blast_gate_open.wav",
+	"hack_pulse": "res://assets/audio/sfx/sfx_hack_pulse.wav",
+	"ui_click": "res://assets/audio/sfx/sfx_ui_click.wav",
+	"ui_chime": "res://assets/audio/sfx/sfx_ui_chime.wav",
+	"craft_build": "res://assets/audio/sfx/sfx_craft_build.wav",
+	"med_stim": "res://assets/audio/sfx/sfx_med_stim.wav",
+	"metro_chime": "res://assets/audio/sfx/sfx_metro_chime.wav",
+	"eden_chime": "res://assets/audio/sfx/sfx_eden_chime.wav",
+	"loot_pickup": "res://assets/audio/sfx/sfx_loot_pickup.wav",
+}
+
+var _cfg_path_override: String = ""
+var _bus_volumes: Dictionary = DEFAULT_VOLUMES.duplicate(true)
+var _muted: bool = false
+
+var _stream_cache: Dictionary = {}
+var _music_decks: Array[AudioStreamPlayer] = []
+var _music_active_deck: int = 0
+var _music_weights: Array[float] = [0.0, 0.0]
+var _current_music_id: String = ""
+
+var _amb_decks: Array[AudioStreamPlayer] = []
+var _amb_active_deck: int = 0
+var _amb_weights: Array[float] = [0.0, 0.0]
+var _current_ambience_id: String = ""
+
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_cursor: int = 0
+var _last_step_variant: int = 0
+
+var _last_scene_path: String = ""
+var _boss_combat_active: bool = false
+var _active_boss_name: String = ""
+var _duck_amount: float = 0.0
+var _metro_passby_cooldown: float = 0.0
+var _configured_train_rumbles: Dictionary = {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_resolve_cfg_path_override()
+	_ensure_audio_buses()
+	_build_players()
+	load_audio_settings()
+	_connect_game_signals()
+	call_deferred("_sync_scene_audio_context")
+
+
+func _resolve_cfg_path_override() -> void:
+	if not _cfg_path_override.is_empty():
+		return
+	var env_path := OS.get_environment("SECTOR_ZERO_AUDIO_CFG_PATH").strip_edges()
+	if not env_path.is_empty():
+		_cfg_path_override = env_path
+		return
+	if DisplayServer.get_name() == "headless" and OS.get_environment("SECTOR_ZERO_ALLOW_LIVE_AUDIO_CFG") != "1":
+		_cfg_path_override = HEADLESS_AUDIO_CFG_PATH
+
+
+func get_active_config_path() -> String:
+	return _cfg_path_override if not _cfg_path_override.is_empty() else AUDIO_CFG_PATH
+
+
+func set_config_path_override(path: String) -> void:
+	_cfg_path_override = path
+
+
+func _ensure_audio_buses() -> void:
+	# default_bus_layout.tres configures Master, Music, Ambience, SFX.
+	# Ensure every required bus exists even if a minimal test scene runs without the layout.
+	for bus_name in BUS_NAMES:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			var idx := AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			if bus_name != "Master":
+				AudioServer.set_bus_send(idx, "Master")
+
+	var music_idx := AudioServer.get_bus_index("Music")
+	if music_idx != -1 and _find_music_lowpass() == null:
+		var lpf := AudioEffectLowPassFilter.new()
+		lpf.cutoff_hz = NORMAL_CUTOFF_HZ
+		lpf.resonance = 0.55
+		AudioServer.add_bus_effect(music_idx, lpf)
+
+
+func _find_music_lowpass() -> AudioEffectLowPassFilter:
+	var music_idx := AudioServer.get_bus_index("Music")
+	if music_idx == -1:
+		return null
+	var count := AudioServer.get_bus_effect_count(music_idx)
+	for i in range(count):
+		var eff := AudioServer.get_bus_effect(music_idx, i)
+		if eff is AudioEffectLowPassFilter:
+			return eff as AudioEffectLowPassFilter
+	return null
+
+
+func _build_players() -> void:
+	for i in range(2):
+		var mp := AudioStreamPlayer.new()
+		mp.name = "MusicDeck_%d" % i
+		mp.bus = "Music"
+		mp.volume_db = SILENCE_DB
+		mp.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(mp)
+		_music_decks.append(mp)
+
+		var ap := AudioStreamPlayer.new()
+		ap.name = "AmbienceDeck_%d" % i
+		ap.bus = "Ambience"
+		ap.volume_db = SILENCE_DB
+		ap.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(ap)
+		_amb_decks.append(ap)
+
+	for i in range(12):
+		var sp := AudioStreamPlayer.new()
+		sp.name = "SfxVoice_%d" % i
+		sp.bus = "SFX"
+		sp.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(sp)
+		_sfx_pool.append(sp)
+
+
+func _connect_game_signals() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		if gs.has_signal("boss_status_changed") and not gs.is_connected("boss_status_changed", _on_boss_status_changed):
+			gs.connect("boss_status_changed", _on_boss_status_changed)
+
+
+# ==============================================================================
+# VOLUME & MUTE CONTROLS (PERSISTED TO user://sector_zero_audio.cfg)
+# ==============================================================================
+
+func get_bus_volume(bus_name: String) -> float:
+	return clampf(float(_bus_volumes.get(bus_name, DEFAULT_VOLUMES.get(bus_name, 0.8))), 0.0, 1.0)
+
+
+func set_bus_volume(bus_name: String, linear_val: float, persist: bool = true) -> void:
+	if not BUS_NAMES.has(bus_name):
+		return
+	var clamped := clampf(linear_val, 0.0, 1.0)
+	_bus_volumes[bus_name] = clamped
+	_apply_bus_volume_to_server(bus_name, clamped)
+	if persist:
+		save_audio_settings()
+	audio_settings_changed.emit()
+
+
+func is_muted() -> bool:
+	return _muted
+
+
+func set_muted(muted_state: bool, persist: bool = true) -> void:
+	_muted = muted_state
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx != -1:
+		AudioServer.set_bus_mute(master_idx, _muted)
+	if persist:
+		save_audio_settings()
+	audio_settings_changed.emit()
+
+
+func toggle_mute(persist: bool = true) -> bool:
+	set_muted(not _muted, persist)
+	return _muted
+
+
+func _apply_bus_volume_to_server(bus_name: String, linear_val: float) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx == -1:
+		return
+	var db := SILENCE_DB if linear_val <= 0.0005 else linear_to_db(linear_val)
+	AudioServer.set_bus_volume_db(idx, db)
+
+
+func save_audio_settings() -> bool:
+	var cfg := ConfigFile.new()
+	for bus_name in BUS_NAMES:
+		cfg.set_value("audio", bus_name.to_lower(), get_bus_volume(bus_name))
+	cfg.set_value("audio", "muted", _muted)
+	return cfg.save(get_active_config_path()) == OK
+
+
+func load_audio_settings() -> bool:
+	var cfg := ConfigFile.new()
+	var err := cfg.load(get_active_config_path())
+	if err == OK:
+		for bus_name in BUS_NAMES:
+			var def_v := float(DEFAULT_VOLUMES.get(bus_name, 0.85))
+			var v := clampf(float(cfg.get_value("audio", bus_name.to_lower(), def_v)), 0.0, 1.0)
+			_bus_volumes[bus_name] = v
+		_muted = bool(cfg.get_value("audio", "muted", false))
+	else:
+		_bus_volumes = DEFAULT_VOLUMES.duplicate(true)
+		_muted = false
+
+	for bus_name in BUS_NAMES:
+		_apply_bus_volume_to_server(bus_name, get_bus_volume(bus_name))
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx != -1:
+		AudioServer.set_bus_mute(master_idx, _muted)
+	audio_settings_changed.emit()
+	return err == OK
+
+
+# ==============================================================================
+# STREAM LOADING & LOOP SAFETY
+# ==============================================================================
+
+func _load_stream(res_path: String, expect_loop: bool) -> AudioStream:
+	if _stream_cache.has(res_path):
+		return _stream_cache[res_path] as AudioStream
+	if not ResourceLoader.exists(res_path):
+		return null
+	var stream := ResourceLoader.load(res_path) as AudioStream
+	if stream is AudioStreamWAV and expect_loop:
+		var wav := stream as AudioStreamWAV
+		if wav.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			var bytes_per_sample := (2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if wav.stereo else 1)
+			if bytes_per_sample > 0 and wav.data.size() > 0:
+				wav.loop_begin = 0
+				wav.loop_end = wav.data.size() / bytes_per_sample
+	_stream_cache[res_path] = stream
+	return stream
+
+
+# ==============================================================================
+# SCENE, BOSS, AMBIENCE, DUCKING & METRO PASS-BY TRACKING
+# ==============================================================================
+
+func _process(delta: float) -> void:
+	_sync_scene_audio_context()
+	_update_music_crossfade(delta)
+	_update_ambience_crossfade(delta)
+	_update_modal_ducking(delta)
+	_update_metro_train_passby(delta)
+
+
+func _get_active_scene_path() -> String:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if not sp.is_empty():
+			return sp
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null:
+		return str(zm.get("current_zone_scene"))
+	return "res://scenes/main.tscn"
+
+
+func resolve_music_for_scene(scene_path: String, boss_active: bool = false) -> String:
+	if boss_active:
+		return "boss_combat"
+	var p := scene_path.to_lower()
+	if p.contains("eden_sanctuary"):
+		return "eden_sanctuary"
+	if p.contains("syndicate_spire"):
+		return "spire_scifi"
+	if p.contains("district_07"):
+		return "district07_slums"
+	return "sector04_noir"
+
+
+func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> String:
+	var p := scene_path.to_lower()
+	if p.contains("eden_sanctuary"):
+		return "eden_nature"
+	if p.contains("syndicate_spire"):
+		return "spire_facility"
+	if player_pos.y < -2.5:
+		return "underground_hum"
+	return "city_rain"
+
+
+func resolve_footstep_surface(scene_path: String, world_pos: Vector3) -> String:
+	var p := scene_path.to_lower()
+	if p.contains("eden_sanctuary"):
+		return "nature"
+	if p.contains("syndicate_spire"):
+		return "metal"
+	if p.contains("district_07"):
+		if world_pos.y >= 2.8:
+			return "metal"
+		return "wet"
+	# Sector 04 (main.tscn)
+	if world_pos.x < -30.0 and world_pos.y < 2.8:
+		return "nature"
+	if world_pos.y >= 2.8:
+		return "metal"
+	return "wet"
+
+
+func get_current_music_id() -> String:
+	return _current_music_id
+
+
+func get_current_ambience_id() -> String:
+	return _current_ambience_id
+
+
+func is_boss_combat_active() -> bool:
+	return _boss_combat_active
+
+
+func set_boss_combat_active(active: bool, boss_name: String = "") -> void:
+	_boss_combat_active = active
+	_active_boss_name = boss_name if active else ""
+	_sync_scene_audio_context()
+
+
+func on_player_respawned() -> void:
+	if _boss_combat_active:
+		_boss_combat_active = false
+		_active_boss_name = ""
+		_sync_scene_audio_context()
+
+
+func _on_boss_status_changed(active: bool, hp: float, _max_hp: float, boss_name: String) -> void:
+	var engaged := active and hp > 0.0
+	if engaged != _boss_combat_active:
+		_boss_combat_active = engaged
+		_active_boss_name = boss_name if engaged else ""
+		_sync_scene_audio_context()
+
+
+func _sync_scene_audio_context() -> void:
+	var scene_path := _get_active_scene_path()
+	if scene_path != _last_scene_path:
+		_last_scene_path = scene_path
+		_boss_combat_active = false
+		_active_boss_name = ""
+		_configured_train_rumbles.clear()
+		_metro_passby_cooldown = 1.5
+
+	var desired_music := resolve_music_for_scene(scene_path, _boss_combat_active)
+	if desired_music != _current_music_id:
+		play_music(desired_music)
+
+	var player_pos := Vector3.ZERO
+	if get_tree() != null:
+		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		if pl != null and is_instance_valid(pl):
+			player_pos = pl.global_position
+
+	var desired_amb := resolve_ambience_for_context(scene_path, player_pos)
+	if desired_amb != _current_ambience_id:
+		play_ambience(desired_amb)
+
+
+func play_music(track_id: String, immediate: bool = false) -> bool:
+	if not MUSIC_TRACKS.has(track_id):
+		return false
+	if track_id == _current_music_id and not immediate:
+		return true
+	var stream := _load_stream(str(MUSIC_TRACKS[track_id]), true)
+	if stream == null:
+		return false
+
+	_current_music_id = track_id
+	var next_deck := 1 - _music_active_deck
+	_music_active_deck = next_deck
+	var player := _music_decks[next_deck]
+	player.stream = stream
+
+	if immediate:
+		_music_weights[next_deck] = 1.0
+		_music_weights[1 - next_deck] = 0.0
+		if _music_decks[1 - next_deck].playing:
+			_music_decks[1 - next_deck].stop()
+	else:
+		_music_weights[next_deck] = 0.001
+
+	if DisplayServer.get_name() != "headless":
+		player.play()
+	_apply_music_deck_volumes()
+	music_track_changed.emit(track_id)
+	return true
+
+
+func play_ambience(amb_id: String, immediate: bool = false) -> bool:
+	if not AMBIENCE_TRACKS.has(amb_id):
+		return false
+	if amb_id == _current_ambience_id and not immediate:
+		return true
+	var stream := _load_stream(str(AMBIENCE_TRACKS[amb_id]), true)
+	if stream == null:
+		return false
+
+	_current_ambience_id = amb_id
+	var next_deck := 1 - _amb_active_deck
+	_amb_active_deck = next_deck
+	var player := _amb_decks[next_deck]
+	player.stream = stream
+
+	if immediate:
+		_amb_weights[next_deck] = 1.0
+		_amb_weights[1 - next_deck] = 0.0
+		if _amb_decks[1 - next_deck].playing:
+			_amb_decks[1 - next_deck].stop()
+	else:
+		_amb_weights[next_deck] = 0.001
+
+	if DisplayServer.get_name() != "headless":
+		player.play()
+	_apply_ambience_deck_volumes()
+	ambience_track_changed.emit(amb_id)
+	return true
+
+
+func _update_music_crossfade(delta: float) -> void:
+	var step := delta / maxf(MUSIC_CROSSFADE_SEC, 0.05)
+	var changed := false
+	for i in range(2):
+		var target := 1.0 if i == _music_active_deck else 0.0
+		if not is_equal_approx(_music_weights[i], target):
+			_music_weights[i] = move_toward(_music_weights[i], target, step)
+			changed = true
+			if target == 0.0 and _music_weights[i] <= 0.001 and _music_decks[i].playing:
+				_music_decks[i].stop()
+	if changed:
+		_apply_music_deck_volumes()
+
+
+func _apply_music_deck_volumes() -> void:
+	var duck_db := _duck_amount * DUCK_GAIN_DB
+	for i in range(2):
+		var w := clampf(_music_weights[i], 0.0, 1.0)
+		if w <= 0.0005:
+			_music_decks[i].volume_db = SILENCE_DB
+		else:
+			# Smooth equal-power gain curve for seamless musical crossfade
+			var gain := sqrt(w)
+			_music_decks[i].volume_db = MUSIC_BASE_DB + duck_db + linear_to_db(gain)
+
+
+func _update_ambience_crossfade(delta: float) -> void:
+	var step := delta / maxf(AMBIENCE_CROSSFADE_SEC, 0.05)
+	var changed := false
+	for i in range(2):
+		var target := 1.0 if i == _amb_active_deck else 0.0
+		if not is_equal_approx(_amb_weights[i], target):
+			_amb_weights[i] = move_toward(_amb_weights[i], target, step)
+			changed = true
+			if target == 0.0 and _amb_weights[i] <= 0.001 and _amb_decks[i].playing:
+				_amb_decks[i].stop()
+	if changed:
+		_apply_ambience_deck_volumes()
+
+
+func _apply_ambience_deck_volumes() -> void:
+	for i in range(2):
+		var w := clampf(_amb_weights[i], 0.0, 1.0)
+		if w <= 0.0005:
+			_amb_decks[i].volume_db = SILENCE_DB
+		else:
+			_amb_decks[i].volume_db = AMBIENCE_BASE_DB + linear_to_db(sqrt(w))
+
+
+func _update_modal_ducking(delta: float) -> void:
+	var gs := get_node_or_null("/root/GameState")
+	var should_duck := false
+	if gs != null and gs.has_method("is_modal_open"):
+		should_duck = bool(gs.call("is_modal_open", "pause_menu")) or bool(gs.call("is_modal_open", "dialogue"))
+	var target := 1.0 if should_duck else 0.0
+	if not is_equal_approx(_duck_amount, target):
+		_duck_amount = move_toward(_duck_amount, target, delta * 4.5)
+		var lpf := _find_music_lowpass()
+		if lpf != null:
+			# Exponential frequency interpolation sounds smooth to human hearing
+			lpf.cutoff_hz = exp(lerpf(log(NORMAL_CUTOFF_HZ), log(DUCK_CUTOFF_HZ), _duck_amount))
+		_apply_music_deck_volumes()
+
+
+func _update_metro_train_passby(delta: float) -> void:
+	if _metro_passby_cooldown > 0.0:
+		_metro_passby_cooldown = maxf(0.0, _metro_passby_cooldown - delta)
+	if get_tree() == null:
+		return
+
+	var trains := get_tree().get_nodes_in_group("articulated_metro_trains")
+	if trains.is_empty():
+		return
+
+	# Ensure existing 3D MetroRailRumble nodes route cleanly to the Ambience bus without touching skyline_backdrop_builder.gd
+	for tr_node in trains:
+		var tr := tr_node as Node3D
+		if tr == null or not is_instance_valid(tr):
+			continue
+		var iid := tr.get_instance_id()
+		if not _configured_train_rumbles.has(iid):
+			_configured_train_rumbles[iid] = true
+			var r3d := tr.get_node_or_null("MetroRailRumble") as AudioStreamPlayer3D
+			if r3d != null:
+				r3d.bus = "Ambience"
+				r3d.volume_db = minf(r3d.volume_db, -24.0)
+
+	if _metro_passby_cooldown > 0.0:
+		return
+
+	# Only play elevated train passby when player is outdoors (not deep underground)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null and is_instance_valid(pl) and pl.global_position.y < -2.5:
+		return
+
+	var cam_x := 0.0
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null and is_instance_valid(cam):
+		cam_x = cam.global_position.x
+	elif pl != null and is_instance_valid(pl):
+		cam_x = pl.global_position.x
+	else:
+		return
+
+	for tr_node in trains:
+		var tr := tr_node as Node3D
+		if tr == null or not is_instance_valid(tr) or not tr.visible:
+			continue
+		if absf(tr.global_position.x - cam_x) < METRO_PASSBY_RANGE_X:
+			_metro_passby_cooldown = METRO_PASSBY_COOLDOWN_SEC
+			play_sfx("metro_passby", -5.5, 0.05, 1.0, "Ambience")
+			break
+
+
+# ==============================================================================
+# POOLED SFX & SURFACE-AWARE FOOTSTEPS
+# ==============================================================================
+
+func play_sfx(
+	sfx_id: String,
+	volume_db: float = 0.0,
+	pitch_jitter: float = 0.06,
+	base_pitch: float = 1.0,
+	bus_override: String = "SFX"
+) -> bool:
+	if not SFX_PATHS.has(sfx_id):
+		return false
+	var stream := _load_stream(str(SFX_PATHS[sfx_id]), false)
+	if stream == null:
+		return false
+	if DisplayServer.get_name() == "headless":
+		return true
+
+	var voice: AudioStreamPlayer = null
+	for v in _sfx_pool:
+		if not v.playing:
+			voice = v
+			break
+	if voice == null:
+		voice = _sfx_pool[_sfx_cursor % _sfx_pool.size()]
+		_sfx_cursor += 1
+
+	voice.bus = bus_override if AudioServer.get_bus_index(bus_override) != -1 else "SFX"
+	voice.stream = stream
+	voice.volume_db = volume_db
+	var jitter := randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
+	voice.pitch_scale = clampf(base_pitch * jitter, 0.5, 2.0)
+	voice.play()
+	return true
+
+
+func play_footstep(world_pos: Vector3, scene_path: String = "", volume_db: float = -8.0) -> String:
+	var sp := scene_path if not scene_path.is_empty() else _get_active_scene_path()
+	var surface := resolve_footstep_surface(sp, world_pos)
+	var idx := randi_range(1, 3)
+	if idx == _last_step_variant:
+		idx = (idx % 3) + 1
+	_last_step_variant = idx
+	play_sfx("step_%s_%d" % [surface, idx], volume_db, 0.06, 1.0, "SFX")
+	return surface
+
+
+func get_all_audio_asset_paths() -> Array[String]:
+	var paths: Array[String] = []
+	for p in MUSIC_TRACKS.values():
+		paths.append(str(p))
+	for p in AMBIENCE_TRACKS.values():
+		paths.append(str(p))
+	for p in SFX_PATHS.values():
+		paths.append(str(p))
+	return paths

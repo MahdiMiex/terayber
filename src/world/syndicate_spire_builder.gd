@@ -352,7 +352,7 @@ func unlock_and_open_blast_gate(gate_id: String, instant: bool = false) -> bool:
 	g["unlocked"] = true
 	if not bool(g["is_open"]):
 		g["is_open"] = true
-		_trigger_gate_open_fx(g)
+		_trigger_gate_open_fx(g, not instant)
 	if instant:
 		g["progress"] = 1.0
 		_apply_blast_gate_pose(g)
@@ -1545,7 +1545,7 @@ func _spawn_blast_gate(gate_id: String, x_pos: float, style_mode: String, start_
 	}
 
 
-func _trigger_gate_open_fx(g: Dictionary) -> void:
+func _trigger_gate_open_fx(g: Dictionary, play_audio: bool = true) -> void:
 	var halo_mat := g.get("halo_mat") as StandardMaterial3D
 	var glight := g.get("light") as OmniLight3D
 	# Crisp amber/red -> radiant cyan status shift on unlock/open!
@@ -1561,6 +1561,10 @@ func _trigger_gate_open_fx(g: Dictionary) -> void:
 		if sp != null and is_instance_valid(sp):
 			sp.restart()
 			sp.emitting = true
+	if play_audio:
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_sfx"):
+			am.call("play_sfx", "blast_gate_open", -1.5, 0.04)
 
 
 func _apply_blast_gate_pose(g: Dictionary) -> void:

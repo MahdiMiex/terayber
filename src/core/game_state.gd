@@ -1156,6 +1156,7 @@ func use_med_stim() -> bool:
 	med_stims -= 1
 	set_hp(hp + 45.0)
 	inventory_changed.emit()
+	_play_ui_sfx("med_stim", -2.0, 0.04)
 	push_notification("MED-STIM INJECTED (+45 HP)")
 	return true
 
@@ -1231,6 +1232,7 @@ func build_station(station_id: String) -> bool:
 
 	inventory_changed.emit()
 	station_built.emit(station_id)
+	_play_ui_sfx("craft_build", -2.0, 0.04)
 	push_notification("BUILT: %s" % str(spec["name"]).to_upper())
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null and sm.has_method("save_data"):
@@ -1250,6 +1252,7 @@ func craft_weapon_mk2() -> bool:
 	weapon_mk2_unlocked = true
 	inventory_changed.emit()
 	upgrade_unlocked.emit("weapon_mk2")
+	_play_ui_sfx("craft_build", -1.5, 0.04)
 	push_notification("CRAFTED: MONO-BLADE & SIDEARM MK.II (+DMG)")
 	_save_progress()
 	return true
@@ -1265,6 +1268,7 @@ func craft_med_stim() -> bool:
 	scrap -= 6
 	med_stims = mini(max_med_stims, med_stims + 1)
 	inventory_changed.emit()
+	_play_ui_sfx("craft_build", -2.5, 0.05)
 	push_notification("CRAFTED: MED-STIM (+1)")
 	_save_progress()
 	return true
@@ -1291,6 +1295,7 @@ func upgrade_sidearm() -> bool:
 	sidearm_upgrade_level += 1
 	inventory_changed.emit()
 	upgrade_unlocked.emit("sidearm_tier_%d" % sidearm_upgrade_level)
+	_play_ui_sfx("craft_build", -2.0, 0.04)
 	push_notification("WORKBENCH: SIDEARM CALIBRATION MK.%d (+12 DMG)" % sidearm_upgrade_level)
 	_save_progress()
 	return true
@@ -1317,6 +1322,7 @@ func upgrade_melee() -> bool:
 	melee_upgrade_level += 1
 	inventory_changed.emit()
 	upgrade_unlocked.emit("melee_tier_%d" % melee_upgrade_level)
+	_play_ui_sfx("craft_build", -2.0, 0.04)
 	push_notification("WORKBENCH: MONO-BLADE IMPACT MK.%d (+6 DMG & IMPACT)" % melee_upgrade_level)
 	_save_progress()
 	return true
@@ -1346,9 +1352,16 @@ func upgrade_workbench_ram() -> bool:
 	inventory_changed.emit()
 	stats_changed.emit()
 	upgrade_unlocked.emit("workbench_ram_%d" % workbench_ram_level)
+	_play_ui_sfx("craft_build", -2.0, 0.04)
 	push_notification("WORKBENCH: RAM BUS EXPANDED (+1 MAX RAM)")
 	_save_progress()
 	return true
+
+
+func _play_ui_sfx(sfx_id: String, volume_db: float = -2.0, pitch_jitter: float = 0.04) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_id, volume_db, pitch_jitter)
 
 
 func get_ripperdoc_hp_cost() -> Dictionary:
