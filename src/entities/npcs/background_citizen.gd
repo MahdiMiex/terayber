@@ -11,8 +11,9 @@ var _home_pos: Vector3 = Vector3.ZERO
 var _patrol_axis: String = "x" # "x", "z", or "idle"
 var _patrol_span: float = 0.0
 var _patrol_dir: float = 1.0
-var _walk_speed: float = 1.25
+var _walk_speed: float = 1.15
 var _pause_timer: float = 0.0
+var _admire_timer: float = 3.4
 var _bob_phase: float = 0.0
 
 
@@ -28,8 +29,9 @@ func setup_bg_citizen(
 	_patrol_axis = str(opts.get("axis", "x"))
 	_patrol_span = float(opts.get("span", 0.0))
 	_patrol_dir = float(opts.get("dir", 1.0))
-	_walk_speed = float(opts.get("speed", 1.25))
+	_walk_speed = float(opts.get("speed", 1.15))
 	_bob_phase = float(opts.get("phase", 0.0))
+	_admire_timer = 2.4 + fmod(absf(_bob_phase) * 1.3 + absf(world_pos.x) * 0.19, 3.2)
 	archetype_id = str(opts.get("archetype", ""))
 	if archetype_id.is_empty():
 		if with_umbrella:
@@ -81,6 +83,15 @@ func _process(delta: float) -> void:
 
 	if _pause_timer > 0.0:
 		_pause_timer = maxf(0.0, _pause_timer - delta)
+		if _sprite.animation != "idle":
+			_sprite.play("idle")
+		return
+
+	_admire_timer -= delta
+	if _admire_timer <= 0.0:
+		_bob_phase = fmod(_bob_phase + 1.618, 12.0)
+		_pause_timer = 1.6 + fmod(_bob_phase * 0.85, 2.2)
+		_admire_timer = 3.2 + fmod(_bob_phase * 1.25, 3.4)
 		if _sprite.animation != "idle":
 			_sprite.play("idle")
 		return

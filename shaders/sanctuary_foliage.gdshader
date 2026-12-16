@@ -69,9 +69,9 @@ void fragment() {
 	float dapple = noise2d(v_world_pos.xz * 0.65 + vec2(v_world_pos.y * 0.45, 0.0));
 	vec3 final_col;
 	if (use_texture && preserve_painted_colors) {
-		// Preserve our crisp painted pixel-art Sakura/Maple/Pine card shading & add subtle golden-hour rim lift
-		vec3 sun_lift = mix(vec3(0.94, 0.90, 0.92), blossom_tint.rgb, clamp(v_height_t * 0.55 + dapple * 0.28, 0.0, 0.85));
-		final_col = tex_rgb * mix(vec3(1.0), sun_lift, 0.34);
+		// Preserve our crisp painted pixel-art Sakura/Maple/Pine card shading & add luminous Ghibli sunlit canopy lift
+		vec3 sun_lift = mix(vec3(0.92, 0.96, 1.02), blossom_tint.rgb, clamp(v_height_t * 0.62 + dapple * 0.25, 0.0, 0.90));
+		final_col = tex_rgb * mix(vec3(1.0), sun_lift, 0.28);
 	} else {
 		float leaf_grain = noise2d(v_world_pos.xy * 3.4 + v_world_pos.zy * 2.7);
 		vec3 grad_col = mix(base_color.rgb, tip_color.rgb, clamp(v_height_t * 0.85 + dapple * 0.32, 0.0, 1.0));

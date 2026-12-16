@@ -344,42 +344,44 @@ def make_wisteria_garland(seed: int, is_gold: bool) -> Canvas:
 # 2. MAKOTO SHINKAI GOLDEN-TWILIGHT CUMULUS CLOUD BANKS, NOREN & DOJO BANNERS
 # ==============================================================================
 def make_cloud_bank(seed: int) -> Canvas:
-    """256x128 Shinkai twilight cumulus cloud bank: rich indigo-violet belly, rose-apricot body, warm golden rim (ZERO white blowout!)."""
+    """256x128 Studio Ghibli / Makoto Shinkai sunlit white cumulus cloud-tower:
+    soft periwinkle-azure shaded bottom, airy cloud-blue mid-billows, luminous white-cream sunlit tops."""
     w, h = 256, 128
     c = Canvas(w, h)
     rng = random.Random(seed)
 
     puffs: List[Tuple[float, float, float, float]] = []
-    for i in range(18):
-        t = i / 17.0
-        px = 24.0 + t * (w - 48.0) + rng.uniform(-8.0, 8.0)
+    for i in range(20):
+        t = i / 19.0
+        px = 22.0 + t * (w - 44.0) + rng.uniform(-7.0, 7.0)
         arch = math.sin(t * math.pi)
-        py = h * 0.74 - arch * (h * 0.36) + rng.uniform(-7.0, 9.0)
-        rx = 18.0 + arch * 23.0 + rng.uniform(-4.0, 8.0)
-        ry = 14.0 + arch * 18.0 + rng.uniform(-3.0, 6.0)
+        # Sculpted towering Ghibli cumulus cauliflower crest
+        tower = arch ** 0.75 + 0.28 * math.sin(t * math.pi * 3.0) ** 2
+        py = h * 0.78 - tower * (h * 0.40) + rng.uniform(-6.0, 8.0)
+        rx = 18.0 + arch * 24.0 + rng.uniform(-3.0, 7.0)
+        ry = 14.0 + tower * 18.0 + rng.uniform(-3.0, 6.0)
         puffs.append((px, py, rx, ry))
 
-    # Rich Shinkai dusk palette — deep indigo shadow -> dusky plum -> apricot-rose -> warm golden-amber rim
-    col_indigo_shadow = (74, 82, 124, 228)
-    col_plum_mid = (138, 108, 144, 238)
-    col_apricot = (214, 142, 120, 245)
-    col_amber = (242, 186, 124, 250)
-    col_gold_rim = (252, 214, 152, 255)
+    col_periwinkle_shadow = (126, 162, 212, 226)
+    col_sky_mid = (176, 204, 236, 238)
+    col_cloud_soft = (224, 236, 249, 246)
+    col_white_body = (246, 249, 254, 252)
+    col_sun_crest = (255, 252, 242, 255)
 
     for px, py, rx, ry in puffs:
-        c.ellipse(px, py + 9.0, rx * 1.12, ry * 0.85, col_indigo_shadow)
+        c.ellipse(px, py + 9.0, rx * 1.12, ry * 0.84, col_periwinkle_shadow)
     for px, py, rx, ry in puffs:
-        c.ellipse(px, py + 4.0, rx * 1.02, ry * 0.88, col_plum_mid)
+        c.ellipse(px, py + 4.5, rx * 1.02, ry * 0.86, col_sky_mid)
     for px, py, rx, ry in puffs:
-        c.ellipse(px - 2.0, py - 2.0, rx * 0.92, ry * 0.82, col_apricot)
+        c.ellipse(px - 2.0, py - 1.0, rx * 0.92, ry * 0.80, col_cloud_soft)
     for px, py, rx, ry in puffs:
-        c.ellipse(px - 4.0, py - 6.0, rx * 0.74, ry * 0.64, col_amber)
+        c.ellipse(px - 3.5, py - 5.0, rx * 0.76, ry * 0.66, col_white_body)
     for px, py, rx, ry in puffs:
-        if py < h * 0.62:
-            c.ellipse(px - 5.0, py - 9.0, rx * 0.48, ry * 0.38, col_gold_rim)
+        if py < h * 0.64:
+            c.ellipse(px - 5.0, py - 8.5, rx * 0.50, ry * 0.40, col_sun_crest)
 
-    for y in range(h - 26, h):
-        fade = max(0.0, (h - 1 - y) / 26.0)
+    for y in range(h - 24, h):
+        fade = max(0.0, (h - 1 - y) / 24.0)
         off = y * w
         for x in range(w):
             r, g, b, a = c.px[off + x]
@@ -639,18 +641,24 @@ def draw_japanese_npc_frame(spec: dict, anim: str, fi: int, total: int) -> Canva
     c.line(cx - 6.2, 38.0 + bob, cx + 6.2, 38.0 + bob, hex_col("#f7ecd0"), 1.0)
     c.set(cx + 0.5, 38.0 + bob, hex_col("#ffd870"))
 
-    # 7. Slender Neck & Expressive Anime Head (y=10..24)
-    c.rect(cx - 1.5, 21.5 + bob, cx + 1.5, 24.5 + bob, skin_sh)
-    c.ellipse(cx, head_y, 4.8, 5.4, skin)
-    c.ellipse(cx - 1.6, head_y - 1.2, 2.4, 2.8, skin_hi)
-    c.ellipse(cx + 2.2, head_y + 1.2, 2.5, 3.6, skin_sh)
-    # Anime eyes with dark iris & soft highlight + warm cheek blush
-    eye_col = hex_col("#191321")
-    c.rect(cx + 1.2, head_y - 0.3, cx + 2.2, head_y + 1.1, eye_col)
-    c.rect(cx + 3.4, head_y - 0.3, cx + 4.3, head_y + 1.0, eye_col)
-    c.set(cx + 1.3, head_y - 0.3, hex_col("#fff8f0"))
-    c.set(cx + 3.5, head_y - 0.3, hex_col("#fff8f0"))
-    c.set(cx + 0.5, head_y + 1.6, hex_col("#eb9c98"))
+    # 7. Slender Neck & Expressive Ghibli Anime Head (clean chin taper, expressive eyes & soft blush)
+    c.rect(cx - 1.4, 21.5 + bob, cx + 1.4, 24.5 + bob, skin_sh)
+    c.ellipse(cx, head_y - 0.3, 5.1, 5.2, skin)
+    c.poly([(cx - 3.8, head_y + 1.8), (cx + 4.2, head_y + 1.8), (cx + 1.4, head_y + 5.6), (cx - 1.6, head_y + 5.2)], skin)
+    c.ellipse(cx - 1.7, head_y - 1.5, 2.5, 2.7, skin_hi)
+    c.ellipse(cx + 2.4, head_y + 1.4, 2.2, 3.2, skin_sh)
+    # Expressive anime eyes (dark lash line, warm iris, crisp white specular dot) + subtle smile & cheek blush
+    eye_col = hex_col("#1a1524")
+    iris_col = hex_col(spec.get("eye_iris", "#3d335c"))
+    c.rect(cx + 0.8, head_y - 0.8, cx + 2.2, head_y + 1.1, eye_col)
+    c.rect(cx + 3.2, head_y - 0.8, cx + 4.4, head_y + 1.0, eye_col)
+    c.set(cx + 1.5, head_y + 0.6, iris_col)
+    c.set(cx + 3.8, head_y + 0.6, iris_col)
+    c.set(cx + 1.0, head_y - 0.6, hex_col("#ffffff"))
+    c.set(cx + 3.4, head_y - 0.6, hex_col("#ffffff"))
+    c.set(cx + 0.2, head_y + 1.8, hex_col("#f2a6a2"))
+    c.set(cx + 4.4, head_y + 1.8, hex_col("#f2a6a2"))
+    c.line(cx + 1.8, head_y + 3.2, cx + 3.2, head_y + 3.0, hex_col("#b8716b"), 1.0)
 
     # 8. Detailed Anime Hair Crown, Side-Locks & Headwear
     c.ellipse(cx - 0.8, head_y - 3.6, 5.6, 3.4, hair)
@@ -1059,71 +1067,140 @@ def draw_creature_kodama_frame(fi: int, total: int) -> Canvas:
 # 5. ZONE-4 ENEMIES: SPIRIT LANTERN, SHRINE RONIN & WINGED TENGU BLADEMASTER
 # ==============================================================================
 def draw_spirit_wisp_frame(anim: str, fi: int, total: int) -> Canvas:
+    """
+    Fix Pass B Complete Redesign — Graceful Ornate Japanese Paper Chochin / Spirit Lantern (56x56):
+    Rounded ribbed vermilion-and-ivory paper lantern body, warm glowing golden flame core,
+    sculpted dark-walnut wooden top & bottom caps with brushed gold finial ring,
+    and 2 softly fluttering white paper Ofuda talisman tails swaying in the breeze!
+    (Completely eliminates the crude boxy sticker look!)
+    """
     c = Canvas(56, 56)
     t = fi / float(max(1, total))
     phase = t * math.tau
     cx = 28.0
-    cy = 26.0 + math.sin(phase) * 2.2
+    cy = 23.0 + math.sin(phase) * 2.0
+    tilt = math.sin(phase) * 1.4
     if anim in ("hurt", "stunned"):
-        cy += 2.5
+        cy += 2.2
+        tilt = 2.8 if fi % 2 == 0 else -2.8
     elif anim == "attack":
-        cx += 2.5
+        cx += 2.0
 
     if anim == "death":
         spread = t * 18.0
         for i in range(12):
-            ang = i * (math.tau / 12.0) + t * 1.4
-            r = max(1.0, (1.0 - t) * 4.0)
-            c.ellipse(cx + math.cos(ang) * (4.0 + spread), cy + math.sin(ang) * (4.0 + spread), r, r, hex_col("#ff4d6d") if i % 2 == 0 else hex_col("#b554ff"))
-        if t < 0.5:
-            c.ellipse(cx, cy, 8.0 * (1.0 - t), 8.0 * (1.0 - t), hex_col("#ffe0a3"))
+            ang = i * (math.tau / 12.0) + t * 1.5
+            r = max(1.0, (1.0 - t) * 3.6)
+            col = hex_col("#ff9944") if i % 2 == 0 else hex_col("#fff0b8")
+            c.ellipse(cx + math.cos(ang) * (4.0 + spread), cy + math.sin(ang) * (4.0 + spread), r, r, col)
+        if t < 0.55:
+            c.ellipse(cx, cy, 7.5 * (1.0 - t), 7.5 * (1.0 - t), hex_col("#fff5cc"))
         return c
 
-    flame_col_out = hex_col("#6e1d7a") if anim != "stunned" else hex_col("#336b7a")
-    flame_col_mid = hex_col("#d92b5a") if anim != "stunned" else hex_col("#4ecdc4")
-    flame_col_core = hex_col("#ffb866") if anim != "attack" else hex_col("#fff0a8")
+    wood_dk = hex_col("#291a12")
+    wood_mid = hex_col("#4d3020")
+    gold = hex_col("#e0b248")
+    gold_hi = hex_col("#fff0a8")
+    verm_dk = hex_col("#9e2220")
+    verm_mid = hex_col("#d93b2e")
+    verm_hi = hex_col("#f26146")
+    ivory_sh = hex_col("#e3d4b8")
+    ivory_mid = hex_col("#faf0dc")
+    ivory_hi = hex_col("#fffbf0")
+    flame_out = hex_col("#ff9c38") if anim != "stunned" else hex_col("#5ce0d8")
+    flame_core = hex_col("#fff5b8") if anim != "stunned" else hex_col("#d6fffa")
+    rib_col = hex_col("#7d211b")
 
-    for i in range(5):
-        ft = i / 4.0
-        fx = cx - 4.0 - ft * 10.0 + math.sin(phase + i) * 2.0
-        fy = cy - 4.0 - ft * 9.0 + math.cos(phase + i * 1.3) * 1.8
-        rad = (1.0 - ft * 0.6) * 5.2
-        c.ellipse(fx, fy, rad, rad * 1.15, flame_col_out)
-        c.ellipse(fx + 0.8, fy + 0.5, rad * 0.62, rad * 0.72, flame_col_mid)
+    # 1. Two gracefully fluttering white paper Ofuda talisman tails hanging from bottom cap!
+    for tail_idx, x_off in enumerate((-4.5, 4.5)):
+        tx0 = cx + x_off
+        ty0 = cy + 12.5
+        s1 = math.sin(phase + tail_idx * 1.35) * 3.0 + tilt * 0.6
+        s2 = math.sin(phase + tail_idx * 1.35 - 0.9) * 5.2 + tilt
+        # Tapered curved white paper strip (built from 2 linked quads for smooth wave)
+        tx1 = tx0 + s1 * 0.55
+        ty1 = ty0 + 7.5
+        tx2 = tx0 + s2
+        ty2 = ty0 + 15.5
+        c.poly([
+            (tx0 - 2.0, ty0), (tx0 + 2.0, ty0),
+            (tx1 + 1.9, ty1), (tx1 - 1.9, ty1),
+        ], ivory_mid)
+        c.poly([
+            (tx1 - 1.9, ty1), (tx1 + 1.9, ty1),
+            (tx2 + 1.6, ty2), (tx2 - 1.6, ty2),
+        ], ivory_sh)
+        # Subtle vermilion top trim & ink calligraphy dots on the Ofuda strip
+        c.line(tx0 - 1.5, ty0 + 1.5, tx0 + 1.5, ty0 + 1.5, verm_mid, 1.0)
+        c.line(tx0, ty0 + 3.5, tx1, ty1 + 1.5, hex_col("#332624"), 1.0)
+        c.set(tx2, ty2 - 2.5, verm_mid)
 
-    for sx in (-6.0, 0.0, 6.0):
-        sway = math.sin(phase + sx) * 2.6
-        c.line(cx + sx, cy + 12, cx + sx + sway, cy + 23, hex_col("#e6d2b8"), 2.4)
-        c.line(cx + sx, cy + 14, cx + sx + sway * 0.7, cy + 20, hex_col("#b82552"), 1.0)
+    # 2. Delicate brushed-gold top hanging loop & ornamental bail
+    c.ellipse(cx, cy - 16.5, 3.2, 2.6, gold)
+    c.ellipse(cx, cy - 16.5, 1.5, 1.2, TRANSPARENT)
+    c.set(cx - 1.0, cy - 18.0, gold_hi)
 
-    body_dark, body_mid = hex_col("#591234"), hex_col("#a61e4d")
-    body_glow = hex_col("#ff4d6d") if anim != "attack" else hex_col("#ff7a4d")
-    c.ellipse(cx, cy, 12.5, 13.5, body_dark)
-    c.ellipse(cx, cy - 0.5, 10.8, 12.0, body_mid)
-    c.ellipse(cx + 1.0, cy - 1.0, 7.6, 9.2, body_glow)
-    for ry in (-6, -2, 2, 6):
-        c.line(cx - 10, cy + ry, cx + 10, cy + ry, body_dark, 1.0)
+    # 3. Rounded, graceful Chochin paper lantern body (vermilion top/bottom bands + luminous ivory waist!)
+    c.ellipse(cx, cy, 11.2, 12.2, verm_dk)
+    c.ellipse(cx - 0.5, cy - 0.4, 10.2, 11.4, verm_mid)
+    c.ellipse(cx - 1.8, cy - 1.2, 7.6, 9.6, verm_hi)
 
-    c.rect(cx - 8, cy - 15, cx + 8, cy - 12, hex_col("#1f1621"))
-    c.rect(cx - 7, cy + 11, cx + 7, cy + 14, hex_col("#1f1621"))
-    c.rect(cx - 3, cy - 18, cx + 3, cy - 15, hex_col("#d9a441"))
+    # Warm translucent ivory rice-paper central band letting the golden spirit flame shine through!
+    for y_off in range(-6, 7):
+        fy = cy + y_off
+        # Compute half-width of oval at this y_off
+        norm_y = y_off / 11.4
+        if abs(norm_y) < 0.95:
+            hw = 10.0 * math.sqrt(max(0.0, 1.0 - norm_y * norm_y))
+            band_col = ivory_hi if abs(y_off) <= 3 else (ivory_mid if abs(y_off) <= 5 else ivory_sh)
+            c.line(cx - hw + 0.6, fy, cx + hw - 0.6, fy, band_col, 1.0)
+            # Subtle cool-shaded right rim for 3D cylindrical volume
+            c.line(cx + hw * 0.52, fy, cx + hw - 0.5, fy, ivory_sh, 1.0)
 
-    mx, my = cx + 2.5, cy - 0.5
-    c.poly([(mx - 6, my - 7), (mx - 3, my - 11), (mx + 2, my - 7), (mx + 6, my - 11), (mx + 8, my - 3), (mx + 4, my + 7), (mx - 4, my + 6)], hex_col("#f5eee6"))
-    c.line(mx - 4, my - 5, mx - 2, my - 9, hex_col("#cf233f"), 1.2)
-    c.line(mx + 3, my - 5, mx + 5, my - 9, hex_col("#cf233f"), 1.2)
-    c.line(mx - 3, my + 3, mx + 3, my + 3, hex_col("#cf233f"), 1.2)
-    eye_col = hex_col("#fff299") if anim == "attack" else flame_col_core
-    c.rect(mx - 3, my - 2, mx - 1, my, eye_col)
-    c.rect(mx + 2, my - 2, mx + 4, my, eye_col)
+    # 4. Warm glowing golden flame core shimmering softly inside the translucent ivory paper!
+    flame_pulse = 1.0 + 0.14 * math.sin(phase * 2.0) + (0.28 if anim == "attack" else 0.0)
+    c.ellipse(cx, cy + 0.2, 5.2 * flame_pulse, 5.6 * flame_pulse, flame_out)
+    c.ellipse(cx - 0.5, cy - 0.4, 3.2 * flame_pulse, 3.8 * flame_pulse, flame_core)
+    c.ellipse(cx - 0.6, cy - 1.2, 1.6, 2.0, hex_col("#ffffff"))
+
+    # 5. Crisp curved bamboo Chochin ribs wrapping horizontally across the rounded lantern
+    for ry in (-8, -5, -2, 1, 4, 7):
+        norm_y = ry / 11.6
+        if abs(norm_y) < 0.94:
+            hw = 10.4 * math.sqrt(max(0.0, 1.0 - norm_y * norm_y))
+            rc = rib_col if abs(ry) > 5 else hex_col("#b88a68")
+            c.line(cx - hw + 0.5, cy + ry, cx + hw - 0.5, cy + ry + 0.6, rc, 1.0)
+
+    # 6. Sculpted dark-walnut wooden top & bottom Chochin caps with brushed gold collar trim
+    c.ellipse(cx, cy - 11.6, 6.8, 2.2, wood_dk)
+    c.rect(cx - 6.5, cy - 13.8, cx + 6.5, cy - 11.2, wood_mid)
+    c.line(cx - 6.0, cy - 13.5, cx + 2.0, cy - 13.5, gold, 1.1)
+    c.line(cx - 6.2, cy - 11.2, cx + 6.2, cy - 11.2, gold, 1.0)
+
+    c.ellipse(cx, cy + 11.4, 6.2, 2.0, wood_dk)
+    c.rect(cx - 5.8, cy + 10.5, cx + 5.8, cy + 12.8, wood_mid)
+    c.line(cx - 5.4, cy + 10.7, cx + 5.4, cy + 10.7, gold, 1.0)
+
+    # 7. Delicate floating golden spirit-fire motes orbiting gently around the Chochin lantern
+    for mi in range(3):
+        ang = phase + mi * (math.tau / 3.0)
+        mx = cx + math.cos(ang) * 15.0
+        my = cy - 2.0 + math.sin(ang * 1.5) * 7.5
+        c.ellipse(mx, my, 1.7, 1.7, flame_out)
+        c.set(mx, my - 0.4, flame_core)
+
     if anim == "stunned":
-        c.line(cx - 12, cy - 4, cx + 12, cy + 4, hex_col("#75fff0"), 1.2)
+        c.line(cx - 11, cy - 5, cx + 11, cy + 5, hex_col("#8cf7f0"), 1.3)
+        c.line(cx - 10, cy + 4, cx + 10, cy - 4, hex_col("#d6fffa"), 1.0)
+
     c.apply_outline(OUTLINE)
     return c
 
 
 def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
-    """71x67 Corrupted Shrine Ronin samurai duelist with dynamic iaijutsu slash & overhead crimson cleave."""
+    """71x67 Aristocratic Anime Shrine Ronin samurai duelist:
+    deep midnight-indigo lacquered armor, flowing ivory-white haori cloak with vermilion trim,
+    brushed gold kabuto crescent, and crisp silver-steel katana."""
     c = Canvas(71, 67)
     t = fi / float(max(1, total))
     phase = t * math.tau
@@ -1131,10 +1208,10 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
     if anim == "death":
         fall = min(1.0, t * 1.25)
         cx, by = 34, int(round(46 + fall * 15))
-        c.ellipse(cx, by, 14, 6, hex_col("#1d1a26"))
-        c.rect(cx - 10, by - 4, cx + 8, by + 2, hex_col("#7a1628"))
-        c.ellipse(cx + 8, by - 2, 5, 4, hex_col("#272436"))
-        c.line(cx - 16, by + 2, cx + 14, by + 3, hex_col("#ff3855"), 1.5)
+        c.ellipse(cx, by, 14, 6, hex_col("#1b233d"))
+        c.rect(cx - 10, by - 4, cx + 8, by + 2, hex_col("#ebe5d8"))
+        c.ellipse(cx + 8, by - 2, 5, 4, hex_col("#2a375c"))
+        c.line(cx - 16, by + 2, cx + 14, by + 3, hex_col("#e0eaf5"), 1.5)
         c.apply_outline(OUTLINE)
         c.clamp_feet_to_baseline(65)
         return c
@@ -1148,59 +1225,69 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
         lean = -4
 
     cx = 34 + lean
-    armor_dk, armor_mid, armor_hi = hex_col("#151424"), hex_col("#2c2a42"), hex_col("#4d4b70")
-    crimson, crimson_hi = hex_col("#a61933"), hex_col("#e62e4d")
-    gold, gold_hi = hex_col("#d9a645"), hex_col("#ffe58a")
-    blade_core, blade_glow = hex_col("#ffe3e8"), hex_col("#ff2e4c")
+    armor_dk, armor_mid, armor_hi = hex_col("#161f38"), hex_col("#28375e"), hex_col("#4b6296")
+    haori_w, haori_sh = hex_col("#f2ede2"), hex_col("#c8c6cf")
+    vermilion, vermilion_hi = hex_col("#bd2824"), hex_col("#e04638")
+    gold, gold_hi = hex_col("#deb24e"), hex_col("#fff0a8")
+    blade_core, blade_glow = hex_col("#ffffff"), hex_col("#a8d4f0") if anim != "attack_heavy" else hex_col("#f5b04c")
 
-    # Tattered crimson haori cloak whipping dramatically in combat
-    cloak_sway = math.sin(phase) * 3.5 + (4.5 if anim in ("attack", "attack_heavy") else 0.0)
+    # Aristocratic flowing ivory-white haori cloak with deep vermilion hem border
+    cloak_sway = math.sin(phase) * 3.2 + (4.2 if anim in ("attack", "attack_heavy") else 0.0)
     c.poly([
         (cx - 5, 25 + bob),
-        (cx - 19 - cloak_sway, 54 + bob),
-        (cx - 12 - cloak_sway * 0.6, 58 + bob),
-        (cx - 4, 52 + bob),
+        (cx - 18 - cloak_sway, 53 + bob),
+        (cx - 11 - cloak_sway * 0.6, 57 + bob),
+        (cx - 4, 51 + bob),
         (cx - 2, 30 + bob),
-    ], crimson)
-    c.line(cx - 5, 28 + bob, cx - 17 - cloak_sway, 53 + bob, crimson_hi, 1.5)
+    ], haori_w)
+    c.poly([
+        (cx - 5, 25 + bob),
+        (cx - 10 - cloak_sway * 0.5, 53 + bob),
+        (cx - 4, 51 + bob),
+        (cx - 2, 30 + bob),
+    ], haori_sh)
+    c.line(cx - 18 - cloak_sway, 53 + bob, cx - 11 - cloak_sway * 0.6, 57 + bob, vermilion, 1.8)
 
     l_fx, r_fx = cx - 5 + stride, cx + 5 - stride
     for fx, is_front in ((l_fx, False), (r_fx, True)):
         leg_c = armor_mid if is_front else armor_dk
         c.poly([(cx - 3 if not is_front else cx + 1, 41 + bob), (fx - 3, 62), (fx + 3, 62), (cx + 2 if not is_front else cx + 6, 41 + bob)], leg_c)
         c.rect(fx - 3, 53, fx + 3, 62, armor_dk)
-        c.line(fx - 2, 55, fx + 2, 55, crimson, 1.2)
-        c.rect(fx - 3, 62, fx + 5, 65, hex_col("#12101a"))
+        c.line(fx - 2, 55, fx + 2, 55, gold, 1.2)
+        c.rect(fx - 3, 62, fx + 5, 65, hex_col("#161924"))
 
+    # Layered indigo kusazuri tassets with vermilion silk lacing & brushed gold waist clasp
     c.poly([(cx - 9, 38 + bob), (cx + 9, 38 + bob), (cx + 11, 48 + bob), (cx - 11, 48 + bob)], armor_mid)
     for px in (-6, 0, 6):
-        c.line(cx + px, 41 + bob, cx + px, 47 + bob, crimson, 1.4)
-    c.rect(cx - 9, 37 + bob, cx + 9, 40 + bob, crimson)
+        c.line(cx + px, 41 + bob, cx + px, 47 + bob, vermilion, 1.3)
+    c.rect(cx - 9, 37 + bob, cx + 9, 40 + bob, vermilion)
     c.rect(cx - 4, 37 + bob, cx + 4, 39 + bob, gold)
 
+    # Midnight-indigo lamellar do cuirass + crisp white haori collar lapel
     c.poly([(cx - 8, 24 + bob), (cx + 8, 24 + bob), (cx + 8, 38 + bob), (cx - 8, 38 + bob)], armor_mid)
     c.rect(cx - 6, 25 + bob, cx + 2, 36 + bob, armor_hi)
     for ry in (28, 31, 34):
-        c.line(cx - 7, ry + bob, cx + 7, ry + bob, crimson, 1.0)
+        c.line(cx - 7, ry + bob, cx + 7, ry + bob, gold, 1.0)
+    c.line(cx - 5, 24 + bob, cx - 1, 32 + bob, haori_w, 1.6)
 
+    # Sculpted sode shoulder plates with gold trim
     c.poly([(cx - 12, 24 + bob), (cx - 5, 22 + bob), (cx - 4, 33 + bob), (cx - 12, 32 + bob)], armor_dk)
-    c.line(cx - 11, 27 + bob, cx - 5, 27 + bob, gold, 1.2)
+    c.line(cx - 11, 27 + bob, cx - 5, 27 + bob, gold, 1.3)
     c.poly([(cx + 5, 22 + bob), (cx + 12, 24 + bob), (cx + 12, 32 + bob), (cx + 4, 33 + bob)], armor_mid)
-    c.line(cx + 5, 27 + bob, cx + 11, 27 + bob, gold, 1.2)
+    c.line(cx + 5, 27 + bob, cx + 11, 27 + bob, gold, 1.3)
 
+    # Kabuto helmet with brushed gold crescent maedate & dignified menpo visor
     hy = 15 + bob
     c.poly([(cx - 9, hy + 2), (cx + 8, hy + 2), (cx + 10, hy + 8), (cx - 10, hy + 8)], armor_dk)
-    c.line(cx - 9, hy + 5, cx + 9, hy + 5, crimson, 1.2)
+    c.line(cx - 9, hy + 5, cx + 9, hy + 5, vermilion, 1.2)
     c.ellipse(cx, hy - 1, 6.8, 5.5, armor_mid)
     c.ellipse(cx - 1.5, hy - 2.5, 4.0, 2.5, armor_hi)
     c.line(cx + 2, hy - 5, cx - 4, hy - 12, gold, 2.0)
     c.line(cx + 2, hy - 5, cx + 9, hy - 12, gold_hi, 2.0)
-    c.ellipse(cx + 2, hy - 5, 2.0, 2.0, crimson_hi)
-    c.rect(cx - 2, hy - 1, cx + 6, hy + 6, hex_col("#12101a"))
-    c.rect(cx + 1, hy + 1, cx + 5, hy + 2, hex_col("#ff2e4c"))
-    c.set(cx + 4, hy + 1, hex_col("#fff0a8"))
-    c.set(cx + 2, hy + 5, hex_col("#e8dfd5"))
-    c.set(cx + 5, hy + 5, hex_col("#e8dfd5"))
+    c.ellipse(cx + 2, hy - 5, 1.8, 1.8, vermilion_hi)
+    c.rect(cx - 2, hy - 1, cx + 6, hy + 6, hex_col("#141826"))
+    c.rect(cx + 1, hy + 1, cx + 5, hy + 2, gold_hi)
+    c.set(cx + 4, hy + 1, hex_col("#ffffff"))
 
     if anim in ("attack", "attack_heavy"):
         hilt_x, hilt_y = cx + 9, 29 + bob
@@ -1213,8 +1300,8 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
                 ang = math.radians(-70 + arc_i * 22)
                 ax = cx + 8 + math.cos(ang) * 21
                 ay = 29 + bob + math.sin(ang) * 19
-                c.ellipse(ax, ay, 2.8 if anim == "attack_heavy" else 2.0, 2.6, blade_glow)
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.6 if anim == "attack_heavy" else 2.8)
+                c.ellipse(ax, ay, 2.6 if anim == "attack_heavy" else 1.9, 2.4, blade_glow)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.2 if anim == "attack_heavy" else 2.6)
         c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.3)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
     else:
@@ -1222,7 +1309,7 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
         c.line(cx + 5, 28 + bob, hilt_x, hilt_y, armor_hi, 2.5)
         tip_x = hilt_x + 17
         tip_y = hilt_y - 9 + int(round(math.sin(phase) * 1.5))
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 2.8)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, hex_col("#9cb8d4"), 2.4)
         c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.1)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
 
@@ -1233,10 +1320,9 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
 
 def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
     """
-    71x67 Crimson-Masked Winged Mountain-Spirit Tengu Blademaster:
-    Raven-black feathered wings unfolding on dash/leap, crimson long-nosed Tengu mask
-    with glowing golden eyes, Yamabushi white-and-vermilion ascetic armor, golden Tokin
-    forehead cap, Tengu-geta wooden battle sandals, and a blazing twin-edged crimson/gold odachi!
+    71x67 Refined Aristocratic Mountain-Spirit Tengu Blademaster:
+    Deep midnight-indigo raven wings, ivory-white Yamabushi haori & hakama,
+    rich lacquer-vermilion Tengu mask & trim, brushed gold accents, and crisp steel-gold odachi!
     """
     c = Canvas(71, 67)
     t = fi / float(max(1, total))
@@ -1245,10 +1331,10 @@ def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
     if anim == "death":
         fall = min(1.0, t * 1.25)
         cx, by = 34, int(round(46 + fall * 15))
-        c.ellipse(cx - 6, by - 2, 15, 6, hex_col("#191826"))
-        c.rect(cx - 8, by - 4, cx + 8, by + 2, hex_col("#d9322b"))
-        c.ellipse(cx + 9, by - 2, 5, 4, hex_col("#c72026"))
-        c.line(cx - 14, by + 2, cx + 16, by + 3, hex_col("#ff7b3b"), 1.6)
+        c.ellipse(cx - 6, by - 2, 15, 6, hex_col("#1b233d"))
+        c.rect(cx - 8, by - 4, cx + 8, by + 2, hex_col("#f0ece2"))
+        c.ellipse(cx + 9, by - 2, 5, 4, hex_col("#c72924"))
+        c.line(cx - 14, by + 2, cx + 16, by + 3, hex_col("#e0b248"), 1.6)
         c.apply_outline(OUTLINE)
         c.clamp_feet_to_baseline(65)
         return c
@@ -1265,19 +1351,19 @@ def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
         lean = -4
 
     cx = 34 + lean
-    wing_dk = hex_col("#141321")
-    wing_mid = hex_col("#272540")
-    wing_hi = hex_col("#4b4673")
-    robe_w = hex_col("#f0e8dc")
-    robe_sh = hex_col("#c4b9ad")
-    crimson = hex_col("#cf232c")
-    crimson_hi = hex_col("#ff474f")
-    gold = hex_col("#e0ae42")
-    gold_hi = hex_col("#fff099")
-    blade_glow = hex_col("#ff4538")
-    blade_core = hex_col("#fff2c4")
+    wing_dk = hex_col("#161f38")
+    wing_mid = hex_col("#27365c")
+    wing_hi = hex_col("#4b6496")
+    robe_w = hex_col("#f5f1e6")
+    robe_sh = hex_col("#c5ccd9")
+    crimson = hex_col("#c92a24")
+    crimson_hi = hex_col("#e64b3c")
+    gold = hex_col("#e0b44c")
+    gold_hi = hex_col("#fff2a6")
+    blade_glow = hex_col("#f0b84c") if anim == "attack" else hex_col("#e8543c")
+    blade_core = hex_col("#ffffff")
 
-    # 1. Dramatic Raven-Black Feathered Tengu Wings arching behind back!
+    # 1. Midnight-Indigo Feathered Tengu Wings arching gracefully behind back
     w_lift = int(round(wing_spread * 12.0 + math.sin(phase) * 2.5))
     c.poly([
         (cx - 4, 27 + bob),
@@ -1286,77 +1372,65 @@ def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
         (cx - 16 - int(wing_spread * 5), 44 + bob),
         (cx - 5, 39 + bob),
     ], wing_dk)
-    # Layered crimson-tipped primary wing feathers
     for wi in range(4):
         fy = 20 + wi * 6 + bob - w_lift // 3
         fx = cx - 22 - int(wing_spread * 7) + wi * 2
         c.line(cx - 6, 29 + bob + wi * 2, fx, fy, wing_mid, 2.4)
         c.line(cx - 7, 29 + bob + wi * 2, fx + 2, fy - 1, wing_hi, 1.0)
-        c.set(fx, fy, crimson_hi)
+        c.set(fx, fy, gold)
 
-    # 2. Hakama trousers & crimson lacquered shinguards + single-tooth Tengu-geta!
+    # 2. Ivory Hakama trousers, midnight-indigo shin guards & vermilion Tengu-geta
     l_fx, r_fx = cx - 5 + stride, cx + 5 - stride
     for fx, is_front in ((l_fx, False), (r_fx, True)):
         c.poly([(cx - 3 if not is_front else cx + 1, 41 + bob), (fx - 4, 57), (fx + 4, 57), (cx + 2 if not is_front else cx + 6, 41 + bob)], robe_w if is_front else robe_sh)
-        c.rect(fx - 2.5, 55, fx + 2.5, 62, hex_col("#1b1724"))
+        c.rect(fx - 2.5, 55, fx + 2.5, 62, wing_dk)
         c.line(fx - 2, 57, fx + 2, 57, gold, 1.1)
-        # Red Tengu-geta wooden sandals
         c.rect(fx - 3.2, 62, fx + 4.2, 63.5, crimson)
         c.rect(fx - 0.8, 63.5, fx + 1.2, 65, hex_col("#3b1d18"))
 
-    # 3. Yamabushi Ascetic White Tunic + Crimson Suzukake Waist Sash + Gold Tassels
+    # 3. Crisp Ivory-White Yamabushi Haori + Lacquer-Vermilion Shoulder Stole + Gold Yuigesa
     c.poly([(cx - 8, 25 + bob), (cx + 8, 25 + bob), (cx + 9, 40 + bob), (cx - 9, 40 + bob)], robe_w)
     c.rect(cx + 2, 26 + bob, cx + 8, 39 + bob, robe_sh)
-    # Crossed crimson mountain-ascetic shoulder stole with golden pom-poms (yuigesa)
-    c.line(cx - 6, 25 + bob, cx + 6, 38 + bob, crimson, 3.0)
-    c.line(cx + 6, 25 + bob, cx - 6, 38 + bob, crimson, 2.5)
+    c.line(cx - 6, 25 + bob, cx + 6, 38 + bob, crimson, 2.8)
+    c.line(cx + 6, 25 + bob, cx - 6, 38 + bob, crimson, 2.4)
     for px, py in ((cx - 5, 29), (cx + 5, 29), (cx - 4, 35), (cx + 4, 35)):
         c.ellipse(px, py + bob, 1.8, 1.8, gold_hi)
-    # Crimson waist obi & gold buckle
-    c.rect(cx - 9, 38 + bob, cx + 9, 42 + bob, crimson)
+    c.rect(cx - 9, 38 + bob, cx + 9, 42 + bob, wing_mid)
     c.rect(cx - 3, 38 + bob, cx + 3, 41 + bob, gold)
 
-    # 4. Iconic Crimson Long-Nosed Tengu Mask + White Flowing Mane + Gold Tokin Cap!
+    # 4. Rich Lacquer-Vermilion Tengu Mask + Silver-White Flowing Mane + Brushed Gold Tokin Cap
     hy = 16 + bob
-    # Wild flowing silver-white Tengu hair behind mask
     c.poly([(cx - 3, hy - 4), (cx - 13, hy + 4), (cx - 10, hy + 11), (cx - 2, hy + 4)], robe_w)
     c.line(cx - 4, hy - 2, cx - 12, hy + 5, robe_sh, 1.3)
-    # Crimson Tengu face mask
     c.ellipse(cx + 1, hy, 5.4, 5.6, crimson)
     c.ellipse(cx - 0.5, hy - 1.5, 3.2, 2.6, crimson_hi)
-    # Signature prominent Tengu long nose projecting right (+X)!
-    c.poly([(cx + 5, hy - 1.2), (cx + 12.5, hy + 0.5), (cx + 5, hy + 2.2)], crimson_hi)
-    c.line(cx + 5.5, hy + 1.4, cx + 11.5, hy + 1.0, hex_col("#821218"), 1.0)
-    # Fierce glowing golden eyes & furrowed white brow
+    c.poly([(cx + 5, hy - 1.2), (cx + 12.2, hy + 0.5), (cx + 5, hy + 2.2)], crimson_hi)
+    c.line(cx + 5.5, hy + 1.4, cx + 11.2, hy + 1.0, hex_col("#821814"), 1.0)
     c.line(cx + 1, hy - 2.2, cx + 5.5, hy - 1.4, robe_w, 1.3)
     c.rect(cx + 2, hy - 1.2, cx + 5, hy, gold_hi)
-    # Traditional small red-and-gold Yamabushi Tokin forehead cap
-    c.rect(cx - 1, hy - 7.5, cx + 4, hy - 4.5, hex_col("#241b29"))
+    c.rect(cx - 1, hy - 7.5, cx + 4, hy - 4.5, wing_dk)
     c.rect(cx - 1, hy - 6.0, cx + 4, hy - 5.0, gold)
 
-    # 5. Blazing Twin-Edged Tengu Odachi Katana (fast 2-hit slash OR leaping overhead crimson cleave!)
+    # 5. Crisp Polished Steel & Brushed-Gold Odachi Blade
     if anim == "attack":
         hilt_x, hilt_y = cx + 9, 30 + bob
         c.line(cx + 4, 28 + bob, hilt_x, hilt_y, robe_w, 2.6)
         if t < 0.35:
             tip_x, tip_y = hilt_x - 8, hilt_y - 21
         elif t < 0.70:
-            # First lightning horizontal-diagonal katana slash
             tip_x, tip_y = hilt_x + 23, hilt_y + 4
             for ai in range(6):
                 ang = math.radians(-50 + ai * 18)
-                c.ellipse(cx + 8 + math.cos(ang) * 22, 30 + bob + math.sin(ang) * 16, 2.2, 2.2, gold_hi)
+                c.ellipse(cx + 8 + math.cos(ang) * 22, 30 + bob + math.sin(ang) * 16, 2.1, 2.1, gold_hi)
         else:
-            # Follow-up reverse upward slash!
             tip_x, tip_y = hilt_x + 20, hilt_y - 14
             for ai in range(6):
                 ang = math.radians(35 - ai * 18)
-                c.ellipse(cx + 8 + math.cos(ang) * 21, 29 + bob + math.sin(ang) * 17, 2.2, 2.2, blade_glow)
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.0)
+                c.ellipse(cx + 8 + math.cos(ang) * 21, 29 + bob + math.sin(ang) * 17, 2.1, 2.1, blade_glow)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 2.8)
         c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.3)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
     elif anim == "attack_heavy":
-        # Dramatic leaping overhead crimson blade cleave!
         hilt_x, hilt_y = cx + 8, 25 + bob
         c.line(cx + 4, 26 + bob, hilt_x, hilt_y, robe_w, 2.6)
         if t < 0.45:
@@ -1365,18 +1439,17 @@ def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
             tip_x, tip_y = hilt_x + 23, hilt_y + 20
             for ai in range(8):
                 ang = math.radians(-85 + ai * 22)
-                c.ellipse(cx + 8 + math.cos(ang) * 23, 27 + bob + math.sin(ang) * 22, 3.0, 2.8, blade_glow)
-                c.ellipse(cx + 8 + math.cos(ang) * 21, 27 + bob + math.sin(ang) * 20, 1.5, 1.5, gold_hi)
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.8)
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.5)
+                c.ellipse(cx + 8 + math.cos(ang) * 23, 27 + bob + math.sin(ang) * 22, 2.8, 2.6, blade_glow)
+                c.ellipse(cx + 8 + math.cos(ang) * 21, 27 + bob + math.sin(ang) * 20, 1.4, 1.4, gold_hi)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.4)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.4)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
     else:
-        # Poised mountain-spirit sword guard
         hilt_x, hilt_y = cx + 8, 34 + bob
         c.line(cx + 4, 28 + bob, hilt_x, hilt_y, robe_w, 2.5)
         tip_x = hilt_x + 19
         tip_y = hilt_y - 12 + int(round(math.sin(phase) * 1.6))
-        c.line(hilt_x, hilt_y, tip_x, tip_y, blade_glow, 3.0)
+        c.line(hilt_x, hilt_y, tip_x, tip_y, hex_col("#a6bfd9"), 2.6)
         c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.2)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
 
@@ -1438,62 +1511,62 @@ def main() -> None:
     make_ofuda_talisman().save_png(p_ofuda)
     generated.append(p_ofuda.name)
 
-    # 4. Upgraded High-Detail Anime NPCs (Archivist Lyra + 6 Sky-City Townsfolk)
+    # 4. Upgraded Expressive Ghibli Anime NPCs (Archivist Lyra + 6 Sky-City Townsfolk)
     npc_specs = {
         "archivist_lyra_miko": {
-            "robe": "#f2ece1", "robe_sh": "#ccc2b2", "robe_hi": "#fffaf0",
-            "skirt": "#ba222a", "skirt_sh": "#7d131a", "skirt_hi": "#db3b43", "hakama": True,
-            "obi": "#d9a441", "obi_sh": "#a87725", "obi_hi": "#ffe38a", "hem_trim": "#e6b855",
-            "pattern": "#ffe082",
-            "hair": "#1a1d33", "hair_mid": "#2f365c", "hair_hi": "#505d94", "hair_style": "miko_long",
+            "robe": "#f7f3eb", "robe_sh": "#d2d4de", "robe_hi": "#ffffff",
+            "skirt": "#c92c2e", "skirt_sh": "#8c1a1e", "skirt_hi": "#e64945", "hakama": True,
+            "obi": "#e0b248", "obi_sh": "#ad8026", "obi_hi": "#fff0a8", "hem_trim": "#edd074",
+            "pattern": "#ffe694", "eye_iris": "#2f5785",
+            "hair": "#1b223d", "hair_mid": "#314170", "hair_hi": "#5c75b0", "hair_style": "miko_long",
             "prop": "archivist_scroll",
         },
         "cloud_kimono_sakura": {
-            "robe": "#e07d98", "robe_sh": "#ad506b", "robe_hi": "#f7b2c6",
-            "skirt": "#d46c88", "skirt_sh": "#9e425c", "skirt_hi": "#f099b1", "hakama": False,
-            "obi": "#d9a441", "obi_sh": "#a67524", "obi_hi": "#ffe38c", "hem_trim": "#fff0f5",
-            "pattern": "#ffe3ee",
-            "hair": "#241826", "hair_mid": "#402c45", "hair_hi": "#694c70", "hair_style": "sakura_long",
+            "robe": "#ed92ae", "robe_sh": "#bf6280", "robe_hi": "#ffc4d8",
+            "skirt": "#e07f9e", "skirt_sh": "#ad5270", "skirt_hi": "#f7aec5", "hakama": False,
+            "obi": "#e0b44e", "obi_sh": "#ad8128", "obi_hi": "#ffeda6", "hem_trim": "#fff5f8",
+            "pattern": "#ffeef4", "eye_iris": "#6e3b5c",
+            "hair": "#241d2e", "hair_mid": "#413654", "hair_hi": "#6e5c8c", "hair_style": "sakura_long",
             "prop": "parasol",
         },
         "cloud_yukata_indigo": {
-            "robe": "#2a4573", "robe_sh": "#182b4d", "robe_hi": "#456ba8",
-            "skirt": "#243c66", "skirt_sh": "#152542", "skirt_hi": "#395c94", "hakama": False,
-            "obi": "#e6d0a3", "obi_sh": "#b89f72", "obi_hi": "#fff2d4", "hem_trim": "#7aa4d6",
-            "pattern": "#91bceb",
-            "hair": "#191b26", "hair_mid": "#31354a", "hair_hi": "#545b7d", "hair_style": "short",
+            "robe": "#31538a", "robe_sh": "#1e365e", "robe_hi": "#547ec2",
+            "skirt": "#29487a", "skirt_sh": "#192f54", "skirt_hi": "#456eb0", "hakama": False,
+            "obi": "#f0dfc0", "obi_sh": "#bfa984", "obi_hi": "#fff8e8", "hem_trim": "#8fc2f0",
+            "pattern": "#a8d4ff", "eye_iris": "#284c78",
+            "hair": "#1a2033", "hair_mid": "#313b5c", "hair_hi": "#576899", "hair_style": "short",
             "prop": "fan",
         },
         "cloud_merchant_tea": {
-            "robe": "#c75930", "robe_sh": "#8c3718", "robe_hi": "#e67c50",
-            "skirt": "#3b3430", "skirt_sh": "#241f1c", "skirt_hi": "#524944", "hakama": False,
-            "obi": "#2c5e4d", "obi_sh": "#1c3d32", "obi_hi": "#488c74", "hem_trim": "#f0d49c",
-            "pattern": "#ffd994",
-            "hair": "#261a17", "hair_mid": "#422f29", "hair_hi": "#664a42", "hair_style": "hachimaki",
+            "robe": "#d65d38", "robe_sh": "#993b1f", "robe_hi": "#f2845e",
+            "skirt": "#3b3d4a", "skirt_sh": "#252733", "skirt_hi": "#565a6e", "hakama": False,
+            "obi": "#347560", "obi_sh": "#214f40", "obi_hi": "#56a68b", "hem_trim": "#f5dfb0",
+            "pattern": "#ffe6a8", "eye_iris": "#4d3528",
+            "hair": "#261d1a", "hair_mid": "#453530", "hair_hi": "#6e574e", "hair_style": "hachimaki",
             "prop": "tea_tray",
         },
         "cloud_lantern_bearer": {
-            "robe": "#2c6b69", "robe_sh": "#1a4543", "robe_hi": "#4b9694",
-            "skirt": "#235755", "skirt_sh": "#153836", "skirt_hi": "#3c7d7a", "hakama": False,
-            "obi": "#cc4430", "obi_sh": "#942b1c", "obi_hi": "#f06d56", "hem_trim": "#f7da92",
-            "pattern": "#ffe5a3",
-            "hair": "#1f1a29", "hair_mid": "#3a314d", "hair_hi": "#5d5078", "hair_style": "bun",
+            "robe": "#357c7a", "robe_sh": "#205252", "robe_hi": "#58aba8",
+            "skirt": "#2b6968", "skirt_sh": "#194242", "skirt_hi": "#48918f", "hakama": False,
+            "obi": "#d94b36", "obi_sh": "#9c2f21", "obi_hi": "#f57660", "hem_trim": "#fae2a0",
+            "pattern": "#ffecb0", "eye_iris": "#285c61",
+            "hair": "#1f1d2e", "hair_mid": "#3a3654", "hair_hi": "#605a87", "hair_style": "bun",
             "prop": "chochin",
         },
         "cloud_shrine_attendant": {
-            "robe": "#f5efe6", "robe_sh": "#cfc6b8", "robe_hi": "#ffffff",
-            "skirt": "#cf3329", "skirt_sh": "#911e17", "skirt_hi": "#eb5246", "hakama": True,
-            "obi": "#94201a", "obi_sh": "#66120e", "obi_hi": "#d64538", "hem_trim": "#f7ebd4",
-            "pattern": "#ffd885",
-            "hair": "#1e1721", "hair_mid": "#392c40", "hair_hi": "#5c4a66", "hair_style": "bun",
+            "robe": "#faf6ee", "robe_sh": "#d4d4de", "robe_hi": "#ffffff",
+            "skirt": "#d9382e", "skirt_sh": "#99211a", "skirt_hi": "#f25b4e", "hakama": True,
+            "obi": "#a3241d", "obi_sh": "#701510", "obi_hi": "#e04c40", "hem_trim": "#fcf2de",
+            "pattern": "#ffe294", "eye_iris": "#592836",
+            "hair": "#1e1a29", "hair_mid": "#39324d", "hair_hi": "#5e537d", "hair_style": "bun",
             "prop": "gohei",
         },
         "cloud_elder_scholar": {
-            "robe": "#527052", "robe_sh": "#354a35", "robe_hi": "#759974",
-            "skirt": "#3e473e", "skirt_sh": "#272e27", "skirt_hi": "#556155", "hakama": True,
-            "obi": "#8f6c3a", "obi_sh": "#664b24", "obi_hi": "#c2995b", "hem_trim": "#d6c59c",
-            "pattern": "#e0d4a8",
-            "hair": "#c9c7c3", "hair_mid": "#a8a6a1", "hair_hi": "#f0efeb", "hair_style": "kasa",
+            "robe": "#5c8562", "robe_sh": "#3c5c42", "robe_hi": "#84b088",
+            "skirt": "#424e4c", "skirt_sh": "#2a3332", "skirt_hi": "#5d6e6b", "hakama": True,
+            "obi": "#c79a4e", "obi_sh": "#8f6a2e", "obi_hi": "#edd084", "hem_trim": "#ebe0be",
+            "pattern": "#f2e8c4", "eye_iris": "#384d42",
+            "hair": "#d4d7de", "hair_mid": "#b0b6c2", "hair_hi": "#f5f7fa", "hair_style": "kasa",
             "prop": "staff",
         },
     }

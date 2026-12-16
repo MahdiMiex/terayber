@@ -5,9 +5,9 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
 // Cloudhaven Sanctuary (Phase 8B). Flows gently below and behind the sky-city
 // with luminous cream-gold sunlit tops, peach midtones, and sky-blue troughs.
 
-uniform vec4 cloud_sun_color : source_color = vec4(1.0, 0.96, 0.88, 1.0);
-uniform vec4 cloud_peach_color : source_color = vec4(0.96, 0.84, 0.74, 1.0);
-uniform vec4 cloud_shadow_color : source_color = vec4(0.66, 0.74, 0.87, 1.0);
+uniform vec4 cloud_sun_color : source_color = vec4(1.0, 0.99, 0.96, 1.0);
+uniform vec4 cloud_peach_color : source_color = vec4(0.90, 0.94, 0.99, 1.0);
+uniform vec4 cloud_shadow_color : source_color = vec4(0.54, 0.70, 0.90, 1.0);
 uniform float drift_speed : hint_range(0.0, 1.5) = 0.14;
 uniform float cloud_scale : hint_range(0.01, 0.25) = 0.048;
 uniform float billow_height : hint_range(0.0, 4.0) = 1.45;

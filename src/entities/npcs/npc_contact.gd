@@ -22,8 +22,10 @@ var _rim_light: OmniLight3D
 var _home_x: float = 0.0
 var _patrol_radius: float = 0.0
 var _patrol_dir: float = 1.0
-var _patrol_speed: float = 1.15
+var _patrol_speed: float = 1.05
 var _pause_timer: float = 0.0
+var _next_admire_timer: float = 2.6
+var _admire_seed: float = 0.0
 var _variant_idx: int = 0
 var _rim_color: Color = Color("#ffd6a3")
 var _quest_marker: Sprite3D
@@ -42,6 +44,10 @@ func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3,
 	citizen_talk_line = str(opts.get("talk_line", ambient_bubble_text))
 	_patrol_radius = float(opts.get("patrol_radius", 0.0))
 	_variant_idx = int(opts.get("variant", 0))
+	_admire_seed = fmod(absf(world_pos.x * 0.37) + float(_variant_idx) * 1.13, 3.7)
+	_patrol_speed = lerpf(0.88, 1.18, fmod(_admire_seed * 0.71, 1.0))
+	_next_admire_timer = 1.8 + fmod(_admire_seed * 1.37, 2.4)
+	_pause_timer = fmod(_admire_seed, 1.4)
 	npc_archetype = str(opts.get("archetype", _default_archetype_for_id(p_id, _variant_idx)))
 	_rim_color = opts.get("rim_color", _default_rim_color(p_id))
 
@@ -212,7 +218,20 @@ func _process(delta: float) -> void:
 			_sprite.play("idle")
 		return
 
-	position.x += _patrol_dir * _patrol_speed * delta
+	# Natural mid-stroll admiration pause (briefly stopping to admire market stalls, canal, or Spirit Pond)
+	_next_admire_timer -= delta
+	if _next_admire_timer <= 0.0:
+		_admire_seed = fmod(_admire_seed + 1.6180339, 10.0)
+		_pause_timer = 2.0 + fmod(_admire_seed * 1.25, 2.2)
+		_next_admire_timer = 3.2 + fmod(_admire_seed * 1.73, 3.4)
+		if _sprite != null and _sprite.animation != "idle":
+			_sprite.play("idle")
+		return
+
+	# Smooth ease-out near patrol endpoints so strolling feels natural, never robotic
+	var dist_to_end := (_home_x + _patrol_radius - position.x) if _patrol_dir > 0.0 else (position.x - (_home_x - _patrol_radius))
+	var ease_factor := clampf(dist_to_end / 0.65, 0.42, 1.0)
+	position.x += _patrol_dir * _patrol_speed * ease_factor * delta
 	if _sprite != null:
 		_sprite.flip_h = _patrol_dir < 0.0
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
@@ -220,11 +239,17 @@ func _process(delta: float) -> void:
 				_sprite.play("walk")
 
 	if position.x >= _home_x + _patrol_radius:
+		position.x = _home_x + _patrol_radius
 		_patrol_dir = -1.0
-		_pause_timer = 1.8
+		_admire_seed = fmod(_admire_seed + 1.17, 10.0)
+		_pause_timer = 2.2 + fmod(_admire_seed * 0.95, 2.1)
+		_next_admire_timer = 3.0 + fmod(_admire_seed * 1.4, 3.0)
 	elif position.x <= _home_x - _patrol_radius:
+		position.x = _home_x - _patrol_radius
 		_patrol_dir = 1.0
-		_pause_timer = 1.8
+		_admire_seed = fmod(_admire_seed + 1.17, 10.0)
+		_pause_timer = 2.2 + fmod(_admire_seed * 0.95, 2.1)
+		_next_admire_timer = 3.0 + fmod(_admire_seed * 1.4, 3.0)
 
 
 func get_interaction_world_pos() -> Vector3:

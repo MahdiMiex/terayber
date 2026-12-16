@@ -54,7 +54,7 @@ func _ready() -> void:
 
 	var rim_col := Color("#8ceeff")
 	if is_wisp:
-		rim_col = Color("#ff88a8")
+		rim_col = Color("#ffdb8c")
 	elif is_d07:
 		rim_col = Color("#ffbe5c")
 	elif is_spire:
@@ -333,9 +333,9 @@ func _spawn_laser_beam(start_p: Vector3, end_p: Vector3) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var is_wisp := (enemy_archetype == "spirit_wisp")
 	var is_d07 := (enemy_archetype == "d07_industrial_drone")
-	mat.albedo_color = Color("#ff4fa3") if is_wisp else (Color("#ffae42") if is_d07 else (Color("#ff98a8") if is_spire else Color("#ff3b4e")))
+	mat.albedo_color = Color("#ffbe5c") if is_wisp else (Color("#ffae42") if is_d07 else (Color("#ff98a8") if is_spire else Color("#ff3b4e")))
 	mat.emission_enabled = true
-	mat.emission = Color("#d92bff") if is_wisp else (Color("#ff8822") if is_d07 else Color("#ff2042"))
+	mat.emission = Color("#ff6e2b") if is_wisp else (Color("#ff8822") if is_d07 else Color("#ff2042"))
 	mat.emission_energy_multiplier = 2.4 if is_spire else 2.0
 	beam.material_override = mat
 	get_tree().current_scene.add_child(beam)

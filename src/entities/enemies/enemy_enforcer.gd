@@ -167,7 +167,7 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"recover": 0.78,
 		"title": "SHRINE RONIN",
 		"telegraph_y": 2.38,
-		"rim_color": Color("#ff6b81"),
+		"rim_color": Color("#ffe2a6"),
 	},
 	"tengu_blademaster": {
 		"hp": 118.0,
@@ -192,7 +192,7 @@ const ARCHETYPE_CONFIGS: Dictionary = {
 		"recover": 0.80,
 		"title": "TENGU BLADEMASTER",
 		"telegraph_y": 2.45,
-		"rim_color": Color("#ff7452"),
+		"rim_color": Color("#ffad7a"),
 	},
 	"d07_marauder": {
 		"hp": 92.0,
