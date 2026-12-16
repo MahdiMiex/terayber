@@ -98,6 +98,64 @@ class Canvas:
             else:
                 self.px[idx] = col
 
+    def set_dither(self, x: float, y: float, col_a: RGBA, col_b: RGBA, ratio: float = 0.5) -> None:
+        ix = int(round(x))
+        iy = int(round(y))
+        if 0 <= ix < self.w and 0 <= iy < self.h:
+            # Classic 2x2 Bayer ordered pixel dither for gritty HD-2D cloth & shadow texture
+            bayer = ((ix & 1) + ((iy & 1) << 1)) * 0.25 + 0.125
+            col = col_b if ratio > bayer else col_a
+            if col[3] > 0:
+                self.px[iy * self.w + ix] = col
+
+    def poly_dither(self, pts: List[Tuple[float, float]], col_a: RGBA, col_b: RGBA, grad_axis: str = "x") -> None:
+        if len(pts) < 3:
+            return
+        min_x = max(0, int(math.floor(min(p[0] for p in pts))))
+        max_x = min(self.w - 1, int(math.ceil(max(p[0] for p in pts))))
+        min_y = max(0, int(math.floor(min(p[1] for p in pts))))
+        max_y = min(self.h - 1, int(math.ceil(max(p[1] for p in pts))))
+        span_x = max(1.0, float(max_x - min_x))
+        span_y = max(1.0, float(max_y - min_y))
+        for y in range(min_y, max_y + 1):
+            fy = y + 0.5
+            xs: List[float] = []
+            n = len(pts)
+            for i in range(n):
+                x1, y1 = pts[i]
+                x2, y2 = pts[(i + 1) % n]
+                if (y1 <= fy < y2) or (y2 <= fy < y1):
+                    xs.append(x1 + (fy - y1) * (x2 - x1) / (y2 - y1))
+            xs.sort()
+            for j in range(0, len(xs) - 1, 2):
+                for x in range(max(0, int(math.floor(xs[j]))), min(self.w - 1, int(math.ceil(xs[j + 1]))) + 1):
+                    t = ((x - min_x) / span_x) if grad_axis == "x" else ((y - min_y) / span_y)
+                    self.set_dither(x, y, col_a, col_b, t)
+
+    def apply_tinted_outline(self, base_dark: RGBA = (0x0C, 0x10, 0x1E, 255), min_alpha: int = 120) -> None:
+        """Gritty HD-2D selective pixel contour: blends neighbor hue into deep twilight indigo-charcoal
+        so silhouettes stay crisp without harsh flat pure-black cartoon vector borders."""
+        src = list(self.px)
+        for y in range(self.h):
+            for x in range(self.w):
+                if src[y * self.w + x][3] > 20:
+                    continue
+                nr = ng = nb = cnt = 0
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < self.w and 0 <= ny < self.h:
+                        nc = src[ny * self.w + nx]
+                        if nc[3] >= min_alpha:
+                            nr += nc[0]
+                            ng += nc[1]
+                            nb += nc[2]
+                            cnt += 1
+                if cnt > 0:
+                    ar = int((nr / cnt) * 0.24 + base_dark[0] * 0.76)
+                    ag = int((ng / cnt) * 0.24 + base_dark[1] * 0.76)
+                    ab = int((nb / cnt) * 0.28 + base_dark[2] * 0.72)
+                    self.px[y * self.w + x] = (ar, ag, ab, 255)
+
     def rect(self, x0: float, y0: float, x1: float, y1: float, col: RGBA, alpha_blend: bool = False) -> None:
         ix0 = max(0, int(round(min(x0, x1))))
         ix1 = min(self.w - 1, int(round(max(x0, x1))))
@@ -344,8 +402,8 @@ def make_wisteria_garland(seed: int, is_gold: bool) -> Canvas:
 # 2. MAKOTO SHINKAI GOLDEN-TWILIGHT CUMULUS CLOUD BANKS, NOREN & DOJO BANNERS
 # ==============================================================================
 def make_cloud_bank(seed: int) -> Canvas:
-    """256x128 Studio Ghibli / Makoto Shinkai sunlit white cumulus cloud-tower:
-    soft periwinkle-azure shaded bottom, airy cloud-blue mid-billows, luminous white-cream sunlit tops."""
+    """256x128 Blue-Hour / Golden-Lantern Twilight cumulus cloud-tower:
+    deep sapphire-indigo shaded bottom, twilight slate-violet mid-billows, warm amber-peach horizon rims."""
     w, h = 256, 128
     c = Canvas(w, h)
     rng = random.Random(seed)
@@ -355,30 +413,29 @@ def make_cloud_bank(seed: int) -> Canvas:
         t = i / 19.0
         px = 22.0 + t * (w - 44.0) + rng.uniform(-7.0, 7.0)
         arch = math.sin(t * math.pi)
-        # Sculpted towering Ghibli cumulus cauliflower crest
         tower = arch ** 0.75 + 0.28 * math.sin(t * math.pi * 3.0) ** 2
         py = h * 0.78 - tower * (h * 0.40) + rng.uniform(-6.0, 8.0)
         rx = 18.0 + arch * 24.0 + rng.uniform(-3.0, 7.0)
         ry = 14.0 + tower * 18.0 + rng.uniform(-3.0, 6.0)
         puffs.append((px, py, rx, ry))
 
-    col_periwinkle_shadow = (126, 162, 212, 226)
-    col_sky_mid = (176, 204, 236, 238)
-    col_cloud_soft = (224, 236, 249, 246)
-    col_white_body = (246, 249, 254, 252)
-    col_sun_crest = (255, 252, 242, 255)
+    col_indigo_shadow = (20, 32, 62, 224)
+    col_twilight_mid = (46, 62, 102, 236)
+    col_violet_soft = (88, 96, 138, 242)
+    col_rose_body = (162, 122, 126, 244)
+    col_amber_crest = (232, 158, 108, 248)
 
     for px, py, rx, ry in puffs:
-        c.ellipse(px, py + 9.0, rx * 1.12, ry * 0.84, col_periwinkle_shadow)
+        c.ellipse(px, py + 9.0, rx * 1.12, ry * 0.84, col_indigo_shadow)
     for px, py, rx, ry in puffs:
-        c.ellipse(px, py + 4.5, rx * 1.02, ry * 0.86, col_sky_mid)
+        c.ellipse(px, py + 4.5, rx * 1.02, ry * 0.86, col_twilight_mid)
     for px, py, rx, ry in puffs:
-        c.ellipse(px - 2.0, py - 1.0, rx * 0.92, ry * 0.80, col_cloud_soft)
+        c.ellipse(px - 2.0, py - 1.0, rx * 0.92, ry * 0.80, col_violet_soft)
     for px, py, rx, ry in puffs:
-        c.ellipse(px - 3.5, py - 5.0, rx * 0.76, ry * 0.66, col_white_body)
+        c.ellipse(px - 3.5, py - 5.0, rx * 0.72, ry * 0.60, col_rose_body)
     for px, py, rx, ry in puffs:
         if py < h * 0.64:
-            c.ellipse(px - 5.0, py - 8.5, rx * 0.50, ry * 0.40, col_sun_crest)
+            c.ellipse(px - 5.0, py - 8.5, rx * 0.46, ry * 0.34, col_amber_crest)
 
     for y in range(h - 24, h):
         fade = max(0.0, (h - 1 - y) / 24.0)
@@ -475,34 +532,35 @@ def make_ofuda_talisman() -> Canvas:
 
 
 # ==============================================================================
-# 3. HIGH-DETAIL ANIME TOWNSFOLK & SHRINE KEEPERS (71x67, baseline y=65)
+# 3. GRITTY HD-2D PIXEL-ART TOWNSFOLK & SHRINE KEEPERS (71x67, baseline y=65)
+#    Matches Vex & Kairo's exact grounded proportions, multi-tone dithered cloth,
+#    realistic warm skin tones (ZERO flat white faces!) & wind-swaying hems.
 # ==============================================================================
 def draw_japanese_npc_frame(spec: dict, anim: str, fi: int, total: int) -> Canvas:
-    """
-    Upgraded Phase 11A anime pixel-art character (71x67, baseline y=65):
-    Expressive anime head/hair proportions, tapered slender torso, layered kimono folds,
-    woven floral/wave textile patterns, flowing sleeves, obi sash + obijime cord + taiko bow,
-    handheld props, and fluid breathing/strolling animation.
-    """
     c = Canvas(71, 67)
     t = fi / float(max(1, total))
     phase = t * math.tau
     is_walk = (anim == "walk")
-    bob = math.sin(phase * (2.0 if is_walk else 1.0)) * (1.15 if is_walk else 0.55)
+    bob = math.sin(phase * (2.0 if is_walk else 1.0)) * (1.1 if is_walk else 0.5)
     ibob = int(round(bob))
-    stride = math.sin(phase) * (4.8 if is_walk else 0.0)
-    arm_swing = math.sin(phase + math.pi) * (3.6 if is_walk else 0.75)
-    sleeve_sway = math.cos(phase) * (1.8 if is_walk else 0.7)
+    stride = math.sin(phase) * (5.0 if is_walk else 0.0)
+    arm_swing = math.sin(phase + math.pi) * (3.5 if is_walk else 0.65)
+    wind = math.sin(phase + 0.6) * (2.2 if is_walk else 1.4)
 
     cx = 35.0
-    skin = hex_col(spec.get("skin", "#f5d3b8"))
-    skin_hi = hex_col(spec.get("skin_hi", "#ffe8d6"))
-    skin_sh = hex_col(spec.get("skin_sh", "#cfa082"))
-    hair = hex_col(spec.get("hair", "#1b1826"))
-    hair_mid = hex_col(spec.get("hair_mid", "#312b45"))
-    hair_hi = hex_col(spec.get("hair_hi", "#574e78"))
+    # Grounded weathered warm skin (matching Vex/Kairo/Sector 04 — ZERO pure-white faces!)
+    skin_hi = hex_col(spec.get("skin_hi", "#dfa782"))
+    skin = hex_col(spec.get("skin", "#c28664"))
+    skin_sh = hex_col(spec.get("skin_sh", "#8a573f"))
+    skin_dk = hex_col("#5c3829")
+
+    hair = hex_col(spec.get("hair", "#171724"))
+    hair_mid = hex_col(spec.get("hair_mid", "#2b2a40"))
+    hair_hi = hex_col(spec.get("hair_hi", "#474566"))
+
     robe = hex_col(spec["robe"])
     robe_sh = hex_col(spec["robe_sh"])
+    robe_dk = hex_col(spec.get("robe_dk", spec["robe_sh"]))
     robe_hi = hex_col(spec["robe_hi"])
     obi = hex_col(spec["obi"])
     obi_sh = hex_col(spec.get("obi_sh", spec["obi"]))
@@ -511,243 +569,230 @@ def draw_japanese_npc_frame(spec: dict, anim: str, fi: int, total: int) -> Canva
     skirt_sh = hex_col(spec.get("skirt_sh", spec["robe_sh"]))
     skirt_hi = hex_col(spec.get("skirt_hi", spec["robe_hi"]))
     pattern_col = hex_col(spec.get("pattern", spec["obi_hi"]))
-    sandal = hex_col("#613d25")
-    sandal_dk = hex_col("#3b2314")
-    sock = hex_col("#f5f1e9")
+    sandal = hex_col("#4d3221")
+    sandal_dk = hex_col("#291910")
+    sock = hex_col("#bdb5a6")
+    sock_sh = hex_col("#8a8275")
 
-    # 1. Trailing hair / long back locks behind shoulders
-    head_y = 16.5 + bob
+    sh_y = 25.0 + bob
+    wy = 39.5 + bob
+    hy = 16.5 + bob
     hair_style = spec.get("hair_style", "bun")
-    if hair_style == "miko_long":
-        sw = math.sin(phase) * 1.8
-        c.poly([
-            (cx - 5.5, head_y + 1),
-            (cx - 11.5 - sw, head_y + 22),
-            (cx - 5.5 - sw * 0.6, head_y + 25),
-            (cx - 1.5, head_y + 6),
-        ], hair)
-        c.line(cx - 6.5, head_y + 4, cx - 9.5 - sw, head_y + 21, hair_mid, 1.4)
-        # Crimson-gold mizuhiki hair tie
-        c.rect(cx - 8.5, head_y + 8, cx - 4.0, head_y + 10, hex_col("#d92b28"))
-        c.set(cx - 6.0, head_y + 9, hex_col("#ffe07d"))
-    elif hair_style == "sakura_long":
-        sw = math.sin(phase) * 1.4
-        c.poly([
-            (cx - 5.0, head_y + 1),
-            (cx - 9.5 - sw, head_y + 17),
-            (cx - 4.5 - sw * 0.5, head_y + 19),
-            (cx - 1.5, head_y + 4),
-        ], hair)
 
-    # 2. Wooden Geta sandals + crisp white Tabi socks (baseline y=65)
-    l_foot_x = cx - 3.6 + stride
-    r_foot_x = cx + 3.6 - stride
+    # 1. Wind-swaying trailing hair or haori cloak tail behind shoulders
+    if hair_style in ("miko_long", "sakura_long"):
+        tail_len = 22.0 if hair_style == "miko_long" else 16.0
+        c.poly_dither([
+            (cx - 4.0, hy + 1),
+            (cx - 9.5 - wind, hy + tail_len),
+            (cx - 4.0 - wind * 0.5, hy + tail_len + 2.5),
+            (cx - 1.0, hy + 5),
+        ], hair_mid, hair, "y")
+        if hair_style == "miko_long":
+            c.rect(cx - 7.5, hy + 7, cx - 3.5, hy + 9, hex_col("#9e2426"))
+            c.set(cx - 5.5, hy + 8, hex_col("#d9b054"))
+    else:
+        # Subtle wind-blown haori hem flutter behind back
+        c.poly_dither([
+            (cx - 5.5, sh_y + 2),
+            (cx - 9.5 - wind * 0.9, wy + 13),
+            (cx - 4.5 - wind * 0.4, wy + 14),
+            (cx - 3.0, wy + 1),
+        ], robe_sh, robe_dk, "x")
+
+    # 2. Sturdy Grounded Legs, Tabi & Wooden Geta Sandals (baseline y=65 — matches Vex/Kairo stance!)
+    l_foot_x = cx - 3.8 + stride
+    r_foot_x = cx + 3.8 - stride
     l_lift = max(0.0, -math.cos(phase) * 2.2) if is_walk else 0.0
     r_lift = max(0.0, math.cos(phase) * 2.2) if is_walk else 0.0
-    for fx, lift in ((l_foot_x, l_lift), (r_foot_x, r_lift)):
+    for fx, lift, is_front in ((l_foot_x, l_lift, False), (r_foot_x, r_lift, True)):
         fy = 64.0 - lift
-        c.rect(fx - 2.0, fy - 4.0, fx + 2.5, fy - 1.5, sock)
-        c.rect(fx - 2.8, fy - 1.5, fx + 3.8, fy - 0.5, sandal)
-        # Raised twin wooden geta teeth
+        c.rect(fx - 2.0, fy - 4.5, fx + 2.2, fy - 1.5, sock if is_front else sock_sh)
+        c.rect(fx - 2.8, fy - 1.6, fx + 3.8, fy - 0.5, sandal)
         c.set(fx - 1.8, fy + 0.5, sandal_dk)
         c.set(fx + 2.0, fy + 0.5, sandal_dk)
 
-    # 3. Flowing Kimono / Hakama Lower Skirt with sculpted pleats & textile motif
-    hip_y = 39.5 + bob
-    hem_y = 60.5 + (bob * 0.4)
+    # 3. Draped Kimono / Hakama Lower Garment with multi-tone dithered cloth folds & swaying hem
+    hem_y = 60.5 + (bob * 0.35)
     is_hakama = bool(spec.get("hakama", False))
-    flare = 9.5 if is_hakama else 7.2
+    flare = 9.0 if is_hakama else 7.2
     stride_flare = abs(stride) * 0.45
+    hem_sway = wind * 0.75
+    c.poly_dither([
+        (cx - 6.0, wy),
+        (cx + 6.0, wy),
+        (cx + flare + stride_flare - hem_sway * 0.3, hem_y),
+        (cx - flare - stride_flare - hem_sway, hem_y),
+    ], skirt_hi, skirt_sh, "x")
+    # Midtone central body fold + shadow crease
     c.poly([
-        (cx - 5.8, hip_y),
-        (cx + 5.8, hip_y),
-        (cx + flare + stride_flare, hem_y),
-        (cx - flare - stride_flare, hem_y),
+        (cx - 3.0, wy + 1),
+        (cx + 3.0, wy + 1),
+        (cx + 3.5 - hem_sway * 0.3, hem_y - 1),
+        (cx - 4.2 - hem_sway * 0.6, hem_y - 1),
     ], skirt)
-    # Lit left fold, shaded right fold, and crisp center-pleat drapery
-    c.poly([
-        (cx - 5.8, hip_y),
-        (cx - 1.5, hip_y),
-        (cx - 2.5, hem_y),
-        (cx - flare - stride_flare, hem_y),
-    ], skirt_hi)
-    c.poly([
-        (cx + 2.0, hip_y),
-        (cx + 5.8, hip_y),
-        (cx + flare + stride_flare, hem_y),
-        (cx + 2.2, hem_y),
-    ], skirt_sh)
     if is_hakama:
-        for px in (-4.0, -1.0, 2.2):
-            c.line(cx + px, hip_y + 1, cx + px * 1.35, hem_y - 1, skirt_sh, 1.0)
+        for px in (-4.2, -1.2, 2.0, 4.8):
+            c.line(cx + px, wy + 1, cx + px * 1.28 - hem_sway * 0.4, hem_y - 1, skirt_sh, 1.1)
     else:
-        # Overlapping kimono front wrap fold + delicate floral/wave dots near hem
-        c.line(cx - 1.2, hip_y + 1, cx + 1.8, hem_y - 1, skirt_sh, 1.2)
-        for pi in (-4, -1, 2, 5):
-            c.set(cx + pi, hem_y - 4 + (pi % 2), pattern_col)
-            c.set(cx + pi + 1, hem_y - 6 - (pi % 2), pattern_col)
+        c.line(cx - 1.0, wy + 1, cx + 1.8 - hem_sway * 0.3, hem_y - 1, skirt_sh, 1.3)
+        # Woven tactile textile pixel dots along lower hem
+        for pi in (-5, -2, 1, 4):
+            c.set(cx + pi - hem_sway * 0.4, hem_y - 4 + (pi % 2), pattern_col)
+            c.set(cx + pi + 1 - hem_sway * 0.4, hem_y - 6 - (pi % 2), pattern_col)
     if spec.get("hem_trim"):
-        c.line(cx - flare - stride_flare + 1, hem_y - 1.5, cx + flare + stride_flare - 1, hem_y - 1.5, hex_col(spec["hem_trim"]), 1.3)
+        c.line(cx - flare - stride_flare - hem_sway + 1, hem_y - 1.2, cx + flare + stride_flare - hem_sway * 0.3 - 1, hem_y - 1.2, hex_col(spec["hem_trim"]), 1.2)
 
-    # 4. Back Kimono Sleeve (graceful draped furisode curve)
+    # 4. Back Draped Sleeve (dithered deep shadow)
     b_arm_x = cx - 7.5 - arm_swing * 0.45
-    b_arm_y = 33.0 + bob
-    c.poly([
-        (cx - 5.0, 25.5 + bob),
-        (b_arm_x - 3.0, b_arm_y + 4.5),
-        (b_arm_x - 1.5 - sleeve_sway * 0.5, b_arm_y + 10.0),
-        (cx - 3.2, 37.0 + bob),
-    ], robe_sh)
+    b_arm_y = 33.5 + bob
+    c.poly_dither([
+        (cx - 5.2, sh_y + 1),
+        (b_arm_x - 3.2, b_arm_y + 4.0),
+        (b_arm_x - 1.8 - wind * 0.6, b_arm_y + 9.8),
+        (cx - 3.2, 37.5 + bob),
+    ], robe_sh, robe_dk, "y")
 
-    # 5. Sculpted Upper Torso Kimono / Haori (tapered anime waist, NOT a flat box!)
+    # 5. Grounded Realistic Torso & Layered Haori/Kimono (matching Vex/Kairo shoulder width!)
+    c.poly_dither([
+        (cx - 6.4, sh_y),
+        (cx + 6.4, sh_y),
+        (cx + 6.6, 34.5 + bob),
+        (cx + 5.8, wy + 0.5),
+        (cx - 5.8, wy + 0.5),
+        (cx - 6.6, 34.5 + bob),
+    ], robe_hi, robe_sh, "x")
     c.poly([
-        (cx - 5.8, 24.5 + bob),
-        (cx + 5.8, 24.5 + bob),
-        (cx + 6.4, 34.0 + bob),
-        (cx + 5.5, 40.0 + bob),
-        (cx - 5.5, 40.0 + bob),
-        (cx - 6.4, 34.0 + bob),
+        (cx - 3.4, sh_y + 1),
+        (cx + 2.4, sh_y + 1),
+        (cx + 2.0, wy),
+        (cx - 3.0, wy),
     ], robe)
-    # Highlight left shoulder & shaded right waist for 3D anime form
-    c.poly([
-        (cx - 5.6, 25.0 + bob),
-        (cx - 1.2, 25.0 + bob),
-        (cx - 1.8, 37.5 + bob),
-        (cx - 5.6, 37.5 + bob),
-    ], robe_hi)
-    c.poly([
-        (cx + 2.2, 25.0 + bob),
-        (cx + 5.6, 25.0 + bob),
-        (cx + 5.4, 37.5 + bob),
-        (cx + 2.0, 37.5 + bob),
-    ], robe_sh)
-    # Crisp overlapping Y-shaped white Juban under-collar & kimono lapel
-    c.line(cx - 2.6, 23.5 + bob, cx + 1.4, 31.5 + bob, hex_col("#fbf7f0"), 1.6)
-    c.line(cx + 2.6, 23.5 + bob, cx + 0.2, 29.8 + bob, hex_col("#ded5c5"), 1.2)
-    # Subtle shoulder fabric motif
-    c.set(cx - 3.5, 29 + ibob, pattern_col)
-    c.set(cx - 4.5, 31 + ibob, pattern_col)
+    # Shoulder seam & textured under-collar (aged raw-linen, NOT stark white!)
+    c.line(cx - 6.0, sh_y, cx + 6.0, sh_y, robe_hi, 1.0)
+    c.line(cx - 2.6, sh_y - 1, cx + 1.4, sh_y + 6.5, hex_col("#cfc6b4"), 1.5)
+    c.line(cx + 2.6, sh_y - 1, cx + 0.2, sh_y + 5.5, hex_col("#9c9282"), 1.2)
+    c.set(cx - 4.0, sh_y + 4, pattern_col)
+    c.set(cx - 5.0, sh_y + 6, pattern_col)
 
-    # 6. Ornate Broad Obi Sash + Taiko Back Bow + Obijime Center Cord
-    c.poly([
-        (cx - 9.8, 34.5 + bob),
-        (cx - 6.0, 35.0 + bob),
-        (cx - 6.2, 42.5 + bob),
-        (cx - 10.5 - sleeve_sway * 0.4, 41.5 + bob),
-    ], obi_sh)
-    c.rect(cx - 6.5, 35.5 + bob, cx + 6.5, 40.5 + bob, obi)
-    c.rect(cx - 5.8, 36.2 + bob, cx + 1.8, 38.5 + bob, obi_hi)
-    # Thin contrasting obijime cord & gold obidome clasp
-    c.line(cx - 6.2, 38.0 + bob, cx + 6.2, 38.0 + bob, hex_col("#f7ecd0"), 1.0)
-    c.set(cx + 0.5, 38.0 + bob, hex_col("#ffd870"))
+    # 6. Layered Broad Obi Sash + Back Knot + Obijime Cord
+    c.poly_dither([
+        (cx - 9.5, wy - 4.5),
+        (cx - 5.8, wy - 4.0),
+        (cx - 6.0, wy + 2.5),
+        (cx - 10.2 - wind * 0.45, wy + 2.0),
+    ], obi, obi_sh, "y")
+    c.rect(cx - 6.4, wy - 3.8, cx + 6.4, wy + 1.0, obi)
+    c.rect(cx - 5.8, wy - 3.2, cx + 1.4, wy - 1.2, obi_hi)
+    c.rect(cx + 2.0, wy - 3.4, cx + 6.2, wy + 0.8, obi_sh)
+    c.line(cx - 6.0, wy - 1.3, cx + 6.0, wy - 1.3, hex_col("#c7b898"), 1.0)
+    c.set(cx + 0.5, wy - 1.3, hex_col("#d9a94c"))
 
-    # 7. Slender Neck & Expressive Ghibli Anime Head (clean chin taper, expressive eyes & soft blush)
-    c.rect(cx - 1.4, 21.5 + bob, cx + 1.4, 24.5 + bob, skin_sh)
-    c.ellipse(cx, head_y - 0.3, 5.1, 5.2, skin)
-    c.poly([(cx - 3.8, head_y + 1.8), (cx + 4.2, head_y + 1.8), (cx + 1.4, head_y + 5.6), (cx - 1.6, head_y + 5.2)], skin)
-    c.ellipse(cx - 1.7, head_y - 1.5, 2.5, 2.7, skin_hi)
-    c.ellipse(cx + 2.4, head_y + 1.4, 2.2, 3.2, skin_sh)
-    # Expressive anime eyes (dark lash line, warm iris, crisp white specular dot) + subtle smile & cheek blush
-    eye_col = hex_col("#1a1524")
-    iris_col = hex_col(spec.get("eye_iris", "#3d335c"))
-    c.rect(cx + 0.8, head_y - 0.8, cx + 2.2, head_y + 1.1, eye_col)
-    c.rect(cx + 3.2, head_y - 0.8, cx + 4.4, head_y + 1.0, eye_col)
-    c.set(cx + 1.5, head_y + 0.6, iris_col)
-    c.set(cx + 3.8, head_y + 0.6, iris_col)
-    c.set(cx + 1.0, head_y - 0.6, hex_col("#ffffff"))
-    c.set(cx + 3.4, head_y - 0.6, hex_col("#ffffff"))
-    c.set(cx + 0.2, head_y + 1.8, hex_col("#f2a6a2"))
-    c.set(cx + 4.4, head_y + 1.8, hex_col("#f2a6a2"))
-    c.line(cx + 1.8, head_y + 3.2, cx + 3.2, head_y + 3.0, hex_col("#b8716b"), 1.0)
+    # 7. Compact Grounded HD-2D Head & Weathered Face (Vex/Kairo proportions — NO cartoon lollipop head!)
+    c.rect(cx - 1.5, sh_y - 3.2, cx + 1.6, sh_y - 0.2, skin_sh)
+    # Sculpted jaw & face plane (compact 7.5x8px)
+    c.rect(cx - 3.2, hy - 2.2, cx + 3.6, hy + 4.4, skin)
+    c.rect(cx - 2.6, hy - 1.6, cx + 1.2, hy + 2.4, skin_hi)
+    c.rect(cx + 1.4, hy + 1.6, cx + 3.6, hy + 4.4, skin_sh)
+    c.rect(cx - 3.2, hy + 3.4, cx + 2.6, hy + 4.6, skin_sh)
+    # Gritty pixel-art brow shadow & grounded eyes (ZERO giant white cartoon ovals!)
+    c.line(cx - 1.2, hy - 0.8, cx + 3.5, hy - 0.8, skin_dk, 1.0)
+    c.set(cx + 0.6, hy + 0.4, hex_col("#14121d"))
+    c.set(cx + 2.8, hy + 0.4, hex_col("#14121d"))
+    c.set(cx + 1.6, hy + 2.4, skin_sh)  # subtle nose/lip plane shadow
 
-    # 8. Detailed Anime Hair Crown, Side-Locks & Headwear
-    c.ellipse(cx - 0.8, head_y - 3.6, 5.6, 3.4, hair)
-    c.poly([(cx - 5.8, head_y - 3.5), (cx - 1.2, head_y - 4.5), (cx - 2.4, head_y + 4.0), (cx - 5.6, head_y + 3.2)], hair)
-    # Swept front anime bangs + glossy sheen highlight
-    c.line(cx - 3.5, head_y - 5.2, cx + 3.6, head_y - 4.4, hair_hi, 1.3)
-    c.line(cx + 0.5, head_y - 4.2, cx + 4.2, head_y - 2.0, hair, 1.4)
-    c.line(cx - 2.0, head_y - 3.8, cx - 1.0, head_y - 1.2, hair_mid, 1.1)
+    # 8. Gritty Pixel-Dithered Hair Crown & Traditional Headwear
+    c.poly_dither([
+        (cx - 4.8, hy + 2.5),
+        (cx - 5.2, hy - 3.6),
+        (cx + 1.5, hy - 4.8),
+        (cx + 4.2, hy - 2.6),
+        (cx + 3.4, hy - 0.6),
+        (cx - 2.0, hy - 1.4),
+        (cx - 2.6, hy + 3.0),
+    ], hair_hi, hair, "y")
+    c.line(cx - 3.0, hy - 4.0, cx + 2.6, hy - 3.2, hair_hi, 1.0)
+    c.line(cx - 4.4, hy - 1.0, cx - 2.8, hy + 2.6, hair_mid, 1.2)
 
     if hair_style == "bun":
-        c.ellipse(cx - 4.6, head_y - 6.0, 2.8, 2.6, hair)
-        c.ellipse(cx - 5.2, head_y - 6.8, 1.4, 1.2, hair_hi)
-        # Decorative golden kanzashi hairpin with blossom bead
-        c.line(cx - 7.5, head_y - 7.8, cx - 2.0, head_y - 4.2, hex_col("#f5c25b"), 1.2)
-        c.ellipse(cx - 7.4, head_y - 7.6, 1.3, 1.3, hex_col("#ff85a8"))
+        c.ellipse(cx - 4.2, hy - 5.2, 2.4, 2.2, hair)
+        c.set(cx - 4.8, hy - 6.0, hair_hi)
+        c.line(cx - 7.0, hy - 6.8, cx - 1.8, hy - 3.8, hex_col("#cfa048"), 1.0)
+        c.set(cx - 6.8, hy - 6.6, hex_col("#cc526b"))
     elif hair_style == "hachimaki":
-        c.rect(cx - 5.6, head_y - 3.8, cx + 4.8, head_y - 2.5, hex_col("#f7f2e8"))
-        c.line(cx - 5.5, head_y - 3.0, cx - 10.5 - sleeve_sway * 0.4, head_y + 1.2, hex_col("#f7f2e8"), 1.5)
-        c.set(cx + 1.5, head_y - 3.2, hex_col("#d93228"))
+        c.rect(cx - 4.8, hy - 3.0, cx + 4.0, hy - 1.8, hex_col("#bfb6a4"))
+        c.line(cx - 4.8, hy - 2.4, cx - 9.5 - wind * 0.5, hy + 1.2, hex_col("#9c9382"), 1.3)
+        c.set(cx + 1.2, hy - 2.4, hex_col("#a82c24"))
     elif hair_style == "kasa":
-        c.poly([(cx, head_y - 10.5), (cx + 12.5, head_y - 1.8), (cx - 12.5, head_y - 1.8)], hex_col("#c7a261"))
-        c.poly([(cx, head_y - 10.5), (cx - 12.5, head_y - 1.8), (cx - 1.5, head_y - 1.8)], hex_col("#e0be7c"))
-        c.line(cx - 12.0, head_y - 1.8, cx + 12.0, head_y - 1.8, hex_col("#7d5d2f"), 1.5)
+        # Wide weathered woven bamboo Ronin/Traveler Kasa casting dramatic brow shadow!
+        c.poly_dither([(cx, hy - 9.2), (cx + 12.2, hy - 1.2), (cx - 12.2, hy - 1.2)], hex_col("#a6844b"), hex_col("#6b502a"), "x")
+        c.line(cx - 11.8, hy - 1.2, cx + 11.8, hy - 1.2, hex_col("#47331a"), 1.3)
+        c.line(cx - 5.0, hy - 4.5, cx + 5.0, hy - 4.5, hex_col("#826334"), 1.0)
 
-    # 9. Front Flowing Kimono Sleeve & Signature Handheld Prop
-    f_arm_x = cx + 5.8 + arm_swing * 0.55
-    f_arm_y = 33.5 + bob
-    c.poly([
-        (cx + 2.5, 26.5 + bob),
-        (f_arm_x + 2.8, f_arm_y + 2.5),
-        (f_arm_x + 0.5 + sleeve_sway * 0.5, f_arm_y + 9.2),
-        (cx + 1.2, 36.5 + bob),
-    ], robe_hi)
-    c.line(cx + 2.5, 27.0 + bob, f_arm_x + 1.0, f_arm_y + 7.5, robe, 1.1)
-    c.ellipse(f_arm_x + 2.4, f_arm_y + 2.2, 1.6, 1.6, skin)
+    # 9. Front Draped Sleeve (with swaying edge) & Signature Grounded Props
+    f_arm_x = cx + 5.4 + arm_swing * 0.50
+    f_arm_y = 33.8 + bob
+    c.poly_dither([
+        (cx + 2.2, sh_y + 1.5),
+        (f_arm_x + 2.6, f_arm_y + 2.2),
+        (f_arm_x + 0.4 + wind * 0.55, f_arm_y + 9.0),
+        (cx + 1.0, 36.8 + bob),
+    ], robe_hi, robe_sh, "y")
+    c.rect(f_arm_x + 1.4, f_arm_y + 1.0, f_arm_x + 3.4, f_arm_y + 3.0, skin)
+    c.set(f_arm_x + 2.8, f_arm_y + 2.5, skin_sh)
 
     prop = spec.get("prop", "")
     if prop == "archivist_scroll":
-        c.rect(f_arm_x + 2.0, f_arm_y - 4.5, f_arm_x + 6.5, f_arm_y + 6.5, hex_col("#f7ead0"))
-        c.rect(f_arm_x + 1.2, f_arm_y - 5.5, f_arm_x + 7.4, f_arm_y - 4.2, hex_col("#d9a645"))
-        c.rect(f_arm_x + 1.2, f_arm_y + 6.2, f_arm_x + 7.4, f_arm_y + 7.5, hex_col("#d9a645"))
-        c.line(f_arm_x + 4.2, f_arm_y - 2.5, f_arm_x + 4.2, f_arm_y + 4.8, hex_col("#42f0e4"), 1.6)
-        c.line(f_arm_x + 6.8, f_arm_y + 7.5, f_arm_x + 8.0 + sleeve_sway * 0.4, f_arm_y + 11.5, hex_col("#d92b28"), 1.1)
+        c.rect(f_arm_x + 1.8, f_arm_y - 4.2, f_arm_x + 6.2, f_arm_y + 6.2, hex_col("#cfc0a2"))
+        c.rect(f_arm_x + 1.0, f_arm_y - 5.2, f_arm_x + 7.2, f_arm_y - 4.0, hex_col("#b58938"))
+        c.rect(f_arm_x + 1.0, f_arm_y + 6.0, f_arm_x + 7.2, f_arm_y + 7.2, hex_col("#b58938"))
+        c.line(f_arm_x + 4.0, f_arm_y - 2.2, f_arm_x + 4.0, f_arm_y + 4.6, hex_col("#38d6cc"), 1.4)
+        c.line(f_arm_x + 6.6, f_arm_y + 7.2, f_arm_x + 7.8 + wind * 0.4, f_arm_y + 11.2, hex_col("#a62624"), 1.1)
     elif prop == "parasol":
-        px = cx + 5.5
-        py = head_y - 10.5
-        c.line(f_arm_x + 2.0, f_arm_y + 1.5, px, py + 2.0, hex_col("#4a2d1b"), 1.4)
-        c.poly([(px - 15.5, py + 3.5), (px, py - 4.5), (px + 15.5, py + 3.5)], hex_col("#d9486a"))
-        c.poly([(px - 12.0, py + 3.2), (px, py - 3.8), (px + 4.5, py + 3.2)], hex_col("#ff9ab5"))
+        px = cx + 5.0
+        py = hy - 9.5
+        c.line(f_arm_x + 1.8, f_arm_y + 1.4, px, py + 2.0, hex_col("#3b2316"), 1.3)
+        c.poly_dither([(px - 15.0, py + 3.4), (px, py - 4.2), (px + 15.0, py + 3.4)], hex_col("#b84b62"), hex_col("#6b2134"), "x")
         for rx in (-9.0, -3.5, 3.0, 9.0):
-            c.line(px, py - 3.8, px + rx, py + 3.2, hex_col("#8c213b"), 1.0)
-        c.line(px - 15.5, py + 3.5, px + 15.5, py + 3.5, hex_col("#ffe3ec"), 1.1)
+            c.line(px, py - 3.6, px + rx, py + 3.2, hex_col("#4a1423"), 1.0)
+        c.line(px - 15.0, py + 3.4, px + 15.0, py + 3.4, hex_col("#d9b4be"), 1.0)
     elif prop == "chochin":
-        rt_x = f_arm_x + 10.5
-        rt_y = f_arm_y - 6.5
-        c.line(f_arm_x + 2.0, f_arm_y + 2.0, rt_x, rt_y, hex_col("#4a2e1d"), 1.3)
-        c.line(rt_x, rt_y, rt_x + sleeve_sway * 0.4, rt_y + 5.0, hex_col("#291a12"), 1.0)
-        lx, ly = rt_x + sleeve_sway * 0.5, rt_y + 9.5
-        c.ellipse(lx, ly, 4.4, 5.4, hex_col("#e85430"))
-        c.ellipse(lx - 0.5, ly - 0.5, 3.0, 3.9, hex_col("#ffbc52"))
-        c.ellipse(lx - 0.8, ly - 0.8, 1.6, 2.2, hex_col("#fff2bd"))
-        c.rect(lx - 3.0, ly - 5.2, lx + 3.0, ly - 4.2, hex_col("#241712"))
-        c.rect(lx - 2.8, ly + 4.2, lx + 2.8, ly + 5.2, hex_col("#241712"))
+        rt_x = f_arm_x + 10.0
+        rt_y = f_arm_y - 6.2
+        c.line(f_arm_x + 1.8, f_arm_y + 1.8, rt_x, rt_y, hex_col("#3b2416"), 1.3)
+        c.line(rt_x, rt_y, rt_x + wind * 0.45, rt_y + 4.8, hex_col("#1f140e"), 1.0)
+        lx, ly = rt_x + wind * 0.55, rt_y + 9.2
+        c.ellipse(lx, ly, 4.2, 5.2, hex_col("#c73c24"))
+        c.ellipse(lx - 0.5, ly - 0.5, 2.8, 3.6, hex_col("#f5a63d"))
+        c.ellipse(lx - 0.7, ly - 0.7, 1.5, 2.0, hex_col("#ffe8a3"))
+        c.rect(lx - 2.8, ly - 5.0, lx + 2.8, ly - 4.0, hex_col("#1c120d"))
+        c.rect(lx - 2.6, ly + 4.0, lx + 2.6, ly + 5.0, hex_col("#1c120d"))
     elif prop == "gohei":
-        c.line(f_arm_x + 2.0, f_arm_y + 5.0, f_arm_x + 5.2, f_arm_y - 12.5, hex_col("#6e4729"), 1.5)
-        c.poly([
-            (f_arm_x + 5.2, f_arm_y - 12.5),
-            (f_arm_x + 11.5, f_arm_y - 8.2),
-            (f_arm_x + 7.2, f_arm_y - 4.2),
-            (f_arm_x + 11.5, f_arm_y + 0.2),
-            (f_arm_x + 5.2, f_arm_y - 3.0),
-        ], hex_col("#fffaf0"))
+        c.line(f_arm_x + 1.8, f_arm_y + 4.8, f_arm_x + 5.0, f_arm_y - 12.0, hex_col("#543620"), 1.4)
+        c.poly_dither([
+            (f_arm_x + 5.0, f_arm_y - 12.0),
+            (f_arm_x + 11.0, f_arm_y - 8.0),
+            (f_arm_x + 7.0, f_arm_y - 4.0),
+            (f_arm_x + 11.0, f_arm_y + 0.0),
+            (f_arm_x + 5.0, f_arm_y - 3.0),
+        ], hex_col("#dcd3c2"), hex_col("#a69c8c"), "y")
     elif prop == "tea_tray":
-        c.rect(f_arm_x + 1.0, f_arm_y + 1.8, f_arm_x + 11.5, f_arm_y + 3.8, hex_col("#5e2e1d"))
-        c.rect(f_arm_x + 2.8, f_arm_y - 1.5, f_arm_x + 6.4, f_arm_y + 1.8, hex_col("#4b8a6b"))
-        c.rect(f_arm_x + 7.5, f_arm_y - 0.2, f_arm_x + 10.2, f_arm_y + 1.8, hex_col("#ebe0c7"))
-        c.set(f_arm_x + 4.5, f_arm_y - 3.0 - (fi % 2), hex_col("#fff8eb"))
+        c.rect(f_arm_x + 1.0, f_arm_y + 1.8, f_arm_x + 11.2, f_arm_y + 3.6, hex_col("#4a2216"))
+        c.rect(f_arm_x + 2.8, f_arm_y - 1.4, f_arm_x + 6.2, f_arm_y + 1.8, hex_col("#336951"))
+        c.rect(f_arm_x + 7.4, f_arm_y - 0.2, f_arm_x + 10.0, f_arm_y + 1.8, hex_col("#c4b79d"))
+        c.set(f_arm_x + 4.5, f_arm_y - 2.8 - (fi % 2), hex_col("#e0d8c8"))
     elif prop == "staff":
-        c.line(f_arm_x + 3.5, 20.0 + bob, f_arm_x + 5.5, 64.0, hex_col("#69462b"), 1.8)
-        c.ellipse(f_arm_x + 3.4, 19.5 + bob, 2.0, 2.0, hex_col("#e0b24c"))
+        c.line(f_arm_x + 3.2, 20.5 + bob, f_arm_x + 5.2, 64.0, hex_col("#523620"), 1.7)
+        c.ellipse(f_arm_x + 3.1, 19.8 + bob, 1.9, 1.9, hex_col("#bf933d"))
     elif prop == "fan":
-        c.poly([
-            (f_arm_x + 2.0, f_arm_y + 2.0),
-            (f_arm_x + 8.5, f_arm_y - 5.2),
-            (f_arm_x + 11.5, f_arm_y + 1.5),
-        ], hex_col("#f5d77f"))
-        c.line(f_arm_x + 2.0, f_arm_y + 2.0, f_arm_x + 9.5, f_arm_y - 2.2, hex_col("#c9382e"), 1.1)
+        c.poly_dither([
+            (f_arm_x + 1.8, f_arm_y + 2.0),
+            (f_arm_x + 8.2, f_arm_y - 5.0),
+            (f_arm_x + 11.2, f_arm_y + 1.5),
+        ], hex_col("#d9b86c"), hex_col("#9e7d3c"), "x")
+        c.line(f_arm_x + 1.8, f_arm_y + 2.0, f_arm_x + 9.2, f_arm_y - 2.0, hex_col("#9e2c24"), 1.0)
 
-    c.apply_outline(OUTLINE)
+    c.apply_tinted_outline()
     c.clamp_feet_to_baseline(65)
     return c
 
@@ -1193,7 +1238,7 @@ def draw_spirit_wisp_frame(anim: str, fi: int, total: int) -> Canvas:
         c.line(cx - 11, cy - 5, cx + 11, cy + 5, hex_col("#8cf7f0"), 1.3)
         c.line(cx - 10, cy + 4, cx + 10, cy - 4, hex_col("#d6fffa"), 1.0)
 
-    c.apply_outline(OUTLINE)
+    c.apply_tinted_outline(hex_col("#24140c", 230), min_alpha=155)
     return c
 
 
@@ -1225,27 +1270,21 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
         lean = -4
 
     cx = 34 + lean
-    armor_dk, armor_mid, armor_hi = hex_col("#161f38"), hex_col("#28375e"), hex_col("#4b6296")
-    haori_w, haori_sh = hex_col("#f2ede2"), hex_col("#c8c6cf")
-    vermilion, vermilion_hi = hex_col("#bd2824"), hex_col("#e04638")
-    gold, gold_hi = hex_col("#deb24e"), hex_col("#fff0a8")
-    blade_core, blade_glow = hex_col("#ffffff"), hex_col("#a8d4f0") if anim != "attack_heavy" else hex_col("#f5b04c")
+    armor_dk, armor_mid, armor_hi = hex_col("#111729"), hex_col("#202c4a"), hex_col("#3c4f7a")
+    haori_w, haori_sh = hex_col("#bab3a4"), hex_col("#7e7c85")
+    vermilion, vermilion_hi = hex_col("#9e2220"), hex_col("#c73c32")
+    gold, gold_hi = hex_col("#c2963e"), hex_col("#ebd48a")
+    blade_core, blade_glow = hex_col("#ebf5ff"), hex_col("#7db3d6") if anim != "attack_heavy" else hex_col("#e89a38")
 
-    # Aristocratic flowing ivory-white haori cloak with deep vermilion hem border
-    cloak_sway = math.sin(phase) * 3.2 + (4.2 if anim in ("attack", "attack_heavy") else 0.0)
-    c.poly([
+    # Weathered tattered bone-linen haori cloak with multi-tone dither & deep crimson hem
+    cloak_sway = math.sin(phase) * 3.4 + (4.5 if anim in ("attack", "attack_heavy") else 0.0)
+    c.poly_dither([
         (cx - 5, 25 + bob),
         (cx - 18 - cloak_sway, 53 + bob),
         (cx - 11 - cloak_sway * 0.6, 57 + bob),
         (cx - 4, 51 + bob),
         (cx - 2, 30 + bob),
-    ], haori_w)
-    c.poly([
-        (cx - 5, 25 + bob),
-        (cx - 10 - cloak_sway * 0.5, 53 + bob),
-        (cx - 4, 51 + bob),
-        (cx - 2, 30 + bob),
-    ], haori_sh)
+    ], haori_w, haori_sh, "x")
     c.line(cx - 18 - cloak_sway, 53 + bob, cx - 11 - cloak_sway * 0.6, 57 + bob, vermilion, 1.8)
 
     l_fx, r_fx = cx - 5 + stride, cx + 5 - stride
@@ -1313,7 +1352,7 @@ def draw_shrine_ronin_frame(anim: str, fi: int, total: int) -> Canvas:
         c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.1)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
 
-    c.apply_outline(OUTLINE)
+    c.apply_tinted_outline()
     c.clamp_feet_to_baseline(65)
     return c
 
@@ -1351,17 +1390,17 @@ def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
         lean = -4
 
     cx = 34 + lean
-    wing_dk = hex_col("#161f38")
-    wing_mid = hex_col("#27365c")
-    wing_hi = hex_col("#4b6496")
-    robe_w = hex_col("#f5f1e6")
-    robe_sh = hex_col("#c5ccd9")
-    crimson = hex_col("#c92a24")
-    crimson_hi = hex_col("#e64b3c")
-    gold = hex_col("#e0b44c")
-    gold_hi = hex_col("#fff2a6")
-    blade_glow = hex_col("#f0b84c") if anim == "attack" else hex_col("#e8543c")
-    blade_core = hex_col("#ffffff")
+    wing_dk = hex_col("#101629")
+    wing_mid = hex_col("#1f2b4a")
+    wing_hi = hex_col("#3e537d")
+    robe_w = hex_col("#c4bdb0")
+    robe_sh = hex_col("#848894")
+    crimson = hex_col("#a62420")
+    crimson_hi = hex_col("#cc3e32")
+    gold = hex_col("#c79b40")
+    gold_hi = hex_col("#ebd688")
+    blade_glow = hex_col("#e0a03e") if anim == "attack" else hex_col("#d64732")
+    blade_core = hex_col("#f5f9ff")
 
     # 1. Midnight-Indigo Feathered Tengu Wings arching gracefully behind back
     w_lift = int(round(wing_spread * 12.0 + math.sin(phase) * 2.5))
@@ -1453,7 +1492,7 @@ def draw_tengu_blademaster_frame(anim: str, fi: int, total: int) -> Canvas:
         c.line(hilt_x, hilt_y, tip_x, tip_y, blade_core, 1.2)
         c.rect(hilt_x - 2, hilt_y - 2, hilt_x + 2, hilt_y + 2, gold)
 
-    c.apply_outline(OUTLINE)
+    c.apply_tinted_outline()
     c.clamp_feet_to_baseline(65)
     return c
 
@@ -1511,62 +1550,62 @@ def main() -> None:
     make_ofuda_talisman().save_png(p_ofuda)
     generated.append(p_ofuda.name)
 
-    # 4. Upgraded Expressive Ghibli Anime NPCs (Archivist Lyra + 6 Sky-City Townsfolk)
+    # 4. Gritty HD-2D Twilight Pixel-Art NPCs (matching Vex & Kairo — muted tactile silk/linen, ZERO cartoon white!)
     npc_specs = {
         "archivist_lyra_miko": {
-            "robe": "#f7f3eb", "robe_sh": "#d2d4de", "robe_hi": "#ffffff",
-            "skirt": "#c92c2e", "skirt_sh": "#8c1a1e", "skirt_hi": "#e64945", "hakama": True,
-            "obi": "#e0b248", "obi_sh": "#ad8026", "obi_hi": "#fff0a8", "hem_trim": "#edd074",
-            "pattern": "#ffe694", "eye_iris": "#2f5785",
-            "hair": "#1b223d", "hair_mid": "#314170", "hair_hi": "#5c75b0", "hair_style": "miko_long",
+            "robe": "#bdb5a6", "robe_sh": "#857e76", "robe_dk": "#5a5552", "robe_hi": "#d6cfc0",
+            "skirt": "#8c2428", "skirt_sh": "#541318", "skirt_hi": "#b03638", "hakama": True,
+            "obi": "#b58b3a", "obi_sh": "#7a5920", "obi_hi": "#d6b05e", "hem_trim": "#c9a85c",
+            "pattern": "#d9bd73", "skin": "#c98f6d", "skin_hi": "#e0ae8b", "skin_sh": "#915f45",
+            "hair": "#161b30", "hair_mid": "#283357", "hair_hi": "#485b8c", "hair_style": "miko_long",
             "prop": "archivist_scroll",
         },
         "cloud_kimono_sakura": {
-            "robe": "#ed92ae", "robe_sh": "#bf6280", "robe_hi": "#ffc4d8",
-            "skirt": "#e07f9e", "skirt_sh": "#ad5270", "skirt_hi": "#f7aec5", "hakama": False,
-            "obi": "#e0b44e", "obi_sh": "#ad8128", "obi_hi": "#ffeda6", "hem_trim": "#fff5f8",
-            "pattern": "#ffeef4", "eye_iris": "#6e3b5c",
-            "hair": "#241d2e", "hair_mid": "#413654", "hair_hi": "#6e5c8c", "hair_style": "sakura_long",
+            "robe": "#9e5266", "robe_sh": "#662f42", "robe_dk": "#421d2b", "robe_hi": "#c27688",
+            "skirt": "#8c4659", "skirt_sh": "#572536", "skirt_hi": "#b36478", "hakama": False,
+            "obi": "#b0893f", "obi_sh": "#755722", "obi_hi": "#d4b266", "hem_trim": "#cfbac2",
+            "pattern": "#dfc5cc", "skin": "#cc9372", "skin_hi": "#e3b292", "skin_sh": "#946249",
+            "hair": "#1d1826", "hair_mid": "#342c45", "hair_hi": "#574a70", "hair_style": "sakura_long",
             "prop": "parasol",
         },
         "cloud_yukata_indigo": {
-            "robe": "#31538a", "robe_sh": "#1e365e", "robe_hi": "#547ec2",
-            "skirt": "#29487a", "skirt_sh": "#192f54", "skirt_hi": "#456eb0", "hakama": False,
-            "obi": "#f0dfc0", "obi_sh": "#bfa984", "obi_hi": "#fff8e8", "hem_trim": "#8fc2f0",
-            "pattern": "#a8d4ff", "eye_iris": "#284c78",
-            "hair": "#1a2033", "hair_mid": "#313b5c", "hair_hi": "#576899", "hair_style": "short",
+            "robe": "#283d63", "robe_sh": "#17243d", "robe_dk": "#0f1729", "robe_hi": "#425f8c",
+            "skirt": "#213354", "skirt_sh": "#131e36", "skirt_hi": "#37527d", "hakama": False,
+            "obi": "#9c8c72", "obi_sh": "#6b5d49", "obi_hi": "#bfb095", "hem_trim": "#6c91b8",
+            "pattern": "#86a8cc", "skin": "#bf8563", "skin_hi": "#d9a27e", "skin_sh": "#87563d",
+            "hair": "#151a29", "hair_mid": "#27304a", "hair_hi": "#46557d", "hair_style": "short",
             "prop": "fan",
         },
         "cloud_merchant_tea": {
-            "robe": "#d65d38", "robe_sh": "#993b1f", "robe_hi": "#f2845e",
-            "skirt": "#3b3d4a", "skirt_sh": "#252733", "skirt_hi": "#565a6e", "hakama": False,
-            "obi": "#347560", "obi_sh": "#214f40", "obi_hi": "#56a68b", "hem_trim": "#f5dfb0",
-            "pattern": "#ffe6a8", "eye_iris": "#4d3528",
-            "hair": "#261d1a", "hair_mid": "#453530", "hair_hi": "#6e574e", "hair_style": "hachimaki",
+            "robe": "#963e28", "robe_sh": "#5e2317", "robe_dk": "#3d150e", "robe_hi": "#bd593d",
+            "skirt": "#2e313d", "skirt_sh": "#1c1e26", "skirt_hi": "#454a5c", "hakama": False,
+            "obi": "#275748", "obi_sh": "#17382e", "obi_hi": "#407d6a", "hem_trim": "#c2ae88",
+            "pattern": "#d4bc8c", "skin": "#b87d5a", "skin_hi": "#d49b77", "skin_sh": "#805037",
+            "hair": "#1f1816", "hair_mid": "#382b27", "hair_hi": "#59463f", "hair_style": "hachimaki",
             "prop": "tea_tray",
         },
         "cloud_lantern_bearer": {
-            "robe": "#357c7a", "robe_sh": "#205252", "robe_hi": "#58aba8",
-            "skirt": "#2b6968", "skirt_sh": "#194242", "skirt_hi": "#48918f", "hakama": False,
-            "obi": "#d94b36", "obi_sh": "#9c2f21", "obi_hi": "#f57660", "hem_trim": "#fae2a0",
-            "pattern": "#ffecb0", "eye_iris": "#285c61",
-            "hair": "#1f1d2e", "hair_mid": "#3a3654", "hair_hi": "#605a87", "hair_style": "bun",
+            "robe": "#255459", "robe_sh": "#153338", "robe_dk": "#0d2226", "robe_hi": "#3e787d",
+            "skirt": "#1e454a", "skirt_sh": "#112a2e", "skirt_hi": "#33666b", "hakama": False,
+            "obi": "#9c3528", "obi_sh": "#661e17", "obi_hi": "#c2503e", "hem_trim": "#c9b382",
+            "pattern": "#dbca97", "skin": "#c48a68", "skin_hi": "#dea684", "skin_sh": "#8c5b41",
+            "hair": "#181724", "hair_mid": "#2e2c45", "hair_hi": "#4d496e", "hair_style": "bun",
             "prop": "chochin",
         },
         "cloud_shrine_attendant": {
-            "robe": "#faf6ee", "robe_sh": "#d4d4de", "robe_hi": "#ffffff",
-            "skirt": "#d9382e", "skirt_sh": "#99211a", "skirt_hi": "#f25b4e", "hakama": True,
-            "obi": "#a3241d", "obi_sh": "#701510", "obi_hi": "#e04c40", "hem_trim": "#fcf2de",
-            "pattern": "#ffe294", "eye_iris": "#592836",
-            "hair": "#1e1a29", "hair_mid": "#39324d", "hair_hi": "#5e537d", "hair_style": "bun",
+            "robe": "#bfb6a4", "robe_sh": "#857d70", "robe_dk": "#5c564d", "robe_hi": "#d6cebe",
+            "skirt": "#992924", "skirt_sh": "#611615", "skirt_hi": "#bd3e35", "hakama": True,
+            "obi": "#7a1d19", "obi_sh": "#4d100e", "obi_hi": "#a63029", "hem_trim": "#cfc4ad",
+            "pattern": "#d9bd79", "skin": "#c9906e", "skin_hi": "#e0af8c", "skin_sh": "#915f46",
+            "hair": "#1a1724", "hair_mid": "#312b42", "hair_hi": "#52496b", "hair_style": "bun",
             "prop": "gohei",
         },
         "cloud_elder_scholar": {
-            "robe": "#5c8562", "robe_sh": "#3c5c42", "robe_hi": "#84b088",
-            "skirt": "#424e4c", "skirt_sh": "#2a3332", "skirt_hi": "#5d6e6b", "hakama": True,
-            "obi": "#c79a4e", "obi_sh": "#8f6a2e", "obi_hi": "#edd084", "hem_trim": "#ebe0be",
-            "pattern": "#f2e8c4", "eye_iris": "#384d42",
-            "hair": "#d4d7de", "hair_mid": "#b0b6c2", "hair_hi": "#f5f7fa", "hair_style": "kasa",
+            "robe": "#3e5945", "robe_sh": "#25382c", "robe_dk": "#18261e", "robe_hi": "#5c7d62",
+            "skirt": "#313a39", "skirt_sh": "#1d2424", "skirt_hi": "#475452", "hakama": True,
+            "obi": "#9c763c", "obi_sh": "#694d23", "obi_hi": "#bf9a58", "hem_trim": "#bdb295",
+            "pattern": "#cfc3a3", "skin": "#b57e5e", "skin_hi": "#cf9a7a", "skin_sh": "#7d523a",
+            "hair": "#9aa0ab", "hair_mid": "#757b87", "hair_hi": "#bfc4cf", "hair_style": "kasa",
             "prop": "staff",
         },
     }

@@ -50,7 +50,7 @@ func setup_creature(c_type: String, world_pos: Vector3, opts: Dictionary = {}) -
 	var meta: Dictionary = PixelArtFactory.get_cloudhaven_creature_meta(creature_type)
 	var px_sz: float = float(opts.get("pixel_size", meta.get("pixel_size", 0.028)))
 	var frame_h: float = float(meta.get("frame_h", 44.0))
-	var is_luminous: bool = (creature_type == "creature_sky_koi" or creature_type == "creature_kodama")
+	var is_luminous: bool = (creature_type == "creature_sky_koi" or creature_type == "creature_kodama" or creature_type == "creature_crane")
 
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "AnimatedSprite3D"
@@ -65,19 +65,20 @@ func setup_creature(c_type: String, world_pos: Vector3, opts: Dictionary = {}) -
 		_sprite.shaded = false
 		_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_sprite.modulate = Color(1.12, 1.05, 0.92, 0.88) if creature_type == "creature_sky_koi" else Color(1.06, 1.16, 1.12, 0.92)
+		var default_mod := Color(1.38, 1.18, 0.82, 0.92) if creature_type == "creature_sky_koi" else (Color(1.08, 1.38, 1.24, 0.94) if creature_type == "creature_kodama" else Color(1.18, 1.16, 1.12, 0.92))
+		_sprite.modulate = opts.get("tint_modulate", default_mod) as Color
 		add_child(_sprite)
 	else:
 		_sprite.shaded = true
 		_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 		_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if motion_mode == "patrol" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_sprite)
-		var rim_col: Color = opts.get("rim_color", Color("#ffd8a6"))
+		var rim_col: Color = opts.get("rim_color", Color("#ffb86c"))
 		_sprite_mat = PixelArtFactory.apply_harmonized_sprite_shader(_sprite, {
 			"palette_swap": false,
-			"saturation": 0.90,
-			"rim_strength": 0.34,
-			"wrap_backlight": 0.54,
+			"saturation": 0.92,
+			"rim_strength": 0.44,
+			"wrap_backlight": 0.58,
 			"rim_color": rim_col,
 		})
 
@@ -91,12 +92,13 @@ func setup_creature(c_type: String, world_pos: Vector3, opts: Dictionary = {}) -
 		_contact_shadow = PixelArtFactory.create_contact_shadow_mesh(0.30, 0.16)
 		add_child(_contact_shadow)
 
-	if is_luminous and bool(opts.get("with_light", false)):
+	if (is_luminous or creature_type == "creature_kitsune") and bool(opts.get("with_light", false)):
 		_glow_light = OmniLight3D.new()
-		_glow_light.light_color = Color("#ffcf6b") if creature_type == "creature_sky_koi" else Color("#9cf5dc")
-		_glow_light.light_energy = 0.38 if creature_type == "creature_sky_koi" else 0.28
-		_glow_light.omni_range = 4.2 if creature_type == "creature_sky_koi" else 2.6
-		_glow_light.light_volumetric_fog_energy = 0.0
+		var default_lcol := Color("#ffbe55") if creature_type == "creature_sky_koi" else (Color("#70f2d4") if creature_type == "creature_kodama" else Color("#ff9c5c"))
+		_glow_light.light_color = opts.get("light_color", default_lcol) as Color
+		_glow_light.light_energy = 0.72 if creature_type == "creature_sky_koi" else (0.55 if creature_type == "creature_kodama" else 0.48)
+		_glow_light.omni_range = 5.5 if creature_type == "creature_sky_koi" else 3.4
+		_glow_light.light_volumetric_fog_energy = 0.12 if creature_type == "creature_sky_koi" else 0.0
 		_glow_light.shadow_enabled = false
 		_glow_light.position = Vector3(0.0, 0.35, 0.45)
 		add_child(_glow_light)

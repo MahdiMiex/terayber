@@ -76,15 +76,15 @@ func _on_return_main_menu() -> void:
 "
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_eden"]
-sky_top_color = Color(0.086275, 0.345098, 0.690196, 1)
-sky_horizon_color = Color(0.517647, 0.796078, 0.960784, 1)
-sky_curve = 0.30
-sky_energy_multiplier = 0.86
-ground_bottom_color = Color(0.282353, 0.541176, 0.807843, 1)
-ground_horizon_color = Color(0.752941, 0.886275, 0.968627, 1)
-ground_curve = 0.18
-sun_angle_max = 26.0
-sun_curve = 0.18
+sky_top_color = Color(0.0588235, 0.12549, 0.258824, 1)
+sky_horizon_color = Color(0.909804, 0.580392, 0.352941, 1)
+sky_curve = 0.19
+sky_energy_multiplier = 0.88
+ground_bottom_color = Color(0.0470588, 0.0862745, 0.184314, 1)
+ground_horizon_color = Color(0.286275, 0.278431, 0.415686, 1)
+ground_curve = 0.14
+sun_angle_max = 18.0
+sun_curve = 0.12
 
 [sub_resource type="Sky" id="Sky_eden"]
 sky_material = SubResource("ProceduralSkyMaterial_eden")
@@ -93,35 +93,44 @@ sky_material = SubResource("ProceduralSkyMaterial_eden")
 background_mode = 2
 sky = SubResource("Sky_eden")
 ambient_light_source = 3
-ambient_light_color = Color(0.490196, 0.72549, 0.921569, 1)
-ambient_light_sky_contribution = 0.54
-ambient_light_energy = 0.50
+ambient_light_color = Color(0.109804, 0.168627, 0.282353, 1)
+ambient_light_sky_contribution = 0.34
+ambient_light_energy = 0.26
 tonemap_mode = 3
-tonemap_exposure = 0.78
+tonemap_exposure = 1.04
 ssr_enabled = true
-ssr_max_steps = 48
-ssr_fade_in = 0.08
+ssr_max_steps = 64
+ssr_fade_in = 0.06
 ssr_fade_out = 2.0
 ssr_depth_tolerance = 0.24
 ssao_enabled = true
-ssao_radius = 1.15
-ssao_intensity = 1.24
+ssao_radius = 1.25
+ssao_intensity = 1.65
+ssao_power = 1.38
 ssil_enabled = true
 ssil_radius = 5.0
-ssil_intensity = 0.42
+ssil_intensity = 0.65
 glow_enabled = true
-glow_intensity = 0.20
-glow_bloom = 0.024
-glow_hdr_threshold = 1.28
+glow_intensity = 0.32
+glow_bloom = 0.06
+glow_hdr_threshold = 1.15
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.556863, 0.768627, 0.909804, 1)
-fog_light_energy = 0.72
-fog_density = 0.0015
-fog_sky_affect = 0.05
+fog_light_color = Color(0.117647, 0.192157, 0.341176, 1)
+fog_light_energy = 0.85
+fog_density = 0.0036
+fog_sky_affect = 0.12
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0085
+volumetric_fog_albedo = Color(0.329412, 0.45098, 0.65098, 1)
+volumetric_fog_emission = Color(0, 0, 0, 1)
+volumetric_fog_emission_energy = 0.0
+volumetric_fog_anisotropy = 0.68
+volumetric_fog_length = 72.0
+volumetric_fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.07
-adjustment_saturation = 1.16
+adjustment_contrast = 1.1
+adjustment_saturation = 1.08
 
 [node name="EdenSanctuary" type="Node3D"]
 script = SubResource("GDScript_eden")
@@ -130,15 +139,15 @@ script = SubResource("GDScript_eden")
 environment = SubResource("Environment_eden")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.848048, -0.296198, 0.439385, 0, 0.829038, 0.559193, -0.529919, -0.474222, 0.703064, 40, 38, 28)
-light_color = Color(1, 0.917647, 0.768627, 1)
-light_energy = 1.06
-light_volumetric_fog_energy = 0.0
+transform = Transform3D(0.788011, -0.230633, 0.570831, 0, 0.927184, 0.374607, -0.615661, -0.295194, 0.730631, 40, 28, 32)
+light_color = Color(1, 0.807843, 0.54902, 1)
+light_energy = 1.28
+light_volumetric_fog_energy = 0.32
 shadow_enabled = true
-shadow_bias = 0.035
-shadow_opacity = 0.62
-shadow_blur = 1.45
-directional_shadow_max_distance = 145.0
+shadow_bias = 0.032
+shadow_opacity = 0.82
+shadow_blur = 1.35
+directional_shadow_max_distance = 160.0
 
 [node name="EdenSanctuaryBuilder" type="Node3D" parent="."]
 script = ExtResource("1_eden")

@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """
-Fix Pass B — Seamless 512x512 Painterly Tileable Japanese PBR Texture Generator
-for Cloudhaven Sky-Citadel (Zone 4).
+Visual Rescue Overhaul 1 — High-Craft Gritty-Realistic Stylized 512x512 Japanese PBR
+Texture Generator for Cloudhaven Sky-Citadel (Zone 4).
 
-Generates Albedo + Normal + Roughness PNG sets in assets/textures/cloudhaven/:
-  1. ishigaki_stone_{albedo,normal,rough}.png      — Interlocking chiseled trapezoidal Japanese castle granite stonework + crevice moss
-  2. flagstone_path_{albedo,normal,rough}.png      — Hand-dressed Kyoto pearl-granite temple flagstones & stair treads
-  3. machiya_plaster_wood_{albedo,normal,rough}.png — Bright cream-white Shikkui lime plaster framed by dark-cedar timber beams & koshi lattice
-  4. kawara_roof_{albedo,normal,rough}.png         — Fluted slate-indigo Kawara ceramic roof tiles with sunlit ridges & white eave end-caps
+Generates seamless Albedo + Normal + Roughness PNG sets in assets/textures/cloudhaven/:
+  1. ishigaki_stone_{albedo,normal,rough}.png      — Dark weathered Kyoto basalt/granite masonry,
+                                                     fine recessed mortar (ZERO cartoon outlines!),
+                                                     damp mineral veins, mossy crevices & rich specular relief
+  2. flagstone_path_{albedo,normal,rough}.png      — Damp twilight Kyoto temple flagstones with
+                                                     rain/mist specular puddles reflecting lantern glow
+  3. machiya_plaster_wood_{albedo,normal,rough}.png — Charred Shou Sugi Ban cedar + aged warm Shikkui
+                                                      plaster with water streaks, trowel grain & fine Koshi lattice
+  4. kawara_roof_{albedo,normal,rough}.png         — Deep indigo-charcoal glazed ceramic Kawara tiles with
+                                                     high-curvature normal relief & damp ridge sheen
 
 Pure Python stdlib only (zlib + struct + math + random). All maps wrap seamlessly in U and V.
 """
@@ -45,25 +50,6 @@ def lerp(a: float, b: float, t: float) -> float:
 def make_periodic_noise_grid(period: int, seed: int) -> List[float]:
     rng = random.Random(seed)
     return [rng.random() for _ in range(period * period)]
-
-
-def sample_periodic_noise(grid: List[float], period: int, u: float, v: float) -> float:
-    """Bilinear smoothstep periodic noise for u, v in [0, 1)."""
-    x = (u % 1.0) * period
-    y = (v % 1.0) * period
-    x0 = int(x) % period
-    y0 = int(y) % period
-    x1 = (x0 + 1) % period
-    y1 = (y0 + 1) % period
-    fx = x - math.floor(x)
-    fy = y - math.floor(y)
-    ux = fx * fx * (3.0 - 2.0 * fx)
-    uy = fy * fy * (3.0 - 2.0 * fy)
-    p00 = grid[y0 * period + x0]
-    p10 = grid[y0 * period + x1]
-    p01 = grid[y1 * period + x0]
-    p11 = grid[y1 * period + x1]
-    return (p00 + (p10 - p00) * ux) * (1.0 - uy) + (p01 + (p11 - p01) * ux) * uy
 
 
 def precompute_fbm_map(size: int, base_period: int, octaves: int, seed: int) -> List[float]:
@@ -115,7 +101,7 @@ def save_rgb_png(path: Path, size: int, rgb_bytes: bytearray) -> None:
     dst = 0
     src = 0
     for _ in range(size):
-        raw[dst] = 0  # Filter None
+        raw[dst] = 0
         raw[dst + 1:dst + 1 + stride] = rgb_bytes[src:src + stride]
         dst += stride + 1
         src += stride
@@ -123,7 +109,7 @@ def save_rgb_png(path: Path, size: int, rgb_bytes: bytearray) -> None:
     def chunk(ctype: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
 
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)  # Color type 2 = RGB
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
     path.write_bytes(png)
 
@@ -143,15 +129,15 @@ def save_gray_png(path: Path, size: int, gray_bytes: bytearray) -> None:
     def chunk(ctype: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
 
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0)  # Color type 0 = Grayscale
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
     path.write_bytes(png)
 
 
-def height_to_normal_rgb(height: List[float], size: int, strength: float = 3.2) -> bytearray:
+def height_to_normal_rgb(height: List[float], size: int, strength: float = 4.2) -> bytearray:
     """Converts a tileable heightfield [0..1] into a seamless OpenGL tangent-space Normal map RGB bytearray."""
     out = bytearray(size * size * 3)
-    mask = size - 1  # size is 512 (power of 2)
+    mask = size - 1
     idx3 = 0
     for y in range(size):
         ym1 = ((y - 1) & mask) * size
@@ -160,7 +146,6 @@ def height_to_normal_rgb(height: List[float], size: int, strength: float = 3.2) 
         for x in range(size):
             xm1 = (x - 1) & mask
             xp1 = (x + 1) & mask
-            # Sobel 3x3 periodic gradient
             tl = height[ym1 + xm1]
             tc = height[ym1 + x]
             tr = height[ym1 + xp1]
@@ -183,20 +168,21 @@ def height_to_normal_rgb(height: List[float], size: int, strength: float = 3.2) 
 
 
 # ==============================================================================
-# 1. ISHIGAKI STONEWORK (Traditional Japanese Castle Trapezoidal Granite Masonry)
+# 1. ISHIGAKI STONEWORK (Dark Weathered Kyoto Basalt & Granite Masonry — ZERO Cartoon Outlines!)
 # ==============================================================================
 def generate_ishigaki_stone() -> None:
     s = SIZE
     fbm_broad = precompute_fbm_map(s, 8, 4, 101)
-    fbm_fine = precompute_fbm_map(s, 32, 3, 202)
+    fbm_med = precompute_fbm_map(s, 16, 4, 157)
+    fbm_fine = precompute_fbm_map(s, 48, 3, 202)
     fbm_moss = precompute_fbm_map(s, 10, 4, 303)
+    fbm_damp = precompute_fbm_map(s, 6, 3, 409)
 
-    # 6 interlocking horizontal courses with slightly undulating course seams and trapezoidal vertical joints
-    num_rows = 6
-    rng = random.Random(4109)
+    # 7 interlocking courses of irregular dry-laid Kyoto castle basalt & granite blocks
+    num_rows = 7
+    rng = random.Random(4127)
 
-    # Define row heights summing to 1.0
-    raw_h = [1.0 + rng.uniform(-0.14, 0.16) for _ in range(num_rows)]
+    raw_h = [1.0 + rng.uniform(-0.18, 0.20) for _ in range(num_rows)]
     h_sum = sum(raw_h)
     row_bounds = [0.0]
     acc = 0.0
@@ -205,28 +191,28 @@ def generate_ishigaki_stone() -> None:
         row_bounds.append(acc)
     row_bounds[-1] = 1.0
 
-    # For each row, define stones with angled trapezoidal joints and warm/cool granite palettes
-    # Palette: harmonious Ghibli cool blue-gray granite & warm sandstone-granite
+    # Deep weathered Kyoto basalt, slate-charcoal & mossy olive-granite palette (NOT bright cartoon blocks!)
     stone_palette = [
-        (0.56, 0.61, 0.67),  # cool slate granite
-        (0.64, 0.67, 0.71),  # sunlit pearl granite
-        (0.49, 0.55, 0.62),  # deeper castle blue-gray
-        (0.68, 0.65, 0.60),  # warm sandstone-granite
-        (0.61, 0.60, 0.57),  # neutral Kyoto granite
-        (0.72, 0.70, 0.65),  # bright sunlit limestone-granite
-        (0.54, 0.58, 0.62),  # weathered slate
+        (0.18, 0.21, 0.26),  # deep Kyoto basalt slate
+        (0.22, 0.25, 0.29),  # damp weathered granite
+        (0.15, 0.18, 0.23),  # dark shadowed charcoal stone
+        (0.23, 0.26, 0.24),  # mossy olive-gray granite
+        (0.26, 0.25, 0.25),  # warm iron-flecked sandstone-granite
+        (0.20, 0.23, 0.27),  # cool twilight slate
+        (0.27, 0.29, 0.32),  # pale mineral granite accent
+        (0.17, 0.20, 0.22),  # wet river basalt
     ]
 
-    row_stones: List[List[Tuple[float, float, float, float, Tuple[float, float, float], float]]] = []
+    row_stones: List[List[Tuple[float, float, float, float, Tuple[float, float, float], float, float]]] = []
     for r in range(num_rows):
         n_cols = 4 if (r % 2 == 0) else 5
         offset = rng.uniform(0.0, 1.0 / n_cols)
-        raw_w = [1.0 + rng.uniform(-0.20, 0.22) for _ in range(n_cols)]
+        raw_w = [1.0 + rng.uniform(-0.24, 0.26) for _ in range(n_cols)]
         w_sum = sum(raw_w)
         joints: List[Tuple[float, float]] = []
         ax = offset
         for rw in raw_w:
-            joints.append((ax % 1.0, rng.uniform(-0.026, 0.026)))
+            joints.append((ax % 1.0, rng.uniform(-0.022, 0.022)))
             ax += rw / w_sum
         joints.sort(key=lambda item: item[0])
         stones = []
@@ -236,8 +222,9 @@ def generate_ishigaki_stone() -> None:
             if x1 <= x0:
                 x1 += 1.0
             col = stone_palette[rng.randrange(len(stone_palette))]
-            tone = rng.uniform(0.93, 1.07)
-            stones.append((x0, x1, sl0, sl1, col, tone))
+            tone = rng.uniform(0.86, 1.14)
+            protrude = rng.uniform(0.82, 1.05)  # natural per-block relief depth!
+            stones.append((x0, x1, sl0, sl1, col, tone, protrude))
         row_stones.append(stones)
 
     albedo = bytearray(s * s * 3)
@@ -253,13 +240,14 @@ def generate_ishigaki_stone() -> None:
             u = x * inv_s
             idx = row_off + x
             nb = fbm_broad[idx]
+            nm_d = fbm_med[idx]
             nf = fbm_fine[idx]
             nm = fbm_moss[idx]
+            nd = fbm_damp[idx]
 
-            # Subtle organic wobble on horizontal course seams (strictly periodic in u!)
-            v_wobble = (v + math.sin(u * math.tau * 2.0) * 0.006 + (nb - 0.5) * 0.014) % 1.0
+            # Natural hand-split course irregularity (strictly periodic in u!)
+            v_wobble = (v + math.sin(u * math.tau * 2.0) * 0.005 + (nb - 0.5) * 0.015 + (nm_d - 0.5) * 0.006) % 1.0
 
-            # Find row
             r_idx = 0
             for r in range(num_rows):
                 if row_bounds[r] <= v_wobble < row_bounds[r + 1]:
@@ -268,25 +256,21 @@ def generate_ishigaki_stone() -> None:
             y0 = row_bounds[r_idx]
             y1 = row_bounds[r_idx + 1]
             row_h = max(0.01, y1 - y0)
-            local_v = (v_wobble - y0) / row_h  # 0..1 within row
+            local_v = (v_wobble - y0) / row_h
 
-            # Distance to horizontal seams
             dy_top = local_v * row_h
             dy_bot = (1.0 - local_v) * row_h
             d_horiz = min(dy_top, dy_bot)
 
-            # Find stone within row (accounting for trapezoidal slant & horizontal wrap)
             stones = row_stones[r_idx]
-            u_wobble = (u + (nf - 0.5) * 0.008) % 1.0
+            u_wobble = (u + (nm_d - 0.5) * 0.010 + (nf - 0.5) * 0.004) % 1.0
             found_stone = stones[0]
             d_vert = 0.05
             u_rel = 0.5
             for st in stones:
-                sx0, sx1, sl0, sl1, scol, stone_tone = st
-                # Slanted left & right boundaries at this local_v
+                sx0, sx1, sl0, sl1, scol, stone_tone, protrude = st
                 lx = sx0 + (local_v - 0.5) * sl0
                 rx = sx1 + (local_v - 0.5) * sl1
-                # Test u_wobble and u_wobble + 1.0 for wrap-around stone
                 uu = u_wobble
                 if uu < lx and uu + 1.0 <= rx + 0.001:
                     uu += 1.0
@@ -299,80 +283,93 @@ def generate_ishigaki_stone() -> None:
                     break
 
             d_edge = min(d_horiz, d_vert)
-            # Soft rounded corners where vertical and horizontal joints meet
-            corner_chamfer = math.hypot(max(0.0, 0.015 - d_horiz), max(0.0, 0.015 - d_vert))
-            mortar_d = d_edge - corner_chamfer * 0.30
+            corner_chamfer = math.hypot(max(0.0, 0.012 - d_horiz), max(0.0, 0.012 - d_vert))
+            joint_d = d_edge - corner_chamfer * 0.28
 
-            mortar_mask = 1.0 - smoothstep(0.0035, 0.0105, mortar_d)
-            bevel = smoothstep(0.007, 0.026, mortar_d)
+            # Fine dry-laid recessed mortar crease (NO thick black cartoon outlines!)
+            mortar_mask = 1.0 - smoothstep(0.0018, 0.0062, joint_d)
+            bevel = smoothstep(0.0045, 0.024, joint_d)
+            edge_wear = smoothstep(0.005, 0.016, joint_d) * (1.0 - smoothstep(0.016, 0.032, joint_d))
 
-            # Natural hand-dressed painterly granite grain (NO repeating wave stripes!)
-            speckle = (nf - 0.5) * 0.11 + (nb - 0.5) * 0.14
-            micro_chip = (math.sin((u * 18.0 + nb * 6.0) * math.tau) * math.cos((v * 14.0 + nf * 5.0) * math.tau)) * 0.018
-            face_var = speckle + micro_chip
-
-            # Top-left sunlit bevel lift & bottom-right cool sky-blue shadow on each chiseled block
-            sun_bevel = (1.0 - local_v) * 0.09 - local_v * 0.07 + (0.5 - u_rel) * 0.045
+            # Realistic fractured granite grain + damp mineral quartz veins + chisel marks
+            rock_facet = (nm_d - 0.5) * 0.14 + (nb - 0.5) * 0.11
+            micro_grit = (nf - 0.5) * 0.095
+            vein_val = abs((nb * 2.0 - 1.0) + (nm_d - 0.5) * 0.65)
+            mineral_vein = (1.0 - smoothstep(0.0, 0.045, vein_val)) * 0.10 * bevel
 
             sr, sg, sb = found_stone[4]
             tone = found_stone[5]
-            r_col = clamp01(sr * tone + face_var + sun_bevel * bevel)
-            g_col = clamp01(sg * tone + face_var + sun_bevel * bevel)
-            b_col = clamp01(sb * tone + face_var * 0.92 + sun_bevel * bevel * 0.80 + (1.0 - bevel) * 0.03)
+            protrude = found_stone[6]
 
-            # Recessed mortar color (crisp cool blue-charcoal, NOT muddy brown or solid green!)
-            mr, mg, mb = 0.21, 0.24, 0.30
-            r_col = lerp(r_col, mr, mortar_mask * 0.90)
-            g_col = lerp(g_col, mg, mortar_mask * 0.90)
-            b_col = lerp(b_col, mb, mortar_mask * 0.90)
+            # Subtle natural chamfered top-edge catchlight (gives physical granite weight without cartoon look)
+            chamfer_light = (1.0 - local_v) * 0.038 - local_v * 0.034 + edge_wear * 0.028
 
-            # Selective organic emerald moss nestled in ~30% of crevices & horizontal ledges (NOT every seam!)
-            crevice_zone = smoothstep(0.026, 0.003, mortar_d)
-            moss_cluster = smoothstep(0.56, 0.74, nm)
-            moss_mask = moss_cluster * crevice_zone * smoothstep(0.32, 0.72, nm * 0.65 + (1.0 - local_v) * 0.35)
+            r_col = clamp01(sr * tone + rock_facet + micro_grit + mineral_vein + chamfer_light * bevel)
+            g_col = clamp01(sg * tone + rock_facet + micro_grit + mineral_vein * 1.02 + chamfer_light * bevel)
+            b_col = clamp01(sb * tone + rock_facet * 0.96 + micro_grit + mineral_vein * 1.08 + chamfer_light * bevel * 0.92)
+
+            # Damp vertical seepage darkening (richer wet-stone realism)
+            damp_zone = smoothstep(0.42, 0.78, nd + (1.0 - local_v) * 0.12)
+            r_col *= (1.0 - damp_zone * 0.22)
+            g_col *= (1.0 - damp_zone * 0.20)
+            b_col *= (1.0 - damp_zone * 0.16)
+
+            # Soft recessed mortar shadow (naturally shaded dark slate, NOT stark pure black ink!)
+            mr, mg, mb = 0.085, 0.102, 0.132
+            r_col = lerp(r_col, mr, mortar_mask * 0.78)
+            g_col = lerp(g_col, mg, mortar_mask * 0.78)
+            b_col = lerp(b_col, mb, mortar_mask * 0.78)
+
+            # Natural dark Kyoto moss tucked into damp horizontal ledges & stone crevices
+            crevice_zone = smoothstep(0.024, 0.002, joint_d)
+            ledge_bias = smoothstep(0.58, 0.95, 1.0 - local_v) * 0.55 + crevice_zone * 0.85
+            moss_mask = smoothstep(0.50, 0.74, nm) * clamp01(ledge_bias)
             if moss_mask > 0.01:
-                m_bright = 0.80 + 0.34 * nf
-                r_col = lerp(r_col, 0.22 * m_bright, moss_mask * 0.86)
-                g_col = lerp(g_col, 0.48 * m_bright, moss_mask * 0.86)
-                b_col = lerp(b_col, 0.25 * m_bright, moss_mask * 0.86)
+                m_var = 0.76 + 0.42 * nf
+                r_col = lerp(r_col, 0.13 * m_var, moss_mask * 0.82)
+                g_col = lerp(g_col, 0.26 * m_var, moss_mask * 0.82)
+                b_col = lerp(b_col, 0.15 * m_var, moss_mask * 0.82)
 
             albedo[idx3] = int(clamp01(r_col) * 255.0)
             albedo[idx3 + 1] = int(clamp01(g_col) * 255.0)
             albedo[idx3 + 2] = int(clamp01(b_col) * 255.0)
             idx3 += 3
 
-            # Heightfield for crisp normal relief
-            h_val = (0.36 + 0.54 * bevel + (nb - 0.5) * 0.14 + (nf - 0.5) * 0.08) * (1.0 - mortar_mask * 0.80) + moss_mask * 0.07
+            # Crisp sculpted heightfield for strong 3D normal relief (protruding blocks + fractured faces + recessed joints)
+            h_block = (0.34 + 0.46 * bevel * protrude + (nm_d - 0.5) * 0.22 + (nf - 0.5) * 0.10 + edge_wear * 0.06)
+            h_val = h_block * (1.0 - mortar_mask * 0.88) + moss_mask * 0.05
             height[idx] = clamp01(h_val)
 
-            # Roughness
-            rv = lerp(0.74 - bevel * 0.10 + (nf - 0.5) * 0.10, 0.94, max(mortar_mask, moss_mask))
+            # Varied roughness: damp beveled stone edges catch golden lantern specular highlights (0.32..0.46)!
+            rv = 0.72 - damp_zone * 0.34 - edge_wear * 0.16 + (nf - 0.5) * 0.14
+            rv = lerp(rv, 0.94, max(mortar_mask, moss_mask))
             rough[idx] = int(clamp01(rv) * 255.0)
 
-    normal_rgb = height_to_normal_rgb(height, s, strength=3.6)
+    normal_rgb = height_to_normal_rgb(height, s, strength=5.0)
     save_rgb_png(OUT_DIR / "ishigaki_stone_albedo.png", s, albedo)
     save_rgb_png(OUT_DIR / "ishigaki_stone_normal.png", s, normal_rgb)
     save_gray_png(OUT_DIR / "ishigaki_stone_rough.png", s, rough)
 
 
 # ==============================================================================
-# 2. FLAGSTONE PATH (Hand-Dressed Kyoto Temple Pearl-Granite Flagstones)
+# 2. FLAGSTONE PATH (Damp Twilight Temple Flagstones with Specular Rain/Mist Puddles)
 # ==============================================================================
 def generate_flagstone_path() -> None:
     s = SIZE
     fbm_broad = precompute_fbm_map(s, 8, 4, 511)
-    fbm_fine = precompute_fbm_map(s, 32, 3, 613)
+    fbm_fine = precompute_fbm_map(s, 40, 3, 613)
     fbm_moss = precompute_fbm_map(s, 12, 3, 719)
+    fbm_puddle = precompute_fbm_map(s, 4, 4, 787)
 
-    # Clean Kyoto Ishidatami temple paving: 4 horizontal courses of dressed rectangular granite slabs
     num_rows = 4
-    rng = random.Random(7731)
+    rng = random.Random(7741)
+    # Rich twilight weathered granite-slate flagstones (NOT blinding pale beige!)
     palette = [
-        (0.79, 0.78, 0.75),  # warm pearl granite
-        (0.74, 0.75, 0.76),  # sunlit silver granite
-        (0.83, 0.81, 0.77),  # cream-ivory dressed granite
-        (0.71, 0.73, 0.75),  # soft cool Kyoto slate-granite
-        (0.77, 0.76, 0.73),  # pale warm limestone-granite
+        (0.28, 0.30, 0.34),  # twilight Kyoto granite
+        (0.24, 0.27, 0.32),  # cool damp blue-slate
+        (0.32, 0.32, 0.33),  # worn silver basalt
+        (0.26, 0.27, 0.29),  # shadowed temple slab
+        (0.30, 0.29, 0.28),  # warm weathered sandstone-granite
     ]
 
     row_slabs: List[List[Tuple[float, float, Tuple[float, float, float], float]]] = []
@@ -394,7 +391,7 @@ def generate_flagstone_path() -> None:
             if x1 <= x0:
                 x1 += 1.0
             col = palette[rng.randrange(len(palette))]
-            tone = rng.uniform(0.95, 1.05)
+            tone = rng.uniform(0.90, 1.10)
             slabs.append((x0, x1, col, tone))
         row_slabs.append(slabs)
 
@@ -418,8 +415,8 @@ def generate_flagstone_path() -> None:
             nb = fbm_broad[idx]
             nf = fbm_fine[idx]
             nm = fbm_moss[idx]
+            npud = fbm_puddle[idx]
 
-            # Subtle natural hand-dressed wobble
             u_j = (u + (nf - 0.5) * 0.004) % 1.0
             dy_j = dy + (nf - 0.5) * 0.003
 
@@ -438,55 +435,66 @@ def generate_flagstone_path() -> None:
                     break
 
             d_edge = min(dx, dy_j)
-            mortar = 1.0 - smoothstep(0.004, 0.011, d_edge)
-            chamfer = smoothstep(0.009, 0.026, d_edge)
+            mortar = 1.0 - smoothstep(0.0022, 0.0075, d_edge)
+            chamfer = smoothstep(0.006, 0.024, d_edge)
 
-            # Fine speckled granite grain
-            speckle = (nf - 0.5) * 0.08 + (nb - 0.5) * 0.09
+            speckle = (nf - 0.5) * 0.075 + (nb - 0.5) * 0.085
             sr, sg, sb = found[2]
             tone = found[3]
-            r_col = clamp01(sr * tone + speckle + (chamfer - 0.5) * 0.04)
-            g_col = clamp01(sg * tone + speckle + (chamfer - 0.5) * 0.04)
-            b_col = clamp01(sb * tone + speckle * 0.92 + (chamfer - 0.5) * 0.03)
+            r_col = clamp01(sr * tone + speckle + (chamfer - 0.5) * 0.03)
+            g_col = clamp01(sg * tone + speckle + (chamfer - 0.5) * 0.03)
+            b_col = clamp01(sb * tone + speckle * 0.94 + (chamfer - 0.5) * 0.025)
 
-            # Clean cool stone-gray mortar joint
-            r_col = lerp(r_col, 0.34, mortar * 0.86)
-            g_col = lerp(g_col, 0.38, mortar * 0.86)
-            b_col = lerp(b_col, 0.43, mortar * 0.86)
+            # Rain/mist puddle mask: puddles gather in shallow slab depressions & catch lantern reflections!
+            puddle_mask = smoothstep(0.50, 0.70, npud + (1.0 - chamfer) * 0.08) * (1.0 - mortar * 0.6)
+            damp_halo = smoothstep(0.36, 0.56, npud)
+            r_col *= (1.0 - damp_halo * 0.16 - puddle_mask * 0.14)
+            g_col *= (1.0 - damp_halo * 0.14 - puddle_mask * 0.12)
+            b_col *= (1.0 - damp_halo * 0.10 - puddle_mask * 0.08)
 
-            # Delicate temple moss tucked selectively in ~22% of damp seam pockets
-            moss = smoothstep(0.60, 0.78, nm) * smoothstep(0.020, 0.003, d_edge)
+            # Subtle cool stone-slate mortar joint
+            r_col = lerp(r_col, 0.10, mortar * 0.80)
+            g_col = lerp(g_col, 0.12, mortar * 0.80)
+            b_col = lerp(b_col, 0.15, mortar * 0.80)
+
+            # Damp twilight temple moss in seam pockets
+            moss = smoothstep(0.56, 0.76, nm) * smoothstep(0.018, 0.002, d_edge) * (1.0 - puddle_mask * 0.65)
             if moss > 0.01:
-                mb = 0.82 + 0.28 * nf
-                r_col = lerp(r_col, 0.25 * mb, moss * 0.82)
-                g_col = lerp(g_col, 0.52 * mb, moss * 0.82)
-                b_col = lerp(b_col, 0.28 * mb, moss * 0.82)
+                mb = 0.78 + 0.34 * nf
+                r_col = lerp(r_col, 0.14 * mb, moss * 0.82)
+                g_col = lerp(g_col, 0.28 * mb, moss * 0.82)
+                b_col = lerp(b_col, 0.16 * mb, moss * 0.82)
 
             albedo[idx3] = int(clamp01(r_col) * 255.0)
             albedo[idx3 + 1] = int(clamp01(g_col) * 255.0)
             albedo[idx3 + 2] = int(clamp01(b_col) * 255.0)
             idx3 += 3
 
-            h_val = (0.45 + 0.45 * chamfer + (nb - 0.5) * 0.07 + (nf - 0.5) * 0.05) * (1.0 - mortar * 0.75) + moss * 0.05
-            height[idx] = clamp01(h_val)
+            # Flatten micro-height inside mirror-like puddle water while keeping crisp dressed stone bevels elsewhere
+            h_stone = (0.42 + 0.46 * chamfer + (nb - 0.5) * 0.10 + (nf - 0.5) * 0.07) * (1.0 - mortar * 0.82) + moss * 0.04
+            height[idx] = clamp01(lerp(h_stone, 0.48, puddle_mask * 0.78))
 
-            rv = lerp(0.56 + (nf - 0.5) * 0.12, 0.92, max(mortar, moss))
+            # Sector 04 wet-asphalt magic for ancient Kyoto flagstones: puddles drop to roughness 0.12!
+            rv = 0.68 - damp_halo * 0.22 + (nf - 0.5) * 0.12
+            rv = lerp(rv, 0.12, puddle_mask)
+            rv = lerp(rv, 0.92, max(mortar * (1.0 - puddle_mask * 0.5), moss))
             rough[idx] = int(clamp01(rv) * 255.0)
 
-    normal_rgb = height_to_normal_rgb(height, s, strength=2.8)
+    normal_rgb = height_to_normal_rgb(height, s, strength=3.8)
     save_rgb_png(OUT_DIR / "flagstone_path_albedo.png", s, albedo)
     save_rgb_png(OUT_DIR / "flagstone_path_normal.png", s, normal_rgb)
     save_gray_png(OUT_DIR / "flagstone_path_rough.png", s, rough)
 
 
 # ==============================================================================
-# 3. MACHIYA PLASTER & WOOD (Bright Cream-White Shikkui Plaster + Dark Cedar Framing)
+# 3. MACHIYA PLASTER & CHARRED CEDAR (Shou Sugi Ban + Aged Shikkui Plaster w/ Water Streaks)
 # ==============================================================================
 def generate_machiya_plaster_wood() -> None:
     s = SIZE
     fbm_plaster = precompute_fbm_map(s, 12, 4, 821)
-    fbm_fine = precompute_fbm_map(s, 32, 3, 929)
+    fbm_fine = precompute_fbm_map(s, 40, 3, 929)
     fbm_wood = precompute_fbm_map(s, 16, 3, 1031)
+    fbm_streak = precompute_fbm_map(s, 24, 3, 1117)
 
     albedo = bytearray(s * s * 3)
     rough = bytearray(s * s)
@@ -496,65 +504,70 @@ def generate_machiya_plaster_wood() -> None:
     idx3 = 0
     for y in range(s):
         v = y * inv_s
-        # 2 architectural panel tiers vertically (tileable)
         lv = (v * 2.0) % 1.0
         row_off = y * s
         for x in range(s):
             u = x * inv_s
             idx = row_off + x
-            # 2 architectural bays horizontally (tileable)
             lu = (u * 2.0) % 1.0
             np_b = fbm_plaster[idx]
             nf = fbm_fine[idx]
             nw = fbm_wood[idx]
+            # Vertical rain-drip grime streak sampled with stretched vertical coordinate
+            streak_idx = ((y // 4) % s) * s + x
+            ns = fbm_streak[streak_idx]
 
-            # Bright warm cream-white Shikkui lime plaster with painterly hand-troweled variation
-            trowel = (np_b - 0.5) * 0.075 + (nf - 0.5) * 0.045
-            pr = clamp01(0.95 + trowel)
-            pg = clamp01(0.925 + trowel * 0.95)
-            pb = clamp01(0.875 + trowel * 0.85)
+            # Aged warm ivory-ochre Shikkui lime plaster with tactile trowel grain & subtle water streaks
+            trowel = (np_b - 0.5) * 0.10 + (nf - 0.5) * 0.06
+            pr = clamp01(0.74 + trowel)
+            pg = clamp01(0.69 + trowel * 0.94)
+            pb = clamp01(0.61 + trowel * 0.85)
 
-            # Subtle soft eave-shadow gradient near top of each plaster bay
-            top_ao = smoothstep(0.0, 0.16, lv)
-            pr *= (0.91 + 0.09 * top_ao)
-            pg *= (0.92 + 0.08 * top_ao)
-            pb *= (0.95 + 0.05 * top_ao)
+            # Rainwater grime streaks descending beneath upper horizontal timber beams
+            drip_falloff = math.exp(-lv * 4.2)
+            drip_mask = smoothstep(0.42, 0.78, ns) * drip_falloff * 0.42
+            base_splash = math.exp(-(1.0 - lv) * 7.5) * (0.20 + 0.16 * np_b)
+            grime = clamp01(drip_mask + base_splash)
+            pr = lerp(pr, 0.34, grime)
+            pg = lerp(pg, 0.32, grime)
+            pb = lerp(pb, 0.31, grime)
 
-            # Structural dark-cedar/walnut timber beams (Hashira vertical posts + Nuki horizontal beams)
+            # Structural dark charred Shou Sugi Ban cedar posts, beams & recessed Koshi wood lattice
             d_post = min(lu, 1.0 - lu)
             d_beam = min(lv, 1.0 - lv)
-            post_m = 1.0 - smoothstep(0.042, 0.054, d_post)
-            beam_m = 1.0 - smoothstep(0.048, 0.062, d_beam)
+            post_m = 1.0 - smoothstep(0.044, 0.056, d_post)
+            beam_m = 1.0 - smoothstep(0.050, 0.064, d_beam)
+            rail_m = 1.0 - smoothstep(0.016, 0.024, abs(lv - 0.68))
 
-            # Delicate intermediate horizontal wainscot rail + vertical Koshi latticework in lower quarter of bay
-            rail_m = 1.0 - smoothstep(0.016, 0.024, abs(lv - 0.72))
-            in_koshi = smoothstep(0.72, 0.74, lv) * (1.0 - smoothstep(0.94, 0.96, lv))
-            slat_u = (lu * 10.0) % 1.0
-            koshi_slat = (1.0 - smoothstep(0.24, 0.30, abs(slat_u - 0.5))) * in_koshi
+            in_koshi = smoothstep(0.68, 0.70, lv) * (1.0 - smoothstep(0.94, 0.96, lv))
+            slat_u = (lu * 12.0) % 1.0
+            koshi_slat = (1.0 - smoothstep(0.22, 0.28, abs(slat_u - 0.5))) * in_koshi
             koshi_recess = in_koshi * (1.0 - koshi_slat)
 
             wood_m = max(post_m, beam_m, rail_m, koshi_slat)
 
-            # Fine dark cedar / walnut woodgrain
+            # Weathered dark charred Shou Sugi Ban cedar woodgrain
             is_vert = 1.0 if (post_m > beam_m or koshi_slat > 0.5) else 0.0
-            grain_coord = (u * 38.0 + nw * 1.4) if is_vert > 0.5 else (v * 38.0 + nw * 1.4)
+            grain_coord = (u * 44.0 + nw * 1.6) if is_vert > 0.5 else (v * 44.0 + nw * 1.6)
             grain = math.sin(grain_coord * math.tau) * 0.5 + 0.5
-            w_tone = 0.76 + 0.32 * (grain * 0.55 + nw * 0.45)
-            wr = clamp01(0.32 * w_tone)
-            wg = clamp01(0.20 * w_tone)
-            wb = clamp01(0.14 * w_tone)
+            char_grain = (nf - 0.5) * 0.14
+            w_tone = 0.68 + 0.44 * (grain * 0.58 + nw * 0.42) + char_grain
+            wr = clamp01(0.185 * w_tone)
+            wg = clamp01(0.125 * w_tone)
+            wb = clamp01(0.095 * w_tone)
 
-            # Warm subtle recessed shadow behind koshi lattice slats (cozy dark cedar interior backing)
+            # Deep warm shadow & subtle translucent lantern hint behind recessed Koshi slats
             if koshi_recess > 0.01:
-                pr = lerp(pr, 0.22, koshi_recess * 0.85)
-                pg = lerp(pg, 0.16, koshi_recess * 0.85)
-                pb = lerp(pb, 0.13, koshi_recess * 0.85)
+                warm_glow_hint = smoothstep(0.35, 0.75, np_b) * 0.28
+                pr = lerp(pr, 0.13 + warm_glow_hint * 0.45, koshi_recess * 0.90)
+                pg = lerp(pg, 0.10 + warm_glow_hint * 0.26, koshi_recess * 0.90)
+                pb = lerp(pb, 0.09 + warm_glow_hint * 0.08, koshi_recess * 0.90)
 
-            # Soft contact AO hugging the timber beams on the plaster
-            beam_ao = smoothstep(0.088, 0.048, min(d_post, d_beam)) * (1.0 - wood_m)
-            pr *= (1.0 - beam_ao * 0.11)
-            pg *= (1.0 - beam_ao * 0.10)
-            pb *= (1.0 - beam_ao * 0.07)
+            # Soft contact AO hugging the raised cedar beams
+            beam_ao = smoothstep(0.092, 0.048, min(d_post, d_beam)) * (1.0 - wood_m)
+            pr *= (1.0 - beam_ao * 0.22)
+            pg *= (1.0 - beam_ao * 0.21)
+            pb *= (1.0 - beam_ao * 0.18)
 
             r_col = lerp(pr, wr, wood_m)
             g_col = lerp(pg, wg, wood_m)
@@ -565,35 +578,34 @@ def generate_machiya_plaster_wood() -> None:
             albedo[idx3 + 2] = int(clamp01(b_col) * 255.0)
             idx3 += 3
 
-            # Height: raised timber beams & koshi slats over slightly recessed troweled plaster
-            h_plaster = 0.42 + (np_b - 0.5) * 0.08 + (nf - 0.5) * 0.04 - koshi_recess * 0.22
-            h_wood = 0.84 + grain * 0.07
+            h_plaster = 0.40 + (np_b - 0.5) * 0.12 + (nf - 0.5) * 0.06 - koshi_recess * 0.28
+            h_wood = 0.86 + grain * 0.09 + (nf - 0.5) * 0.04
             height[idx] = clamp01(lerp(h_plaster, h_wood, wood_m))
 
-            rv = lerp(0.88 + (nf - 0.5) * 0.06, 0.62 + (1.0 - grain) * 0.10, wood_m)
-            rough[idx] = int(clamp01(rv) * 255.0)
+            rv_plaster = 0.84 - drip_mask * 0.22 + (nf - 0.5) * 0.08
+            rv_wood = 0.46 + (1.0 - grain) * 0.16
+            rough[idx] = int(clamp01(lerp(rv_plaster, rv_wood, wood_m)) * 255.0)
 
-    normal_rgb = height_to_normal_rgb(height, s, strength=3.0)
+    normal_rgb = height_to_normal_rgb(height, s, strength=4.2)
     save_rgb_png(OUT_DIR / "machiya_plaster_wood_albedo.png", s, albedo)
     save_rgb_png(OUT_DIR / "machiya_plaster_wood_normal.png", s, normal_rgb)
     save_gray_png(OUT_DIR / "machiya_plaster_wood_rough.png", s, rough)
 
 
 # ==============================================================================
-# 4. KAWARA ROOF (Fluted Overlapping Slate-Indigo Ceramic Tiles + White End-Caps)
+# 4. KAWARA ROOF (Deep Indigo-Charcoal Glazed Ceramic Tiles w/ Damp Moonlight Sheen)
 # ==============================================================================
 def generate_kawara_roof() -> None:
     s = SIZE
     fbm_glaze = precompute_fbm_map(s, 16, 3, 1201)
-    fbm_fine = precompute_fbm_map(s, 32, 3, 1307)
+    fbm_fine = precompute_fbm_map(s, 36, 3, 1307)
     fbm_moss = precompute_fbm_map(s, 12, 3, 1409)
 
-    cols = 8   # 8 vertical fluted tile ribs across 512px
-    rows = 6   # 6 overlapping horizontal tile courses across 512px
+    cols = 8
+    rows = 6
 
-    # Per-tile subtle ceramic firing variation
-    rng = random.Random(9001)
-    tile_tone = [[rng.uniform(0.93, 1.07) for _ in range(cols)] for _ in range(rows)]
+    rng = random.Random(9007)
+    tile_tone = [[rng.uniform(0.88, 1.12) for _ in range(cols)] for _ in range(rows)]
 
     albedo = bytearray(s * s * 3)
     rough = bytearray(s * s)
@@ -605,95 +617,90 @@ def generate_kawara_roof() -> None:
         v = y * inv_s
         rf = v * rows
         r_idx = int(rf) % rows
-        tv = rf - int(rf)  # 0 (top under overlap) -> 1 (bottom lip of tile)
+        tv = rf - int(rf)
         row_off = y * s
         for x in range(s):
             u = x * inv_s
             idx = row_off + x
             cf = u * cols
             c_idx = int(cf) % cols
-            tu = cf - int(cf)  # 0..1 across one flute period
+            tu = cf - int(cf)
 
             ng = fbm_glaze[idx]
             nf = fbm_fine[idx]
             nm = fbm_moss[idx]
 
-            # Traditional Kawara profile: concave pan (hiragawara) + raised cylindrical ridge rib (marugawara) centered at tu=0.5
+            # Traditional Kawara profile: concave pan + bold cylindrical ridge rib
             rib_dist = abs(tu - 0.5)
-            # Cylindrical ridge cap occupies central ~0.34 width
-            rib_t = clamp01(1.0 - (rib_dist / 0.19) ** 2)
+            rib_t = clamp01(1.0 - (rib_dist / 0.20) ** 2)
             rib_h = math.sqrt(rib_t) if rib_t > 0.0 else 0.0
-            # Broad concave pan on either side
-            pan_h = 0.26 * (1.0 - math.sin(tu * math.pi))
+            pan_h = 0.28 * (1.0 - math.sin(tu * math.pi))
 
-            # Horizontal course step overlap (cast shadow right under each tile lip at tv near 0)
-            lip_shadow = smoothstep(0.0, 0.16, tv)
-            lip_edge_hi = smoothstep(0.86, 0.96, tv) * (1.0 - smoothstep(0.96, 1.0, tv))
-            course_slope = 0.22 + 0.55 * tv
+            lip_shadow = smoothstep(0.0, 0.18, tv)
+            lip_edge_hi = smoothstep(0.84, 0.95, tv) * (1.0 - smoothstep(0.95, 1.0, tv))
+            course_slope = 0.20 + 0.58 * tv
 
-            # Crisp Ghibli slate-indigo ceramic glaze catching cerulean sunlight on ridges!
-            base_r, base_g, base_b = 0.24, 0.32, 0.45
-            hi_r, hi_g, hi_b = 0.44, 0.57, 0.74
-            sh_r, sh_g, sh_b = 0.14, 0.20, 0.31
+            # Deep indigo-charcoal Ibushi-gin smoked ceramic glaze (high contrast twilight sheen!)
+            base_r, base_g, base_b = 0.13, 0.17, 0.25
+            hi_r, hi_g, hi_b = 0.26, 0.33, 0.45
+            sh_r, sh_g, sh_b = 0.06, 0.09, 0.15
 
-            # Directional light across cylindrical rib (bright left-top crest, cool indigo right side)
-            rib_sun = clamp01(0.55 + (0.5 - tu) * 2.2) * rib_h
-            glaze_mix = clamp01(rib_h * 0.65 + rib_sun * 0.45 + lip_edge_hi * 0.35)
+            rib_crest = clamp01(0.50 + (0.5 - tu) * 2.0) * rib_h
+            glaze_mix = clamp01(rib_h * 0.58 + rib_crest * 0.42 + lip_edge_hi * 0.36)
 
             tone = tile_tone[r_idx][c_idx]
             r_col = lerp(base_r, hi_r, glaze_mix) * tone
             g_col = lerp(base_g, hi_g, glaze_mix) * tone
             b_col = lerp(base_b, hi_b, glaze_mix) * tone
 
-            # Deepen trough & under-lip shadow
-            trough_sh = (1.0 - rib_h) * (1.0 - lip_shadow * 0.65)
-            r_col = lerp(r_col, sh_r, trough_sh * 0.55)
-            g_col = lerp(g_col, sh_g, trough_sh * 0.55)
-            b_col = lerp(b_col, sh_b, trough_sh * 0.55)
+            trough_sh = (1.0 - rib_h) * (1.0 - lip_shadow * 0.72)
+            r_col = lerp(r_col, sh_r, trough_sh * 0.65)
+            g_col = lerp(g_col, sh_g, trough_sh * 0.65)
+            b_col = lerp(b_col, sh_b, trough_sh * 0.65)
 
-            # Subtle handmade ceramic glaze variation
-            gvar = (ng - 0.5) * 0.07 + (nf - 0.5) * 0.04
+            gvar = (ng - 0.5) * 0.06 + (nf - 0.5) * 0.035
             r_col = clamp01(r_col + gvar)
             g_col = clamp01(g_col + gvar)
-            b_col = clamp01(b_col + gvar * 1.1)
+            b_col = clamp01(b_col + gvar * 1.12)
 
-            # Traditional subtle ivory-stone Onigawara/Nokimarugawara eave end-cap accent along bottom row
+            # Weathered stone-silver Onigawara eave end-cap accent along bottom row (muted, NOT blinding white!)
             cap_h = 0.0
             if r_idx == rows - 1:
                 cd = math.hypot((tu - 0.5) * 1.15, (tv - 0.85) * 1.25)
                 outer_cap = 1.0 - smoothstep(0.14, 0.17, cd)
                 inner_disc = 1.0 - smoothstep(0.085, 0.11, cd)
-                eave_white = smoothstep(0.89, 0.95, tv) * (1.0 - rib_h * 0.72) * 0.58
-                white_mask = clamp01(max(outer_cap * 0.82, eave_white))
-                if white_mask > 0.01:
-                    r_col = lerp(r_col, 0.84, white_mask)
-                    g_col = lerp(g_col, 0.85, white_mask)
-                    b_col = lerp(b_col, 0.86, white_mask)
+                eave_trim = smoothstep(0.89, 0.95, tv) * (1.0 - rib_h * 0.72) * 0.45
+                cap_mask = clamp01(max(outer_cap * 0.76, eave_trim))
+                if cap_mask > 0.01:
+                    r_col = lerp(r_col, 0.48, cap_mask)
+                    g_col = lerp(g_col, 0.50, cap_mask)
+                    b_col = lerp(b_col, 0.54, cap_mask)
                     if inner_disc > 0.01:
-                        r_col = lerp(r_col, 0.34, inner_disc * 0.62)
-                        g_col = lerp(g_col, 0.44, inner_disc * 0.62)
-                        b_col = lerp(b_col, 0.58, inner_disc * 0.62)
-                    cap_h = outer_cap * 0.25
+                        r_col = lerp(r_col, 0.16, inner_disc * 0.70)
+                        g_col = lerp(g_col, 0.21, inner_disc * 0.70)
+                        b_col = lerp(b_col, 0.30, inner_disc * 0.70)
+                    cap_h = outer_cap * 0.28
 
-            # Delicate emerald moss specks tucked only inside deep shaded troughs
-            moss = smoothstep(0.68, 0.84, nm) * (1.0 - rib_h) * (1.0 - lip_shadow * 0.5) * 0.55
+            # Dark olive-emerald moss tucked inside shaded tile overlaps
+            moss = smoothstep(0.66, 0.84, nm) * (1.0 - rib_h) * (1.0 - lip_shadow * 0.55) * 0.55
             if moss > 0.02 and r_idx != rows - 1:
-                r_col = lerp(r_col, 0.22, moss)
-                g_col = lerp(g_col, 0.47, moss)
-                b_col = lerp(b_col, 0.28, moss)
+                r_col = lerp(r_col, 0.12, moss)
+                g_col = lerp(g_col, 0.24, moss)
+                b_col = lerp(b_col, 0.15, moss)
 
             albedo[idx3] = int(clamp01(r_col) * 255.0)
             albedo[idx3 + 1] = int(clamp01(g_col) * 255.0)
             albedo[idx3 + 2] = int(clamp01(b_col) * 255.0)
             idx3 += 3
 
-            h_val = clamp01(course_slope * 0.45 + pan_h * 0.35 + rib_h * 0.48 + cap_h + (nf - 0.5) * 0.03)
+            h_val = clamp01(course_slope * 0.46 + pan_h * 0.34 + rib_h * 0.52 + cap_h + (nf - 0.5) * 0.03)
             height[idx] = h_val
 
-            rv = clamp01(0.36 + (1.0 - rib_h) * 0.24 + (1.0 - lip_shadow) * 0.14 + moss * 0.35)
+            # Glazed ceramic ridges have crisp low roughness (0.22..0.34) to catch lantern & moonlight speculars!
+            rv = clamp01(0.22 + (1.0 - rib_h) * 0.24 + (1.0 - lip_shadow) * 0.22 + (ng - 0.5) * 0.08 + moss * 0.40)
             rough[idx] = int(rv * 255.0)
 
-    normal_rgb = height_to_normal_rgb(height, s, strength=3.8)
+    normal_rgb = height_to_normal_rgb(height, s, strength=5.2)
     save_rgb_png(OUT_DIR / "kawara_roof_albedo.png", s, albedo)
     save_rgb_png(OUT_DIR / "kawara_roof_normal.png", s, normal_rgb)
     save_gray_png(OUT_DIR / "kawara_roof_rough.png", s, rough)
@@ -702,7 +709,7 @@ def generate_kawara_roof() -> None:
 def main() -> None:
     t0 = time.time()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"Generating 4 seamless {SIZE}x{SIZE} Cloudhaven Japanese PBR texture sets into {OUT_DIR}...")
+    print(f"Generating 4 seamless {SIZE}x{SIZE} Cloudhaven Twilight PBR texture sets into {OUT_DIR}...")
     generate_ishigaki_stone()
     print("  [1/4] ishigaki_stone_{albedo,normal,rough}.png done")
     generate_flagstone_path()

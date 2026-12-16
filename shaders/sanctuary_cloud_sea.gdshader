@@ -1,13 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
 
-// Billowing sunlit Makoto Shinkai / Studio Ghibli Sea of Clouds shader for
-// Cloudhaven Sanctuary (Phase 8B). Flows gently below and behind the sky-city
-// with luminous cream-gold sunlit tops, peach midtones, and sky-blue troughs.
+// Visual Rescue Overhaul 1 — Blue-Hour / Golden-Lantern Twilight Sea of Clouds Shader.
+// Deep sapphire-indigo troughs catching glowing amber-peach horizon light along billowing crests.
 
-uniform vec4 cloud_sun_color : source_color = vec4(1.0, 0.99, 0.96, 1.0);
-uniform vec4 cloud_peach_color : source_color = vec4(0.90, 0.94, 0.99, 1.0);
-uniform vec4 cloud_shadow_color : source_color = vec4(0.54, 0.70, 0.90, 1.0);
+uniform vec4 cloud_sun_color : source_color = vec4(0.86, 0.58, 0.44, 1.0);
+uniform vec4 cloud_peach_color : source_color = vec4(0.32, 0.38, 0.58, 1.0);
+uniform vec4 cloud_shadow_color : source_color = vec4(0.08, 0.13, 0.25, 1.0);
 uniform float drift_speed : hint_range(0.0, 1.5) = 0.14;
 uniform float cloud_scale : hint_range(0.01, 0.25) = 0.048;
 uniform float billow_height : hint_range(0.0, 4.0) = 1.45;
@@ -62,14 +61,13 @@ void fragment() {
 	float n2 = fbm(flow2);
 	float billows = clamp(n1 * 0.68 + n2 * 0.32, 0.0, 1.0);
 
-	// Directional warm sunlight from upper-left sky catches billowing crests
+	// Low-angled amber twilight horizon light catches billowing cloud crests
 	float sun_catch = fbm(flow1 + vec2(-0.18, -0.10));
-	float crest = smoothstep(0.32, 0.78, billows + (billows - sun_catch) * 1.15);
+	float crest = smoothstep(0.36, 0.80, billows + (billows - sun_catch) * 1.25);
 
-	vec3 col = mix(cloud_shadow_color.rgb, cloud_peach_color.rgb, smoothstep(0.24, 0.64, billows));
-	col = mix(col, cloud_sun_color.rgb, smoothstep(0.48, 0.84, crest));
+	vec3 col = mix(cloud_shadow_color.rgb, cloud_peach_color.rgb, smoothstep(0.22, 0.66, billows));
+	col = mix(col, cloud_sun_color.rgb, smoothstep(0.50, 0.88, crest) * 0.78);
 
-	// Soft golden horizon mist fade toward the far back & edges
 	float edge_x = smoothstep(0.0, edge_softness, v_uv.x) * smoothstep(0.0, edge_softness, 1.0 - v_uv.x);
 	float edge_y = smoothstep(0.0, edge_softness, v_uv.y) * smoothstep(0.0, edge_softness, 1.0 - v_uv.y);
 	float alpha = base_opacity * edge_x * edge_y * smoothstep(0.14, 0.42, billows + 0.16);
