@@ -57,10 +57,12 @@ static func _ensure_profiles() -> void:
 			"fog_sky_affect": 0.34,
 			"volumetric_fog_albedo": Color("#db8642"),
 			"volumetric_fog_density": 0.0085,
-			"ambient_light_color": Color("#5e3820"),
-			"ambient_light_energy": 0.64,
-			"dir_light_color": Color("#ffa24a"),
-			"dir_light_energy": 1.24,
+			"ambient_light_color": Color("#8f5d32"),
+			"ambient_light_energy": 0.92,
+			"dir_light_color": Color("#ffb15c"),
+			"dir_light_energy": 1.26,
+			"dir_shadow_opacity": 0.58,
+			"dir_shadow_blur": 1.85,
 			"dir_quat": sun_quat,
 			"haze_color": Color("#9e5a2c"),
 			"skyline_window_energy": 0.06,
@@ -84,6 +86,8 @@ static func _ensure_profiles() -> void:
 			"ambient_light_energy": 0.55,
 			"dir_light_color": Color("#7fa7d4"),
 			"dir_light_energy": 0.42,
+			"dir_shadow_opacity": 1.0,
+			"dir_shadow_blur": 1.0,
 			"dir_quat": city_quat,
 			"haze_color": Color("#16283c"),
 			"skyline_window_energy": 0.20,
@@ -262,6 +266,8 @@ func _apply_current() -> void:
 	if dir_light != null:
 		dir_light.light_color = _current.get("dir_light_color", dir_light.light_color)
 		dir_light.light_energy = float(_current.get("dir_light_energy", dir_light.light_energy))
+		dir_light.shadow_opacity = float(_current.get("dir_shadow_opacity", 1.0))
+		dir_light.shadow_blur = float(_current.get("dir_shadow_blur", 1.0))
 		var q: Quaternion = _current.get("dir_quat", Quaternion.IDENTITY)
 		dir_light.basis = Basis(q)
 

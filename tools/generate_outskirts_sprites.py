@@ -375,201 +375,425 @@ def make_portrait(frame: Canvas, crop_x: int, crop_y: int) -> Canvas:
 
 def make_wheat_stalk_card(variant_idx: int) -> Canvas:
     """
-    64x96 crisp pixel-art golden wheat cluster with curved stalks, slender leaves,
-    and heavy drooping golden grain ears. Bright neutral-warm albedo so
-    outskirts_wheat_sway.gdshader tints base->mid->tip cleanly.
+    64x96 lush, fuller painterly pixel-art golden wheat cluster with densely packed
+    curved stalks, broad golden straw leaves, heavy drooping grain ears & fine awns.
+    Bright sunlit honey-straw albedo so outskirts_wheat_sway.gdshader renders rich golden wheat!
     """
     w, h = 64, 96
     c = Canvas(w, h)
     rng = random.Random(11500 + variant_idx * 137)
 
-    col_stem_dark = (158, 138, 102, 255)
-    col_stem_mid = (204, 182, 136, 255)
-    col_ear_mid = (232, 206, 146, 255)
-    col_ear_lit = (252, 238, 192, 255)
-    col_leaf = (182, 165, 118, 255)
+    # Rich warm golden-straw albedo (never dark muddy twigs!)
+    col_stem_dark = (186, 166, 120, 255)
+    col_stem_mid = (224, 204, 152, 255)
+    col_leaf = (206, 190, 134, 255)
+    col_ear_deep = (220, 194, 130, 255)
+    col_ear_mid = (244, 222, 162, 255)
+    col_ear_lit = (255, 246, 206, 255)
 
-    stalk_count = rng.randint(9, 13)
     base_y = float(h - 1)
 
-    for si in range(stalk_count):
-        bx = 10.0 + (si / max(1, stalk_count - 1)) * 44.0 + rng.uniform(-3.0, 3.0)
-        sh = rng.uniform(52.0, 86.0)
-        lean = rng.uniform(-11.0, 12.0) + (2.5 if bx > 32.0 else -2.5)
-        droop = rng.uniform(3.5, 8.5) * (1.0 if lean >= 0 else -1.0)
+    # Lush low grass/straw skirt filling the bottom third so ZERO bald soil peeks between clusters!
+    for gx in range(4, w - 4):
+        edge_env = math.sin(((gx - 4) / (w - 8)) * math.pi)
+        skirt_h = (18.0 + 24.0 * (edge_env ** 0.55)) + rng.uniform(-4.0, 6.0)
+        glean = rng.uniform(-6.0, 6.0)
+        for k in range(int(skirt_h)):
+            t = k / max(1.0, skirt_h)
+            px = gx + glean * (t ** 1.5)
+            py = base_y - k
+            col = col_stem_dark if t < 0.45 else col_leaf
+            c.set(px, py, col)
 
-        # Draw curved wheat stalk
+    # 16-20 lush overlapping curved wheat stalks with heavy golden grain heads
+    stalk_count = rng.randint(16, 20)
+    for si in range(stalk_count):
+        bx = 6.0 + (si / max(1, stalk_count - 1)) * 52.0 + rng.uniform(-2.5, 2.5)
+        edge_env = math.sin(max(0.05, min(0.95, (bx - 4.0) / (w - 8.0))) * math.pi)
+        sh = rng.uniform(50.0, 86.0) * (0.68 + 0.32 * edge_env)
+        lean = rng.uniform(-10.0, 11.0) + (2.5 if bx > 32.0 else -2.5)
+        droop = rng.uniform(4.0, 9.0) * (1.0 if lean >= 0 else -1.0)
+
         steps = int(sh * 1.4)
         tip_x, tip_y = bx, base_y - sh
         for k in range(steps + 1):
             t = k / max(1, steps)
-            px = bx + lean * (t ** 1.35) + droop * (t ** 2.6)
-            py = base_y - sh * t + abs(droop) * 0.25 * (t ** 3.2)
-            col = col_stem_dark if t < 0.38 else col_stem_mid
+            px = bx + lean * (t ** 1.35) + droop * (t ** 2.5)
+            py = base_y - sh * t + abs(droop) * 0.24 * (t ** 3.1)
+            col = col_stem_dark if t < 0.32 else col_stem_mid
             c.set(px, py, col)
-            if t < 0.42:
-                c.set(px + 1.0, py, col_stem_dark)
+            if t < 0.55:
+                c.set(px + 1.0, py, col_stem_dark if t < 0.25 else col_stem_mid)
             if k == steps:
                 tip_x, tip_y = px, py
 
-        # 1-2 narrow arching grass leaves partway up stalk
-        for _ in range(rng.randint(1, 2)):
-            lt = rng.uniform(0.22, 0.58)
+        # 2 arching straw leaves partway up each stalk
+        for _ in range(2):
+            lt = rng.uniform(0.18, 0.58)
             lx0 = bx + lean * (lt ** 1.35)
             ly0 = base_y - sh * lt
             ldir = -1.0 if rng.random() < 0.5 else 1.0
-            llen = rng.uniform(8.0, 15.0)
-            for lk in range(10):
-                ft = lk / 9.0
-                c.set(lx0 + ldir * llen * ft, ly0 - 4.0 * ft + 6.5 * (ft ** 2), col_leaf)
+            llen = rng.uniform(9.0, 16.0)
+            for lk in range(11):
+                ft = lk / 10.0
+                px = lx0 + ldir * llen * ft
+                py = ly0 - 4.5 * ft + 7.2 * (ft ** 2)
+                c.set(px, py, col_leaf)
+                if ft < 0.55:
+                    c.set(px, py + 1.0, col_stem_dark)
 
-        # Heavy golden wheat ear (segmented seed head + crisp awns/whiskers)
+        # Heavy plump golden wheat ear + bright sunlit whiskers
         ear_dir = 1.0 if (lean + droop) >= 0 else -1.0
-        ear_len = rng.uniform(11.0, 17.0)
+        ear_len = rng.uniform(12.0, 18.0)
         for ek in range(0, int(ear_len), 2):
             et = ek / max(1.0, ear_len)
             ex = tip_x - ear_dir * (ek * 0.34)
-            ey = tip_y + ek * 0.92
-            rad_x = 1.6 if 0.15 < et < 0.85 else 1.1
-            c.ellipse(ex, ey, rad_x, 1.4, col_ear_mid)
+            ey = tip_y + ek * 0.90
+            rad_x = 1.8 if 0.14 < et < 0.86 else 1.2
+            c.ellipse(ex, ey + 0.6, rad_x, 1.5, col_ear_deep)
+            c.ellipse(ex, ey, rad_x * 0.88, 1.3, col_ear_mid)
             c.set(ex + 0.6, ey - 0.6, col_ear_lit)
-            # Fine golden whisker awns
             if ek % 4 == 0:
-                c.line(ex, ey, ex + ear_dir * rng.uniform(1.5, 4.0), ey - rng.uniform(3.0, 6.0), col_ear_lit, 1.0)
+                c.line(ex, ey, ex + ear_dir * rng.uniform(1.8, 4.4), ey - rng.uniform(3.2, 6.5), col_ear_lit, 1.0)
 
     return c
 
 
 def make_wheat_field_row(variant_idx: int) -> Canvas:
     """
-    128x80 dense rolling wheat-field ribbon card for midground MultiMesh terraced rows.
+    128x80 ultra-lush continuous golden wheat-sea ribbon card for midground & far
+    MultiMesh waves — dense warm golden straw body crowned with sunlit drooping grain heads.
     """
     w, h = 128, 80
     c = Canvas(w, h)
     rng = random.Random(12900 + variant_idx * 173)
 
-    col_base = (144, 124, 92, 255)
-    col_mid = (198, 174, 126, 255)
-    col_ear = (234, 208, 148, 255)
-    col_tip = (252, 238, 190, 255)
+    col_base = (176, 156, 112, 255)
+    col_mid = (220, 198, 146, 255)
+    col_ear = (246, 224, 164, 255)
+    col_tip = (255, 246, 206, 255)
 
-    # Dense lower straw body with broken natural bottom/edges
-    for x in range(4, w - 4):
-        edge_env = math.sin(((x - 4) / (w - 8)) * math.pi)
-        max_h = (22.0 + 34.0 * (edge_env ** 0.45)) + rng.uniform(-5.0, 7.0)
-        lean = rng.uniform(-4.0, 6.0)
+    # Full continuous dense golden body so rolling wheat fields show ZERO bald patches
+    for x in range(2, w - 2):
+        edge_env = math.sin(((x - 2) / (w - 4)) * math.pi)
+        max_h = (34.0 + 30.0 * (edge_env ** 0.38)) + rng.uniform(-4.0, 6.0)
+        lean = rng.uniform(-3.0, 7.0)
         steps = int(max_h)
         for k in range(steps):
             t = k / max(1, steps)
-            px = x + lean * (t ** 1.6)
+            px = x + lean * (t ** 1.55)
             py = (h - 1) - k
-            if t < 0.35:
+            if t < 0.30:
                 c.set(px, py, col_base)
-            elif t < 0.78:
+            elif t < 0.72:
                 c.set(px, py, col_mid)
             else:
                 c.set(px, py, col_ear)
 
-    # Prominent golden wheat heads across the crest of the row
-    for _ in range(46):
-        bx = rng.uniform(10.0, w - 10.0)
-        edge_env = math.sin(((bx - 6.0) / (w - 12.0)) * math.pi)
-        sh = rng.uniform(44.0, 72.0) * (0.55 + 0.45 * edge_env)
-        lean = rng.uniform(-6.0, 9.0)
+    # Prominent golden wheat heads across the entire crest of the wave
+    for _ in range(72):
+        bx = rng.uniform(6.0, w - 6.0)
+        edge_env = math.sin(((bx - 4.0) / (w - 8.0)) * math.pi)
+        sh = rng.uniform(46.0, 74.0) * (0.60 + 0.40 * edge_env)
+        lean = rng.uniform(-5.0, 9.5)
         tx = bx + lean
         ty = (h - 1) - sh
-        c.line(bx, h - 1, tx, ty, col_mid, 1.2)
-        for ek in range(0, 10, 2):
-            c.ellipse(tx - ek * 0.22, ty + ek * 0.85, 1.5, 1.3, col_ear)
-            c.set(tx - ek * 0.22 + 0.5, ty + ek * 0.85 - 0.5, col_tip)
-        c.line(tx, ty, tx + rng.uniform(-2.0, 3.5), ty - rng.uniform(3.5, 6.5), col_tip, 1.0)
+        c.line(bx, h - 1, tx, ty, col_mid, 1.3)
+        for ek in range(0, 11, 2):
+            c.ellipse(tx - ek * 0.22, ty + ek * 0.85, 1.7, 1.4, col_ear)
+            c.set(tx - ek * 0.22 + 0.6, ty + ek * 0.85 - 0.5, col_tip)
+        c.line(tx, ty, tx + rng.uniform(-2.0, 3.8), ty - rng.uniform(3.5, 6.8), col_tip, 1.0)
+
+    return c
+
+
+def make_wildflower_cluster(variant_idx: int) -> Canvas:
+    """
+    64x48 lush sunlit golden-green meadow grass, clover & wildflower card
+    (warm buttercups, cream daisies & soft sunset poppies) for roadside verges,
+    Barn clearing & Cypress Ridge transitions.
+    """
+    w, h = 64, 48
+    c = Canvas(w, h)
+    rng = random.Random(16100 + variant_idx * 89)
+
+    grass_dk = (118, 134, 72, 255)
+    grass_mid = (164, 178, 96, 255)
+    grass_lit = (212, 214, 126, 255)
+    buttercup = (255, 224, 92, 255)
+    daisy = (255, 248, 224, 255)
+    poppy = (242, 122, 86, 255)
+    flower_center = (196, 122, 42, 255)
+
+    base_y = float(h - 1)
+    # Dense fanning grass & clover blades
+    for bi in range(34):
+        bx = 6.0 + (bi / 33.0) * 52.0 + rng.uniform(-2.0, 2.0)
+        edge_env = math.sin(max(0.06, min(0.94, (bx - 4.0) / (w - 8.0))) * math.pi)
+        bh = rng.uniform(16.0, 36.0) * (0.55 + 0.45 * edge_env)
+        lean = rng.uniform(-11.0, 11.0) + (3.0 if bx > 32.0 else -3.0)
+        steps = int(bh * 1.3)
+        for k in range(steps + 1):
+            t = k / max(1, steps)
+            px = bx + lean * (t ** 1.45)
+            py = base_y - bh * t
+            col = grass_dk if t < 0.35 else (grass_mid if t < 0.78 else grass_lit)
+            c.set(px, py, col)
+            if t < 0.45:
+                c.set(px + 1.0, py, grass_dk)
+
+    # Clover clusters near bottom
+    for _ in range(10):
+        cx = rng.uniform(12.0, w - 12.0)
+        cy = rng.uniform(h - 18.0, h - 6.0)
+        c.ellipse(cx - 1.5, cy, 2.0, 1.5, grass_mid)
+        c.ellipse(cx + 1.5, cy, 2.0, 1.5, grass_mid)
+        c.ellipse(cx, cy - 1.6, 1.8, 1.5, grass_lit)
+
+    # Sunlit wildflower blossoms rising above the grass
+    flower_cols = [buttercup, daisy, buttercup, poppy]
+    for fi in range(7 + variant_idx):
+        fx = rng.uniform(10.0, w - 10.0)
+        fy = rng.uniform(10.0, 28.0)
+        stem_x = fx + rng.uniform(-4.0, 4.0)
+        c.line(stem_x, base_y, fx, fy, grass_mid, 1.1)
+        fcol = flower_cols[(fi + variant_idx) % len(flower_cols)]
+        # Organic 4-petal cross blossom (not round blobs)
+        c.set(fx - 2.0, fy, fcol)
+        c.set(fx + 2.0, fy, fcol)
+        c.set(fx, fy - 2.0, fcol)
+        c.set(fx, fy + 2.0, fcol)
+        c.set(fx - 1.0, fy - 1.0, fcol)
+        c.set(fx + 1.0, fy - 1.0, fcol)
+        c.set(fx - 1.0, fy + 1.0, fcol)
+        c.set(fx + 1.0, fy + 1.0, fcol)
+        c.set(fx, fy, flower_center)
+
+    return c
+
+
+def make_field_bird_sheet() -> Canvas:
+    """
+    72x24 3-frame pixel-art spritesheet (24x24 each) of a golden-hour silhouetted
+    field sparrow/crow:
+      Frame 0: Perched with folded wings
+      Frame 1: Flight — wings swept UP
+      Frame 2: Flight — wings swept DOWN
+    """
+    frames: List[Canvas] = []
+    body_dk = hex_col("#1b1514")
+    body_mid = hex_col("#332620")
+    rim_gold = hex_col("#d99848")
+    beak_col = hex_col("#e8aa46")
+
+    # Frame 0: Perched silhouette
+    f0 = Canvas(24, 24)
+    f0.line(10, 18, 9, 22, body_dk, 1.0)
+    f0.line(13, 18, 14, 22, body_dk, 1.0)
+    f0.ellipse(11, 15, 4.5, 3.0, body_dk)
+    f0.ellipse(11.5, 14, 3.2, 2.0, body_mid)
+    f0.line(7, 16, 3, 19, body_dk, 1.8)  # tail
+    f0.ellipse(15.5, 11.5, 2.5, 2.3, body_dk)
+    f0.set(16.5, 10.5, rim_gold)
+    f0.line(17.5, 11.5, 20.0, 12.2, beak_col, 1.1)
+    f0.line(10, 12.8, 14, 12.2, rim_gold, 1.0)
+    frames.append(f0)
+
+    # Frame 1: Wings UP flap
+    f1 = Canvas(24, 24)
+    f1.ellipse(12, 14, 4.6, 2.4, body_dk)
+    f1.line(8, 14.5, 3, 16.5, body_dk, 1.8)  # tail
+    f1.ellipse(17, 12.5, 2.2, 2.0, body_dk)
+    f1.line(18.5, 12.5, 21.0, 12.8, beak_col, 1.0)
+    # Upward swept wings with golden sunlit leading edge
+    f1.line(11, 13, 6, 4, body_dk, 3.0)
+    f1.line(13, 13, 11, 3, body_mid, 2.8)
+    f1.line(13.5, 12.5, 12, 3.5, rim_gold, 1.0)
+    f1.line(6, 4, 4, 6, body_dk, 1.5)
+    frames.append(f1)
+
+    # Frame 2: Wings DOWN glide
+    f2 = Canvas(24, 24)
+    f2.ellipse(12, 11.5, 4.8, 2.3, body_dk)
+    f2.line(8, 12, 3, 13.5, body_dk, 1.8)  # tail
+    f2.ellipse(17, 10.5, 2.2, 2.0, body_dk)
+    f2.line(18.5, 10.5, 21.0, 11.0, beak_col, 1.0)
+    f2.line(10, 9.8, 16, 9.4, rim_gold, 1.0)
+    # Downward swept wings
+    f2.line(11, 12.5, 6, 20.5, body_dk, 3.0)
+    f2.line(13, 12.5, 10, 21.0, body_mid, 2.6)
+    f2.line(13.5, 12.5, 11.5, 19.5, rim_gold, 1.0)
+    frames.append(f2)
+
+    strip = Canvas(72, 24)
+    for idx, fr in enumerate(frames):
+        strip.blit_from(fr, idx * 24, 0)
+    return strip
+
+
+def make_cypress_canopy_card(variant_idx: int) -> Canvas:
+    """
+    96x128 crisp painterly alpha-cutout cypress foliage canopy card (feathery needle
+    fronds & ragged sunlit vertical tufts — ZERO polka dots or balloon circles!).
+    Paired with sculpted 3D gnarled trunks for rich volumetric silhouettes.
+    """
+    w, h = 96, 128
+    c = Canvas(w, h)
+    rng = random.Random(14200 + variant_idx * 91)
+
+    deep_col = (84, 102, 74, 255)
+    mid_col = (128, 148, 102, 255)
+    lit_col = (182, 186, 122, 255)
+    rim_col = (238, 222, 158, 255)
+
+    cx = w * 0.5
+    top_y = 6.0
+    bot_y = h - 8.0
+    # Fill dense feathery interior core along spine so no vertical split appears
+    for y in range(int(top_y + 4), int(bot_y - 4), 1):
+        t = (y - top_y) / max(1.0, bot_y - top_y)
+        profile = math.sin(math.pow(t, 0.72) * math.pi)
+        core_w = max(2.0, profile * 13.0)
+        c.line(cx - core_w, y, cx + core_w * 0.25, y, deep_col, 1.4)
+        c.line(cx - core_w * 0.05, y, cx + core_w, y, mid_col, 1.4)
+
+    # Draw feathery upward-sweeping conifer foliage fronds along a tapered flame profile
+    for y in range(int(top_y), int(bot_y), 2):
+        t = (y - top_y) / max(1.0, bot_y - top_y)
+        profile = math.sin(math.pow(t, 0.72) * math.pi)
+        half_w = 2.5 + profile * (24.0 if variant_idx == 0 else 27.0)
+        fronds = max(4, int(half_w * 0.44))
+        for _ in range(fronds):
+            fx = cx + rng.uniform(-half_w, half_w)
+            fy = y + rng.uniform(-2.0, 2.0)
+            side = 1.0 if fx >= cx else -1.0
+            flen = rng.uniform(5.0, 11.5) * (0.45 + 0.55 * profile)
+            ex = fx + side * flen * rng.uniform(0.30, 0.72)
+            ey = fy - flen * rng.uniform(0.50, 0.92)
+            col = deep_col if fx < cx - half_w * 0.15 else mid_col
+            c.line(fx, fy, ex, ey, col, rng.uniform(1.8, 2.8))
+            c.line(fx, fy, ex + side * 2.2, ey + 1.8, deep_col, 1.3)
+            if fx > cx - half_w * 0.10 and rng.random() < 0.65:
+                c.line(fx + 1.0, fy - 1.0, ex + 1.0, ey - 1.0, lit_col, 1.4)
+            if fx > cx + half_w * 0.20 and rng.random() < 0.52:
+                c.line(ex - 1.5, ey + 1.0, ex + 1.0, ey - 1.5, rim_col, 1.1)
+
+    # Tapered wispy spire tip
+    c.line(cx, top_y - 3.0, cx, top_y + 12.0, mid_col, 2.0)
+    c.line(cx + 1.0, top_y - 2.0, cx + 2.0, top_y + 8.0, rim_col, 1.0)
+    return c
+
+
+def make_sakura_canopy_card(variant_idx: int) -> Canvas:
+    """
+    112x96 lush painterly golden-hour sakura/blossom foliage cluster card:
+    layered jagged horizontal petal sprays with warm sunlit blush/cream/gold tops,
+    deep rose-plum undersides & gnarled dark branchlets peeking through (ZERO round spheres!).
+    """
+    w, h = 112, 96
+    c = Canvas(w, h)
+    rng = random.Random(15500 + variant_idx * 73)
+
+    twig_col = hex_col("#3e261d")
+    petal_deep = hex_col("#8f475b")
+    petal_shadow = hex_col("#b86178")
+    petal_mid = hex_col("#e395a8")
+    petal_soft = hex_col("#f7c6cf")
+    petal_sun = hex_col("#ffebd6")
+    gold_leaf = hex_col("#ffda8a")
+
+    cx = w * 0.5
+    cy = h * 0.52
+
+    # Wide, flat-tiered ragged blossom bough clusters (painterly horizontal layered pads!)
+    tiers = [
+        (cx - 28, cy + 4, 24.0, 10.5),
+        (cx + 28, cy + 2, 25.0, 10.5),
+        (cx - 4, cy + 2, 28.0, 12.0),
+        (cx - 20, cy - 12, 26.0, 11.5),
+        (cx + 20, cy - 14, 26.0, 11.5),
+        (cx, cy - 22, 28.0, 12.0),
+        (cx - 36, cy + 10, 15.0, 7.0),
+        (cx + 38, cy + 8, 16.0, 7.0),
+    ]
+
+    # Pass 1: Deep undersides for rich foliage volume
+    for scx, scy, rx, ry in tiers:
+        for _ in range(95):
+            ang = rng.uniform(0.0, math.tau)
+            rad = math.pow(rng.random(), 0.55)
+            px = scx + math.cos(ang) * rx * rad
+            py = scy + 2.5 + math.sin(ang) * ry * rad * 0.85
+            col = petal_deep if py > scy + 1.5 else petal_shadow
+            c.line(px - 2.0, py, px + 2.0, py + rng.uniform(-1.0, 1.0), col, 2.2)
+
+    # Subtle organic curved twigs nestled inside the lower canopy
+    twigs = [
+        (cx - 2, cy + 22, cx - 22, cy + 6),
+        (cx + 2, cy + 22, cx + 24, cy + 4),
+        (cx - 22, cy + 6, cx - 36, cy + 10),
+        (cx + 24, cy + 4, cx + 38, cy + 8),
+        (cx, cy + 16, cx + (6 if variant_idx == 0 else -6), cy - 8),
+    ]
+    for x0, y0, x1, y1 in twigs:
+        c.line(x0, y0, x1, y1, twig_col, 2.2)
+
+    # Pass 2: Lush mid-tone jagged petal sprays
+    for scx, scy, rx, ry in tiers:
+        for _ in range(110):
+            ang = rng.uniform(0.0, math.tau)
+            rad = math.pow(rng.random(), 0.58)
+            px = scx + math.cos(ang) * rx * rad
+            py = scy + math.sin(ang) * ry * rad
+            col = petal_mid if (py - scy) > -ry * 0.15 else petal_soft
+            dx = rng.uniform(1.5, 3.2)
+            dy = rng.uniform(-1.2, 1.2)
+            c.line(px - dx, py - dy, px + dx, py + dy, col, rng.uniform(1.6, 2.4))
+
+    # Pass 3: Sunlit golden-hour upper crest & delicate fluttering edge petals
+    for scx, scy, rx, ry in tiers:
+        for _ in range(52):
+            px = scx + rng.uniform(-rx * 0.82, rx * 0.92)
+            py = scy - rng.uniform(0.0, ry * 0.95)
+            col = gold_leaf if (px > scx and rng.random() < 0.42) else petal_sun
+            c.line(px - 1.6, py, px + 1.8, py - 0.8, col, 1.5)
+
+    for _ in range(36):
+        px = cx + rng.uniform(-50.0, 50.0)
+        py = cy + rng.uniform(-32.0, 22.0)
+        col = petal_sun if rng.random() < 0.5 else petal_soft
+        c.set(px, py, col)
+        c.set(px + 1.0, py, col)
 
     return c
 
 
 def make_cypress_tree(variant_idx: int) -> Canvas:
-    """
-    96x176 tall slender sunlit Mediterranean/valley cypress silhouette card
-    for Sub-Zone B/C golden horizon accents.
-    """
+    """Painterly cypress full-tree card (trunk + jagged needle canopy, ZERO balloon blobs)."""
     w, h = 96, 176
     c = Canvas(w, h)
-    rng = random.Random(14200 + variant_idx * 91)
-
-    trunk_col = (128, 104, 84, 255)
-    deep_col = (122, 134, 114, 255)
-    mid_col = (164, 174, 144, 255)
-    rim_col = (232, 214, 168, 255)
-
-    cx = w * 0.5 + rng.uniform(-2.0, 2.0)
-    # Trunk base
-    c.line(cx, h - 2, cx + rng.uniform(-2.0, 2.0), h - 38, trunk_col, 6.0)
-
-    # Flame-shaped slender cypress canopy
-    top_y = 12.0 + rng.uniform(0.0, 8.0)
-    bot_y = h - 26.0
-    for y in range(int(top_y), int(bot_y), 3):
-        t = max(0.0, min(1.0, (y - top_y) / max(1.0, bot_y - top_y)))
-        # Tapered flame profile: pointed crown, gently bulging middle, pinched base
-        profile = math.sin(math.pow(t, 0.72) * math.pi)
-        half_w = 3.0 + profile * (21.0 if variant_idx == 0 else 25.0)
-        for _ in range(5):
-            ox = cx + rng.uniform(-half_w, half_w)
-            oy = y + rng.uniform(-2.5, 2.5)
-            rx = rng.uniform(3.2, 6.2) * (0.45 + 0.55 * profile)
-            ry = rng.uniform(3.8, 7.2)
-            c.ellipse(ox, oy + 1.0, rx, ry, deep_col)
-            c.ellipse(ox - 1.0, oy - 0.5, rx * 0.76, ry * 0.78, mid_col)
-            if ox > cx - half_w * 0.15 and rng.random() < 0.55:
-                c.ellipse(ox + rx * 0.35, oy - ry * 0.3, rx * 0.45, ry * 0.42, rim_col)
-
-    # Pointed spire tip
-    c.line(cx, top_y - 6.0, cx, top_y + 10.0, mid_col, 2.4)
-    c.set(cx + 1.0, top_y - 5.0, rim_col)
+    trunk_dk = hex_col("#4a3324")
+    trunk_lit = hex_col("#6e4f38")
+    cx = w * 0.5
+    c.line(cx, h - 2, cx - 1.0, h - 56, trunk_dk, 5.2)
+    c.line(cx + 1.2, h - 2, cx + 0.5, h - 56, trunk_lit, 2.0)
+    canopy = make_cypress_canopy_card(variant_idx)
+    c.blit_from(canopy, 0, 8)
     return c
 
 
 def make_sakura_sapling(variant_idx: int) -> Canvas:
-    """
-    112x128 wild blooming golden-hour sakura sapling card for Sub-Zone C
-    bridging visually into Cloudhaven Sky-Citadel.
-    """
+    """Painterly gnarled sakura sapling card (gnarled trunk + airy feathered canopy)."""
     w, h = 112, 128
     c = Canvas(w, h)
-    rng = random.Random(15500 + variant_idx * 73)
-
-    bark_dark = hex_col("#4d3228")
+    bark_dark = hex_col("#4a3026")
     bark_lit = hex_col("#754d3c")
-    petal_deep = hex_col("#cc7288")
-    petal_mid = hex_col("#f0a8b8")
-    petal_lit = hex_col("#ffe0d6")
-    gold_rim = hex_col("#ffd88a")
-
     cx = w * 0.5
-    # Crooked trunk + 3 graceful boughs
-    c.line(cx, h - 2, cx - 3.0, h - 46, bark_dark, 5.5)
-    c.line(cx - 1.0, h - 2, cx - 4.0, h - 46, bark_lit, 2.0)
-
-    branches = [
-        (cx - 3.0, h - 44, cx - 30.0, h - 78),
-        (cx - 2.0, h - 46, cx + 28.0, h - 82),
-        (cx - 3.0, h - 44, cx + (4.0 if variant_idx == 0 else -6.0), h - 96),
-    ]
-    for x0, y0, x1, y1 in branches:
-        c.line(x0, y0, x1, y1, bark_dark, 3.0)
-        for k in range(14):
-            t = rng.uniform(0.35, 1.15)
-            bx = x0 + (x1 - x0) * t + rng.uniform(-14.0, 14.0)
-            by = y0 + (y1 - y0) * t + rng.uniform(-11.0, 11.0)
-            rx = rng.uniform(5.5, 11.5)
-            ry = rng.uniform(4.2, 8.2)
-            c.ellipse(bx, by + 1.5, rx, ry, petal_deep)
-            c.ellipse(bx + 0.8, by, rx * 0.82, ry * 0.78, petal_mid)
-            if rng.random() < 0.72:
-                c.ellipse(bx + 2.0, by - 1.5, rx * 0.50, ry * 0.45, petal_lit)
-            if rng.random() < 0.35:
-                c.ellipse(bx + 2.5, by - 2.2, rx * 0.30, ry * 0.28, gold_rim)
-
+    lean = -4.0 if variant_idx == 0 else 4.0
+    c.line(cx, h - 2, cx + lean, h - 48, bark_dark, 5.5)
+    c.line(cx + 1.5, h - 2, cx + lean + 1.2, h - 48, bark_lit, 2.0)
+    canopy = make_sakura_canopy_card(variant_idx)
+    c.blit_from(canopy, 0, 2)
     return c
 
 
@@ -613,10 +837,31 @@ def main() -> int:
         cyp.save_png(p)
         print(f"Generated {p.relative_to(ROOT_DIR)} ({cyp.w}x{cyp.h})")
 
+        cyp_c = make_cypress_canopy_card(i)
+        pc = OUT_DIR / f"cypress_canopy_{i}.png"
+        cyp_c.save_png(pc)
+        print(f"Generated {pc.relative_to(ROOT_DIR)} ({cyp_c.w}x{cyp_c.h})")
+
         sak = make_sakura_sapling(i)
         ps = OUT_DIR / f"sakura_sapling_{i}.png"
         sak.save_png(ps)
         print(f"Generated {ps.relative_to(ROOT_DIR)} ({sak.w}x{sak.h})")
+
+        sak_c = make_sakura_canopy_card(i)
+        psc = OUT_DIR / f"sakura_canopy_{i}.png"
+        sak_c.save_png(psc)
+        print(f"Generated {psc.relative_to(ROOT_DIR)} ({sak_c.w}x{sak_c.h})")
+
+    for i in range(3):
+        wf = make_wildflower_cluster(i)
+        pw = OUT_DIR / f"wildflower_cluster_{i}.png"
+        wf.save_png(pw)
+        print(f"Generated {pw.relative_to(ROOT_DIR)} ({wf.w}x{wf.h})")
+
+    birds = make_field_bird_sheet()
+    pb = OUT_DIR / "field_bird_sheet.png"
+    birds.save_png(pb)
+    print(f"Generated {pb.relative_to(ROOT_DIR)} ({birds.w}x{birds.h})")
 
     return 0
 

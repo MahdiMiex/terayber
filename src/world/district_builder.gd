@@ -52,6 +52,12 @@ var _rooftop_fans: Array[Node3D] = []
 var _windmill_rotors: Array[Dictionary] = []
 var _perimeter_beacons: Array[Node3D] = []
 var _outskirts_pollen_emitters: Array[GPUParticles3D] = []
+var _field_bird_flocks: Array[Dictionary] = []
+var _scarecrow_sleeves: Array[Node3D] = []
+var _interactive_wheat_mats: Array[ShaderMaterial] = []
+var _wheat_last_player_pos: Vector3 = Vector3(9999.0, 0.0, 9999.0)
+var _wheat_last_comp_pos: Vector3 = Vector3(9999.0, 0.0, 9999.0)
+var _wheat_interact_active: bool = false
 var _bunker_drip_emitters: Array[GPUParticles3D] = []
 var _tmart_crt_mats: Array[StandardMaterial3D] = []
 var _fx_time: float = 0.0
@@ -91,6 +97,12 @@ func build_district() -> Vector3:
 	_windmill_rotors.clear()
 	_perimeter_beacons.clear()
 	_outskirts_pollen_emitters.clear()
+	_field_bird_flocks.clear()
+	_scarecrow_sleeves.clear()
+	_interactive_wheat_mats = PixelArtFactory.get_all_interactive_wheat_materials()
+	_wheat_last_player_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_last_comp_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_interact_active = false
 	_bunker_drip_emitters.clear()
 	_tmart_crt_mats.clear()
 	_market_mara_node = null
@@ -270,10 +282,21 @@ func _process(delta: float) -> void:
 		if is_instance_valid(pb):
 			pb.rotation_degrees.y = fmod(pb.rotation_degrees.y + delta * 92.0, 360.0)
 
+	for si in range(_scarecrow_sleeves.size()):
+		var sl := _scarecrow_sleeves[si]
+		if is_instance_valid(sl):
+			sl.rotation_degrees.z = sin(_fx_time * 3.4 + float(si) * 1.3) * 14.0
+			sl.rotation_degrees.x = cos(_fx_time * 2.6 + float(si) * 0.9) * 8.0
+
 	# Pause ALL bunker drip/rain particle emitters cleanly whenever player is inside the Underground Bunker (Y < -2.5)
 	var pl_node := get_tree().get_first_node_in_group("player") as Node3D if get_tree() != null else null
 	var in_bunker_depth := (pl_node != null and pl_node.global_position.y < -2.5)
 	var in_outskirts_sun := (pl_node != null and pl_node.global_position.x < -28.0 and pl_node.global_position.y > -2.0 and not GameState.in_interior)
+
+	# Real-time interactive golden wheat & wildflower parting around Player & Kairo
+	_update_interactive_wheat_uniforms(delta, pl_node, in_outskirts_sun)
+	# Living countryside wildlife: startled field-bird flocks bursting across the sunset sky
+	_update_field_bird_flocks(delta, pl_node)
 	for pollen in _outskirts_pollen_emitters:
 		if not is_instance_valid(pollen):
 			continue
@@ -627,44 +650,143 @@ func _spawn_pine_tree_3d(prefix: String, pos: Vector3, tree_h: float, mat_pool: 
 	parent.add_child(card)
 
 
-func _make_outskirts_cypress_materials(tint: Color) -> Array[StandardMaterial3D]:
-	var out: Array[StandardMaterial3D] = []
+func _make_outskirts_cypress_materials(tint: Color) -> Array[Material]:
+	var out: Array[Material] = []
 	for i in range(2):
-		var mat := StandardMaterial3D.new()
-		var tex := PixelArtFactory.get_outskirts_cypress_texture(i)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/outskirts_wheat_sway.gdshader")
+		var tex := PixelArtFactory.get_outskirts_cypress_canopy_texture(i)
 		if tex != null:
-			mat.albedo_texture = tex
-		mat.albedo_color = tint
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		mat.alpha_scissor_threshold = 0.42
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		mat.roughness = 0.92
-		mat.metallic = 0.0
-		mat.backlight_enabled = true
-		mat.backlight = tint.lightened(0.28) * 0.48
+			mat.set_shader_parameter("wheat_tex", tex)
+		mat.set_shader_parameter("preserve_tex_color", 0.0)
+		mat.set_shader_parameter("base_color", tint.darkened(0.22))
+		mat.set_shader_parameter("mid_color", tint)
+		mat.set_shader_parameter("tip_color", tint.lightened(0.32))
+		mat.set_shader_parameter("backlight_color", Color("#ffd478"))
+		mat.set_shader_parameter("wind_speed", 1.55)
+		mat.set_shader_parameter("sway_amount", 0.08)
+		mat.set_shader_parameter("backlight_strength", 0.36)
+		mat.set_shader_parameter("alpha_cut", 0.42)
+		mat.set_shader_parameter("interact_strength", 0.0)
 		out.append(mat)
 	return out
 
 
-func _make_outskirts_sakura_materials(tint: Color) -> Array[StandardMaterial3D]:
-	var out: Array[StandardMaterial3D] = []
+func _make_outskirts_sakura_materials(tint: Color) -> Array[Material]:
+	var out: Array[Material] = []
 	for i in range(2):
-		var mat := StandardMaterial3D.new()
-		var tex := PixelArtFactory.get_outskirts_sakura_texture(i)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/outskirts_wheat_sway.gdshader")
+		var tex := PixelArtFactory.get_outskirts_sakura_canopy_texture(i)
 		if tex != null:
-			mat.albedo_texture = tex
-		mat.albedo_color = tint
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		mat.alpha_scissor_threshold = 0.42
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		mat.roughness = 0.88
-		mat.metallic = 0.0
-		mat.backlight_enabled = true
-		mat.backlight = Color("#ffd59e") * 0.42
+			mat.set_shader_parameter("wheat_tex", tex)
+		mat.set_shader_parameter("preserve_tex_color", 0.96)
+		mat.set_shader_parameter("base_color", tint)
+		mat.set_shader_parameter("mid_color", tint)
+		mat.set_shader_parameter("tip_color", tint)
+		mat.set_shader_parameter("backlight_color", Color("#ffdc96"))
+		mat.set_shader_parameter("wind_speed", 1.75)
+		mat.set_shader_parameter("sway_amount", 0.09)
+		mat.set_shader_parameter("backlight_strength", 0.40)
+		mat.set_shader_parameter("alpha_cut", 0.38)
+		mat.set_shader_parameter("interact_strength", 0.0)
 		out.append(mat)
 	return out
+
+
+func _spawn_sculpted_cypress_tree(t_name: String, pos: Vector3, tree_h: float, mat_pool: Array[Material], variant_idx: int, parent: Node) -> void:
+	## Sculpted dark gnarled trunk + multi-layered crossed painterly cypress needle cluster cards (ZERO spheres!)
+	if mat_pool.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = t_name
+	root.position = pos
+	parent.add_child(root)
+
+	var bark_mat := StandardMaterial3D.new()
+	bark_mat.albedo_color = Color("#362519")
+	bark_mat.roughness = 0.94
+
+	var lean_x := -0.22 if (variant_idx % 2 == 0) else 0.24
+	var trunk_h := tree_h * 0.48
+	var mid_p := Vector3(lean_x * 0.5, trunk_h * 0.55, 0.0)
+	var top_p := Vector3(lean_x, trunk_h, 0.0)
+	var seg1 := _spawn_brace_beam(Vector3.ZERO, mid_p, maxf(0.16, tree_h * 0.026), bark_mat, root)
+	seg1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var seg2 := _spawn_brace_beam(mid_p, top_p, maxf(0.12, tree_h * 0.020), bark_mat, root)
+	seg2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 3 crossed painterly alpha-cutout cypress foliage cards with gentle wind sway
+	var canopy_h := tree_h * 0.86
+	var canopy_w := canopy_h * 0.48
+	var angles := [-18.0, 24.0, 62.0]
+	for ci in range(angles.size()):
+		var qm := QuadMesh.new()
+		qm.size = Vector2(canopy_w * (1.0 - float(ci) * 0.06), canopy_h * (1.0 - float(ci) * 0.04))
+		var card := MeshInstance3D.new()
+		card.name = "%s_Card_%d" % [t_name, ci]
+		card.mesh = qm
+		card.material_override = mat_pool[posmod(variant_idx + ci, mat_pool.size())]
+		card.position = Vector3(lean_x * 0.7, tree_h * 0.56 - float(ci) * 0.14, float(ci - 1) * 0.10)
+		card.rotation_degrees = Vector3(0.0, float(angles[ci]), float((variant_idx % 3) - 1) * 2.0)
+		if (variant_idx + ci) % 2 == 1:
+			card.scale.x = -1.0
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(card)
+
+
+func _spawn_sculpted_sakura_tree(t_name: String, pos: Vector3, tree_h: float, mat_pool: Array[Material], variant_idx: int, parent: Node) -> void:
+	## Sculpted dark gnarled trunk + forked boughs + multi-layered crossed painterly blossom cluster cards (ZERO spheres!)
+	if mat_pool.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = t_name
+	root.position = pos
+	parent.add_child(root)
+
+	var bark_mat := StandardMaterial3D.new()
+	bark_mat.albedo_color = Color("#3b261d")
+	bark_mat.roughness = 0.92
+
+	var dir_s := -1.0 if (variant_idx % 2 == 0) else 1.0
+	var p_root := Vector3(0.0, 0.0, 0.0)
+	var p_mid := Vector3(dir_s * 0.28, tree_h * 0.32, 0.06)
+	var p_fork := Vector3(dir_s * 0.12, tree_h * 0.58, -0.04)
+	var b_left := Vector3(-tree_h * 0.34, tree_h * 0.78, 0.14)
+	var b_right := Vector3(tree_h * 0.36, tree_h * 0.80, -0.10)
+	var b_crown := Vector3(dir_s * 0.08, tree_h * 0.88, 0.04)
+
+	for pair in [
+		[p_root, p_mid, 0.24],
+		[p_mid, p_fork, 0.19],
+		[p_fork, b_left, 0.13],
+		[p_fork, b_right, 0.13],
+		[p_fork, b_crown, 0.11],
+	]:
+		var seg := _spawn_brace_beam(pair[0] as Vector3, pair[1] as Vector3, float(pair[2]), bark_mat, root)
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 4 layered crossed alpha-cutout blossom spray cards crowning the boughs
+	var card_specs := [
+		{"pos": b_left + Vector3(-0.18, 0.22, 0.10), "sz": Vector2(tree_h * 0.78, tree_h * 0.56), "ry": -18.0},
+		{"pos": b_right + Vector3(0.20, 0.24, -0.08), "sz": Vector2(tree_h * 0.80, tree_h * 0.58), "ry": 22.0},
+		{"pos": b_crown + Vector3(0.0, 0.28, 0.16), "sz": Vector2(tree_h * 0.92, tree_h * 0.64), "ry": 4.0},
+		{"pos": b_crown + Vector3(0.0, 0.16, -0.18), "sz": Vector2(tree_h * 0.86, tree_h * 0.60), "ry": 54.0},
+	]
+	for ci in range(card_specs.size()):
+		var cs: Dictionary = card_specs[ci]
+		var qm := QuadMesh.new()
+		qm.size = cs["sz"] as Vector2
+		var card := MeshInstance3D.new()
+		card.name = "%s_BlossomCard_%d" % [t_name, ci]
+		card.mesh = qm
+		card.material_override = mat_pool[posmod(variant_idx + ci, mat_pool.size())]
+		card.position = cs["pos"] as Vector3
+		card.rotation_degrees = Vector3(0.0, float(cs["ry"]), 0.0)
+		if (variant_idx + ci) % 2 == 1:
+			card.scale.x = -1.0
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(card)
 
 
 func _spawn_wheat_multimesh_batch(
@@ -694,66 +816,71 @@ func _spawn_wheat_multimesh_batch(
 
 
 func _build_western_perimeter_signposting() -> void:
-	## Phase 11E Part 1: Natural Early-Game Western Signposting (X = -16.0 .. -22.0)
-	## Harmonizes with Sector 04's rainy cyber-noir street style while making the western exit unmistakable.
+	## Fix Pass A Part 1: Strict Safehouse & West Stairway Clearance Zone!
+	## ZERO poles, gate posts, trusses, windmills, or billboards inside the Safehouse footprint
+	## (X = -28.0 .. +7.8) or within 3.5m of the west stair foot (X = -33.6 => clear to X = -37.1).
 	var sign_root := Node3D.new()
 	sign_root.name = "WesternPerimeterCheckpoint"
 	_world_root.add_child(sign_root)
 
 	var steel_mat := PixelArtFactory.get_metal_material()
-	var hazard_mat := StandardMaterial3D.new()
-	hazard_mat.albedo_color = Color("#b86b24")
-	hazard_mat.roughness = 0.58
-	hazard_mat.metallic = 0.35
 	var amber_glow := _make_emissive_mat(Color("#ffcf70"), Color("#ff9c2b"), 1.85)
 	var beacon_lens := _make_emissive_mat(Color("#ffe299"), Color("#ff9421"), 2.4)
 
-	# 1. Weathered Steel Western Perimeter Gate Arch centered cleanly in the open column bay (X = -20.4, between -22.6 and -18.2!)
-	var arch_x := -20.4
-	_create_visual_box("WestGateBaseL", Vector3(0.46, 0.34, 0.46), Vector3(-22.2, 0.17, -2.05), PixelArtFactory.get_concrete_material(), sign_root)
-	_create_visual_box("WestGateBaseR", Vector3(0.46, 0.34, 0.46), Vector3(-18.6, 0.17, -2.05), PixelArtFactory.get_concrete_material(), sign_root)
-	_create_visual_box("WestGatePillarL", Vector3(0.24, 3.22, 0.24), Vector3(-22.2, 1.62, -2.05), steel_mat, sign_root)
-	_create_visual_box("WestGatePillarR", Vector3(0.24, 3.22, 0.24), Vector3(-18.6, 1.62, -2.05), steel_mat, sign_root)
-	# Overhead gate cross header + hazard chevrons
-	_create_visual_box("WestGateCrossHeader", Vector3(4.0, 0.24, 0.24), Vector3(arch_x, 3.16, -2.02), steel_mat, sign_root)
-	for hx in [-21.8, -20.8, -19.8, -18.8]:
-		_create_visual_box("WestGateStripe_%d" % int(hx * 10), Vector3(0.42, 0.10, 0.26), Vector3(hx, 3.00, -2.00), hazard_mat, sign_root)
+	# 1. Ground Stencil Arrow cleanly visible at the foot of the West Stair Ramp (X = -34.2 .. -36.5) pointing west!
+	var stencil_mat := StandardMaterial3D.new()
+	stencil_mat.albedo_color = Color("#e8aa3e")
+	stencil_mat.roughness = 0.76
+	stencil_mat.metallic = 0.04
+	var shaft := _create_visual_box("WestStencilShaft", Vector3(1.95, 0.014, 0.24), Vector3(-34.6, 0.012, -0.35), stencil_mat, sign_root)
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var head_u := _create_visual_box("WestStencilHeadU", Vector3(0.84, 0.014, 0.22), Vector3(-35.58, 0.012, -0.62), stencil_mat, sign_root)
+	head_u.rotation_degrees.y = -38.0
+	head_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var head_d := _create_visual_box("WestStencilHeadD", Vector3(0.84, 0.014, 0.22), Vector3(-35.58, 0.012, -0.08), stencil_mat, sign_root)
+	head_d.rotation_degrees.y = 38.0
+	head_d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var stencil_lbl := Label3D.new()
+	stencil_lbl.name = "WestStencilLabel"
+	stencil_lbl.text = "<- WEST FRINGE"
+	stencil_lbl.font_size = 42
+	stencil_lbl.pixel_size = 0.0082
+	stencil_lbl.modulate = Color(0.96, 0.74, 0.32, 0.92)
+	stencil_lbl.outline_size = 4
+	stencil_lbl.outline_modulate = Color(0.05, 0.05, 0.06, 0.80)
+	stencil_lbl.shaded = false
+	stencil_lbl.position = Vector3(-34.7, 0.025, 0.34)
+	stencil_lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	sign_root.add_child(stencil_lbl)
 
-	# Crisp Warm-Amber Illuminated Overhead Road Sign (100% clear between RoofWestColF columns!)
+	# 2. Unified Western Perimeter Gate Arch ("<- WEST FRINGE // OLD HARVEST RD") placed cleanly at X = -38.6
+	#    (nearest truss edge is X = -37.8, >4.2m clear of the foot of the west stair ramp at X = -33.6!)
+	#    Signs sit cleanly at X = -37.25, Z = -1.96 (3.65m clear of west stair foot) so gantry pillars never obscure text!
+	var gate_x := -38.6
+	_spawn_gantry_arch_gears("OutskirtsBorderGantry", Vector3(gate_x, 0.0, 0.0), Color("#ff9f47"))
 	_spawn_weathered_sign(
 		"Sign_WestFringeGate",
 		"<- WEST FRINGE",
-		Vector3(arch_x, 2.52, -1.85),
-		Vector2(3.35, 0.54),
+		Vector3(gate_x + 1.40, 5.50, -1.92),
+		Vector2(3.45, 0.56),
 		Color("#ffc45c"),
 		Color("#17110b")
 	)
 	_spawn_weathered_sign(
-		"Sign_WestFringeSub",
+		"Sign_OutskirtsGate",
 		"OLD HARVEST RD",
-		Vector3(arch_x, 1.98, -1.85),
-		Vector2(2.65, 0.36),
+		Vector3(gate_x + 1.40, 4.86, -1.92),
+		Vector2(3.05, 0.42),
 		Color("#ff9d42"),
 		Color("#140e09")
 	)
-	# Matching Rooftop Safehouse West-Ramp Signpost so players on Y=4.0 immediately see the western path too!
-	_create_visual_box("RoofWestSignPostL", Vector3(0.10, 1.95, 0.10), Vector3(-27.4, 4.95, -1.96), steel_mat, sign_root)
-	_create_visual_box("RoofWestSignPostR", Vector3(0.10, 1.95, 0.10), Vector3(-24.2, 4.95, -1.96), steel_mat, sign_root)
-	_spawn_weathered_sign(
-		"Sign_RoofWestFringe",
-		"<- WEST FRINGE",
-		Vector3(-25.8, 5.62, -1.88),
-		Vector2(3.15, 0.52),
-		Color("#ffc45c"),
-		Color("#16100b")
-	)
 
-	# Slowly Rotating Amber Warning Beacon on the right pier of the Perimeter Gate Arch
-	var beacon_base := _create_cylinder("WestGateBeaconBase", 0.14, 0.16, Vector3(-18.6, 3.28, -1.96), Vector3.ZERO, steel_mat, sign_root)
+	# Slowly Rotating Amber Warning Beacon atop the gantry east pier (X = -38.0, Y = 6.95)
+	var beacon_base := _create_cylinder("WestGateBeaconBase", 0.14, 0.16, Vector3(gate_x + 0.35, 6.88, -1.96), Vector3.ZERO, steel_mat, sign_root)
 	beacon_base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var beacon_pivot := Node3D.new()
 	beacon_pivot.name = "WestGateAmberBeaconPivot"
-	beacon_pivot.position = Vector3(-18.6, 3.44, -1.96)
+	beacon_pivot.position = Vector3(gate_x + 0.35, 7.04, -1.96)
 	sign_root.add_child(beacon_pivot)
 	var b_core := _create_cylinder("BeaconCore", 0.11, 0.22, Vector3.ZERO, Vector3.ZERO, beacon_lens, beacon_pivot)
 	b_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -764,41 +891,15 @@ func _build_western_perimeter_signposting() -> void:
 	var gate_light := OmniLight3D.new()
 	gate_light.name = "WestGateAmberLight"
 	gate_light.light_color = Color("#ffaa42")
-	gate_light.light_energy = 1.95
-	gate_light.omni_range = 7.8
+	gate_light.light_energy = 1.85
+	gate_light.omni_range = 8.2
 	gate_light.light_volumetric_fog_energy = 0.0
 	gate_light.shadow_enabled = false
-	gate_light.position = Vector3(arch_x, 2.55, -0.85)
+	gate_light.position = Vector3(gate_x, 3.6, -0.85)
 	sign_root.add_child(gate_light)
 
-	# Weathered Painted Ground Stencil Arrow pointing west on the street asphalt (X = -15.6 .. -17.8)
-	var stencil_mat := StandardMaterial3D.new()
-	stencil_mat.albedo_color = Color("#e0a13a")
-	stencil_mat.roughness = 0.76
-	stencil_mat.metallic = 0.05
-	var shaft := _create_visual_box("WestStencilShaft", Vector3(1.85, 0.014, 0.24), Vector3(-15.9, 0.012, -0.25), stencil_mat, sign_root)
-	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var head_u := _create_visual_box("WestStencilHeadU", Vector3(0.82, 0.014, 0.22), Vector3(-16.82, 0.012, -0.52), stencil_mat, sign_root)
-	head_u.rotation_degrees.y = -38.0
-	head_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var head_d := _create_visual_box("WestStencilHeadD", Vector3(0.82, 0.014, 0.22), Vector3(-16.82, 0.012, 0.02), stencil_mat, sign_root)
-	head_d.rotation_degrees.y = 38.0
-	head_d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var stencil_lbl := Label3D.new()
-	stencil_lbl.name = "WestStencilLabel"
-	stencil_lbl.text = "<- WEST FRINGE"
-	stencil_lbl.font_size = 42
-	stencil_lbl.pixel_size = 0.0082
-	stencil_lbl.modulate = Color(0.95, 0.72, 0.30, 0.90)
-	stencil_lbl.outline_size = 4
-	stencil_lbl.outline_modulate = Color(0.05, 0.05, 0.06, 0.80)
-	stencil_lbl.shaded = false
-	stencil_lbl.position = Vector3(-15.8, 0.025, 0.42)
-	stencil_lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	sign_root.add_child(stencil_lbl)
-
-	# 2. Glowing Brazier & Perimeter Gate Scout Hollis (outskirts_scout at X = -20.5, completely clear!)
-	var brazier_pos := Vector3(-19.35, 0.0, -1.48)
+	# 3. Glowing Brazier & Perimeter Gate Scout Hollis cleanly clear of the West Stair Ramp (X = -36.5)
+	var brazier_pos := Vector3(-35.55, 0.0, -1.82)
 	_spawn_burning_drum(brazier_pos)
 	var brazier_light := OmniLight3D.new()
 	brazier_light.name = "WestGateBrazierLight"
@@ -810,11 +911,11 @@ func _build_western_perimeter_signposting() -> void:
 	sign_root.add_child(brazier_light)
 	_fire_lights.append(brazier_light)
 
-	_spawn_npc("outskirts_scout", "Scout Hollis", "Perimeter Watchman", Vector3(-20.5, 0.0, -1.35), {
+	_spawn_npc("outskirts_scout", "Scout Hollis", "Perimeter Watchman", Vector3(-36.55, 0.0, -1.42), {
 		"flip_h": false,
 		"archetype": "outskirts_scout",
 		"rim_color": Color("#ffae52"),
-		"bubble_text": "Past the wall, the rain stops... head west if you want to see real sun."
+		"bubble_text": "Past the gate, the rain stops... head west if you want to see real sun."
 	})
 
 
@@ -895,15 +996,13 @@ func _spawn_wooden_windmill(wm_name: String, pos: Vector3, height: float, rotor_
 
 	var base_half := height * 0.14
 	var top_half := height * 0.045
-	# 4 battered corner timber legs
+	# 4 battered corner timber legs in LOCAL space (NEVER global look_at_from_position!)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var p0 := Vector3(sx * base_half, 0.0, sz * base_half)
 			var p1 := Vector3(sx * top_half, height, sz * top_half)
-			var leg_vec := p1 - p0
-			var leg := _create_visual_box("Leg_%d_%d" % [int(sx), int(sz)], Vector3(0.18, leg_vec.length(), 0.18), (p0 + p1) * 0.5, wood_mat, wm)
-			leg.look_at_from_position((p0 + p1) * 0.5, p1, Vector3.FORWARD)
-			leg.rotate_object_local(Vector3.RIGHT, deg_to_rad(90.0))
+			var leg := _spawn_brace_beam(p0, p1, 0.18, wood_mat, wm)
+			leg.name = "Leg_%d_%d" % [int(sx), int(sz)]
 
 	# Horizontal ladder/collar rungs every 22% height
 	for ti in range(1, 5):
@@ -1119,6 +1218,291 @@ func _spawn_distant_barn(b_name: String, pos: Vector3, scale_f: float, parent: N
 	silo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _spawn_farmland_scarecrow(pos: Vector3, parent: Node) -> void:
+	## Rustic fluttering wooden scarecrow standing watch over the golden wheat fields
+	var sc := Node3D.new()
+	sc.name = "FarmlandScarecrow"
+	sc.position = pos
+	sc.rotation_degrees = Vector3(0.0, 12.0, -4.5)
+	parent.add_child(sc)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("#4a3322")
+	wood_mat.roughness = 0.92
+	var burlap_mat := StandardMaterial3D.new()
+	burlap_mat.albedo_color = Color("#b8955c")
+	burlap_mat.roughness = 0.94
+	var coat_mat := StandardMaterial3D.new()
+	coat_mat.albedo_color = Color("#7a3426")
+	coat_mat.roughness = 0.90
+	var hat_mat := StandardMaterial3D.new()
+	hat_mat.albedo_color = Color("#c79a42")
+	hat_mat.roughness = 0.92
+	var hat_band := StandardMaterial3D.new()
+	hat_band.albedo_color = Color("#4d2219")
+	hat_band.roughness = 0.88
+	var straw_mat := StandardMaterial3D.new()
+	straw_mat.albedo_color = Color("#e3be54")
+	straw_mat.roughness = 0.92
+
+	# Vertical stake & crossbar arms
+	_create_cylinder("ScarePost", 0.065, 2.55, Vector3(0.0, 1.25, 0.0), Vector3.ZERO, wood_mat, sc)
+	_create_cylinder("ScareCrossbar", 0.052, 2.05, Vector3(0.0, 1.82, 0.0), Vector3(0.0, 0.0, 90.0), wood_mat, sc)
+	# Stuffed tattered farm coat torso
+	_create_visual_box("ScareTorso", Vector3(0.54, 0.82, 0.28), Vector3(0.0, 1.56, 0.0), coat_mat, sc)
+	_create_visual_box("ScareApron", Vector3(0.46, 0.36, 0.30), Vector3(0.0, 1.12, 0.0), burlap_mat, sc)
+	# Fluttering cloth sleeves hanging from crossbar ends (animated in _process!)
+	for side_x in [-0.72, 0.72]:
+		var sleeve_piv := Node3D.new()
+		sleeve_piv.name = "ScareSleevePivot_%d" % int(side_x * 10)
+		sleeve_piv.position = Vector3(side_x, 1.78, 0.0)
+		sc.add_child(sleeve_piv)
+		_create_visual_box("SleeveCloth", Vector3(0.48, 0.34, 0.16), Vector3(0.0, -0.16, 0.0), coat_mat, sleeve_piv)
+		_create_visual_box("StrawCuff", Vector3(0.24, 0.10, 0.14), Vector3(signf(side_x) * 0.28, -0.02, 0.0), straw_mat, sleeve_piv)
+		_scarecrow_sleeves.append(sleeve_piv)
+	# Stuffed burlap head (octagonal cylinder, zero SphereMesh) + woven wide-brimmed straw hat
+	_create_cylinder("ScareHead", 0.19, 0.34, Vector3(0.0, 2.18, 0.0), Vector3(0.0, 0.0, 6.0), burlap_mat, sc)
+	_create_cylinder("ScareHatBrim", 0.48, 0.05, Vector3(0.02, 2.38, 0.0), Vector3(4.0, 0.0, -8.0), hat_mat, sc)
+	_create_cylinder("ScareHatCrown", 0.22, 0.24, Vector3(0.02, 2.50, 0.0), Vector3(4.0, 0.0, -8.0), hat_mat, sc)
+	_create_cylinder("ScareHatBand", 0.23, 0.06, Vector3(0.02, 2.42, 0.0), Vector3(4.0, 0.0, -8.0), hat_band, sc)
+
+
+func _spawn_wooden_farm_cart(pos: Vector3, parent: Node) -> void:
+	## Weathered rustic wooden farm cart piled with golden hay & harvest crates
+	var cart := Node3D.new()
+	cart.name = "WeatheredWoodenFarmCart"
+	cart.position = pos
+	cart.rotation_degrees = Vector3(0.0, -14.0, 0.0)
+	parent.add_child(cart)
+
+	var wood_dk := StandardMaterial3D.new()
+	wood_dk.albedo_color = Color("#4a3322")
+	wood_dk.roughness = 0.92
+	var wood_mid := StandardMaterial3D.new()
+	wood_mid.albedo_color = Color("#6e4d32")
+	wood_mid.roughness = 0.88
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color("#3b3530")
+	iron_mat.roughness = 0.72
+	iron_mat.metallic = 0.45
+
+	# Slatted wooden cart bed & side rails
+	_create_visual_box("CartBed", Vector3(2.35, 0.12, 1.28), Vector3(0.0, 0.64, 0.0), wood_mid, cart)
+	for sz in [-0.62, 0.62]:
+		_create_visual_box("CartSideRailB_%d" % int(sz * 10), Vector3(2.35, 0.14, 0.08), Vector3(0.0, 0.92, sz), wood_dk, cart)
+		_create_visual_box("CartSideRailT_%d" % int(sz * 10), Vector3(2.35, 0.12, 0.08), Vector3(0.0, 1.24, sz), wood_mid, cart)
+		for px in [-1.10, -0.35, 0.35, 1.10]:
+			_create_visual_box("CartStake_%d_%d" % [int(sz * 10), int(px * 10)], Vector3(0.08, 0.68, 0.08), Vector3(px, 0.98, sz), wood_dk, cart)
+	_create_visual_box("CartBackBoard", Vector3(0.10, 0.62, 1.24), Vector3(-1.14, 0.95, 0.0), wood_dk, cart)
+	# Resting twin pulling shafts angled down toward dirt road
+	for sz in [-0.36, 0.36]:
+		var sh := _create_visual_box("CartShaft_%d" % int(sz * 10), Vector3(1.55, 0.08, 0.08), Vector3(1.80, 0.40, sz), wood_dk, cart)
+		sh.rotation_degrees.z = -18.0
+	# Spoked wooden wagon wheels
+	for sz in [-0.72, 0.72]:
+		var w_hub := _create_cylinder("CartWheelHub_%d" % int(sz * 10), 0.14, 0.16, Vector3(-0.15, 0.56, sz), Vector3(90.0, 0.0, 0.0), iron_mat, cart)
+		w_hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var w_rim := _create_cylinder("CartWheelRim_%d" % int(sz * 10), 0.56, 0.10, Vector3(-0.15, 0.56, sz), Vector3(90.0, 0.0, 0.0), wood_dk, cart)
+		w_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Golden hay bales stacked cleanly inside the cart bed
+	_spawn_hay_bale("CartHay1", Vector3(-0.35, 0.70, 0.0), false, 6.0, cart)
+	_spawn_hay_bale("CartHay2", Vector3(0.55, 0.70, 0.08), false, -8.0, cart)
+	_spawn_hay_bale("CartHay3", Vector3(0.05, 1.28, -0.04), false, 14.0, cart)
+
+
+func _spawn_wooden_waystation_shelter(pos: Vector3, parent: Node) -> void:
+	## Weathered wooden rural Transit Waystation Shelter at X = -70.0 (blends naturally into golden farmland!)
+	var sh := Node3D.new()
+	sh.name = "OutskirtsWoodenWaystation"
+	sh.position = pos
+	parent.add_child(sh)
+
+	var timber_dk := StandardMaterial3D.new()
+	timber_dk.albedo_color = Color("#463122")
+	timber_dk.roughness = 0.92
+	var timber_mid := StandardMaterial3D.new()
+	timber_mid.albedo_color = Color("#6b4b31")
+	timber_mid.roughness = 0.88
+	var shingle_mat := StandardMaterial3D.new()
+	shingle_mat.albedo_color = Color("#544335")
+	shingle_mat.roughness = 0.86
+	var lantern_mat := _make_emissive_mat(Color("#ffebb0"), Color("#ffba4d"), 1.85)
+
+	# Raised wooden plank deck
+	_create_visual_box("WayDeck", Vector3(4.3, 0.14, 2.05), Vector3(0.0, 0.07, -1.78), timber_dk, sh)
+	# 4 sturdy timber posts
+	for px in [-1.92, 1.92]:
+		_create_visual_box("WayPostF_%d" % int(px * 10), Vector3(0.15, 2.55, 0.15), Vector3(px, 1.34, -0.95), timber_dk, sh)
+		_create_visual_box("WayPostB_%d" % int(px * 10), Vector3(0.15, 2.82, 0.15), Vector3(px, 1.48, -2.55), timber_dk, sh)
+	# Slatted wooden windbreak back wall & side wainscot
+	for sy in [0.45, 0.92, 1.38, 1.85, 2.32]:
+		_create_visual_box("WaySlat_%d" % int(sy * 10), Vector3(3.85, 0.34, 0.08), Vector3(0.0, sy, -2.55), timber_mid, sh)
+	# Sloped rustic wooden shingle roof with eaves overhang
+	var roof := _create_visual_box("WayRoof", Vector3(4.65, 0.14, 2.45), Vector3(0.0, 2.84, -1.75), shingle_mat, sh)
+	roof.rotation_degrees.x = 11.0
+	_create_visual_box("WayFascia", Vector3(4.65, 0.16, 0.08), Vector3(0.0, 2.60, -0.60), timber_dk, sh)
+	# Rustic wooden waiting bench on the right half (leaving left/center clear for Metro terminal)
+	_create_visual_box("WayBenchSeat", Vector3(1.38, 0.09, 0.44), Vector3(1.12, 0.56, -2.18), timber_mid, sh)
+	for lx in [0.58, 1.66]:
+		_create_visual_box("WayBenchLeg_%d" % int(lx * 10), Vector3(0.10, 0.48, 0.38), Vector3(lx, 0.30, -2.18), timber_dk, sh)
+	# Hanging warm brass waystation lantern
+	_create_visual_box("WayLantern", Vector3(0.18, 0.28, 0.18), Vector3(-1.42, 2.28, -1.15), lantern_mat, sh)
+	var wl := OmniLight3D.new()
+	wl.name = "WaystationLanternLight"
+	wl.light_color = Color("#ffbf5e")
+	wl.light_energy = 1.65
+	wl.omni_range = 7.2
+	wl.light_volumetric_fog_energy = 0.0
+	wl.shadow_enabled = false
+	wl.position = Vector3(-1.42, 2.08, -0.85)
+	sh.add_child(wl)
+
+	_spawn_weathered_sign("Sign_OutMetro", "HARVEST WAYSTATION", pos + Vector3(0.0, 3.04, -0.58), Vector2(3.15, 0.42), Color("#ffd27d"), Color("#24170e"))
+
+
+func _spawn_field_bird_flock(flock_name: String, trigger_x: float, perch_spots: Array, fly_dir_x: float, parent: Node) -> void:
+	## Startled countryside field-bird flock (silhouetted golden-hour sparrows/crows) that
+	## burst upward and flap across the sunset sky when the player runs within 10m!
+	var btex := PixelArtFactory.get_outskirts_bird_texture()
+	if btex == null:
+		return
+	var flock_root := Node3D.new()
+	flock_root.name = flock_name
+	parent.add_child(flock_root)
+
+	var birds: Array[Dictionary] = []
+	for i in range(perch_spots.size()):
+		var ppos: Vector3 = perch_spots[i] as Vector3
+		var sp := Sprite3D.new()
+		sp.name = "%s_Bird_%d" % [flock_name, i]
+		sp.texture = btex
+		sp.region_enabled = true
+		sp.region_rect = Rect2(0, 0, 24, 24)
+		sp.pixel_size = 0.022 + float(i % 3) * 0.0025
+		sp.shaded = false
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.flip_h = (fly_dir_x < 0.0)
+		sp.position = ppos
+		flock_root.add_child(sp)
+		birds.append({
+			"sprite": sp,
+			"perch_pos": ppos,
+			"dir_x": fly_dir_x,
+			"speed_x": (4.8 + float(i % 4) * 1.15) * fly_dir_x,
+			"speed_y": 2.45 + float((i * 3) % 4) * 0.52,
+			"speed_z": -1.35 - float(i % 3) * 0.48,
+			"delay": float(i) * 0.065,
+			"flap_phase": float(i) * 1.35,
+			"sway_amp": 0.45 + float(i % 3) * 0.18,
+		})
+
+	_field_bird_flocks.append({
+		"name": flock_name,
+		"trigger_x": trigger_x,
+		"state": "perched",
+		"flight_time": 0.0,
+		"birds": birds,
+	})
+
+
+func get_field_bird_flocks() -> Array[Dictionary]:
+	return _field_bird_flocks
+
+
+func _update_interactive_wheat_uniforms(delta: float, pl_node: Node3D, in_outskirts_sun: bool) -> void:
+	if _interactive_wheat_mats.is_empty():
+		return
+	if in_outskirts_sun and pl_node != null:
+		var p_pos := pl_node.global_position
+		var p_spd := 0.0
+		if _wheat_last_player_pos.x < 5000.0:
+			p_spd = clampf(p_pos.distance_to(_wheat_last_player_pos) / maxf(delta, 0.001), 0.0, 14.0)
+		_wheat_last_player_pos = p_pos
+
+		var c_pos := Vector3(9999.0, 0.0, 9999.0)
+		var c_spd := 0.0
+		var kairo := get_tree().get_first_node_in_group("companion_kairo") as Node3D if get_tree() != null else null
+		if kairo != null and is_instance_valid(kairo):
+			c_pos = kairo.global_position
+			if _wheat_last_comp_pos.x < 5000.0:
+				c_spd = clampf(c_pos.distance_to(_wheat_last_comp_pos) / maxf(delta, 0.001), 0.0, 14.0)
+			_wheat_last_comp_pos = c_pos
+
+		for sm in _interactive_wheat_mats:
+			if sm != null:
+				sm.set_shader_parameter("player_world_pos", p_pos)
+				sm.set_shader_parameter("player_speed", p_spd)
+				sm.set_shader_parameter("companion_world_pos", c_pos)
+				sm.set_shader_parameter("companion_speed", c_spd)
+		_wheat_interact_active = true
+	elif _wheat_interact_active:
+		var far := Vector3(9999.0, 0.0, 9999.0)
+		for sm in _interactive_wheat_mats:
+			if sm != null:
+				sm.set_shader_parameter("player_world_pos", far)
+				sm.set_shader_parameter("player_speed", 0.0)
+				sm.set_shader_parameter("companion_world_pos", far)
+				sm.set_shader_parameter("companion_speed", 0.0)
+		_wheat_last_player_pos = far
+		_wheat_last_comp_pos = far
+		_wheat_interact_active = false
+
+
+func _update_field_bird_flocks(delta: float, pl_node: Node3D) -> void:
+	if _field_bird_flocks.is_empty():
+		return
+	for flock in _field_bird_flocks:
+		var trig_x: float = float(flock.get("trigger_x", -80.0))
+		var st: String = str(flock.get("state", "perched"))
+		var birds: Array = flock.get("birds", []) as Array
+
+		if st == "perched":
+			for b_var in birds:
+				var b: Dictionary = b_var as Dictionary
+				var sp := b.get("sprite", null) as Sprite3D
+				if sp != null and is_instance_valid(sp):
+					var ppos: Vector3 = b.get("perch_pos", Vector3.ZERO) as Vector3
+					var ph: float = float(b.get("flap_phase", 0.0))
+					# Subtle perched breathing/pecking hop
+					sp.position = ppos + Vector3(0.0, absf(sin(_fx_time * 2.2 + ph)) * 0.03, 0.0)
+					sp.region_rect = Rect2(0, 0, 24, 24)
+					sp.visible = true
+			if pl_node != null and pl_node.global_position.y > -1.5 and absf(pl_node.global_position.x - trig_x) <= 10.0:
+				flock["state"] = "flying"
+				flock["flight_time"] = 0.0
+		elif st == "flying":
+			var ft: float = float(flock.get("flight_time", 0.0)) + delta
+			flock["flight_time"] = ft
+			for b_var in birds:
+				var b: Dictionary = b_var as Dictionary
+				var sp := b.get("sprite", null) as Sprite3D
+				if sp == null or not is_instance_valid(sp):
+					continue
+				var delay: float = float(b.get("delay", 0.0))
+				if ft < delay:
+					continue
+				var bt := ft - delay
+				var ppos: Vector3 = b.get("perch_pos", Vector3.ZERO) as Vector3
+				var vx: float = float(b.get("speed_x", -5.0))
+				var vy: float = float(b.get("speed_y", 2.8))
+				var vz: float = float(b.get("speed_z", -1.4))
+				var ph: float = float(b.get("flap_phase", 0.0))
+				var amp: float = float(b.get("sway_amp", 0.5))
+				# Graceful climbing arc into the golden sunset sky
+				var climb := vy * bt - 0.14 * bt * bt * minf(1.0, bt * 0.25)
+				var wobble := sin(bt * 6.5 + ph) * amp * 0.32
+				sp.position = ppos + Vector3(vx * bt, maxf(0.2, climb + wobble), vz * bt)
+				# Crisp 11 Hz animated pixel wing-flap (frames 1 & 2)
+				var flap_idx := 1 if (int(floor(bt * 11.5 + ph)) % 2 == 0) else 2
+				sp.region_rect = Rect2(flap_idx * 24, 0, 24, 24)
+				sp.visible = (bt < 6.8)
+			if ft > 7.5 and pl_node != null and absf(pl_node.global_position.x - trig_x) > 42.0:
+				flock["state"] = "perched"
+				flock["flight_time"] = 0.0
+
+
 func _build_biome_1_outskirts() -> void:
 	## Phase 11E: Sector 04 Western Outskirts — 140m Replaced-Style Golden Wheat Farmland
 	## ("THE LAST HARVEST FRINGE", X = -24 .. -165) + Natural Early-Game Western Signposting (X = -16 .. -22).
@@ -1137,22 +1521,20 @@ func _build_biome_1_outskirts() -> void:
 	var metal_mat := PixelArtFactory.get_metal_material()
 
 	# =========================================================================
-	# SUB-ZONE A: SMOG-WALL BORDER & ABANDONED GRAIN HIGHWAY (X = -24 .. -60)
+	# SUB-ZONE A: SMOG-WALL BORDER & ABANDONED GRAIN HIGHWAY (X = -38 .. -60)
+	# (Unified Western Perimeter Gate Arch + Scout Hollis + Stencil Arrow are in _build_western_perimeter_signposting()!)
 	# =========================================================================
-	_spawn_gantry_arch_gears("OutskirtsBorderGantry", Vector3(-34.2, 0.0, 0.0), Color("#ff9f47"))
-	_spawn_weathered_sign("Sign_OutskirtsGate", "OLD HARVEST RD", Vector3(-34.2, 5.25, -2.12), Vector2(3.6, 0.64), Color("#ffb257"), Color("#1b120d"))
-
-	# Rusted Syndicate perimeter concrete barricade blocks flanking the Smog Wall border
+	# Rusted Syndicate perimeter concrete barricade blocks strictly clear of West Stairs + 3.5m zone (X <= -40.4)
 	var conc_mat := PixelArtFactory.get_concrete_material()
-	for bx in [-32.4, -36.4, -39.2]:
-		var blk := _create_visual_box("SmogBarricade_%d" % int(bx * 10), Vector3(1.65, 0.92, 0.56), Vector3(bx, 0.46, -2.42), conc_mat)
+	for bx in [-40.6, -43.2, -45.6]:
+		var blk := _create_visual_box("SmogBarricade_%d" % int(bx * 10), Vector3(1.65, 0.92, 0.56), Vector3(bx, 0.46, -2.46), conc_mat)
 		blk.rotation_degrees.y = float((int(absf(bx) * 7.0) % 14) - 7)
 
-	# Roadside Billboard: "AGRI-ZONE WEST" / "RESTRICTED" (crisp, unclipped!)
-	_create_visual_box("AgriBillboardPostL", Vector3(0.22, 5.0, 0.22), Vector3(-45.5, 2.5, -4.6), metal_mat)
-	_create_visual_box("AgriBillboardPostR", Vector3(0.22, 5.0, 0.22), Vector3(-41.5, 2.5, -4.6), metal_mat)
-	_spawn_weathered_sign("AgriBillboardSign", "AGRI-ZONE WEST", Vector3(-43.5, 4.55, -4.45), Vector2(4.6, 0.88), Color("#ffbe5c"), Color("#1c140e"))
-	_spawn_weathered_sign("AgriBillboardSub", "S04 RESTRICTED", Vector3(-43.5, 3.75, -4.45), Vector2(3.4, 0.50), Color("#e06848"), Color("#18100c"))
+	# Roadside Billboard: "AGRI-ZONE WEST" / "RESTRICTED" (cleanly clear west of gate!)
+	_create_visual_box("AgriBillboardPostL", Vector3(0.22, 5.0, 0.22), Vector3(-46.5, 2.5, -4.8), metal_mat)
+	_create_visual_box("AgriBillboardPostR", Vector3(0.22, 5.0, 0.22), Vector3(-42.5, 2.5, -4.8), metal_mat)
+	_spawn_weathered_sign("AgriBillboardSign", "AGRI-ZONE WEST", Vector3(-44.5, 4.55, -4.65), Vector2(4.6, 0.88), Color("#ffbe5c"), Color("#1c140e"))
+	_spawn_weathered_sign("AgriBillboardSub", "S04 RESTRICTED", Vector3(-44.5, 3.75, -4.65), Vector2(3.4, 0.50), Color("#e06848"), Color("#18100c"))
 
 	# Rusted Pre-Collapse Farm Tractor & Stacked Golden Hay Bales (X = -48.5, where rain stops & sun breaks!)
 	_spawn_vintage_tractor(Vector3(-48.5, 0.0, -3.55), _world_root)
@@ -1161,9 +1543,9 @@ func _build_biome_1_outskirts() -> void:
 	_spawn_hay_bale("HayBaleA3", Vector3(-51.4, 0.0, -3.15), false, 8.0, _world_root)
 	_spawn_hay_bale("HayBaleA4", Vector3(-51.3, 0.62, -3.25), false, -6.0, _world_root)
 
-	# Rusty highway guardrail strictly in Sub-Zone A (X = -60 .. -31)
-	_create_visual_box("OutskirtsGuardRailTop", Vector3(29.0, 0.22, 0.08), Vector3(-45.5, 0.62, -2.35), rust_rail_mat)
-	for rx in range(-60, -30, 3):
+	# Rusty highway guardrail strictly west of the gate arch (X = -60 .. -40.2)
+	_create_visual_box("OutskirtsGuardRailTop", Vector3(19.8, 0.22, 0.08), Vector3(-50.1, 0.62, -2.35), rust_rail_mat)
+	for rx in range(-60, -39, 3):
 		_create_visual_box("OutskirtsGuardPost_%d" % rx, Vector3(0.10, 0.72, 0.10), Vector3(float(rx), 0.36, -2.38), rust_rail_mat)
 
 	# Old Vance's Retro Camper & Campfire (X = -56.5, seamlessly preserved for side_vance_salvage!)
@@ -1222,8 +1604,8 @@ func _build_biome_1_outskirts() -> void:
 	# =========================================================================
 	# SUB-ZONE B: ROLLING GOLDEN WHEAT FIELDS & OLD HOMESTEAD (X = -60 .. -122)
 	# =========================================================================
-	# Wooden utility poles with sagging wire lines marching across the country road
-	var pole_xs := [-38.0, -52.0, -66.0, -82.0, -100.0, -116.0]
+	# Wooden utility poles with sagging wire lines marching across the country road (strictly west of X=-42!)
+	var pole_xs := [-43.0, -56.0, -68.0, -82.0, -100.0, -116.0]
 	for pi in range(pole_xs.size()):
 		var px := float(pole_xs[pi])
 		_create_cylinder("OutskirtsPole_%d" % pi, 0.13, 7.2, Vector3(px, 3.6, -3.55), Vector3.ZERO, pole_mat)
@@ -1232,18 +1614,18 @@ func _build_biome_1_outskirts() -> void:
 			_spawn_catenary_cable(Vector3(float(pole_xs[pi - 1]), 6.65, -3.20), Vector3(px, 6.65, -3.20), 0.58)
 			_spawn_catenary_cable(Vector3(float(pole_xs[pi - 1]), 6.65, -3.90), Vector3(px, 6.65, -3.90), 0.64)
 
-	for lx in [-38.0, -70.0]:
-		_spawn_industrial_streetlamp(Vector3(lx, 0.08, -2.20), Color("#ffb057"))
+	for lx in [-42.2, -66.2]:
+		_spawn_industrial_streetlamp(Vector3(lx, 0.08, -2.28), Color("#ffb057"))
 
-	# Broken rustic wooden split-rail fencing along the north wheat verge (leaving open gaps at Homestead & Metro!)
-	var fence_spans := [[-76.0, -61.0], [-83.5, -78.5], [-102.0, -95.0], [-121.0, -109.5]]
+	# Rustic wooden split-rail fencing along the north wheat verge (leaving clean open entries at Homestead & Waystation!)
+	var fence_spans := [[-76.5, -61.5], [-84.0, -77.5], [-102.0, -95.0], [-122.0, -109.5]]
 	for fi in range(fence_spans.size()):
 		var fx0 := float(fence_spans[fi][0])
 		var fx1 := float(fence_spans[fi][1])
 		var fpos_x := fx0
 		var seg_i := 0
 		while fpos_x <= fx1:
-			var post_h := 0.92 + float((seg_i * 3) % 3) * 0.08
+			var post_h := 0.94 + float((seg_i * 3) % 3) * 0.08
 			var post := _create_visual_box("WheatFencePost_%d_%d" % [fi, seg_i], Vector3(0.11, post_h, 0.11), Vector3(fpos_x, post_h * 0.5, -2.36), wood_fence_mat)
 			post.rotation_degrees.z = float(((seg_i * 7) % 7) - 3) * 1.4
 			if fpos_x + 2.6 <= fx1 + 0.1:
@@ -1265,26 +1647,44 @@ func _build_biome_1_outskirts() -> void:
 		_create_visual_box("MilePost_%d" % mpi, Vector3(0.12, 1.55, 0.12), Vector3(mx, 0.78, -2.28), wood_fence_mat)
 		_spawn_weathered_sign("MileSign_%d" % mpi, str(mp["txt"]), Vector3(mx, 1.52, -2.18), Vector2(2.35, 0.36), Color("#ffd27d"), Color("#21160e"))
 
-	# Outskirts Metro Shelter & Terminal ("outskirts" at X = -70.0)
-	_create_visual_box("OutMetroRoof", Vector3(3.6, 0.14, 1.4), Vector3(-70.0, 2.55, -1.75), rust_rail_mat)
-	_create_visual_box("OutMetroBack", Vector3(3.4, 2.45, 0.10), Vector3(-70.0, 1.25, -2.35), metal_mat)
-	for spx in [-71.6, -68.4]:
-		_create_visual_box("OutMetroPost_%d" % int(spx * 10), Vector3(0.12, 2.5, 0.12), Vector3(spx, 1.25, -1.2), metal_mat)
-	_spawn_weathered_sign("Sign_OutMetro", "OUTSKIRTS METRO", Vector3(-70.0, 2.88, -1.02), Vector2(2.6, 0.44), Color("#ff9f47"), Color("#16100c"))
-	_spawn_metro_terminal("outskirts", Vector3(-70.0, 0.0, -1.35))
+	# Weathered Wooden Rural Transit Waystation Shelter & Metro Terminal ("outskirts" at X = -70.0)
+	_spawn_wooden_waystation_shelter(Vector3(-70.0, 0.0, 0.0), _world_root)
+	_spawn_metro_terminal("outskirts", Vector3(-70.6, 0.08, -1.55))
 
 	_spawn_npc("drifter", "Silas", "Highway Drifter", Vector3(-67.2, 0.0, -1.35), {
 		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 0.0, "flip_h": true,
 		"bubble_text": "Keep heading west — Mara's homestead still harvests real golden wheat.",
-		"talk_line": "Past the metro shelter, the wheat fields open wide. Mara tends the old barn west of here, and beyond her ridge sits the ancient Sky-Gate."
+		"talk_line": "Past the waystation, the wheat fields open wide. Mara tends the old barn west of here, and beyond her ridge sits the ancient Sky-Gate."
 	})
+
+	# Rustic Fluttering Scarecrow & Weathered Wooden Farm Cart + Stacked Hay Bales in the Heart of the Wheat!
+	_spawn_farmland_scarecrow(Vector3(-78.2, 0.0, -3.75), _world_root)
+	_spawn_wooden_farm_cart(Vector3(-83.4, 0.0, -3.35), _world_root)
+	_spawn_hay_bale("HayBaleMid1", Vector3(-75.2, 0.0, -3.85), true, -18.0, _world_root)
+	_spawn_hay_bale("HayBaleMid2", Vector3(-76.3, 0.0, -4.65), true, 12.0, _world_root)
+	_spawn_hay_bale("HayBaleMid3", Vector3(-111.5, 0.0, -3.55), true, 22.0, _world_root)
+	_spawn_hay_bale("HayBaleMid4", Vector3(-112.8, 0.0, -4.35), false, -8.0, _world_root)
+
+	# 3 Startled Field-Bird Flocks perched along fences & wheat crests (take flight across sunset sky when player runs within 10m!)
+	_spawn_field_bird_flock("FieldBirds_East", -61.5, [
+		Vector3(-60.4, 0.96, -2.35), Vector3(-61.2, 1.02, -2.75), Vector3(-61.9, 0.94, -2.35),
+		Vector3(-62.6, 1.06, -3.15), Vector3(-63.1, 0.96, -2.55),
+	], -1.0, _world_root)
+	_spawn_field_bird_flock("FieldBirds_Heartland", -81.5, [
+		Vector3(-79.0, 2.02, -3.72), Vector3(-80.2, 0.98, -2.36), Vector3(-81.0, 1.05, -2.85),
+		Vector3(-81.9, 0.96, -2.36), Vector3(-82.6, 1.15, -3.25), Vector3(-83.3, 1.38, -3.35),
+	], -1.0, _world_root)
+	_spawn_field_bird_flock("FieldBirds_WestRidge", -114.5, [
+		Vector3(-113.2, 0.96, -2.36), Vector3(-114.1, 1.04, -2.95), Vector3(-114.9, 0.96, -2.36),
+		Vector3(-115.6, 1.08, -3.20), Vector3(-116.4, 0.98, -2.55),
+	], -1.0, _world_root)
 
 	# Hero Rotating Tall Wooden Wind-Pump Windmill (framed clearly in sunset sky beside Barn!)
 	_spawn_wooden_windmill("HomesteadWindmillHero", Vector3(-80.2, 0.0, -7.2), 6.4, 28.0, _world_root)
 
 	# Outskirts Homestead Barn & Porch, Grain Silo, Laundry Line & Hay Bales (X = -86..-102)
 	_spawn_homestead_barn_and_silo(_world_root)
-	_spawn_hay_bale("HayBaleB1", Vector3(-83.6, 0.0, -3.45), true, -12.0, _world_root)
+	_spawn_hay_bale("HayBaleB1", Vector3(-83.6, 0.0, -5.25), true, -12.0, _world_root)
 	_spawn_hay_bale("HayBaleB2", Vector3(-94.8, 0.0, -4.60), true, 24.0, _world_root)
 	_spawn_hay_bale("HayBaleB3", Vector3(-95.6, 0.0, -3.55), false, 6.0, _world_root)
 
@@ -1305,8 +1705,8 @@ func _build_biome_1_outskirts() -> void:
 		"title": "Old-World Supply Stash", "scrap": 40, "credits": 150, "chips": 2, "cells": 1
 	})
 
-	# Well-paced Outskirts raiders along the long highway/farmland approach (never crowding Homestead Mara)
-	_spawn_enforcer(Vector3(-39.5, 0.0, -0.3), "skater_dasher")
+	# Well-paced Outskirts raiders along the long highway/farmland approach (cleanly west of Scout Hollis & Gate!)
+	_spawn_enforcer(Vector3(-44.8, 0.0, -0.3), "skater_dasher")
 	_spawn_enforcer(Vector3(-63.0, 0.0, -0.3), "pistol_gunner")
 	_spawn_enforcer(Vector3(-115.5, 0.0, -0.3), "bat_brawler")
 
@@ -1363,29 +1763,18 @@ func _build_biome_1_outskirts() -> void:
 			rib.rotation_degrees.z = 14.0 + float(rk) * 9.0
 			rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Blooming Wild Sakura Saplings bridging visually from golden farmland into Cloudhaven Sanctuary!
+	# Sculpted 3D Gnarled Sakura Blossom Trees bridging naturally into Cloudhaven Sanctuary (ZERO sphere blobs!)
 	var sakura_mats := _make_outskirts_sakura_materials(Color("#fff2e6"))
 	var sakura_specs := [
-		Vector3(-129.0, 0.0, -4.2),
-		Vector3(-137.5, 0.0, -4.8),
-		Vector3(-146.5, 0.0, -4.1),
-		Vector3(-158.8, 0.0, -3.6),
-		Vector3(-163.5, 0.0, -5.2),
+		Vector3(-129.0, 0.0, -4.4),
+		Vector3(-137.5, 0.0, -4.9),
+		Vector3(-146.2, 0.0, -4.3),
+		Vector3(-158.8, 0.0, -3.8),
+		Vector3(-163.2, 0.0, -5.4),
 	]
 	for ski in range(sakura_specs.size()):
-		var sq := QuadMesh.new()
-		var sh := 3.6 + float(ski % 3) * 0.65
-		sq.size = Vector2(sh * 0.88, sh)
-		var sc := MeshInstance3D.new()
-		sc.name = "OutskirtsSakuraSapling_%d" % ski
-		sc.mesh = sq
-		sc.material_override = sakura_mats[ski % sakura_mats.size()]
-		sc.position = (sakura_specs[ski] as Vector3) + Vector3(0.0, sh * 0.48, 0.0)
-		sc.rotation_degrees.y = float(((ski * 13) % 16) - 8)
-		if ski % 2 == 1:
-			sc.scale.x = -1.0
-		sc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_backdrop_root.add_child(sc)
+		var sh := 3.8 + float(ski % 3) * 0.65
+		_spawn_sculpted_sakura_tree("OutskirtsSakuraTree_%d" % ski, sakura_specs[ski] as Vector3, sh, sakura_mats, ski, _backdrop_root)
 
 	# Grand Cloudhaven Sky-Citadel Portal at X = -154.0!
 	_spawn_sanctuary_trailhead_archway()
@@ -1426,52 +1815,71 @@ func _build_biome_1_outskirts() -> void:
 	wheat_root.name = "OutskirtsGoldenWheatFields"
 	_backdrop_root.add_child(wheat_root)
 
-	# Soft rolling golden farmland slopes behind the road (Z = -10 .. -42)
+	# Soft rolling golden farmland hills behind the road (Z = -12 .. -42) using sculpted low polygonal ridges (ZERO SphereMesh!)
 	var slope_mat := StandardMaterial3D.new()
-	slope_mat.albedo_color = Color("#7d5622")
+	slope_mat.albedo_color = Color("#946927")
 	slope_mat.roughness = 0.96
 	var slope_far_mat := StandardMaterial3D.new()
-	slope_far_mat.albedo_color = Color("#8f5d28")
+	slope_far_mat.albedo_color = Color("#a8722f")
 	slope_far_mat.roughness = 0.98
 	for si in range(9):
 		var sx := -172.0 + float(si) * 16.5
-		var sz := -16.5 - float((si * 3) % 4) * 5.2
-		var sh := 2.4 + float((si * 5) % 4) * 0.95
-		var hill := SphereMesh.new()
-		hill.radius = 12.0 + float(si % 3) * 3.5
-		hill.height = sh * 2.0
-		hill.radial_segments = 14
-		hill.rings = 6
+		var sz := -17.5 - float((si * 3) % 4) * 5.2
+		var sh := 2.4 + float((si * 5) % 4) * 0.85
+		var ridge := CylinderMesh.new()
+		ridge.top_radius = 6.5 + float(si % 3) * 2.2
+		ridge.bottom_radius = 15.0 + float(si % 3) * 3.5
+		ridge.height = sh
+		ridge.radial_segments = 10
 		var hinst := MeshInstance3D.new()
 		hinst.name = "GoldenSlopeHill_%d" % si
-		hinst.mesh = hill
+		hinst.mesh = ridge
 		hinst.material_override = slope_mat if sz > -24.0 else slope_far_mat
-		hinst.scale = Vector3(1.45, 0.36, 0.82)
-		hinst.position = Vector3(sx, -0.95, sz)
+		hinst.scale = Vector3(1.55, 0.62, 0.72)
+		hinst.position = Vector3(sx, sh * 0.14 - 0.55, sz)
 		hinst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wheat_root.add_child(hinst)
 
-	# Deterministic seeded MultiMesh wheat field generator (shoulder stalks + terraced midground & far wheat waves!)
+	# Deterministic seeded MultiMesh LUSH GOLDEN WHEAT SEA + WILDFLOWERS (ZERO bald dirt patches!)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1152026
 
 	var shoulder_buckets: Array = [[], [], [], []]
-	var near_x := -144.0
-	while near_x <= -34.0:
-		# Leave natural openings in front of Homestead porch (-93..-85), Vance camp (-59..-52) and Metro (-72..-68)
-		var in_clearing := (near_x > -93.0 and near_x < -85.0) or (near_x > -72.0 and near_x < -68.0) or (near_x > -59.0 and near_x < -52.5)
-		var density_skip := 0.55 if near_x < -126.0 else (0.35 if near_x > -50.0 else 0.08)
-		if not in_clearing and rng.randf() > density_skip:
-			for sub in range(2):
-				var wx := near_x + rng.randf_range(-0.55, 0.55)
-				var wz := rng.randf_range(-2.45, -5.20)
-				var sc_w := rng.randf_range(0.92, 1.36)
-				var sc_h := rng.randf_range(0.88, 1.32)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-14.0, 14.0)), deg_to_rad(rng.randf_range(-5.0, 5.0))))
+	var wildflower_buckets: Array = [[], [], []]
+	var near_x := -158.0
+	while near_x <= -34.5:
+		# Leave only narrow tidy entrance clearings in front of Homestead porch (-92..-86), Waystation (-72.2..-68.2), Vance (-58.5..-53.5)
+		var in_clearing := (near_x > -92.0 and near_x < -86.0) or (near_x > -72.2 and near_x < -68.2) or (near_x > -58.5 and near_x < -53.5)
+		var is_ridge := (near_x < -126.0)
+		var is_border := (near_x > -44.0)
+		if not in_clearing:
+			var stalk_n := 2 if (is_ridge or is_border) else 3
+			for sub in range(stalk_n):
+				var wx := near_x + rng.randf_range(-0.42, 0.42)
+				var wz := rng.randf_range(-2.12, -5.65)
+				# Extra crossed card angle so stalks feel volumetric from every camera angle
+				var sc_w := rng.randf_range(0.98, 1.44)
+				var sc_h := rng.randf_range(0.88, 1.38) if not is_ridge else rng.randf_range(0.68, 1.06)
+				var ry_deg := rng.randf_range(-28.0, 28.0) if (sub == 0) else rng.randf_range(-52.0, 52.0)
+				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(ry_deg), deg_to_rad(rng.randf_range(-5.0, 5.0))))
 				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
-				var xf := Transform3D(b, Vector3(wx, sc_h * 0.45 - 0.06, wz))
+				var xf := Transform3D(b, Vector3(wx, sc_h * 0.46 - 0.05, wz))
 				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(xf)
-		near_x += 0.92
+
+		# Lush golden meadow grass & sunlit wildflowers carpeting the verge, barn border & Cypress Ridge!
+		var wf_prob := 0.92 if (is_ridge or in_clearing) else 0.62
+		if rng.randf() < wf_prob:
+			var wf_n := 2 if is_ridge else 1
+			for _w in range(wf_n):
+				var fx := near_x + rng.randf_range(-0.55, 0.55)
+				var fz := rng.randf_range(-2.02, -4.60) if not in_clearing else rng.randf_range(-2.02, -2.55)
+				var fw := rng.randf_range(0.85, 1.32)
+				var fh := rng.randf_range(0.58, 0.92)
+				var fb := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-24.0, 24.0)), 0.0))
+				fb = fb.scaled(Vector3(fw * (-1.0 if rng.randf() < 0.5 else 1.0), fh, 1.0))
+				var fxf := Transform3D(fb, Vector3(fx, fh * 0.44 - 0.04, fz))
+				(wildflower_buckets[rng.randi_range(0, 2)] as Array).append(fxf)
+		near_x += 0.62
 
 	for vi in range(4):
 		var arr_typed: Array[Transform3D] = []
@@ -1479,31 +1887,43 @@ func _build_biome_1_outskirts() -> void:
 			arr_typed.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsShoulderWheat_%d" % vi,
-			Vector2(0.95, 1.10),
+			Vector2(1.06, 1.18),
 			PixelArtFactory.get_outskirts_wheat_material(vi, "mid"),
 			arr_typed,
 			wheat_root
 		)
 
-	# Midground Terraced Waves of Golden Wheat (Z = -5.5 .. -24.0)
+	for wfi in range(3):
+		var arr_wf: Array[Transform3D] = []
+		for t in wildflower_buckets[wfi]:
+			arr_wf.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"OutskirtsWildflowers_%d" % wfi,
+			Vector2(0.98, 0.78),
+			PixelArtFactory.get_outskirts_wildflower_material(wfi, false),
+			arr_wf,
+			wheat_root
+		)
+
+	# Midground Terraced Waves of Lush Golden Wheat (Z = -5.2 .. -22.5, tightly packed!)
 	var mid_row_buckets: Array = [[], [], []]
-	for row_i in range(9):
-		var z_base := -5.8 - float(row_i) * 2.05
-		var row_x := -152.0 + float(row_i % 2) * 1.4
-		while row_x <= -38.0:
+	for row_i in range(11):
+		var z_base := -5.2 - float(row_i) * 1.62
+		var row_x := -160.0 + float(row_i % 2) * 1.1
+		while row_x <= -36.5:
 			# Keep barn/silo footprint clear in close midground rows
-			var behind_barn := (z_base > -9.8 and row_x > -101.0 and row_x < -83.5)
-			if not behind_barn and (row_x > -130.0 or rng.randf() < 0.48):
-				var wx := row_x + rng.randf_range(-0.9, 0.9)
-				var wz := z_base + rng.randf_range(-0.65, 0.65)
-				var hill_y := maxf(0.0, sin(wx * 0.085 + float(row_i) * 0.7) * 0.55 + (float(row_i) * 0.10))
-				var sc_w := rng.randf_range(0.95, 1.38)
-				var sc_h := rng.randf_range(0.92, 1.35)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-9.0, 9.0)), 0.0))
+			var behind_barn := (z_base > -9.6 and row_x > -100.5 and row_x < -84.0)
+			if not behind_barn and (row_x > -136.0 or rng.randf() < 0.68):
+				var wx := row_x + rng.randf_range(-0.75, 0.75)
+				var wz := z_base + rng.randf_range(-0.55, 0.55)
+				var hill_y := maxf(0.0, sin(wx * 0.085 + float(row_i) * 0.7) * 0.50 + (float(row_i) * 0.09))
+				var sc_w := rng.randf_range(1.02, 1.44)
+				var sc_h := rng.randf_range(0.95, 1.38)
+				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-11.0, 11.0)), 0.0))
 				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
 				var xf := Transform3D(b, Vector3(wx, hill_y + sc_h * 0.62 - 0.14, wz))
 				(mid_row_buckets[rng.randi_range(0, 2)] as Array).append(xf)
-			row_x += 2.65
+			row_x += 2.05
 
 	for ri in range(3):
 		var arr_mid: Array[Transform3D] = []
@@ -1511,27 +1931,27 @@ func _build_biome_1_outskirts() -> void:
 			arr_mid.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsMidWheatRow_%d" % ri,
-			Vector2(3.15, 1.52),
+			Vector2(3.35, 1.62),
 			PixelArtFactory.get_outskirts_wheat_material(ri, "row"),
 			arr_mid,
 			wheat_root
 		)
 
-	# Far Midground Sunlit Golden Valley Wheat (Z = -25.0 .. -42.0)
+	# Far Midground Sunlit Golden Valley Wheat (Z = -23.0 .. -42.0)
 	var far_row_buckets: Array = [[], [], []]
-	for frow in range(5):
-		var z_f := -25.8 - float(frow) * 3.6
-		var fx := -168.0 + float(frow % 2) * 2.2
-		while fx <= -40.0:
-			var wx := fx + rng.randf_range(-1.4, 1.4)
-			var wz := z_f + rng.randf_range(-0.9, 0.9)
-			var hill_y := 0.85 + float(frow) * 0.32 + sin(wx * 0.065 + float(frow)) * 0.75
-			var sc_w := rng.randf_range(1.15, 1.55)
-			var sc_h := rng.randf_range(1.05, 1.48)
+	for frow in range(6):
+		var z_f := -23.5 - float(frow) * 3.2
+		var fx := -170.0 + float(frow % 2) * 1.9
+		while fx <= -39.0:
+			var wx := fx + rng.randf_range(-1.2, 1.2)
+			var wz := z_f + rng.randf_range(-0.8, 0.8)
+			var hill_y := 0.78 + float(frow) * 0.28 + sin(wx * 0.065 + float(frow)) * 0.70
+			var sc_w := rng.randf_range(1.18, 1.58)
+			var sc_h := rng.randf_range(1.08, 1.48)
 			var b := Basis.IDENTITY.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
 			var xf := Transform3D(b, Vector3(wx, hill_y + sc_h * 0.70 - 0.2, wz))
 			(far_row_buckets[rng.randi_range(0, 2)] as Array).append(xf)
-			fx += 4.4
+			fx += 3.8
 
 	for fri in range(3):
 		var arr_far: Array[Transform3D] = []
@@ -1539,7 +1959,7 @@ func _build_biome_1_outskirts() -> void:
 			arr_far.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsFarWheatRow_%d" % fri,
-			Vector2(4.6, 1.95),
+			Vector2(4.75, 2.02),
 			PixelArtFactory.get_outskirts_wheat_material(fri, "far_row"),
 			arr_far,
 			wheat_root
@@ -1563,10 +1983,10 @@ func _build_biome_1_outskirts() -> void:
 		if dpi > 0:
 			_spawn_catenary_cable(Vector3(float(dist_poles[dpi - 1]), 6.3, -17.5 - float(dpi - 1) * 1.4), Vector3(dpx, 6.3, dpz), 0.72, _backdrop_root)
 
-	# Solitary Silhouetted Cypress & Pine Trees across Rolling Farmland & Cypress Ridge
-	var cypress_near_mats := _make_outskirts_cypress_materials(Color("#382b1c"))
-	var cypress_mid_mats := _make_outskirts_cypress_materials(Color("#543a22"))
-	var pine_near_mats := _make_outskirts_pine_materials(Color("#332316"))
+	# Sculpted 3D Gnarled Cypress & Pine Trees across Rolling Farmland & Cypress Ridge (ZERO SphereMesh!)
+	var cypress_near_mats := _make_outskirts_cypress_materials(Color("#4f5932"))
+	var cypress_mid_mats := _make_outskirts_cypress_materials(Color("#6b5c34"))
+	var pine_near_mats := _make_outskirts_pine_materials(Color("#3b2d1c"))
 	var pine_far_mats := _make_outskirts_pine_materials(Color("#7a4927"))
 
 	var cypress_spots := [
@@ -1577,18 +1997,8 @@ func _build_biome_1_outskirts() -> void:
 	for cyi in range(cypress_spots.size()):
 		var cs: Array = cypress_spots[cyi]
 		var ch := float(cs[2])
-		var cqm := QuadMesh.new()
-		cqm.size = Vector2(ch * 0.55, ch)
-		var ccard := MeshInstance3D.new()
-		ccard.name = "OutskirtsCypress_%d" % cyi
-		ccard.mesh = cqm
-		ccard.material_override = cypress_near_mats[cyi % cypress_near_mats.size()] if float(cs[1]) > -13.5 else cypress_mid_mats[cyi % cypress_mid_mats.size()]
-		ccard.position = Vector3(float(cs[0]), ch * 0.48 - 0.15, float(cs[1]))
-		ccard.rotation_degrees.y = float(((cyi * 9) % 14) - 7)
-		if cyi % 2 == 1:
-			ccard.scale.x = -1.0
-		ccard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_backdrop_root.add_child(ccard)
+		var mats_use := cypress_near_mats if float(cs[1]) > -13.5 else cypress_mid_mats
+		_spawn_sculpted_cypress_tree("OutskirtsCypress_%d" % cyi, Vector3(float(cs[0]), -0.15, float(cs[1])), ch, mats_use, cyi, _backdrop_root)
 
 	# Sparse Organic Pine Silhouettes on the far valley ridges (leaving golden fields wide open!)
 	var px_tree := -182.0
@@ -1634,58 +2044,54 @@ func _build_biome_1_outskirts() -> void:
 		m_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_backdrop_root.add_child(m_inst)
 
-	# Low sunlit honey-amber valley clouds drifting softly along the horizon (zero white blowout!)
+	# Low sunlit honey-amber valley cloud ribbons drifting softly along the horizon (QuadMesh bands — ZERO SphereMesh!)
 	var cloud_mat := StandardMaterial3D.new()
 	cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cloud_mat.albedo_color = Color(0.95, 0.65, 0.34, 0.24)
+	cloud_mat.albedo_color = Color(0.96, 0.68, 0.36, 0.22)
 	cloud_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for ci in range(8):
-		var cl_mesh := SphereMesh.new()
-		cl_mesh.radius = 9.5 + float(ci % 3) * 3.2
-		cl_mesh.height = 3.2
-		cl_mesh.radial_segments = 10
-		cl_mesh.rings = 4
+		var cl_mesh := QuadMesh.new()
+		cl_mesh.size = Vector2(36.0 + float(ci % 3) * 12.0, 2.8 + float(ci % 2) * 1.1)
 		var cl := MeshInstance3D.new()
 		cl.name = "OutskirtsHorizonCloud_%d" % ci
 		cl.mesh = cl_mesh
 		cl.material_override = cloud_mat
-		cl.scale = Vector3(2.4, 0.45, 0.55)
 		cl.position = Vector3(-192.0 + float(ci) * 21.0, 12.5 + float((ci * 3) % 4) * 2.4, -84.0 - float(ci % 3) * 12.0)
 		cl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_backdrop_root.add_child(cl)
 
-	# Soft drifting warm sunlit golden pollen motes across the valley
+	# Drifting sunlit dandelion/pollen seeds & subtle warm dusk fireflies rising from the golden wheat
 	if DisplayServer.get_name() != "headless":
 		for pbi in range(3):
-			var px_center := -52.0 - float(pbi) * 44.0
+			var px_center := -54.0 - float(pbi) * 44.0
 			var pollen := GPUParticles3D.new()
 			pollen.name = "OutskirtsGoldenPollen_%d" % pbi
-			pollen.amount = 65
-			pollen.lifetime = 4.6
+			pollen.amount = 85
+			pollen.lifetime = 4.8
 			pollen.preprocess = 2.5
-			pollen.visibility_aabb = AABB(Vector3(-24, -1, -8), Vector3(48, 8, 16))
+			pollen.visibility_aabb = AABB(Vector3(-25, -1, -8), Vector3(50, 8, 16))
 			var pproc := ParticleProcessMaterial.new()
 			pproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-			pproc.emission_box_extents = Vector3(22.0, 2.4, 4.2)
-			pproc.direction = Vector3(0.85, 0.14, 0.05)
-			pproc.spread = 28.0
-			pproc.gravity = Vector3(0.05, 0.02, 0.0)
-			pproc.initial_velocity_min = 0.35
-			pproc.initial_velocity_max = 0.95
+			pproc.emission_box_extents = Vector3(23.0, 2.2, 4.4)
+			pproc.direction = Vector3(0.82, 0.22, 0.05)
+			pproc.spread = 32.0
+			pproc.gravity = Vector3(0.06, 0.04, 0.0)
+			pproc.initial_velocity_min = 0.30
+			pproc.initial_velocity_max = 0.92
 			pproc.scale_min = 0.65
-			pproc.scale_max = 1.25
+			pproc.scale_max = 1.35
 			pollen.process_material = pproc
 			var pmesh := QuadMesh.new()
-			pmesh.size = Vector2(0.055, 0.055)
+			pmesh.size = Vector2(0.06, 0.06)
 			var pmat := StandardMaterial3D.new()
 			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			pmat.albedo_color = Color(1.0, 0.84, 0.45, 0.72)
+			pmat.albedo_color = Color(1.0, 0.88, 0.48, 0.78)
 			pmesh.material = pmat
 			pollen.draw_pass_1 = pmesh
-			pollen.position = Vector3(px_center, 1.85, 0.6)
+			pollen.position = Vector3(px_center, 1.55, 0.4)
 			_backdrop_root.add_child(pollen)
 			_outskirts_pollen_emitters.append(pollen)
 
@@ -3138,10 +3544,10 @@ func _build_parallax_megacity() -> void:
 
 
 func _build_foreground_curb_silhouettes() -> void:
-	## Phase 11E Layer 0 — FOREGROUND PARALLAX (Z = +1.45 .. +4.65, IN FRONT of the playable dirt track!)
-	## Replaced-style swaying golden wheat stalks, dry reeds & weathered timber fence posts passing
-	## across the bottom ~18-25% of the screen (Y strictly <= 1.05m so player, Kairo & footing stay 100% clear!).
-	## Urban Sector 04 (X > -31.0) remains 100% clear!
+	## Fix Pass A Layer 0 — FOREGROUND INTERACTIVE GOLDEN WHEAT & WILDFLOWERS (Z = +1.35 .. +4.10)
+	## Dense Replaced-style swaying sunlit golden wheat stalks, wildflowers & weathered timber fence posts
+	## brushing the bottom ~18-24% of the screen (Y strictly <= 0.98m so player, Kairo & footing stay 100% clear!).
+	## Urban Sector 04 (X > -33.5) remains 100% clear!
 	var fg_root := Node3D.new()
 	fg_root.name = "OutskirtsForegroundWheat"
 	_backdrop_root.add_child(fg_root)
@@ -3150,37 +3556,48 @@ func _build_foreground_curb_silhouettes() -> void:
 	rng.seed = 1159901
 
 	var fg_buckets: Array = [[], [], [], []]
-	var fx := -156.5
-	while fx <= -32.0:
-		var in_heartland := (fx >= -124.0 and fx <= -56.0)
-		# Near-road edge stalks (Z = +1.50 .. +2.55, height 0.62..0.88m) brushing the dirt road verge
-		if rng.randf() < (0.88 if in_heartland else 0.65):
-			var near_n := 3 if in_heartland else 2
-			for _k in range(near_n):
-				var wx := fx + rng.randf_range(-0.60, 0.60)
-				var wz := rng.randf_range(1.52, 2.52)
-				var card_h := rng.randf_range(0.68, 0.90) if in_heartland else rng.randf_range(0.56, 0.78)
-				var card_w := rng.randf_range(0.76, 1.04)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-10.0, 10.0)), deg_to_rad(rng.randf_range(-5.0, 5.0))))
-				b = b.scaled(Vector3(card_w * (-1.0 if rng.randf() < 0.5 else 1.0), card_h, 1.0))
-				var xf := Transform3D(b, Vector3(wx, card_h * 0.46 - 0.04, wz))
-				(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf)
+	var fg_wf_buckets: Array = [[], [], []]
+	var fx := -160.5
+	while fx <= -34.0:
+		var in_heartland := (fx >= -128.0 and fx <= -48.0)
+		var is_ridge := (fx < -128.0)
+		# Near-road edge stalks (Z = +1.32 .. +2.38, right beside the player's footsteps so they part as you run!)
+		var near_n := 4 if in_heartland else 3
+		for k in range(near_n):
+			var wx := fx + rng.randf_range(-0.48, 0.48)
+			var wz := rng.randf_range(1.32, 2.38)
+			var card_h := rng.randf_range(0.68, 0.92) if in_heartland else rng.randf_range(0.56, 0.78)
+			var card_w := rng.randf_range(0.84, 1.18)
+			var ry := rng.randf_range(-26.0, 26.0) if (k % 2 == 0) else rng.randf_range(-44.0, 44.0)
+			var b := Basis.from_euler(Vector3(0.0, deg_to_rad(ry), deg_to_rad(rng.randf_range(-5.0, 5.0))))
+			b = b.scaled(Vector3(card_w * (-1.0 if rng.randf() < 0.5 else 1.0), card_h, 1.0))
+			var xf := Transform3D(b, Vector3(wx, card_h * 0.45 - 0.04, wz))
+			(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf)
 
-		# Closer camera-side foreground wheat band (Z = +2.65 .. +4.65, tips strictly <= 1.02m!)
-		# Scrolls smoothly across the bottom ~18-25% of the screen in classic Replaced parallax!
-		if rng.randf() < (0.94 if in_heartland else 0.72):
-			var close_n := 4 if in_heartland else 2
-			for _c in range(close_n):
-				var wx2 := fx + rng.randf_range(-0.75, 0.75)
-				var wz2 := rng.randf_range(2.68, 4.60)
-				var card_h2 := rng.randf_range(0.84, 1.04) if in_heartland else rng.randf_range(0.70, 0.92)
-				var card_w2 := rng.randf_range(0.95, 1.32)
-				var b2 := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-8.0, 8.0)), deg_to_rad(rng.randf_range(-6.0, 6.0))))
-				b2 = b2.scaled(Vector3(card_w2 * (-1.0 if rng.randf() < 0.5 else 1.0), card_h2, 1.0))
-				# Keep top strictly <= 1.00m so player torso & face stay 100% unobstructed!
-				var xf2 := Transform3D(b2, Vector3(wx2, card_h2 * 0.44 - 0.06, wz2))
-				(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf2)
-		fx += 0.92 if in_heartland else 1.35
+		# Closer camera-side foreground wheat band (Z = +2.40 .. +7.10, continuous lush carpet to bottom frame edge!)
+		var close_n := 7 if in_heartland else 5
+		for _c in range(close_n):
+			var wx2 := fx + rng.randf_range(-0.68, 0.68)
+			var wz2 := rng.randf_range(2.40, 7.10)
+			var far_fg := wz2 > 4.25
+			var card_h2 := rng.randf_range(0.68, 0.90) if far_fg else (rng.randf_range(0.80, 0.98) if in_heartland else rng.randf_range(0.66, 0.86))
+			var card_w2 := rng.randf_range(1.18, 1.65) if far_fg else rng.randf_range(0.98, 1.38)
+			var b2 := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-18.0, 18.0)), deg_to_rad(rng.randf_range(-6.0, 6.0))))
+			b2 = b2.scaled(Vector3(card_w2 * (-1.0 if rng.randf() < 0.5 else 1.0), card_h2, 1.0))
+			var xf2 := Transform3D(b2, Vector3(wx2, card_h2 * 0.42 - 0.06, wz2))
+			(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf2)
+
+		# Foreground wildflowers & clover tufts tucked along the front road verge & lower foreground
+		if rng.randf() < (0.88 if is_ridge else 0.68):
+			for _wf_i in range(2):
+				var fwx := fx + rng.randf_range(-0.55, 0.55)
+				var fwz := rng.randf_range(1.38, 5.45)
+				var fwh := rng.randf_range(0.46, 0.72)
+				var fww := rng.randf_range(0.82, 1.24)
+				var fb := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-20.0, 20.0)), 0.0))
+				fb = fb.scaled(Vector3(fww * (-1.0 if rng.randf() < 0.5 else 1.0), fwh, 1.0))
+				(fg_wf_buckets[rng.randi_range(0, 2)] as Array).append(Transform3D(fb, Vector3(fwx, fwh * 0.44 - 0.04, fwz)))
+		fx += 0.68 if in_heartland else 0.88
 
 	for vi in range(4):
 		var arr_fg: Array[Transform3D] = []
@@ -3194,9 +3611,21 @@ func _build_foreground_curb_silhouettes() -> void:
 			fg_root
 		)
 
+	for wfi in range(3):
+		var arr_fg_wf: Array[Transform3D] = []
+		for t in fg_wf_buckets[wfi]:
+			arr_fg_wf.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"FG_Wildflowers_%d" % wfi,
+			Vector2(1.0, 1.0),
+			PixelArtFactory.get_outskirts_wildflower_material(wfi, true),
+			arr_fg_wf,
+			fg_root
+		)
+
 	# Weathered timber foreground fence posts passing in front of the track (Z = +2.45, height <= 0.84m)
 	var fg_wood_mat := StandardMaterial3D.new()
-	fg_wood_mat.albedo_color = Color("#362417")
+	fg_wood_mat.albedo_color = Color("#3e2b1c")
 	fg_wood_mat.roughness = 0.94
 	for fpx in [-42.0, -56.0, -72.0, -84.0, -98.0, -112.0, -126.0, -142.0]:
 		var ph := 0.74 + float(posmod(int(absf(fpx)), 3)) * 0.05
@@ -5653,13 +6082,12 @@ func _spawn_sanctuary_trailhead_archway() -> void:
 		proc.scale_min = 0.65
 		proc.scale_max = 1.25
 		ff.process_material = proc
-		var fmesh := SphereMesh.new()
-		fmesh.radius = 0.042
-		fmesh.height = 0.084
-		fmesh.radial_segments = 6
-		fmesh.rings = 3
+		var fmesh := QuadMesh.new()
+		fmesh.size = Vector2(0.085, 0.085)
 		var fmat := StandardMaterial3D.new()
 		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fmat.albedo_color = Color("#fff3b0")
 		fmat.emission_enabled = true
 		fmat.emission = Color("#ffd86b")

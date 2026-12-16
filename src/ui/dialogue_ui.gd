@@ -319,7 +319,8 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	margin.offset_top = -310
+	margin.offset_top = -348
+	margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	margin.add_theme_constant_override("margin_left", 52)
 	margin.add_theme_constant_override("margin_right", 52)
 	margin.add_theme_constant_override("margin_bottom", 20)
@@ -351,6 +352,7 @@ func _build_ui() -> void:
 
 	_portrait = TextureRect.new()
 	_portrait.custom_minimum_size = Vector2(96, 96)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	portrait_frame.add_child(_portrait)
@@ -376,7 +378,7 @@ func _build_ui() -> void:
 
 	_body_label = Label.new()
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_label.custom_minimum_size = Vector2(0, 52)
+	_body_label.custom_minimum_size = Vector2(0, 66)
 	_body_label.add_theme_font_size_override("font_size", 14)
 	_body_label.add_theme_color_override("font_color", Color("#e2ecf5"))
 	text_vbox.add_child(_body_label)

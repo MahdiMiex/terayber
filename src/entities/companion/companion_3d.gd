@@ -123,6 +123,9 @@ var _contact_shadow: MeshInstance3D
 var _shadow_ray: RayCast3D
 var _accent_light: OmniLight3D
 var _last_hud_emit_key: String = ""
+var _farmland_step_cd: float = 0.0
+var _farmland_chaff_mesh: QuadMesh = null
+var _farmland_chaff_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -403,10 +406,59 @@ func _physics_process(delta: float) -> void:
 			global_position.x = clampf(global_position.x, 320.2, 375.6)
 
 	_check_anti_stuck_and_catchup(delta)
+	_tick_farmland_chaff_steps(delta)
 	_tick_contextual_barks(delta)
 	_update_contact_shadow()
 	_update_animation(delta)
 	_emit_hud_status(false)
+
+
+func _tick_farmland_chaff_steps(delta: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _farmland_step_cd > 0.0:
+		_farmland_step_cd = maxf(0.0, _farmland_step_cd - delta)
+		return
+	if GameState.in_interior or global_position.x >= -34.0 or global_position.y <= -1.5 or not is_on_floor():
+		return
+	var spd := Vector2(velocity.x, velocity.z).length()
+	if spd < 1.3:
+		return
+	_farmland_step_cd = clampf(2.25 / spd, 0.32, 0.48)
+	var host: Node = get_tree().current_scene if (get_tree() != null and get_tree().current_scene != null) else get_parent()
+	if host == null:
+		return
+	if _farmland_chaff_mesh == null:
+		_farmland_chaff_mesh = QuadMesh.new()
+		_farmland_chaff_mesh.size = Vector2(0.095, 0.034)
+	if _farmland_chaff_mat == null:
+		_farmland_chaff_mat = StandardMaterial3D.new()
+		_farmland_chaff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_farmland_chaff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_farmland_chaff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_farmland_chaff_mat.albedo_color = Color(0.98, 0.80, 0.34, 0.84)
+	var chaff := GPUParticles3D.new()
+	chaff.one_shot = true
+	chaff.amount = 4
+	chaff.lifetime = 0.46
+	chaff.explosiveness = 0.88
+	chaff.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(-float(_facing_dir) * 0.5, 0.85, 0.08)
+	proc.spread = 58.0
+	proc.initial_velocity_min = 0.9
+	proc.initial_velocity_max = 2.0
+	proc.gravity = Vector3(0.45, -2.2, 0.0)
+	proc.angle_min = -180.0
+	proc.angle_max = 180.0
+	proc.scale_min = 0.6
+	proc.scale_max = 1.2
+	chaff.process_material = proc
+	chaff.draw_pass_1 = _farmland_chaff_mesh
+	chaff.material_override = _farmland_chaff_mat
+	host.add_child(chaff)
+	chaff.global_position = global_position + Vector3(0.0, 0.10, 0.06)
+	get_tree().create_timer(0.62, true, false, true).timeout.connect(chaff.queue_free)
 
 
 func _tick_downed(delta: float) -> void:

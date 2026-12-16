@@ -74,6 +74,9 @@ var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
 var _dust_mesh: QuadMesh
 var _dust_mat: StandardMaterial3D
+var _chaff_mesh: QuadMesh
+var _chaff_mat: StandardMaterial3D
+var _gold_dust_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -747,7 +750,83 @@ func _get_vfx_host() -> Node:
 	return get_parent() if get_parent() != null else get_tree().root
 
 
+func _is_in_outskirts_farmland(pos: Vector3) -> bool:
+	return (not GameState.in_interior) and pos.x < -34.0 and pos.y > -1.5
+
+
+func _ensure_farmland_chaff_assets() -> void:
+	if _chaff_mesh == null:
+		_chaff_mesh = QuadMesh.new()
+		_chaff_mesh.size = Vector2(0.11, 0.038)
+	if _chaff_mat == null:
+		_chaff_mat = StandardMaterial3D.new()
+		_chaff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_chaff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_chaff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_chaff_mat.albedo_color = Color(0.98, 0.80, 0.34, 0.88)
+	if _gold_dust_mat == null:
+		_gold_dust_mat = VfxFactory.get_soft_smoke_material(Color(0.92, 0.74, 0.42, 0.42))
+
+
+func _spawn_farmland_chaff_puff(world_pos: Vector3, dust_count: int, chaff_count: int, burst: bool = false) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+	_ensure_farmland_chaff_assets()
+
+	# Warm golden roadside dust puff
+	var dust := GPUParticles3D.new()
+	dust.one_shot = true
+	dust.amount = maxi(2, dust_count)
+	dust.lifetime = 0.42 if burst else 0.34
+	dust.explosiveness = 0.90
+	dust.emitting = true
+	var dproc := ParticleProcessMaterial.new()
+	dproc.direction = Vector3(-float(_facing_dir) * 0.45, 0.65, 0.12)
+	dproc.spread = 68.0
+	dproc.initial_velocity_min = 0.85 if not burst else 1.5
+	dproc.initial_velocity_max = 1.9 if not burst else 3.1
+	dproc.gravity = Vector3(0.25, -1.6, 0.0)
+	dproc.scale_min = 0.55
+	dproc.scale_max = 1.15 if not burst else 1.45
+	dust.process_material = dproc
+	dust.draw_pass_1 = _dust_mesh
+	dust.material_override = _gold_dust_mat
+	scene_root.add_child(dust)
+	dust.global_position = world_pos + Vector3(0.0, 0.08, 0.06)
+	get_tree().create_timer(0.60, true, false, true).timeout.connect(dust.queue_free)
+
+	# Stray flying golden wheat chaff & tiny dry leaf specks kicking up around boots
+	var chaff := GPUParticles3D.new()
+	chaff.one_shot = true
+	chaff.amount = maxi(3, chaff_count)
+	chaff.lifetime = 0.62 if burst else 0.52
+	chaff.explosiveness = 0.88
+	chaff.emitting = true
+	var cproc := ParticleProcessMaterial.new()
+	cproc.direction = Vector3(-float(_facing_dir) * 0.55, 0.95, 0.10)
+	cproc.spread = 62.0
+	cproc.initial_velocity_min = 1.1 if not burst else 1.9
+	cproc.initial_velocity_max = 2.4 if not burst else 3.8
+	cproc.gravity = Vector3(0.55, -2.4, 0.0)
+	cproc.angle_min = -180.0
+	cproc.angle_max = 180.0
+	cproc.angular_velocity_min = -220.0
+	cproc.angular_velocity_max = 220.0
+	cproc.scale_min = 0.65
+	cproc.scale_max = 1.35
+	chaff.process_material = cproc
+	chaff.draw_pass_1 = _chaff_mesh
+	chaff.material_override = _chaff_mat
+	scene_root.add_child(chaff)
+	chaff.global_position = world_pos + Vector3(0.0, 0.12, 0.08)
+	get_tree().create_timer(0.78, true, false, true).timeout.connect(chaff.queue_free)
+
+
 func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
+	if _is_in_outskirts_farmland(world_pos):
+		_spawn_farmland_chaff_puff(world_pos, count, maxi(4, count + 1), count >= 6)
+		return
 	var scene_root := _get_vfx_host()
 	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
@@ -776,6 +855,9 @@ func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
 
 
 func _spawn_dodge_spray(world_pos: Vector3, dir: int, takeoff: bool) -> void:
+	if _is_in_outskirts_farmland(world_pos):
+		_spawn_farmland_chaff_puff(world_pos, 8 if takeoff else 6, 10 if takeoff else 7, true)
+		return
 	var scene_root := _get_vfx_host()
 	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
@@ -1029,6 +1111,8 @@ func _update_run_cycle_footsteps() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_footstep"):
 		am.call("play_footstep", global_position, "", FOOTSTEP_RUN_DB)
+	if _is_in_outskirts_farmland(global_position):
+		_spawn_farmland_chaff_puff(global_position, 3, 5, false)
 
 
 func _on_player_died() -> void:

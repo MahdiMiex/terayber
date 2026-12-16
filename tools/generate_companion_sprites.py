@@ -605,56 +605,121 @@ def draw_kairo_frame(anim: str, fi: int, total: int) -> Canvas:
 
 
 def draw_kairo_portrait() -> Canvas:
-    """Crisp 32x32 pixel portrait for HUD Companion Chip & DialogueUI."""
-    c = Canvas(32, 32)
-    # Dark noir slate vignette background
-    bg_top = hex_col("#0d1522")
-    bg_bot = hex_col("#162233")
-    for y in range(32):
-        col = bg_top if y < 16 else bg_bot
-        for x in range(32):
-            c.set(x, y, col)
-    # Subtle amber rim glow on right edge
-    for y in range(4, 28):
-        c.set(29, y, hex_col("#4a3418"))
-        c.set(30, y, hex_col("#2d2114"))
+    """Crisp 48x48 pixel-art portrait for HUD Companion Chip & DialogueUI.
+    Cleanly frames Kairo's head, windswept slate-indigo hair, glowing amber cyber-visor,
+    sculpted jaw/face, and upper amber scarf collar centered in the portrait box."""
+    w, h = 48, 48
+    c = Canvas(w, h)
 
-    # Poncho shoulders
-    c.poly([(3, 31), (7, 22), (25, 22), (29, 31)], PONCHO_MID)
-    c.poly([(5, 31), (8, 23), (18, 23), (16, 31)], PONCHO_HI)
-    c.line(6, 28, 26, 28, PONCHO_TRIM, 1.0)
+    # Rich dusk cyber-slate gradient backdrop with subtle diagonal rim glow so dark hair pops!
+    for y in range(h):
+        t = y / float(h - 1)
+        r = int(round(20 + t * 18))
+        g = int(round(30 + t * 24))
+        b = int(round(46 + t * 30))
+        for x in range(w):
+            # Subtle warm rim-light wash behind right side of head (never a hard vertical stripe!)
+            dist_glow = math.hypot((x - 31.0) / 18.0, (y - 18.0) / 16.0)
+            gl = max(0.0, 1.0 - dist_glow)
+            rr = min(255, int(round(r + gl * 34)))
+            gg = min(255, int(round(g + gl * 28)))
+            bb = min(255, int(round(b + gl * 22)))
+            c.set(x, y, (rr, gg, bb, 255))
 
-    # Glowing amber scarf wrapped high around neck
-    c.rect(7, 20, 25, 25, SCARF_MID)
-    c.rect(8, 20, 24, 22, SCARF_HI)
-    c.rect(8, 24, 24, 25, SCARF_DK)
-    c.rect(19, 21, 22, 22, SCARF_GLOW)
+    # Subtle scanline accent in top corners
+    grid_col = hex_col("#24364d")
+    for y in range(3, 14, 3):
+        c.line(2, y, 8, y, grid_col, 1.0)
+        c.line(39, y, 45, y, grid_col, 1.0)
 
-    # Hair silhouette + windswept bangs
-    c.ellipse(16, 12, 8.5, 8.0, HAIR_DK)
-    c.poly([(7, 13), (9, 5), (21, 4), (25, 9), (23, 15), (9, 15)], HAIR_MID)
-    c.line(9, 8, 17, 5, HAIR_HI, 1.4)
-    c.line(15, 6, 22, 8, HAIR_HI, 1.2)
-    c.line(7, 11, 11, 8, HAIR_HI, 1.1)
+    # Poncho shoulders at bottom edge (y = 39..46)
+    c.poly([(5, 46), (11, 38), (37, 38), (43, 46)], PONCHO_DK)
+    c.poly([(7, 46), (12, 39), (29, 39), (26, 46)], PONCHO_MID)
+    c.poly([(11, 46), (14, 40), (22, 40), (20, 46)], PONCHO_HI)
+    c.line(10, 43, 38, 43, PONCHO_TRIM, 1.0)
+    # Bronze courier clasp on shoulder
+    c.rect(28, 41, 31, 43, SCARF_HI)
 
-    # Face / jaw
-    c.ellipse(16.5, 16.5, 5.5, 4.5, SKIN_MID)
-    c.rect(11, 17, 14, 20, SKIN_SHD)
+    # Upper amber scarf collar tucked neatly under chin (y = 33..39, NOT dominating the frame)
+    c.poly([(11, 39), (13, 33), (35, 33), (37, 39)], SCARF_DK)
+    c.rect(13, 33, 35, 37, SCARF_MID)
+    c.rect(14, 33, 34, 35, SCARF_HI)
+    c.rect(26, 34, 32, 35, SCARF_GLOW)
+    # Subtle trailing scarf fold behind left neck
+    c.poly([(8, 38), (13, 34), (14, 38), (10, 41)], SCARF_DK)
+    c.line(9, 38, 13, 35, SCARF_MID, 1.2)
 
-    # Sleek cyber-visor with glowing amber slit
-    c.rect(10, 12, 23, 16, VISOR_FRAME)
-    c.rect(12, 13, 22, 15, VISOR_AMBER)
-    c.rect(14, 13, 21, 14, VISOR_HOT)
-    c.set(10, 14, SCARF_HI)
+    # Neck shadow connecting chin to scarf
+    c.rect(19, 29, 28, 34, SKIN_SHD)
+    c.rect(22, 29, 27, 33, SKIN_MID)
+
+    # Back hair volume & windswept silhouette behind head (y = 5..26)
+    hair_rim = hex_col("#6c82ab")
+    c.ellipse(23.5, 16.5, 12.5, 11.2, OUTLINE)
+    c.ellipse(23.5, 16.2, 11.4, 10.2, HAIR_DK)
+    # Windswept crown & spikes leaning dynamically right/up
+    c.poly([
+        (11, 18), (10, 11), (15, 6), (24, 5), (32, 7),
+        (36, 13), (35, 20), (13, 21)
+    ], HAIR_MID)
+    # Crisp swept hair locks & cool rim highlights
+    c.line(12, 13, 20, 7, HAIR_HI, 1.6)
+    c.line(17, 7, 28, 7, hair_rim, 1.4)
+    c.line(22, 9, 33, 11, HAIR_HI, 1.5)
+    c.line(11, 17, 16, 12, HAIR_HI, 1.2)
+    c.line(27, 6, 34, 10, hair_rim, 1.2)
+    # Side tufts framing cheeks
+    c.poly([(12, 18), (15, 18), (16, 26), (13, 25)], HAIR_DK)
+    c.poly([(32, 17), (35, 18), (34, 24), (32, 23)], HAIR_DK)
+
+    # Left ear + amber comms link node
+    c.ellipse(14.0, 22.0, 2.0, 2.8, SKIN_SHD)
+    c.set(13, 22, VISOR_FRAME)
+    c.set(13, 21, SCARF_HI)
+
+    # Sculpted 3/4 face, cheek, nose, chin & jawline (y = 17..32, prominently centered!)
+    skin_hi = hex_col("#f0c4a6")
+    mouth_col = hex_col("#8f5e48")
+    c.ellipse(24.0, 24.5, 8.6, 7.6, OUTLINE)
+    c.ellipse(24.0, 24.4, 7.8, 6.8, SKIN_MID)
+    # Shaded left cheek & jaw contour
+    c.poly([(16, 22), (20, 22), (21, 30), (18, 29)], SKIN_SHD)
+    c.line(18, 29, 25, 31, SKIN_SHD, 1.3)
+    # Warm sunlit right cheekbone & nose bridge
+    c.ellipse(27.5, 24.2, 3.2, 2.2, skin_hi)
+    c.line(26, 21, 27, 25, skin_hi, 1.2)
+    c.set(26, 26, SKIN_SHD)  # subtle nose shadow
+    # Confident calm mouth line
+    c.line(22, 28, 27, 28, mouth_col, 1.1)
+    c.set(27, 27.5, mouth_col)
+
+    # Sleek Cyber-Visor wrapping eyes & brow (y = 16..23) — unmistakable iconic centerpiece!
+    visor_hi_frame = hex_col("#3a4b63")
+    c.rect(14, 16, 34, 23, OUTLINE)
+    c.rect(15, 17, 33, 22, VISOR_FRAME)
+    c.line(16, 17, 32, 17, visor_hi_frame, 1.0)
+    # Glowing amber-gold optical slit + hot core specular reflection
+    c.rect(18, 18, 32, 21, SCARF_DK)
+    c.rect(19, 18, 32, 20, VISOR_AMBER)
+    c.rect(21, 18, 31, 19, VISOR_HOT)
+    c.rect(27, 19, 30, 20, VISOR_HOT)
+    # Side temple status LED on visor hinge
+    c.rect(15, 19, 16, 20, SCARF_HI)
+
+    # Overhanging windswept bangs partially crossing top edge of visor for anime/pixel depth
+    c.poly([(16, 12), (22, 12), (20, 18), (17, 17)], HAIR_DK)
+    c.poly([(23, 11), (28, 12), (26, 17), (23, 16)], HAIR_MID)
+    c.line(17, 13, 20, 16, HAIR_HI, 1.0)
+    c.line(24, 12, 26, 15, hair_rim, 1.0)
 
     # Crisp 1px inner border frame
-    frame_c = hex_col("#3a4e66")
-    for x in range(32):
+    frame_c = hex_col("#4b6482")
+    for x in range(w):
         c.set(x, 0, frame_c)
-        c.set(x, 31, frame_c)
-    for y in range(32):
+        c.set(x, h - 1, frame_c)
+    for y in range(h):
         c.set(0, y, frame_c)
-        c.set(31, y, frame_c)
+        c.set(w - 1, y, frame_c)
     return c
 
 
@@ -678,8 +743,8 @@ def main() -> None:
 
     port = draw_kairo_portrait()
     port_path = OUT_DIR / "kairo_portrait.png"
-    save_png_raw(port_path, 32, 32, port.px)
-    print(f"Generated {port_path.relative_to(ROOT_DIR)} (32x32)")
+    save_png_raw(port_path, port.w, port.h, port.px)
+    print(f"Generated {port_path.relative_to(ROOT_DIR)} ({port.w}x{port.h})")
 
 
 if __name__ == "__main__":

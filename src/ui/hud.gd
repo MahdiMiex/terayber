@@ -469,6 +469,7 @@ func _build_ui() -> void:
 	_companion_portrait = TextureRect.new()
 	_companion_portrait.texture = PixelArtFactory.get_portrait_texture("kairo")
 	_companion_portrait.custom_minimum_size = Vector2(28, 28)
+	_companion_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_companion_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_companion_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_companion_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
