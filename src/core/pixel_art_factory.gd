@@ -366,7 +366,7 @@ static func get_sprite_pixel_size(sf: SpriteFrames) -> float:
 static func get_npc_pixel_size(arch_name: String, sf: SpriteFrames) -> float:
 	if arch_name == "kairo":
 		return get_companion_pixel_size("kairo")
-	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_"):
+	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_") or arch_name == "broker_nyx":
 		return 0.032
 	return get_sprite_pixel_size(sf)
 
@@ -1263,6 +1263,19 @@ static func _build_sprite_frames() -> void:
 			if oimg != null and not oimg.is_empty():
 				_portraits[str(out_p[0])] = ImageTexture.create_from_image(oimg)
 
+	# Fix Pass C: Override District 07 Chief Rourke & Broker Nyx with dedicated crisp 48x48 head-centered portraits
+	for d07_p in [
+		["rourke", "rourke_portrait.png"],
+		["d07_npc_mechanic", "rourke_portrait.png"],
+		["nyx", "nyx_portrait.png"],
+		["broker_nyx", "nyx_portrait.png"],
+	]:
+		var dtex := load_pack_texture(FACTION_D07_DIR + str(d07_p[1]))
+		if dtex != null:
+			var dimg := dtex.get_image()
+			if dimg != null and not dimg.is_empty():
+				_portraits[str(d07_p[0])] = ImageTexture.create_from_image(dimg)
+
 
 static func _create_companion_kairo_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
@@ -1696,9 +1709,9 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 			}
 			return sf
 
-	# Phase 9B: Dedicated Faction Ambient NPC pixel sprites for District 07 & Syndicate Spire
-	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_"):
-		var fac_dir := FACTION_D07_DIR if arch_name.begins_with("d07_npc_") else FACTION_SPIRE_DIR
+	# Phase 9B + Fix Pass C: Dedicated Faction NPC pixel sprites for District 07 (including Broker Nyx) & Syndicate Spire
+	if arch_name.begins_with("d07_npc_") or arch_name.begins_with("spire_npc_") or arch_name == "broker_nyx":
+		var fac_dir := FACTION_SPIRE_DIR if arch_name.begins_with("spire_npc_") else FACTION_D07_DIR
 		var fac_idle := fac_dir + arch_name + "_idle.png"
 		var fac_walk := fac_dir + arch_name + "_walk.png"
 		if FileAccess.file_exists(ProjectSettings.globalize_path(fac_idle)):

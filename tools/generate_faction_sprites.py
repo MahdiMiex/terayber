@@ -220,25 +220,25 @@ def draw_d07_marauder_frame(anim: str, fi: int, total: int) -> Canvas:
     t = fi / float(max(1, total))
     phase = t * math.tau
 
-    # Palette
-    rust_dk = hex_col("#6b2c1a")
-    rust_mid = hex_col("#b84b26")
-    rust_hi = hex_col("#e06d38")
-    hazard_y = hex_col("#e8b02e")
-    hazard_dk = hex_col("#9c6d14")
-    jacket_dk = hex_col("#1f242b")
-    jacket_mid = hex_col("#323a45")
-    jacket_hi = hex_col("#4b5666")
-    pants_dk = hex_col("#1b1e24")
-    pants_mid = hex_col("#2c313b")
-    boot_col = hex_col("#17191f")
-    metal_dk = hex_col("#3d4550")
-    metal_hi = hex_col("#8c99a8")
-    visor_amber = hex_col("#ffb830")
-    visor_hot = hex_col("#fff0a6")
-    spark_c = hex_col("#ffbe42")
-    spark_hot = hex_col("#fff4c4")
-    arc_blue = hex_col("#6ef2ff")
+    # Palette (cohesive gritty industrial-amber & rusted-teal shading matching Player3D & Kairo)
+    rust_dk = hex_col("#6e2e19")
+    rust_mid = hex_col("#c25228")
+    rust_hi = hex_col("#eb7a3e")
+    hazard_y = hex_col("#f0b832")
+    hazard_dk = hex_col("#a67318")
+    jacket_dk = hex_col("#1a262e")
+    jacket_mid = hex_col("#2a3e4a")
+    jacket_hi = hex_col("#446273")
+    pants_dk = hex_col("#171e26")
+    pants_mid = hex_col("#263240")
+    boot_col = hex_col("#141920")
+    metal_dk = hex_col("#3a4854")
+    metal_hi = hex_col("#9cb0c2")
+    visor_amber = hex_col("#ffbe36")
+    visor_hot = hex_col("#fff4b8")
+    spark_c = hex_col("#ffc247")
+    spark_hot = hex_col("#fff6cc")
+    arc_blue = hex_col("#6ef5ff")
 
     if anim == "death":
         fall = min(1.0, t * 1.25)
@@ -1201,37 +1201,44 @@ def draw_d07_npc_frame(role: str, anim: str, fi: int, total: int) -> Canvas:
         c.rect(fx - 3, fy - 4, fx + 4, fy, boot_dk)
 
     if role == "d07_npc_mechanic":
-        suit_mid = hex_col("#354d66")
-        suit_hi = hex_col("#4b6a8a")
-        suit_sh = hex_col("#223242")
-        oil = hex_col("#1b1f24")
+        suit_mid = hex_col("#2e4b5c")
+        suit_hi = hex_col("#466e85")
+        suit_sh = hex_col("#1d323e")
+        collar_or = hex_col("#e8842e")
+        collar_hi = hex_col("#ffab4c")
+        oil = hex_col("#191e24")
         # Back arm
         c.poly([(cx - 6, 26 + bob), (cx - 10 - arm_sw * 0.5, 37 + bob), (cx - 7 - arm_sw * 0.5, 39 + bob), (cx - 3, 33 + bob)], suit_sh)
-        # Oil-stained jumpsuit torso + tool belt
+        # Oil-stained rusted-teal jumpsuit torso + signature orange work collar + tool belt
         c.poly([(cx - 7, 24 + bob), (cx + 7, 24 + bob), (cx + 7, 42 + bob), (cx - 7, 42 + bob)], suit_mid)
         c.rect(cx - 6, 25 + bob, cx - 1, 40 + bob, suit_hi)
         c.rect(cx + 2, 25 + bob, cx + 6, 40 + bob, suit_sh)
-        # Grease smudges & orange utility stripe
+        # Signature industrial orange work collar matching Chief Rourke portrait!
+        c.rect(cx - 5, 22 + bob, cx + 5, 25 + bob, collar_or)
+        c.line(cx - 4, 23 + bob, cx + 4, 23 + bob, collar_hi, 1.0)
+        # Grease smudges & orange utility chest stripe
         c.rect(cx - 5, 32 + bob, cx - 2, 35 + bob, oil)
         c.rect(cx + 1, 35 + bob, cx + 4, 37 + bob, oil)
-        c.line(cx - 6, 29 + bob, cx + 6, 29 + bob, hex_col("#e08b36"), 1.5)
+        c.line(cx - 6, 29 + bob, cx + 6, 29 + bob, collar_or, 1.5)
         c.rect(cx - 7, 38 + bob, cx + 7, 41 + bob, hex_col("#4a3322"))
-        c.rect(cx - 1, 38 + bob, cx + 2, 41 + bob, hex_col("#d9a441"))
-        # Head + pushed-up brass/amber goggles on forehead!
+        c.rect(cx - 1, 38 + bob, cx + 2, 41 + bob, hex_col("#e8b048"))
+        # Head + rugged stubble + pushed-up brass/amber welder goggles on forehead!
         hy = 16 + bob
-        c.rect(cx - 2, 21 + bob, cx + 2, 25 + bob, skin_sh)
+        c.rect(cx - 2, 21 + bob, cx + 2, 24 + bob, skin_sh)
         c.ellipse(cx, hy, 5.2, 5.6, skin)
         c.ellipse(cx + 2, hy + 0.8, 2.8, 4.0, skin_sh)
+        # Subtle rugged jaw stubble
+        c.rect(cx - 1, hy + 3, cx + 4, hy + 5, hex_col("#6e5242"))
         c.set(cx + 2, hy + 1, hex_col("#17191f"))
         c.set(cx + 4, hy + 1, hex_col("#17191f"))
-        # Messy dark brown hair + pushed-up goggles
+        # Messy dark brown hair + pushed-up brass welder goggles
         c.ellipse(cx - 1, hy - 3.5, 5.8, 3.6, hex_col("#33221a"))
         c.rect(cx - 6, hy - 3, cx - 2, hy + 2, hex_col("#33221a"))
         c.rect(cx - 5, hy - 4, cx + 5, hy - 2, hex_col("#242930"))
-        c.ellipse(cx + 0.5, hy - 3.5, 2.2, 1.8, hex_col("#f0a83a"))
-        c.ellipse(cx + 4.2, hy - 3.5, 2.0, 1.8, hex_col("#f0a83a"))
-        c.set(cx + 0.5, hy - 4, hex_col("#fff0b3"))
-        c.set(cx + 4.2, hy - 4, hex_col("#fff0b3"))
+        c.ellipse(cx + 0.5, hy - 3.5, 2.2, 1.8, hex_col("#f5b03e"))
+        c.ellipse(cx + 4.2, hy - 3.5, 2.0, 1.8, hex_col("#f5b03e"))
+        c.set(cx + 0.5, hy - 4, hex_col("#fff2bd"))
+        c.set(cx + 4.2, hy - 4, hex_col("#fff2bd"))
         # Front arm holding heavy steel wrench with crisp open C-jaw!
         ax, ay = cx + 6 + arm_sw * 0.6, 35 + bob
         c.line(cx + 4, 27 + bob, ax, ay, suit_hi, 3.2)
@@ -1517,8 +1524,361 @@ def draw_spire_npc_frame(role: str, anim: str, fi: int, total: int) -> Canvas:
     return c
 
 
+def draw_broker_nyx_frame(anim: str, fi: int, total: int) -> Canvas:
+    """
+    71x67 Broker Nyx (District 07 Signal Broker — Fix Pass C):
+    Hooded weathered rusted-teal cyber-cloak, sharp glowing amber cyber-visor,
+    warm amber-ochre scarf, charcoal tactical trousers/boots, and glowing signal deck.
+    """
+    c = Canvas(71, 67)
+    t = fi / float(max(1, total))
+    phase = t * math.tau
+    bob = int(round(math.sin(phase) * (1.1 if anim == "walk" else 0.5)))
+    stride = math.sin(phase) * (4.2 if anim == "walk" else 0.0)
+    cx = 35
+
+    skin = hex_col("#e0b89c")
+    skin_sh = hex_col("#b5896e")
+    cloak_dk = hex_col("#192e36")
+    cloak_mid = hex_col("#274752")
+    cloak_hi = hex_col("#3e6c7a")
+    scarf_dk = hex_col("#9e5218")
+    scarf_mid = hex_col("#e08826")
+    scarf_hi = hex_col("#ffb94a")
+    visor_amb = hex_col("#ffae2b")
+    visor_hot = hex_col("#fff4bd")
+    cyan_deck = hex_col("#54f0ff")
+    pants_dk = hex_col("#161b22")
+    pants_mid = hex_col("#242d38")
+    boot_col = hex_col("#12161c")
+
+    # Legs & boots
+    for fx, is_front in ((cx - 4 + stride, False), (cx + 4 - stride, True)):
+        pcol = pants_mid if is_front else pants_dk
+        c.rect(fx - 2, 43 + bob // 2, fx + 2, 60, pcol)
+        c.rect(fx - 2, 60, fx + 3, 64, boot_col)
+
+    # Flared hooded rusted-teal broker trench cloak
+    c.poly([
+        (cx - 8, 24 + bob),
+        (cx + 7, 24 + bob),
+        (cx + 10, 52 + bob),
+        (cx - 11, 52 + bob),
+    ], cloak_mid)
+    c.poly([
+        (cx - 8, 24 + bob),
+        (cx - 1, 24 + bob),
+        (cx - 2, 51 + bob),
+        (cx - 10, 51 + bob),
+    ], cloak_hi)
+    c.poly([
+        (cx + 2, 25 + bob),
+        (cx + 7, 25 + bob),
+        (cx + 10, 52 + bob),
+        (cx + 3, 52 + bob),
+    ], cloak_dk)
+    # Amber signal-trim hem along cloak bottom
+    c.line(cx - 10, 50 + bob, cx + 9, 50 + bob, scarf_mid, 1.2)
+
+    # Warm amber scarf wrapped at neck with trailing end
+    flutter = math.sin(phase) * 1.4
+    c.poly([(cx - 12, 27 + bob + flutter), (cx - 5, 23 + bob), (cx - 4, 28 + bob), (cx - 10, 31 + bob + flutter)], scarf_dk)
+    c.line(cx - 11, 28 + bob + flutter, cx - 5, 25 + bob, scarf_mid, 1.4)
+    c.rect(cx - 6, 22 + bob, cx + 6, 26 + bob, scarf_mid)
+    c.line(cx - 5, 23 + bob, cx + 5, 23 + bob, scarf_hi, 1.0)
+
+    # Sharp hooded head + glowing amber cyber-visor slit!
+    hy = 16 + bob
+    c.poly([
+        (cx - 8, hy + 5),
+        (cx - 7, hy - 4),
+        (cx - 1, hy - 8),
+        (cx + 6, hy - 5),
+        (cx + 6, hy + 4),
+        (cx - 5, hy + 6),
+    ], cloak_mid)
+    c.line(cx - 6, hy - 4, cx + 4, hy - 6, cloak_hi, 1.5)
+    # Shadowed hood interior + face chin
+    c.ellipse(cx + 1.8, hy + 0.5, 4.2, 4.6, hex_col("#10171f"))
+    c.ellipse(cx + 2.4, hy + 2.0, 3.0, 2.8, skin)
+    c.rect(cx + 0.2, hy + 2.4, cx + 2.0, hy + 4.4, skin_sh)
+    # Sleek glowing amber cyber-visor
+    c.rect(cx - 0.5, hy - 2.0, cx + 6.2, hy + 1.0, hex_col("#19202a"))
+    c.rect(cx + 1.0, hy - 1.2, cx + 5.8, hy + 0.3, visor_amb)
+    c.rect(cx + 2.6, hy - 1.0, cx + 5.4, hy - 0.1, visor_hot)
+
+    # Front arm holding illuminated signal-breaker holo-deck
+    ax, ay = cx + 6, 35 + bob
+    c.line(cx + 4, 27 + bob, ax, ay, cloak_hi, 2.8)
+    c.rect(ax + 1, ay - 3, ax + 7, ay + 3, hex_col("#182028"))
+    c.rect(ax + 2, ay - 2, ax + 6, ay + 2, cyan_deck if fi % 2 == 0 else visor_amb)
+    c.line(ax + 4, ay - 4, ax + 8, ay - 8 + int(round(flutter)), visor_amb, 1.1)
+
+    c.apply_outline(OUTLINE)
+    c.clamp_feet_to_baseline(65)
+    return c
+
+
+def draw_rourke_portrait() -> Canvas:
+    """
+    48x48 Crisp Head-Centered Dialogue Portrait for Mechanic Chief Rourke (Fix Pass C):
+    Grease-stained brass welder goggles pushed up on forehead, messy dark-brown hair,
+    expressive eyes, rugged weathered stubble, industrial orange work collar, and
+    oil-stained rusted-teal jumpsuit against a warm copper-amber workshop glow.
+    """
+    w, h = 48, 48
+    c = Canvas(w, h)
+
+    # High-contrast Blade Runner copper-workshop & steel-teal shadow backdrop
+    for y in range(h):
+        ty = y / float(h - 1)
+        br = int(round(22 + ty * 20))
+        bg = int(round(28 + ty * 16))
+        bb = int(round(36 + ty * 12))
+        for x in range(w):
+            d_glow = math.hypot((x - 34.0) / 19.0, (y - 16.0) / 17.0)
+            gl = max(0.0, 1.0 - d_glow)
+            rr = min(255, int(round(br + gl * 64)))
+            gg = min(255, int(round(bg + gl * 34)))
+            bb2 = min(255, int(round(bb + gl * 10)))
+            c.set(x, y, (rr, gg, bb2, 255))
+
+    # Subtle industrial rivet/grid detail in upper corners
+    grid_c = hex_col("#334452")
+    for yy in range(4, 13, 3):
+        c.line(2, yy, 7, yy, grid_c, 1.0)
+        c.line(40, yy, 45, yy, grid_c, 1.0)
+
+    suit_dk = hex_col("#1a2b36")
+    suit_mid = hex_col("#2c4859")
+    suit_hi = hex_col("#436a80")
+    oil_smudge = hex_col("#14191f")
+    collar_dk = hex_col("#a65018")
+    collar_mid = hex_col("#e8842e")
+    collar_hi = hex_col("#ffb454")
+    skin_hi = hex_col("#f5caa8")
+    skin_mid = hex_col("#dea882")
+    skin_sh = hex_col("#ad7857")
+    stubble = hex_col("#6b4c3b")
+    stubble_dk = hex_col("#4a3328")
+    hair_dk = hex_col("#261914")
+    hair_mid = hex_col("#452d22")
+    hair_hi = hex_col("#6e4936")
+    brass_dk = hex_col("#543a1f")
+    brass_mid = hex_col("#9c6e34")
+    brass_hi = hex_col("#d9a452")
+    lens_amb = hex_col("#f2a830")
+    lens_hot = hex_col("#fff2bd")
+
+    # Oil-stained rusted-teal jumpsuit shoulders (y = 39..46)
+    c.poly([(4, 46), (11, 38), (37, 38), (44, 46)], suit_dk)
+    c.poly([(7, 46), (12, 39), (28, 39), (25, 46)], suit_mid)
+    c.poly([(11, 46), (14, 40), (22, 40), (20, 46)], suit_hi)
+    # Grease stain & metallic zipper detail
+    c.rect(11, 42, 16, 45, oil_smudge)
+    c.line(24, 39, 24, 46, hex_col("#8b99a8"), 1.0)
+
+    # Industrial orange work collar neatly framing lower neck (y = 34..40)
+    c.poly([(11, 40), (14, 34), (34, 34), (37, 40)], collar_dk)
+    c.poly([(13, 39), (15, 34), (33, 34), (35, 39)], collar_mid)
+    c.line(15, 35, 33, 35, collar_hi, 1.2)
+
+    # Strong neck
+    c.rect(19, 30, 29, 36, skin_sh)
+    c.rect(22, 30, 28, 35, skin_mid)
+
+    # Back messy dark-brown hair silhouette (y = 5..24)
+    c.ellipse(23.5, 16.0, 12.6, 11.4, OUTLINE)
+    c.ellipse(23.5, 15.8, 11.6, 10.4, hair_dk)
+    c.poly([(11, 18), (11, 10), (17, 5), (27, 5), (35, 9), (36, 18), (12, 19)], hair_mid)
+    c.line(14, 8, 25, 6, hair_hi, 1.5)
+    c.line(23, 6, 33, 9, hair_hi, 1.4)
+    c.line(12, 13, 18, 8, hair_hi, 1.2)
+    # Sideburns
+    c.rect(13, 18, 16, 26, hair_dk)
+    c.rect(32, 18, 35, 25, hair_dk)
+
+    # Ears
+    c.ellipse(14.0, 23.0, 2.2, 3.0, skin_sh)
+    c.ellipse(33.5, 23.0, 2.0, 2.8, skin_mid)
+
+    # Sculpted rugged face centered cleanly in portrait (y = 14..32)
+    c.ellipse(24.0, 23.0, 9.0, 9.2, OUTLINE)
+    c.ellipse(24.0, 22.9, 8.2, 8.4, skin_mid)
+    # Clean neck-chin shadow line (no floating stray outline dot on neck)
+    c.rect(20, 32, 28, 34, skin_sh)
+    c.rect(22, 32, 27, 34, skin_mid)
+    # Shaded left cheek & jaw shadow
+    c.poly([(16, 20), (19, 20), (20, 30), (17, 29)], skin_sh)
+    # Warm sunlit forehead & cheekbone
+    c.ellipse(27.2, 22.8, 3.4, 2.4, skin_hi)
+    c.line(24.5, 19.5, 25.5, 24.5, skin_hi, 1.3)  # nose bridge
+    c.set(25, 25, skin_sh)  # nose shadow
+
+    # Rugged beard stubble around jaw, chin & upper lip!
+    c.poly([(17, 26), (20, 27), (28, 27), (31, 26), (30, 31), (24, 32), (18, 31)], stubble)
+    for sx, sy in ((18, 28), (20, 30), (23, 31), (26, 30), (29, 29), (21, 27), (27, 27)):
+        c.set(sx, sy, stubble_dk)
+    # Slight grease smudge on left cheekbone
+    c.line(18, 24, 20, 25, hex_col("#3d312a"), 1.0)
+    # Determined mouth line
+    c.line(21, 28, 27, 28, hex_col("#4a2d22"), 1.2)
+    c.set(22, 29, skin_sh)
+
+    # Expressive thick brows & sharp mechanic eyes (y = 19..22)
+    c.line(18, 19, 22, 19.5, hair_dk, 1.5)
+    c.line(26, 19.5, 30, 19, hair_dk, 1.5)
+    # Left & right eyes with crisp iris + specular glint
+    c.rect(18, 21, 22, 22, hex_col("#edf2f5"))
+    c.rect(20, 21, 21, 22, hex_col("#242a33"))
+    c.set(20, 21, hex_col("#ffffff"))
+    c.rect(26, 21, 30, 22, hex_col("#edf2f5"))
+    c.rect(28, 21, 29, 22, hex_col("#242a33"))
+    c.set(28, 21, hex_col("#ffffff"))
+
+    # SIGNATURE GREASE-STAINED BRASS WELDER GOGGLES PUSHED UP ON FOREHEAD (y = 9..17)!
+    c.rect(12, 12, 36, 16, OUTLINE)
+    c.rect(13, 13, 35, 15, hex_col("#2a2523"))  # heavy rubber goggle strap
+    # Left goggle cup
+    c.ellipse(19.0, 13.5, 5.2, 4.4, OUTLINE)
+    c.ellipse(19.0, 13.5, 4.3, 3.6, brass_mid)
+    c.ellipse(19.0, 13.5, 3.1, 2.5, lens_amb)
+    c.ellipse(18.0, 12.6, 1.3, 1.0, lens_hot)
+    c.set(21, 15, brass_dk)  # grease smudge on rim
+    # Right goggle cup
+    c.ellipse(29.0, 13.5, 5.2, 4.4, OUTLINE)
+    c.ellipse(29.0, 13.5, 4.3, 3.6, brass_hi)
+    c.ellipse(29.0, 13.5, 3.1, 2.5, lens_amb)
+    c.ellipse(28.0, 12.6, 1.4, 1.0, lens_hot)
+    # Center leather nose bridge strap
+    c.rect(23, 12, 25, 15, brass_dk)
+    c.set(24, 13, brass_hi)
+
+    # Crisp 1px industrial copper border frame
+    frame_c = hex_col("#c27b3a")
+    for x in range(w):
+        c.set(x, 0, frame_c)
+        c.set(x, h - 1, frame_c)
+    for y in range(h):
+        c.set(0, y, frame_c)
+        c.set(w - 1, y, frame_c)
+    return c
+
+
+def draw_nyx_portrait() -> Canvas:
+    """
+    48x48 Crisp Head-Centered Dialogue Portrait for Broker Nyx (Fix Pass C):
+    Hooded weathered rusted-teal cloak, glowing amber cyber-visor slit across eyes,
+    sharp sculpted silhouette, and warm burnt-amber scarf tucked cleanly below chin.
+    """
+    w, h = 48, 48
+    c = Canvas(w, h)
+
+    # High-contrast steel-teal shadow & warm sodium-amber rim backdrop
+    for y in range(h):
+        ty = y / float(h - 1)
+        br = int(round(14 + ty * 14))
+        bg = int(round(28 + ty * 20))
+        bb = int(round(38 + ty * 22))
+        for x in range(w):
+            d_glow = math.hypot((x - 14.0) / 18.0, (y - 16.0) / 18.0)
+            gl = max(0.0, 1.0 - d_glow)
+            rr = min(255, int(round(br + gl * 56)))
+            gg = min(255, int(round(bg + gl * 36)))
+            bb2 = min(255, int(round(bb + gl * 14)))
+            c.set(x, y, (rr, gg, bb2, 255))
+
+    # Subtle cyber-signal corner ticks
+    sig_c = hex_col("#336270")
+    for yy in range(4, 13, 3):
+        c.line(2, yy, 6, yy, sig_c, 1.0)
+        c.line(41, yy, 45, yy, sig_c, 1.0)
+
+    cloak_dk = hex_col("#152930")
+    cloak_mid = hex_col("#254550")
+    cloak_hi = hex_col("#3d6d7c")
+    cloak_rim = hex_col("#689eab")
+    hood_inner = hex_col("#0c141c")
+    scarf_dk = hex_col("#8f4714")
+    scarf_mid = hex_col("#d97f22")
+    scarf_hi = hex_col("#ffb642")
+    scarf_glow = hex_col("#ffe6a3")
+    skin_hi = hex_col("#f0c9ad")
+    skin_mid = hex_col("#d9ab8c")
+    skin_sh = hex_col("#a3785f")
+    visor_frame = hex_col("#1b2430")
+    visor_hi = hex_col("#3a4e66")
+    visor_amb = hex_col("#ffad29")
+    visor_hot = hex_col("#fff5c2")
+
+    # Cloak shoulders at bottom edge (y = 39..46)
+    c.poly([(3, 46), (10, 38), (38, 38), (45, 46)], cloak_dk)
+    c.poly([(6, 46), (12, 39), (30, 39), (26, 46)], cloak_mid)
+    c.line(10, 40, 22, 40, cloak_hi, 1.4)
+
+    # Outer angular cyber-hood silhouette framing head cleanly (y = 5..39)
+    c.poly([
+        (8, 39), (7, 21), (11, 10), (19, 5), (29, 5),
+        (37, 10), (41, 21), (40, 39),
+    ], OUTLINE)
+    c.poly([
+        (9, 38), (8, 21), (12, 11), (19, 6), (29, 6),
+        (36, 11), (40, 21), (39, 38),
+    ], cloak_mid)
+    # Crisp teal hood fold highlights & warm rim catch
+    c.line(11, 14, 19, 7, cloak_rim, 1.5)
+    c.line(19, 7, 30, 7, cloak_hi, 1.4)
+    c.line(9, 24, 12, 13, cloak_hi, 1.4)
+    c.poly([(31, 10), (36, 13), (39, 24), (38, 37), (33, 37)], cloak_dk)
+
+    # Deep shadowed hood interior oval framing face
+    c.ellipse(24.0, 21.5, 11.2, 12.2, hood_inner)
+
+    # Warm burnt-amber woven scarf tucked neatly under chin (y = 33..40, NEVER covering face!)
+    c.poly([(11, 40), (13, 33), (35, 33), (37, 40)], scarf_dk)
+    c.rect(13, 34, 35, 38, scarf_mid)
+    c.rect(14, 34, 34, 36, scarf_hi)
+    c.line(15, 35, 29, 35, scarf_glow, 1.0)
+    c.line(14, 38, 34, 38, scarf_dk, 1.0)
+
+    # Sleek neck shadow & sculpted 3/4 face cleanly centered (y = 14..33)
+    c.rect(20, 30, 28, 34, skin_sh)
+    c.ellipse(24.0, 23.5, 8.2, 8.6, OUTLINE)
+    c.ellipse(24.0, 23.4, 7.5, 7.8, skin_mid)
+    # Sharp shaded left cheekbone & bright sunlit right jaw/nose
+    c.poly([(16, 21), (20, 21), (21, 30), (18, 29)], skin_sh)
+    c.ellipse(27.0, 24.4, 2.8, 2.0, skin_hi)
+    c.line(25, 21, 26, 25, skin_hi, 1.1)
+    # Composed confident smirk
+    c.line(21.5, 28.0, 26.8, 27.6, hex_col("#7d4e42"), 1.1)
+
+    # Dark sleek asymmetrical bangs peeking inside hood above visor
+    c.poly([(15, 13), (33, 13), (32, 18), (16, 18)], hex_col("#141a24"))
+    c.poly([(17, 15), (23, 15), (21, 19), (18, 18)], hex_col("#243040"))
+
+    # ICONIC GLOWING AMBER CYBER-VISOR WRAPPING ACROSS EYES (y = 17..23)
+    c.rect(14, 17, 34, 23, OUTLINE)
+    c.rect(15, 18, 33, 22, visor_frame)
+    c.line(16, 18, 32, 18, visor_hi, 1.0)
+    c.rect(17, 19, 32, 21, scarf_dk)
+    c.rect(18, 19, 32, 21, visor_amb)
+    c.rect(20, 19, 31, 20, visor_hot)
+    c.set(16, 20, hex_col("#5cf4ff"))  # tiny cyan signal-broker telemetry LED on visor temple!
+
+    # Crisp 1px industrial teal-amber border frame
+    frame_c = hex_col("#4ba3b5")
+    for x in range(w):
+        c.set(x, 0, frame_c)
+        c.set(x, h - 1, frame_c)
+    for y in range(h):
+        c.set(0, y, frame_c)
+        c.set(w - 1, y, frame_c)
+    return c
+
+
 def main() -> None:
     spire_only = "--spire-only" in sys.argv
+    d07_only = "--d07-only" in sys.argv
     D07_DIR.mkdir(parents=True, exist_ok=True)
     SPIRE_DIR.mkdir(parents=True, exist_ok=True)
     generated: List[str] = []
@@ -1555,7 +1915,16 @@ def main() -> None:
             save_strip(out_p, frames)
             generated.append(str(out_p.relative_to(ROOT_DIR)))
 
-        # --- District 07 Ambient NPCs ---
+        # --- District 07 Named Broker Nyx + Ambient NPCs ---
+        nyx_idle = [draw_broker_nyx_frame("idle", i, 4) for i in range(4)]
+        nyx_walk = [draw_broker_nyx_frame("walk", i, 6) for i in range(6)]
+        save_strip(D07_DIR / "broker_nyx_idle.png", nyx_idle)
+        save_strip(D07_DIR / "broker_nyx_walk.png", nyx_walk)
+        generated.extend([
+            str((D07_DIR / "broker_nyx_idle.png").relative_to(ROOT_DIR)),
+            str((D07_DIR / "broker_nyx_walk.png").relative_to(ROOT_DIR)),
+        ])
+
         for role in ("d07_npc_mechanic", "d07_npc_ramen_chef", "d07_npc_scavenger", "d07_npc_commuter_mask"):
             idle_frames = [draw_d07_npc_frame(role, "idle", i, 4) for i in range(4)]
             walk_frames = [draw_d07_npc_frame(role, "walk", i, 6) for i in range(6)]
@@ -1566,44 +1935,55 @@ def main() -> None:
                 str((D07_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
             ])
 
-    # --- Syndicate Spire Enemies ---
-    for aname, fcount in humanoid_enemy_anims.items():
-        frames = [draw_spire_specops_frame(aname, i, fcount) for i in range(fcount)]
-        out_p = SPIRE_DIR / f"spire_specops_{aname}.png"
-        save_strip(out_p, frames)
-        generated.append(str(out_p.relative_to(ROOT_DIR)))
-
-    for aname, fcount in humanoid_enemy_anims.items():
-        frames = [draw_spire_aegis_shieldbearer_frame(aname, i, fcount) for i in range(fcount)]
-        out_p = SPIRE_DIR / f"spire_aegis_shieldbearer_{aname}.png"
-        save_strip(out_p, frames)
-        generated.append(str(out_p.relative_to(ROOT_DIR)))
-
-    for aname, fcount in drone_anims.items():
-        frames = [draw_spire_sentry_drone_frame(aname, i, fcount) for i in range(fcount)]
-        out_p = SPIRE_DIR / f"spire_sentry_drone_{aname}.png"
-        save_strip(out_p, frames)
-        generated.append(str(out_p.relative_to(ROOT_DIR)))
-
-    # --- Syndicate Spire Named Whistleblower (Dr. Elena Vance) & Background Personnel NPCs ---
-    elena_idle = [draw_spire_elena_frame("idle", i, 4) for i in range(4)]
-    elena_walk = [draw_spire_elena_frame("walk", i, 6) for i in range(6)]
-    save_strip(SPIRE_DIR / "spire_npc_elena_idle.png", elena_idle)
-    save_strip(SPIRE_DIR / "spire_npc_elena_walk.png", elena_walk)
-    generated.extend([
-        str((SPIRE_DIR / "spire_npc_elena_idle.png").relative_to(ROOT_DIR)),
-        str((SPIRE_DIR / "spire_npc_elena_walk.png").relative_to(ROOT_DIR)),
-    ])
-
-    for role in ("spire_npc_scientist", "spire_npc_hazmat", "spire_npc_tech_officer"):
-        idle_frames = [draw_spire_npc_frame(role, "idle", i, 4) for i in range(4)]
-        walk_frames = [draw_spire_npc_frame(role, "walk", i, 6) for i in range(6)]
-        save_strip(SPIRE_DIR / f"{role}_idle.png", idle_frames)
-        save_strip(SPIRE_DIR / f"{role}_walk.png", walk_frames)
+        # --- District 07 Dedicated 48x48 Dialogue Portraits (Chief Rourke & Broker Nyx) ---
+        rourke_p = draw_rourke_portrait()
+        save_png_raw(D07_DIR / "rourke_portrait.png", rourke_p.w, rourke_p.h, rourke_p.px)
+        nyx_p = draw_nyx_portrait()
+        save_png_raw(D07_DIR / "nyx_portrait.png", nyx_p.w, nyx_p.h, nyx_p.px)
         generated.extend([
-            str((SPIRE_DIR / f"{role}_idle.png").relative_to(ROOT_DIR)),
-            str((SPIRE_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
+            str((D07_DIR / "rourke_portrait.png").relative_to(ROOT_DIR)),
+            str((D07_DIR / "nyx_portrait.png").relative_to(ROOT_DIR)),
         ])
+
+    if not d07_only:
+        # --- Syndicate Spire Enemies ---
+        for aname, fcount in humanoid_enemy_anims.items():
+            frames = [draw_spire_specops_frame(aname, i, fcount) for i in range(fcount)]
+            out_p = SPIRE_DIR / f"spire_specops_{aname}.png"
+            save_strip(out_p, frames)
+            generated.append(str(out_p.relative_to(ROOT_DIR)))
+
+        for aname, fcount in humanoid_enemy_anims.items():
+            frames = [draw_spire_aegis_shieldbearer_frame(aname, i, fcount) for i in range(fcount)]
+            out_p = SPIRE_DIR / f"spire_aegis_shieldbearer_{aname}.png"
+            save_strip(out_p, frames)
+            generated.append(str(out_p.relative_to(ROOT_DIR)))
+
+        for aname, fcount in drone_anims.items():
+            frames = [draw_spire_sentry_drone_frame(aname, i, fcount) for i in range(fcount)]
+            out_p = SPIRE_DIR / f"spire_sentry_drone_{aname}.png"
+            save_strip(out_p, frames)
+            generated.append(str(out_p.relative_to(ROOT_DIR)))
+
+        # --- Syndicate Spire Named Whistleblower (Dr. Elena Vance) & Background Personnel NPCs ---
+        elena_idle = [draw_spire_elena_frame("idle", i, 4) for i in range(4)]
+        elena_walk = [draw_spire_elena_frame("walk", i, 6) for i in range(6)]
+        save_strip(SPIRE_DIR / "spire_npc_elena_idle.png", elena_idle)
+        save_strip(SPIRE_DIR / "spire_npc_elena_walk.png", elena_walk)
+        generated.extend([
+            str((SPIRE_DIR / "spire_npc_elena_idle.png").relative_to(ROOT_DIR)),
+            str((SPIRE_DIR / "spire_npc_elena_walk.png").relative_to(ROOT_DIR)),
+        ])
+
+        for role in ("spire_npc_scientist", "spire_npc_hazmat", "spire_npc_tech_officer"):
+            idle_frames = [draw_spire_npc_frame(role, "idle", i, 4) for i in range(4)]
+            walk_frames = [draw_spire_npc_frame(role, "walk", i, 6) for i in range(6)]
+            save_strip(SPIRE_DIR / f"{role}_idle.png", idle_frames)
+            save_strip(SPIRE_DIR / f"{role}_walk.png", walk_frames)
+            generated.extend([
+                str((SPIRE_DIR / f"{role}_idle.png").relative_to(ROOT_DIR)),
+                str((SPIRE_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
+            ])
 
     print(f"Generated {len(generated)} faction sprite assets under {OUT_ROOT}")
 

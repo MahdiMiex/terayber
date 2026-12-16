@@ -32,6 +32,7 @@ var _backdrop_root: Node3D
 var _mat_road_concrete: ShaderMaterial
 var _mat_sidewalk_concrete: ShaderMaterial
 var _mat_pier_concrete: ShaderMaterial
+var _mat_industrial_grate: ShaderMaterial
 var _mat_rust_steel: ShaderMaterial
 var _mat_rust_hazard: ShaderMaterial
 var _mat_rust_corr_a: ShaderMaterial
@@ -131,14 +132,15 @@ func build_district() -> Vector3:
 
 
 func _init_industrial_materials() -> void:
-	_mat_road_concrete = District07Dressing.make_cracked_concrete_mat(Color("#5d4d40"), Color("#382e28"), Color("#7e5336"), true, 0.80)
-	_mat_sidewalk_concrete = District07Dressing.make_cracked_concrete_mat(Color("#52453b"), Color("#332b26"), Color("#734d34"), false, 0.62)
-	_mat_pier_concrete = District07Dressing.make_cracked_concrete_mat(Color("#4c4038"), Color("#2c2521"), Color("#6d4830"), false, 0.72)
-	_mat_rust_steel = District07Dressing.make_rust_steel_mat(Color("#383432"), Color("#613b25"), 0.44, 0.0, 0.0)
-	_mat_rust_hazard = District07Dressing.make_rust_steel_mat(Color("#35302e"), Color("#5d3823"), 0.42, 0.0, 0.65, 1.05)
-	_mat_rust_corr_a = District07Dressing.make_rust_steel_mat(Color("#41352e"), Color("#693e24"), 0.48, 0.88, 0.0)
-	_mat_rust_corr_b = District07Dressing.make_rust_steel_mat(Color("#32383a"), Color("#5a3b26"), 0.40, 0.88, 0.0)
-	_mat_rust_corr_c = District07Dressing.make_rust_steel_mat(Color("#4b3e30"), Color("#6b4426"), 0.46, 0.85, 0.28, 0.95)
+	_mat_road_concrete = District07Dressing.make_cracked_concrete_mat(Color("#7c726a"), Color("#524a44"), Color("#8c5e3e"), true, 0.82, false)
+	_mat_sidewalk_concrete = District07Dressing.make_cracked_concrete_mat(Color("#726a63"), Color("#4b4540"), Color("#82593c"), false, 0.64, false)
+	_mat_pier_concrete = District07Dressing.make_concrete_pillar_mat(Color("#746e6b"), Color("#4a4544"), Color("#7c573e"))
+	_mat_industrial_grate = District07Dressing.make_industrial_grate_mat(Color("#e8f0f6"), 0.68)
+	_mat_rust_steel = District07Dressing.make_rust_steel_mat(Color("#545c66"), Color("#854020"), 0.40, 0.35, 0.0)
+	_mat_rust_hazard = District07Dressing.make_rust_steel_mat(Color("#4e5660"), Color("#823e1f"), 0.40, 0.35, 0.68, 1.05)
+	_mat_rust_corr_a = District07Dressing.make_rust_steel_mat(Color("#5c5652"), Color("#8f4622"), 0.48, 0.92, 0.0)
+	_mat_rust_corr_b = District07Dressing.make_rust_steel_mat(Color("#475860"), Color("#7d4022"), 0.38, 0.92, 0.0)
+	_mat_rust_corr_c = District07Dressing.make_rust_steel_mat(Color("#665a48"), Color("#914a22"), 0.44, 0.90, 0.30, 0.95)
 
 
 func _register_zone_spawn_markers() -> void:
@@ -263,12 +265,12 @@ func _process(delta: float) -> void:
 	for fi in range(_electrical_faults.size()):
 		var fault: Dictionary = _electrical_faults[fi]
 		var phase: float = float(fault["phase"])
-		var cycle := fposmod(_fx_time * 0.85 + phase, 2.8)
-		var bursting := (cycle < 0.42) or (cycle > 0.56 and cycle < 0.74)
+		var cycle := fposmod(_fx_time * 0.92 + phase, 2.5)
+		var bursting := (cycle < 0.64) or (cycle > 0.80 and cycle < 1.14)
 		var jitter := sin(_fx_time * 43.0 + phase * 7.0)
 		var arc_piv := fault["arc_pivot"] as Node3D
 		if is_instance_valid(arc_piv):
-			arc_piv.visible = bursting and (jitter > -0.35)
+			arc_piv.visible = bursting and (jitter > -0.45)
 			if arc_piv.visible:
 				arc_piv.rotation_degrees.z = jitter * 22.0
 		var sp := fault["sparks"] as GPUParticles3D
@@ -276,7 +278,7 @@ func _process(delta: float) -> void:
 			sp.emitting = bursting
 		var lt := fault["light"] as OmniLight3D
 		if is_instance_valid(lt):
-			lt.light_energy = (3.4 + 1.4 * absf(jitter)) if bursting else 0.08
+			lt.light_energy = (4.6 + 1.8 * absf(jitter)) if bursting else 0.12
 		var was_b := bool(fault.get("was_bursting", false))
 		if bursting and not was_b and _crackle_audio_cooldown <= 0.0 and player_pos != Vector3.INF:
 			var fpos: Vector3 = fault["world_pos"]
@@ -393,8 +395,8 @@ func _build_road_and_bounds() -> void:
 	_add_collider_box(bounds, Vector3(1.0, 14.0, 8.0), Vector3(WORLD_MIN_X - 0.5, 6.0, -0.3))
 	_add_collider_box(bounds, Vector3(1.0, 14.0, 8.0), Vector3(WORLD_MAX_X + 0.5, 6.0, -0.3))
 
-	# West physical viaduct tunnel portal wall (NOTE: NO flat black east end wall — replaced by illuminated SPIRE LIFT A3!)
-	_create_visual_box("D07WestEndBulkhead", Vector3(1.4, 8.5, 7.6), Vector3(WORLD_MIN_X - 0.7, 4.25, -1.2), _mat_pier_concrete)
+	# West physical viaduct tunnel portal wall (strictly Z <= +1.4 so ZERO camera-exclusion breach!)
+	_create_visual_box("D07WestEndBulkhead", Vector3(1.4, 8.5, 6.0), Vector3(WORLD_MIN_X - 0.7, 4.25, -1.6), _mat_pier_concrete)
 
 
 # ==============================================================================
@@ -460,22 +462,22 @@ func _build_subzone_1_metro_viaduct() -> void:
 	District07Dressing.spawn_vending_machine(_world_root, "PlatformVending_W", Vector3(-11.4, SIDEWALK_Y, -3.32), Color("#ffae52"), "SYNTH-CAF")
 	District07Dressing.spawn_vending_machine(_world_root, "PlatformVending_E", Vector3(17.4, SIDEWALK_Y, -3.32), Color("#e87c42"), "GRID-BREW")
 
-	# Scrap-Guild Mechanic Chief Rourke's Checkpoint Booth (offset cleanly so Rourke at X=24.0 stands beside the warm window, not silhouetted against the bright sill!)
-	_create_visual_box("RourkeBoothBody", Vector3(5.2, 3.2, 1.7), Vector3(22.2, 1.60, -3.48), _mat_rust_corr_a)
-	_create_visual_box("RourkeBoothRoof", Vector3(5.8, 0.24, 2.4), Vector3(22.2, 3.28, -3.12), _mat_rust_steel)
-	District07Dressing.spawn_recessed_window(_world_root, "RourkeBoothWin", Vector3(21.6, 1.98, -2.62), 2.5, 1.02, "lit_amber", Color("#e89a48"), 3.1)
-	District07Dressing.spawn_facade_awning(_world_root, "RourkeBoothAwning", Vector3(22.2, 3.05, -2.62), 5.2, 0.85, Color("#6b3822"), Color("#1a1412"), true)
-	District07Dressing.spawn_wall_ac_unit(_world_root, "RourkeBoothAC", Vector3(25.2, 2.20, -3.62), _spinning_fans)
+	# Scrap-Guild Mechanic Chief Rourke's Checkpoint Booth (recessed cleanly behind Rourke at X=24.0, Z=-2.55!)
+	_create_visual_box("RourkeBoothBody", Vector3(5.2, 3.2, 1.7), Vector3(22.0, 1.60, -3.72), _mat_rust_corr_a)
+	_create_visual_box("RourkeBoothRoof", Vector3(5.8, 0.24, 2.4), Vector3(22.0, 3.28, -3.36), _mat_rust_steel)
+	District07Dressing.spawn_recessed_window(_world_root, "RourkeBoothWin", Vector3(21.4, 1.98, -2.86), 2.5, 1.02, "lit_amber", Color("#e89a48"), 3.1)
+	District07Dressing.spawn_facade_awning(_world_root, "RourkeBoothAwning", Vector3(22.0, 3.05, -2.86), 5.2, 0.85, Color("#6b3822"), Color("#1a1412"), true)
+	District07Dressing.spawn_wall_ac_unit(_world_root, "RourkeBoothAC", Vector3(25.2, 2.20, -3.78), _spinning_fans)
 	var rourke_light := OmniLight3D.new()
 	rourke_light.light_color = Color("#ffad54")
-	rourke_light.light_energy = 2.05
-	rourke_light.omni_range = 8.5
+	rourke_light.light_energy = 2.15
+	rourke_light.omni_range = 8.8
 	rourke_light.light_volumetric_fog_energy = 0.14
 	rourke_light.position = Vector3(24.0, 2.75, -1.25)
 	_world_root.add_child(rourke_light)
 
-	# Sub-Zone 1 Overhead Cargo Crane & Shipping Container Staging Yard (X = 34..56, Z <= -2.75)
-	District07Dressing.spawn_overhead_gantry_crane(_world_root, "ViaductCargoCrane_1", Vector3(44.0, 8.2, -4.4), 16.0, _swinging_hooks)
+	# Sub-Zone 1 Overhead Cargo Crane & Shipping Container Staging Yard (crane legs at X=33.4 & 52.6, 100% clear of containers!)
+	District07Dressing.spawn_overhead_gantry_crane(_world_root, "ViaductCargoCrane_1", Vector3(43.0, 8.2, -4.2), 20.0, _swinging_hooks)
 	_create_visual_box("CheckpointContainerA", Vector3(6.4, 2.6, 2.3), Vector3(38.0, SIDEWALK_Y + 1.3, -3.85), _mat_rust_corr_c)
 	_create_visual_box("CheckpointContainerB", Vector3(5.8, 2.6, 2.3), Vector3(47.0, SIDEWALK_Y + 1.3, -3.95), _mat_rust_corr_b)
 	_create_visual_box("CheckpointContainerTop", Vector3(5.6, 2.5, 2.2), Vector3(41.5, SIDEWALK_Y + 3.85, -4.05), _mat_rust_corr_a)
@@ -532,7 +534,7 @@ func _build_subzone_1_metro_viaduct() -> void:
 # ==============================================================================
 
 func _build_subzone_2_rust_market() -> void:
-	var grating_mat := PixelArtFactory.get_deck_grating_material()
+	var grating_mat := _mat_industrial_grate
 	var brick_mat := PixelArtFactory.get_brick_material()
 
 	# Dense Multi-Story Rusted Corrugated Scrap-Market Shacks (Z = -5.15..-5.70, front face <= -3.35)
@@ -543,7 +545,7 @@ func _build_subzone_2_rust_market() -> void:
 		{"x": 92.0,  "w": 12.6, "h": 9.8, "z": -5.45, "mat": _mat_pier_concrete, "palette": "amber"},
 		{"x": 105.0, "w": 11.6, "h": 8.2, "z": -5.25, "mat": _mat_rust_corr_c, "palette": "mixed"},
 		{"x": 104.5, "w": 7.8,  "h": 4.0, "z": -5.68, "y_off": 8.2, "mat": _mat_rust_corr_a, "palette": "amber"},
-		{"x": 118.0, "w": 12.4, "h": 9.4, "z": -5.40, "mat": brick_mat, "palette": "amber"},
+		{"x": 118.0, "w": 12.4, "h": 9.4, "z": -5.40, "mat": _mat_pier_concrete, "palette": "amber"},
 		{"x": 131.5, "w": 12.2, "h": 8.4, "z": -5.25, "mat": _mat_rust_corr_a, "palette": "cyan"},
 		{"x": 132.0, "w": 8.4,  "h": 4.1, "z": -5.70, "y_off": 8.4, "mat": _mat_rust_corr_b, "palette": "amber"},
 		{"x": 144.5, "w": 11.6, "h": 8.8, "z": -5.30, "mat": _mat_rust_corr_c, "palette": "amber"},
@@ -762,8 +764,10 @@ func _build_subzone_2_rust_market() -> void:
 		"bubble_text": "Careful east of X=155 — high-voltage lines snapped across the highway!",
 		"talk_line": "Marauders camp out by the wrecked Lazarus convoy past the market."
 	})
-	_spawn_bg_citizen(Vector3(98.5, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 1.8, "speed": 0.85, "warm_lit": true, "archetype": "d07_npc_scavenger"})
-	_spawn_bg_citizen(Vector3(137.0, SIDEWALK_Y, -2.56), 3, false, {"axis": "idle", "flip_h": true, "warm_lit": true, "archetype": "d07_npc_commuter_mask"})
+	_spawn_bg_citizen(Vector3(98.5, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 2.4, "speed": 0.88, "phase": 0.7, "warm_lit": true, "archetype": "d07_npc_scavenger"})
+	_spawn_bg_citizen(Vector3(82.0, SIDEWALK_Y, -2.56), 1, false, {"axis": "x", "span": 2.2, "speed": 0.82, "phase": 1.9, "warm_lit": true, "archetype": "d07_npc_commuter_mask"})
+	_spawn_bg_citizen(Vector3(109.0, SIDEWALK_Y, -2.56), 0, false, {"axis": "x", "span": 2.6, "speed": 0.86, "phase": 3.1, "warm_lit": true, "archetype": "d07_npc_mechanic"})
+	_spawn_bg_citizen(Vector3(137.0, SIDEWALK_Y, -2.56), 3, false, {"axis": "x", "span": 1.9, "speed": 0.80, "phase": 2.4, "warm_lit": true, "archetype": "d07_npc_commuter_mask"})
 
 	# Sub-Zone 2 Marauder Patrols (catwalk enemies strictly clamped inside deck bounds!) & Industrial Drone
 	_spawn_enforcer(Vector3(75.0, 0.0, -0.3), "d07_marauder", "RUST-MARKET MARAUDER")
@@ -781,19 +785,19 @@ func _build_subzone_2_rust_market() -> void:
 func _build_subzone_3_power_corridor() -> void:
 	var rubble_mat := District07Dressing.make_matte_mat(Color("#382f29"), 0.92, 0.08)
 
-	# Massive Cracked Concrete Viaduct Pillars casting dramatic diagonal sunset shadows
+	# Massive Ribbed Brutalist Concrete Viaduct Pillars casting dramatic diagonal sunset shadows (strictly L1: Z = -3.45..-7.45)
 	for px in [160.0, 178.0, 196.0, 214.0, 232.0]:
-		_create_visual_box("HighwayPierF_%d" % int(px), Vector3(2.4, 17.5, 2.2), Vector3(px, 8.75, -4.55), _mat_pier_concrete)
-		_create_visual_box("HighwayPierCapF_%d" % int(px), Vector3(3.8, 0.95, 2.8), Vector3(px, 8.5, -4.55), _mat_pier_concrete)
-		_create_visual_box("HighwayPierB_%d" % int(px), Vector3(2.7, 19.5, 2.6), Vector3(px + 3.0, 9.75, -10.8), _mat_pier_concrete, _backdrop_root)
+		_create_visual_box("HighwayPierF_%d" % int(px), Vector3(2.4, 17.5, 2.0), Vector3(px, 8.75, -4.45), _mat_pier_concrete)
+		_create_visual_box("HighwayPierCapF_%d" % int(px), Vector3(3.8, 0.95, 2.4), Vector3(px, 8.5, -4.45), _mat_pier_concrete)
+		_create_visual_box("HighwayPierB_%d" % int(px), Vector3(2.4, 19.0, 1.5), Vector3(px + 3.0, 9.50, -6.70), _mat_pier_concrete, _backdrop_root)
 
-	# Intact & Collapsed/Tilted Concrete Highway Deck Spans (Y = 7.6..8.9)
-	_create_visual_box("HighwayDeckWest", Vector3(28.0, 1.05, 6.2), Vector3(168.0, 8.90, -5.8), _mat_pier_concrete)
-	var broken_a := _create_visual_box("HighwayDeckCollapseA", Vector3(22.0, 0.95, 5.6), Vector3(192.0, 7.65, -5.5), _mat_pier_concrete)
+	# Intact & Collapsed/Tilted Concrete Highway Deck Spans (Y = 7.6..8.9, strictly inside L1: Z = -3.1..-7.3)
+	_create_visual_box("HighwayDeckWest", Vector3(28.0, 1.05, 4.2), Vector3(168.0, 8.90, -5.2), _mat_pier_concrete)
+	var broken_a := _create_visual_box("HighwayDeckCollapseA", Vector3(22.0, 0.95, 4.0), Vector3(192.0, 7.65, -5.1), _mat_pier_concrete)
 	broken_a.rotation_degrees = Vector3(4.0, 0.0, -11.0)
-	var broken_b := _create_visual_box("HighwayDeckCollapseB", Vector3(20.0, 0.95, 5.6), Vector3(215.0, 8.15, -5.7), _mat_pier_concrete)
+	var broken_b := _create_visual_box("HighwayDeckCollapseB", Vector3(20.0, 0.95, 4.0), Vector3(215.0, 8.15, -5.2), _mat_pier_concrete)
 	broken_b.rotation_degrees = Vector3(-3.0, 0.0, 8.2)
-	_create_visual_box("HighwayDeckEast", Vector3(22.0, 1.05, 6.2), Vector3(234.0, 8.90, -5.8), _mat_pier_concrete)
+	_create_visual_box("HighwayDeckEast", Vector3(22.0, 1.05, 4.2), Vector3(234.0, 8.90, -5.2), _mat_pier_concrete)
 
 	# Exposed bent rusted steel I-beams & cracked concrete jersey barriers (Z <= -2.45)
 	for rx in [184.0, 197.0, 208.0, 221.0]:
@@ -889,14 +893,14 @@ func _build_subzone_3_power_corridor() -> void:
 # ==============================================================================
 
 func _build_subzone_4_underpass_foundry() -> void:
-	# Towering Midground Glowing Orange Blast-Furnace Vents (Z = -6.8)
-	District07Dressing.spawn_blast_furnace_vent(_world_root, "FoundryBlastFurnace_1", Vector3(258.0, 0.0, -6.8), _fire_lights)
-	District07Dressing.spawn_blast_furnace_vent(_world_root, "FoundryBlastFurnace_2", Vector3(282.0, 0.0, -7.2), _fire_lights)
-	District07Dressing.spawn_blast_furnace_vent(_world_root, "FoundryBlastFurnace_3", Vector3(304.0, 0.0, -6.8), _fire_lights)
+	# Towering Midground Glowing Orange Blast-Furnace Vents (Z = -6.1, depth 2.4 -> -4.9..-7.3 strictly inside L1!)
+	District07Dressing.spawn_blast_furnace_vent(_world_root, "FoundryBlastFurnace_1", Vector3(258.0, 0.0, -6.1), _fire_lights)
+	District07Dressing.spawn_blast_furnace_vent(_world_root, "FoundryBlastFurnace_2", Vector3(282.0, 0.0, -6.1), _fire_lights)
+	District07Dressing.spawn_blast_furnace_vent(_world_root, "FoundryBlastFurnace_3", Vector3(304.0, 0.0, -6.1), _fire_lights)
 
-	# Overhead Foundry Gantry Cranes with Slowly Swinging Suspended Hooks (Y = 8.4)
-	District07Dressing.spawn_overhead_gantry_crane(_world_root, "FoundryGantryCrane_W", Vector3(266.0, 8.4, -3.8), 22.0, _swinging_hooks)
-	District07Dressing.spawn_overhead_gantry_crane(_world_root, "FoundryGantryCrane_E", Vector3(296.0, 8.4, -3.8), 22.0, _swinging_hooks)
+	# Overhead Foundry Gantry Cranes with Slowly Swinging Suspended Hooks (legs strictly in open gaps between containers!)
+	District07Dressing.spawn_overhead_gantry_crane(_world_root, "FoundryGantryCrane_W", Vector3(269.5, 8.4, -3.8), 21.6, _swinging_hooks)
+	District07Dressing.spawn_overhead_gantry_crane(_world_root, "FoundryGantryCrane_E", Vector3(292.5, 8.4, -3.8), 19.0, _swinging_hooks)
 
 	# Stacked Corrugated Shipping Containers forming an Industrial Foundry Canyon (strictly Z <= -2.65)
 	var container_specs := [
@@ -969,7 +973,7 @@ func _build_subzone_4_underpass_foundry() -> void:
 # ==============================================================================
 
 func _build_subzone_5_lazarus_substation() -> void:
-	var dark_steel := District07Dressing.make_rust_steel_mat(Color("#252326"), Color("#6e3119"), 0.44, 0.0, 0.30, 1.1)
+	var dark_steel := District07Dressing.make_rust_steel_mat(Color("#424852"), Color("#823d1e"), 0.44, 0.35, 0.32, 1.1)
 	var hv_cyan_mat := _make_emissive_mat(Color("#5ce6f5"), Color("#28c8ea"), 1.05)
 	_arc_mats.append(hv_cyan_mat)
 
@@ -984,11 +988,11 @@ func _build_subzone_5_lazarus_substation() -> void:
 		arm.rotation_degrees.x = 34.0
 		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Entrance Steel Gantry Arch at X = 316.5 (spans cleanly over combat lane with 5.3m headroom)
+	# Entrance Steel Gantry Arch at X = 316.5 (positioned cleanly at Z = -2.15 so front leg stays <= +1.51, ZERO camera occlusion!)
 	var gantry := PixelArtFactory.load_model_instance("gantry_arch_gears")
 	if gantry != null:
 		gantry.name = "SubstationEntryGantry"
-		gantry.position = Vector3(316.5, 0.0, -1.55)
+		gantry.position = Vector3(316.5, 0.0, -2.15)
 		_world_root.add_child(gantry)
 
 	# 4 Towering 440KV Transformers with Arcing Cyan Filaments along Varken Arena (X = 324..360)
@@ -1099,12 +1103,12 @@ func _build_illuminated_spire_lift_a3_terminal() -> void:
 	_create_visual_box("SpireArchPillarEast", Vector3(0.68, 7.2, 0.68), Vector3(382.5, 3.6, -2.55), brushed_copper, lift_root)
 	_create_visual_box("SpireArchHeader", Vector3(11.8, 0.82, 1.65), Vector3(377.2, 7.15, -2.15), titanium_trim, lift_root)
 	_create_visual_box("SpireArchSealBar", Vector3(10.6, 0.16, 0.14), Vector3(377.2, 6.62, -1.32), _spire_lift_seal_mat, lift_root)
-	_spawn_weathered_sign("Sign_SpireLiftA3", "SPIRE LIFT A3 // EXECUTIVE", Vector3(376.5, 5.55, -2.55), Vector2(6.2, 1.05), Color("#ffba5c"), Color("#18120e"), 160)
+	_spawn_weathered_sign("Sign_SpireLiftA3", "SPIRE LIFT A3 // EXECUTIVE", Vector3(377.2, 4.95, -1.85), Vector2(6.2, 1.05), Color("#ffba5c"), Color("#18120e"), 160)
 
-	# 2. Towering Glass-Framed Elevator Shaft & Illuminated Cab (X = 377.5, Z = -3.4, height 18m rising into Spire!)
+	# 2. Towering Glass-Framed Elevator Shaft & Illuminated Cab (X = 378.5, Z = -3.6, recessed strictly behind rear curb!)
 	var sx := 378.5
 	var sz := -3.6
-	_create_visual_box("LiftDeckPad", Vector3(8.5, 0.24, 4.6), Vector3(sx, 0.12, sz + 0.8), titanium_trim, lift_root)
+	_create_visual_box("LiftDeckPad", Vector3(8.5, 0.24, 3.0), Vector3(sx, 0.12, -3.55), titanium_trim, lift_root)
 	# 4 corner brushed-steel structural shaft columns rising high into the smog
 	for ox in [-2.8, 2.8]:
 		for oz in [-1.5, 1.5]:
@@ -1153,12 +1157,12 @@ func _build_illuminated_spire_lift_a3_terminal() -> void:
 	_spire_lift_status_light.position = Vector3(372.5, 2.8, -0.6)
 	lift_root.add_child(_spire_lift_status_light)
 
-	# Massive Syndicate Spire Base Support Buttresses rising right behind the elevator deck (X = 388..412, Z = -12..-24)
+	# Massive Syndicate Spire Base Support Buttresses rising cleanly inside Layer 3 (Z = -35..-42.5, ZERO overlap with L2 highway or Metro!)
 	for b_idx in range(2):
 		var bx := 392.0 + float(b_idx) * 14.0
-		var bz := -14.0 - float(b_idx) * 8.0
-		_create_visual_box("SpireBaseButtress_%d" % b_idx, Vector3(6.5, 48.0, 6.5), Vector3(bx, 22.0, bz), brushed_copper, _backdrop_root)
-		var b_strip := _create_visual_box("SpireButtressStrip_%d" % b_idx, Vector3(0.55, 42.0, 0.25), Vector3(bx - 3.3, 22.0, bz + 3.2), amber_rail_mat, _backdrop_root)
+		var bz := -35.0 - float(b_idx) * 7.5
+		_create_visual_box("SpireBaseButtress_%d" % b_idx, Vector3(6.2, 52.0, 5.5), Vector3(bx, 24.0, bz), brushed_copper, _backdrop_root)
+		var b_strip := _create_visual_box("SpireButtressStrip_%d" % b_idx, Vector3(0.55, 46.0, 0.25), Vector3(bx - 3.15, 24.0, bz + 2.8), amber_rail_mat, _backdrop_root)
 		b_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -1231,19 +1235,19 @@ func _build_atmosphere_and_foreground_framing() -> void:
 	for sx in [10.0, 32.0, 64.0, 96.0, 130.0, 172.0, 206.0, 240.0, 276.0, 312.0, 354.0]:
 		_spawn_steam_vent(Vector3(sx, SIDEWALK_Y, -2.48))
 
-	# Drifting Industrial Ash & Glowing Embers across all 5 Sub-Zones (replaces Sector 04 rain!)
-	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S1", Vector3(22.0, 3.0, -1.8), 64.0)
-	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S2", Vector3(106.0, 3.2, -1.8), 86.0)
-	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S3", Vector3(198.0, 3.1, -1.8), 84.0)
-	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S4", Vector3(280.0, 3.2, -1.8), 72.0)
-	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S5", Vector3(348.0, 3.1, -1.8), 68.0)
+	# Drifting Industrial Ash & Glowing Embers across all 5 Sub-Zones (strictly Z <= -1.35, NEVER crossing camera lens!)
+	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S1", Vector3(22.0, 3.0, -2.4), 64.0)
+	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S2", Vector3(106.0, 3.2, -2.4), 86.0)
+	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S3", Vector3(198.0, 3.1, -2.4), 84.0)
+	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S4", Vector3(280.0, 3.2, -2.4), 72.0)
+	District07Dressing.spawn_industrial_ash_field(_world_root, "D07AshField_S5", Vector3(348.0, 3.1, -2.4), 68.0)
 
-	# Hazy Burnt-Copper Industrial Smog Wisps & Diagonal Sunset Smog Shafts
-	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S1", Vector3(20.0, 2.0, -3.5), 56.0, Color("#c46c36"))
-	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S2", Vector3(105.0, 2.1, -3.4), 76.0, Color("#d4783c"))
-	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S3", Vector3(198.0, 2.3, -3.6), 76.0, Color("#c96b32"))
-	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S4", Vector3(280.0, 2.3, -3.6), 66.0, Color("#e06828"))
-	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S5", Vector3(346.0, 2.2, -3.6), 62.0, Color("#b86b3a"))
+	# Hazy Burnt-Copper Industrial Smog Wisps & Soft Diagonal Sunset Smog Shafts (strictly background Z <= -3.8)
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S1", Vector3(20.0, 2.0, -3.8), 56.0, Color("#c46c36"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S2", Vector3(105.0, 2.1, -3.8), 76.0, Color("#d4783c"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S3", Vector3(198.0, 2.3, -3.8), 76.0, Color("#c96b32"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S4", Vector3(280.0, 2.3, -3.8), 66.0, Color("#e06828"))
+	District07Dressing.spawn_drifting_mist_band(_world_root, "D07Smog_S5", Vector3(346.0, 2.2, -3.8), 62.0, Color("#b86b3a"))
 
 	for shx in [28.0, 94.0, 174.0, 232.0, 286.0, 352.0]:
 		District07Dressing.spawn_warm_smog_shaft(_backdrop_root, "D07SmogShaft_%d" % int(shx), Vector3(shx, 6.2, -7.8), 5.2, 13.0)
@@ -1260,14 +1264,14 @@ func _build_parallax_skyline() -> void:
 	if _skyline_backdrop == null:
 		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
 
-	# Keep the continuous 4-car articulated Cyber-Metro Train gliding across the expanded 400m viaduct!
+	# Keep the continuous 4-car articulated Cyber-Metro Train gliding cleanly in the L2/L3 buffer (Z = -26.0, spans -24.54..-27.46)!
 	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
 		"x_min": -135.0,
 		"x_max": 475.0,
 		"start_x": -115.0,
 		"end_x": 455.0,
 		"y_level": 12.2,
-		"z_pos": -23.4,
+		"z_pos": -26.0,
 		"add_west_portal": false,
 		"trains": [
 			{
@@ -1401,7 +1405,7 @@ func _spawn_overturned_convoy(pos: Vector3, armor_mat: Material, metal_mat: Mate
 
 
 func _build_walkable_catwalk_stairs(prefix: String, x_start: float, x_end: float, y_bottom: float, y_top: float, z_center: float) -> void:
-	var grating_mat := PixelArtFactory.get_deck_grating_material()
+	var grating_mat := _mat_industrial_grate
 	var span := absf(x_end - x_start)
 	var height := y_top - y_bottom
 	var step_count := 14
@@ -1518,7 +1522,7 @@ func _spawn_clutter_prop(part_name: String, pos: Vector3, rot_y_deg: float = 0.0
 
 
 func _spawn_steam_vent(pos: Vector3) -> void:
-	var grate := _create_visual_box("SteamGrate_%d" % int(pos.x), Vector3(0.75, 0.06, 0.50), pos + Vector3(0.0, 0.03, 0.0), _mat_rust_steel)
+	var grate := _create_visual_box("SteamGrate_%d" % int(pos.x), Vector3(0.75, 0.06, 0.50), pos + Vector3(0.0, 0.03, 0.0), _mat_industrial_grate)
 	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grate.add_to_group("d07_decorative_props")
 	var steam := VfxFactory.create_steam_particles("sewer_grate")
