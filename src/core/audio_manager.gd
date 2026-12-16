@@ -93,6 +93,7 @@ const SFX_PATHS: Dictionary = {
 	"metro_chime": "res://assets/audio/sfx/sfx_metro_chime.wav",
 	"eden_chime": "res://assets/audio/sfx/sfx_eden_chime.wav",
 	"loot_pickup": "res://assets/audio/sfx/sfx_loot_pickup.wav",
+	"wheat_rustle": "res://assets/audio/sfx/sfx_wheat_rustle.wav",
 }
 
 var _cfg_path_override: String = ""
@@ -113,6 +114,11 @@ var _current_ambience_id: String = ""
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
 var _footstep_player: AudioStreamPlayer = null
+var _wheat_rustle_player: AudioStreamPlayer = null
+var _wheat_rustle_level: float = 0.0
+var _wheat_rustle_burst: float = 0.0
+var _wheat_rustle_vol_db: float = SILENCE_DB
+var _wheat_rustle_pitch: float = 1.0
 var _footstep_cooldown_timer: float = 0.0
 var _last_step_variant: int = 0
 var _sfx_last_trigger_sec: Dictionary = {}
@@ -243,6 +249,14 @@ func _build_players() -> void:
 	_footstep_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_footstep_player)
 
+	# Dedicated velocity-scaled looping voice for walking/sprinting through tall golden wheat
+	_wheat_rustle_player = AudioStreamPlayer.new()
+	_wheat_rustle_player.name = "WheatRustleLoopVoice"
+	_wheat_rustle_player.bus = "SFX"
+	_wheat_rustle_player.volume_db = SILENCE_DB
+	_wheat_rustle_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_wheat_rustle_player)
+
 
 func _connect_game_signals() -> void:
 	var gs := get_node_or_null("/root/GameState")
@@ -365,6 +379,7 @@ func _process(delta: float) -> void:
 	_update_ambience_crossfade(delta)
 	_update_modal_ducking(delta)
 	_update_metro_train_passby(delta)
+	_update_wheat_rustle(delta)
 
 
 func set_telemetry_enabled(enabled: bool, clear_existing: bool = true) -> void:
@@ -780,3 +795,85 @@ func get_all_audio_asset_paths() -> Array[String]:
 	for p in SFX_PATHS.values():
 		paths.append(str(p))
 	return paths
+
+
+# ==============================================================================
+# DYNAMIC VELOCITY-SCALED GOLDEN WHEAT RUSTLING AUDIO (OUTSKIRTS FARMLAND)
+# ==============================================================================
+
+func trigger_wheat_rustle_burst(strength: float = 0.70) -> void:
+	_wheat_rustle_burst = clampf(maxf(_wheat_rustle_burst, strength), 0.0, 1.0)
+
+
+func get_wheat_rustle_level() -> float:
+	return _wheat_rustle_level
+
+
+func get_wheat_rustle_volume_db() -> float:
+	return _wheat_rustle_vol_db
+
+
+func get_wheat_rustle_pitch() -> float:
+	return _wheat_rustle_pitch
+
+
+func is_wheat_rustle_audible() -> bool:
+	return _wheat_rustle_level > 0.02 and _wheat_rustle_vol_db > (SILENCE_DB + 1.0)
+
+
+func _update_wheat_rustle(delta: float) -> void:
+	if _wheat_rustle_burst > 0.0:
+		_wheat_rustle_burst = maxf(0.0, _wheat_rustle_burst - delta * 2.8)
+
+	var in_wheat := false
+	var horiz_speed := 0.0
+	var gs := get_node_or_null("/root/GameState")
+	var ui_open := gs != null and gs.has_method("is_ui_open") and bool(gs.call("is_ui_open"))
+	var in_interior := gs != null and bool(gs.get("in_interior"))
+	var scene_path := _get_active_scene_path().to_lower()
+	if not ui_open and not in_interior and scene_path.ends_with("main.tscn") and get_tree() != null:
+		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		if pl != null and is_instance_valid(pl):
+			var pos := pl.global_position
+			if pos.x < -38.0 and pos.y < 0.8 and pos.y > -1.5:
+				in_wheat = true
+				if pl is CharacterBody3D:
+					var vel := (pl as CharacterBody3D).velocity
+					horiz_speed = Vector2(vel.x, vel.z).length()
+
+	var target_level := 0.0
+	if in_wheat:
+		var motion_t := 0.0
+		if horiz_speed >= 0.25:
+			motion_t = clampf((horiz_speed - 0.15) / 6.2, 0.0, 1.0)
+		target_level = clampf(motion_t + _wheat_rustle_burst * 0.72, 0.0, 1.35)
+	else:
+		_wheat_rustle_burst = 0.0
+
+	var rate := 9.5 if target_level > _wheat_rustle_level else 7.2
+	_wheat_rustle_level = lerpf(_wheat_rustle_level, target_level, 1.0 - exp(-rate * delta))
+	if _wheat_rustle_level < 0.008 and target_level <= 0.0:
+		_wheat_rustle_level = 0.0
+
+	if _wheat_rustle_level <= 0.015:
+		_wheat_rustle_vol_db = SILENCE_DB
+		_wheat_rustle_pitch = 0.92
+		if _wheat_rustle_player != null:
+			_wheat_rustle_player.volume_db = SILENCE_DB
+			if _wheat_rustle_player.playing:
+				_wheat_rustle_player.stop()
+		return
+
+	var norm := clampf(_wheat_rustle_level, 0.0, 1.35)
+	var base_t := clampf(norm, 0.0, 1.0)
+	_wheat_rustle_vol_db = lerpf(-23.5, -9.2, pow(base_t, 0.75)) + maxf(0.0, norm - 1.0) * 6.0
+	_wheat_rustle_pitch = lerpf(0.86, 1.18, clampf(norm / 1.25, 0.0, 1.0))
+
+	if _wheat_rustle_player != null:
+		_wheat_rustle_player.volume_db = _wheat_rustle_vol_db
+		_wheat_rustle_player.pitch_scale = _wheat_rustle_pitch
+		if DisplayServer.get_name() != "headless":
+			if _wheat_rustle_player.stream == null:
+				_wheat_rustle_player.stream = _load_stream(str(SFX_PATHS["wheat_rustle"]), true)
+			if _wheat_rustle_player.stream != null and not _wheat_rustle_player.playing:
+				_wheat_rustle_player.play()

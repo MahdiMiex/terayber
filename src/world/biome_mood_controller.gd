@@ -37,34 +37,38 @@ static func _ensure_profiles() -> void:
 	if not _profiles.is_empty():
 		return
 	var city_quat := Basis.looking_at(Vector3(-0.3485, -0.6691, 0.6562).normalized(), Vector3.UP).get_rotation_quaternion()
-	var sun_quat := Basis.looking_at(Vector3(0.64, -0.24, 0.73).normalized(), Vector3.UP).get_rotation_quaternion()
+	# Low raking golden-amber sunset key light slanting from the western horizon to carve deep 3D shadow relief!
+	var sun_quat := Basis.looking_at(Vector3(0.74, -0.21, 0.64).normalized(), Vector3.UP).get_rotation_quaternion()
 	var bunker_quat := Basis.looking_at(Vector3(0.18, -0.92, 0.35).normalized(), Vector3.UP).get_rotation_quaternion()
 	var tmart_quat := Basis.looking_at(Vector3(0.24, -0.88, 0.41).normalized(), Vector3.UP).get_rotation_quaternion()
 
 	_profiles = {
 		"outskirts": {
-			"horizon_color": Color("#d97a34"),
-			"mid_color": Color("#853d22"),
-			"zenith_color": Color("#2d1a19"),
-			"smog_tint": Color("#cc7333"),
+			"horizon_color": Color("#e88438"),
+			"mid_color": Color("#5c354c"),
+			"zenith_color": Color("#191d38"),
+			"smog_tint": Color("#b56436"),
 			"searchlight_strength": 0.0,
-			"sun_glow_color": Color("#ffa94d"),
-			"sun_glow_strength": 0.72,
-			"sky_energy_multiplier": 1.02,
-			"fog_light_color": Color("#965226"),
-			"fog_density": 0.0072,
-			"fog_height_density": 0.022,
-			"fog_sky_affect": 0.34,
-			"volumetric_fog_albedo": Color("#db8642"),
-			"volumetric_fog_density": 0.0085,
-			"ambient_light_color": Color("#8f5d32"),
-			"ambient_light_energy": 0.92,
-			"dir_light_color": Color("#ffb15c"),
-			"dir_light_energy": 1.26,
-			"dir_shadow_opacity": 0.58,
-			"dir_shadow_blur": 1.85,
+			"sun_glow_color": Color("#ffbe5c"),
+			"sun_glow_strength": 0.92,
+			"sky_energy_multiplier": 1.06,
+			"fog_light_color": Color("#5d4352"),
+			"fog_density": 0.0056,
+			"fog_height_density": 0.018,
+			"fog_sky_affect": 0.28,
+			"volumetric_fog_albedo": Color("#e89a4d"),
+			"volumetric_fog_density": 0.0105,
+			# Deep cool violet-indigo twilight shadow fill contrasted against low raking golden sunset key sun!
+			"ambient_light_color": Color("#2e3152"),
+			"ambient_light_energy": 0.46,
+			"ambient_light_sky_contribution": 0.24,
+			"dir_light_color": Color("#ffab4a"),
+			"dir_light_energy": 2.15,
+			"dir_light_volumetric_fog_energy": 1.45,
+			"dir_shadow_opacity": 0.86,
+			"dir_shadow_blur": 1.45,
 			"dir_quat": sun_quat,
-			"haze_color": Color("#9e5a2c"),
+			"haze_color": Color("#5c4150"),
 			"skyline_window_energy": 0.06,
 		},
 		"city": {
@@ -84,8 +88,10 @@ static func _ensure_profiles() -> void:
 			"volumetric_fog_density": 0.009,
 			"ambient_light_color": Color("#1d324a"),
 			"ambient_light_energy": 0.55,
+			"ambient_light_sky_contribution": 0.45,
 			"dir_light_color": Color("#7fa7d4"),
 			"dir_light_energy": 0.42,
+			"dir_light_volumetric_fog_energy": 0.0,
 			"dir_shadow_opacity": 1.0,
 			"dir_shadow_blur": 1.0,
 			"dir_quat": city_quat,
@@ -109,8 +115,10 @@ static func _ensure_profiles() -> void:
 			"volumetric_fog_density": 0.024,
 			"ambient_light_color": Color("#112834"),
 			"ambient_light_energy": 0.34,
+			"ambient_light_sky_contribution": 0.45,
 			"dir_light_color": Color("#3a6978"),
 			"dir_light_energy": 0.08,
+			"dir_light_volumetric_fog_energy": 0.0,
 			"dir_quat": bunker_quat,
 			"haze_color": Color("#0c1f29"),
 			"skyline_window_energy": 0.05,
@@ -132,8 +140,10 @@ static func _ensure_profiles() -> void:
 			"volumetric_fog_density": 0.020,
 			"ambient_light_color": Color("#1f2e3d"),
 			"ambient_light_energy": 0.44,
+			"ambient_light_sky_contribution": 0.45,
 			"dir_light_color": Color("#749ec2"),
 			"dir_light_energy": 0.16,
+			"dir_light_volumetric_fog_energy": 0.0,
 			"dir_quat": tmart_quat,
 			"haze_color": Color("#192938"),
 			"skyline_window_energy": 0.05,
@@ -155,8 +165,10 @@ static func _ensure_profiles() -> void:
 			"volumetric_fog_density": 0.006,
 			"ambient_light_color": Color("#284650"),
 			"ambient_light_energy": 0.62,
+			"ambient_light_sky_contribution": 0.45,
 			"dir_light_color": Color("#9ad0de"),
 			"dir_light_energy": 0.24,
+			"dir_light_volumetric_fog_energy": 0.0,
 			"dir_quat": tmart_quat,
 			"haze_color": Color("#162c34"),
 			"skyline_window_energy": 0.05,
@@ -262,10 +274,12 @@ func _apply_current() -> void:
 		env.volumetric_fog_density = float(_current.get("volumetric_fog_density", env.volumetric_fog_density))
 		env.ambient_light_color = _current.get("ambient_light_color", env.ambient_light_color)
 		env.ambient_light_energy = float(_current.get("ambient_light_energy", env.ambient_light_energy))
+		env.ambient_light_sky_contribution = float(_current.get("ambient_light_sky_contribution", 0.45))
 
 	if dir_light != null:
 		dir_light.light_color = _current.get("dir_light_color", dir_light.light_color)
 		dir_light.light_energy = float(_current.get("dir_light_energy", dir_light.light_energy))
+		dir_light.light_volumetric_fog_energy = float(_current.get("dir_light_volumetric_fog_energy", 0.0))
 		dir_light.shadow_opacity = float(_current.get("dir_shadow_opacity", 1.0))
 		dir_light.shadow_blur = float(_current.get("dir_shadow_blur", 1.0))
 		var q: Quaternion = _current.get("dir_quat", Quaternion.IDENTITY)

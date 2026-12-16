@@ -2693,43 +2693,47 @@ static func _build_surface_materials() -> void:
 	_mat_foliage_sway = _outskirts_grass_mats[0]
 	_mat_foliage_dark = _outskirts_grass_dark_mats[0]
 
-	# Phase 11E: Replaced-Style Multi-Layer Golden Wheat Materials (FG parallax, road shoulder, midground & distant rows)
+	# Phase 11E + Visual Rescue Overhaul 2: Deep Replaced-Style Multi-Layer Golden Wheat Materials
+	# Rich moody shaded olive-umber stalk bases contrasted against glowing sunlit honey-gold tips
+	# + highly responsive radial/velocity stalk parting & drifting cloud-shadow waves!
 	_outskirts_wheat_fg_mats.clear()
 	_outskirts_wheat_mid_mats.clear()
 	for wi in range(4):
 		var wtex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + "wheat_stalk_%d.png" % wi)
-		# Foreground golden wheat silhouettes: lush sunlit honey-gold & warm golden-amber (ZERO muddy dark twigs!)
+		# Foreground & encroaching path-front stalks: deeper silhouette bases with glowing backlit golden tips
 		var wfg := ShaderMaterial.new()
 		wfg.shader = OUTSKIRTS_WHEAT_SHADER
 		if wtex != null:
 			wfg.set_shader_parameter("wheat_tex", wtex)
-		wfg.set_shader_parameter("base_color", Color("#876322"))
-		wfg.set_shader_parameter("mid_color", Color("#edb942"))
-		wfg.set_shader_parameter("tip_color", Color("#ffea7d"))
-		wfg.set_shader_parameter("backlight_color", Color("#ffe073"))
-		wfg.set_shader_parameter("wind_speed", 2.2)
-		wfg.set_shader_parameter("sway_amount", 0.16)
-		wfg.set_shader_parameter("backlight_strength", 0.68)
-		wfg.set_shader_parameter("dark_foreground_factor", 1.06)
-		wfg.set_shader_parameter("interact_radius", 1.75)
-		wfg.set_shader_parameter("interact_strength", 0.72)
+		wfg.set_shader_parameter("base_color", Color("#3a2b1c"))
+		wfg.set_shader_parameter("mid_color", Color("#c48b30"))
+		wfg.set_shader_parameter("tip_color", Color("#fff094"))
+		wfg.set_shader_parameter("backlight_color", Color("#ffe070"))
+		wfg.set_shader_parameter("wind_speed", 2.25)
+		wfg.set_shader_parameter("sway_amount", 0.17)
+		wfg.set_shader_parameter("backlight_strength", 0.84)
+		wfg.set_shader_parameter("dark_foreground_factor", 0.96)
+		wfg.set_shader_parameter("cloud_shadow_strength", 0.22)
+		wfg.set_shader_parameter("interact_radius", 2.05)
+		wfg.set_shader_parameter("interact_strength", 0.96)
 		_outskirts_wheat_fg_mats.append(wfg)
 
-		# Playable shoulder & near-field stalks: vibrant sunlit honey-yellow & golden wheat
+		# Playable shoulder, encroaching path-edge & near-field stalks: deep shaded roots -> sunlit golden ears
 		var wmid := ShaderMaterial.new()
 		wmid.shader = OUTSKIRTS_WHEAT_SHADER
 		if wtex != null:
 			wmid.set_shader_parameter("wheat_tex", wtex)
-		wmid.set_shader_parameter("base_color", Color("#7d5b20"))
-		wmid.set_shader_parameter("mid_color", Color("#e3b03e"))
-		wmid.set_shader_parameter("tip_color", Color("#ffe478"))
-		wmid.set_shader_parameter("backlight_color", Color("#ffdc70"))
+		wmid.set_shader_parameter("base_color", Color("#4a3720"))
+		wmid.set_shader_parameter("mid_color", Color("#dca338"))
+		wmid.set_shader_parameter("tip_color", Color("#fff298"))
+		wmid.set_shader_parameter("backlight_color", Color("#ffde6e"))
 		wmid.set_shader_parameter("wind_speed", 2.15)
-		wmid.set_shader_parameter("sway_amount", 0.17)
-		wmid.set_shader_parameter("backlight_strength", 0.52)
-		wmid.set_shader_parameter("dark_foreground_factor", 1.04)
-		wmid.set_shader_parameter("interact_radius", 1.75)
-		wmid.set_shader_parameter("interact_strength", 0.72)
+		wmid.set_shader_parameter("sway_amount", 0.18)
+		wmid.set_shader_parameter("backlight_strength", 0.76)
+		wmid.set_shader_parameter("dark_foreground_factor", 1.02)
+		wmid.set_shader_parameter("cloud_shadow_strength", 0.26)
+		wmid.set_shader_parameter("interact_radius", 2.05)
+		wmid.set_shader_parameter("interact_strength", 0.98)
 		_outskirts_wheat_mid_mats.append(wmid)
 
 	_outskirts_wildflower_mats.clear()
@@ -2744,11 +2748,12 @@ static func _build_surface_materials() -> void:
 			wfmat.set_shader_parameter("preserve_tex_color", 0.92)
 			wfmat.set_shader_parameter("backlight_color", Color("#ffe082"))
 			wfmat.set_shader_parameter("wind_speed", 2.35)
-			wfmat.set_shader_parameter("sway_amount", 0.14)
-			wfmat.set_shader_parameter("backlight_strength", 0.36)
-			wfmat.set_shader_parameter("dark_foreground_factor", 0.92 if is_fg else 1.02)
-			wfmat.set_shader_parameter("interact_radius", 1.55)
-			wfmat.set_shader_parameter("interact_strength", 0.62)
+			wfmat.set_shader_parameter("sway_amount", 0.15)
+			wfmat.set_shader_parameter("backlight_strength", 0.42)
+			wfmat.set_shader_parameter("dark_foreground_factor", 0.86 if is_fg else 1.00)
+			wfmat.set_shader_parameter("cloud_shadow_strength", 0.22)
+			wfmat.set_shader_parameter("interact_radius", 1.85)
+			wfmat.set_shader_parameter("interact_strength", 0.84)
 			if is_fg:
 				_outskirts_wildflower_fg_mats.append(wfmat)
 			else:
@@ -2762,28 +2767,30 @@ static func _build_surface_materials() -> void:
 		rmat.shader = OUTSKIRTS_WHEAT_SHADER
 		if rtex != null:
 			rmat.set_shader_parameter("wheat_tex", rtex)
-		rmat.set_shader_parameter("base_color", Color("#805b1e"))
-		rmat.set_shader_parameter("mid_color", Color("#e3ae3b"))
-		rmat.set_shader_parameter("tip_color", Color("#ffe373"))
-		rmat.set_shader_parameter("backlight_color", Color("#ffd866"))
-		rmat.set_shader_parameter("wind_speed", 2.1)
-		rmat.set_shader_parameter("sway_amount", 0.18)
-		rmat.set_shader_parameter("backlight_strength", 0.44)
-		rmat.set_shader_parameter("dark_foreground_factor", 1.02)
+		rmat.set_shader_parameter("base_color", Color("#473522"))
+		rmat.set_shader_parameter("mid_color", Color("#cc9230"))
+		rmat.set_shader_parameter("tip_color", Color("#ffe578"))
+		rmat.set_shader_parameter("backlight_color", Color("#ffd460"))
+		rmat.set_shader_parameter("wind_speed", 2.05)
+		rmat.set_shader_parameter("sway_amount", 0.19)
+		rmat.set_shader_parameter("backlight_strength", 0.54)
+		rmat.set_shader_parameter("dark_foreground_factor", 0.98)
+		rmat.set_shader_parameter("cloud_shadow_strength", 0.34)
 		_outskirts_wheat_row_mats.append(rmat)
 
 		var fmat := ShaderMaterial.new()
 		fmat.shader = OUTSKIRTS_WHEAT_SHADER
 		if rtex != null:
 			fmat.set_shader_parameter("wheat_tex", rtex)
-		fmat.set_shader_parameter("base_color", Color("#875b24"))
-		fmat.set_shader_parameter("mid_color", Color("#d99a3a"))
-		fmat.set_shader_parameter("tip_color", Color("#f7c359"))
-		fmat.set_shader_parameter("backlight_color", Color("#ffbe57"))
-		fmat.set_shader_parameter("wind_speed", 1.90)
-		fmat.set_shader_parameter("sway_amount", 0.20)
-		fmat.set_shader_parameter("backlight_strength", 0.26)
-		fmat.set_shader_parameter("dark_foreground_factor", 0.94)
+		fmat.set_shader_parameter("base_color", Color("#433436"))
+		fmat.set_shader_parameter("mid_color", Color("#b87c32"))
+		fmat.set_shader_parameter("tip_color", Color("#f2bc5a"))
+		fmat.set_shader_parameter("backlight_color", Color("#ffba54"))
+		fmat.set_shader_parameter("wind_speed", 1.85)
+		fmat.set_shader_parameter("sway_amount", 0.21)
+		fmat.set_shader_parameter("backlight_strength", 0.34)
+		fmat.set_shader_parameter("dark_foreground_factor", 0.90)
+		fmat.set_shader_parameter("cloud_shadow_strength", 0.42)
 		_outskirts_wheat_far_row_mats.append(fmat)
 
 	var ov_deck := try_load_override_texture("tex_deck_grating")

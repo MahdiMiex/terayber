@@ -26,6 +26,7 @@ signal fast_travel_requested(district_id: String)
 signal bounty_wave_requested
 signal god_mode_changed(enabled: bool)
 signal companion_recruited_changed(companion_id: String, recruited: bool)
+signal companion_follow_changed(companion_id: String, following: bool)
 signal companion_status_changed(hp: float, max_hp: float, downed: bool, downed_timer: float, assist_cd: float, assist_max_cd: float)
 
 enum QuestStage {
@@ -487,6 +488,8 @@ var trim_preset: String = "worn_leather"
 var glow_preset: String = "cyan"
 var companion_drone_enabled: bool = false
 var companion_kairo_recruited: bool = false
+var companion_kairo_following: bool = false
+var companion_kairo_session_prompted: bool = false
 var unlocked_palettes: Array[String] = []
 var camera_zoom_preset: int = 1
 var in_interior: bool = false
@@ -573,6 +576,8 @@ func reset_state() -> void:
 	player_invulnerable = false
 	god_mode = false
 	companion_kairo_recruited = false
+	companion_kairo_following = false
+	companion_kairo_session_prompted = false
 	portal_transitioning = false
 	_modal_grace_timer = 0.0
 	var qm := get_node_or_null("/root/QuestManager")
@@ -585,6 +590,7 @@ func reset_state() -> void:
 	stats_changed.emit()
 	god_mode_changed.emit(false)
 	companion_recruited_changed.emit("kairo", false)
+	companion_follow_changed.emit("kairo", false)
 	quest_updated.emit(quest_stage, get_objective_text())
 	vance_quest_updated.emit(vance_quest_stage)
 	combat_tutorial_changed.emit("", false)
@@ -655,6 +661,9 @@ func apply_saved_profile(data: Dictionary) -> void:
 
 	companion_drone_enabled = bool(data.get("companion_drone_enabled", false))
 	companion_kairo_recruited = bool(data.get("companion_kairo_recruited", false))
+	# Session-scoped follow state: always reset on fresh save load so Kairo asks before tagging along!
+	companion_kairo_following = false
+	companion_kairo_session_prompted = false
 	camera_zoom_preset = clampi(int(data.get("camera_zoom_preset", 1)), 0, ZOOM_PRESET_NAMES.size() - 1)
 
 	var camp: Variant = data.get("campaign_state", {})
@@ -730,6 +739,7 @@ func apply_saved_profile(data: Dictionary) -> void:
 	stats_changed.emit()
 	god_mode_changed.emit(god_mode)
 	companion_recruited_changed.emit("kairo", companion_kairo_recruited)
+	companion_follow_changed.emit("kairo", companion_kairo_following)
 	quest_updated.emit(quest_stage, get_objective_text())
 
 
@@ -737,13 +747,33 @@ func recruit_companion_kairo() -> bool:
 	if companion_kairo_recruited:
 		return false
 	companion_kairo_recruited = true
+	companion_kairo_following = true
+	companion_kairo_session_prompted = true
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null and sm.has_method("save_data"):
 		sm.call("save_data")
 	companion_recruited_changed.emit("kairo", true)
+	companion_follow_changed.emit("kairo", true)
 	var assist_key := ControlsGuidePanel.get_primary_key_label("companion_assist", "C")
 	push_notification("ALLY JOINED: KAIRO — PRESS [%s] FOR TACTICAL ASSIST" % assist_key)
 	return true
+
+
+func set_companion_kairo_following(following: bool, silent: bool = false) -> void:
+	if not companion_kairo_recruited:
+		companion_kairo_following = false
+		return
+	var changed := (companion_kairo_following != following) or (not companion_kairo_session_prompted)
+	companion_kairo_following = following
+	companion_kairo_session_prompted = true
+	if changed:
+		companion_follow_changed.emit("kairo", following)
+	if not silent:
+		if following:
+			var assist_key := ControlsGuidePanel.get_primary_key_label("companion_assist", "C")
+			push_notification("KAIRO JOINED YOUR PARTY — PRESS [%s] FOR BLITZ ASSIST" % assist_key)
+		else:
+			push_notification("KAIRO IS HOLDING POSITION — PRESS [E] NEAR HIM ANYTIME")
 
 
 func is_palette_unlocked(category: String, preset_id: String) -> bool:

@@ -70,6 +70,8 @@ var _companion_drone: Node3D
 var _companion_drone_sprite: Sprite3D
 var _companion_drone_light: OmniLight3D
 var _companion_kairo: Companion3D = null
+var _pending_kairo_session_prompt: bool = false
+var _kairo_prompt_delay: float = 0.0
 var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
 var _dust_mesh: QuadMesh
@@ -95,6 +97,8 @@ func _ready() -> void:
 		GameState.customization_changed.connect(_apply_customization)
 	if not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
 		GameState.companion_recruited_changed.connect(_on_companion_recruited_changed)
+	if not GameState.companion_follow_changed.is_connected(_on_companion_follow_changed):
+		GameState.companion_follow_changed.connect(_on_companion_follow_changed)
 	_spawn_pos = global_position
 	call_deferred("_ensure_companion_spawned", false)
 
@@ -294,7 +298,7 @@ func teleport_to(pos: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_cleanup_pass_through_exceptions(true)
 	GameState.update_player_district(global_position)
-	if _companion_kairo != null and is_instance_valid(_companion_kairo):
+	if _companion_kairo != null and is_instance_valid(_companion_kairo) and GameState.companion_kairo_following:
 		_companion_kairo.warp_near_player(false)
 	if camera_rig != null and camera_rig.has_method("snap_to_target"):
 		camera_rig.call("snap_to_target")
@@ -310,8 +314,21 @@ func _on_companion_recruited_changed(companion_id: String, recruited: bool) -> v
 		_companion_kairo = null
 
 
+func _on_companion_follow_changed(companion_id: String, following: bool) -> void:
+	if companion_id != "kairo":
+		return
+	if following and GameState.companion_kairo_recruited:
+		_ensure_companion_spawned(false)
+
+
 func _ensure_companion_spawned(from_live_recruit: bool = false) -> void:
 	if not GameState.companion_kairo_recruited or get_tree() == null:
+		return
+	var scene_path := ""
+	if get_tree().current_scene != null:
+		scene_path = str(get_tree().current_scene.scene_file_path).to_lower()
+	# If player already told Kairo to stay behind this session, keep him at the main hub only (don't drag him into other scenes!)
+	if GameState.companion_kairo_session_prompted and not GameState.companion_kairo_following and not scene_path.ends_with("main.tscn"):
 		return
 	if _companion_kairo != null and is_instance_valid(_companion_kairo):
 		return
@@ -330,10 +347,38 @@ func _ensure_companion_spawned(from_live_recruit: bool = false) -> void:
 		var alley_pos := Vector3(36.0, 0.05, -1.55)
 		if global_position.distance_to(alley_pos) < 8.0:
 			start_pos = alley_pos
+	elif not GameState.companion_kairo_session_prompted:
+		# Fresh session load/continue: Kairo stands relaxed right beside your starting spot and asks if you want him along!
+		start_pos = global_position + Vector3(2.35, 0.06, -0.25)
+		_pending_kairo_session_prompt = true
+		_kairo_prompt_delay = 0.18
+	elif not GameState.companion_kairo_following:
+		# Returning to main.tscn while Kairo was told to hold down the fort -> wait calmly at Safehouse rooftop
+		start_pos = Vector3(-9.6, 4.06, -0.55)
 	kairo.position = start_pos
 	host.add_child(kairo)
 	kairo.bind_player(self)
 	_companion_kairo = kairo
+
+
+func _tick_pending_kairo_session_prompt(delta: float) -> void:
+	if not _pending_kairo_session_prompt:
+		return
+	if not GameState.companion_kairo_recruited or GameState.companion_kairo_session_prompted:
+		_pending_kairo_session_prompt = false
+		return
+	if GameState.is_ui_open() or GameState.portal_transitioning:
+		return
+	if _kairo_prompt_delay > 0.0:
+		_kairo_prompt_delay = maxf(0.0, _kairo_prompt_delay - delta)
+		return
+	_pending_kairo_session_prompt = false
+	var sc := get_tree().current_scene if get_tree() != null else null
+	if sc == null:
+		return
+	var dui := sc.get_node_or_null("DialogueUI")
+	if dui != null and dui.has_method("open_comms_dialogue"):
+		dui.call("open_comms_dialogue", "kairo_session_choice")
 
 
 func get_companion() -> Companion3D:
@@ -380,7 +425,7 @@ func set_camera_rig(rig: Node3D) -> void:
 func set_spawn_position(pos: Vector3) -> void:
 	_spawn_pos = pos
 	global_position = pos
-	if _companion_kairo != null and is_instance_valid(_companion_kairo):
+	if _companion_kairo != null and is_instance_valid(_companion_kairo) and GameState.companion_kairo_following:
 		_companion_kairo.warp_near_player(false)
 
 
@@ -407,9 +452,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("shoot"):
 		combat.try_shoot(_facing_dir)
 	elif event.is_action_pressed("companion_assist"):
-		var ally := get_companion()
-		if ally != null:
-			ally.try_trigger_assist()
+		if GameState.companion_kairo_following:
+			var ally := get_companion()
+			if ally != null:
+				ally.try_trigger_assist()
 	elif event.is_action_pressed("interact"):
 		if _climbing_ladder == null and _nearby_ladder != null and _nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55) and _nearby_ladder.can_climb_down(global_position):
 			_start_climbing(_nearby_ladder, true)
@@ -433,6 +479,7 @@ func _physics_process(delta: float) -> void:
 
 	_cleanup_pass_through_exceptions(false)
 	_nearby_ladder = _find_nearby_ladder()
+	_tick_pending_kairo_session_prompt(delta)
 
 	if GameState.is_ui_open():
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
@@ -553,6 +600,8 @@ func _physics_process(delta: float) -> void:
 				var am_land := get_node_or_null("/root/AudioManager")
 				if am_land != null and am_land.has_method("play_footstep"):
 					am_land.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
+				if _is_in_outskirts_farmland(global_position) and global_position.x < -38.0:
+					_trigger_wheat_motion_burst(0.85)
 		_airborne_time = 0.0
 	else:
 		_airborne_time += delta
@@ -644,6 +693,9 @@ func _scan_nearby_prompts() -> void:
 			if qm != null and qm.has_method("get_npc_marker"):
 				if str(qm.call("get_npc_marker", npc_c.npc_id)) == "turnin":
 					score_d -= 0.65
+		elif prop is Companion3D:
+			# Keep Kairo easy to talk to, but never steal [E] from adjacent crates, pads, terminals, or NPCs
+			score_d += 0.85
 		if dy < 3.0 and d <= max_d and dz <= max_dz and score_d < best_inter_dist:
 			var text := ""
 			if prop.has_method("get_prompt_text"):
@@ -854,9 +906,22 @@ func _spawn_dust_puff(world_pos: Vector3, count: int) -> void:
 	get_tree().create_timer(0.45, true, false, true).timeout.connect(dust.queue_free)
 
 
+func _trigger_wheat_motion_burst(strength: float = 0.80) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("trigger_wheat_rustle_burst"):
+		am.call("trigger_wheat_rustle_burst", strength)
+	var sc := get_tree().current_scene if get_tree() != null else null
+	if sc != null:
+		var db := sc.get_node_or_null("DistrictBuilder")
+		if db != null and db.has_method("trigger_wheat_wake_boost"):
+			db.call("trigger_wheat_wake_boost", strength * 1.45)
+
+
 func _spawn_dodge_spray(world_pos: Vector3, dir: int, takeoff: bool) -> void:
 	if _is_in_outskirts_farmland(world_pos):
-		_spawn_farmland_chaff_puff(world_pos, 8 if takeoff else 6, 10 if takeoff else 7, true)
+		_spawn_farmland_chaff_puff(world_pos, 10 if takeoff else 8, 14 if takeoff else 10, true)
+		if world_pos.x < -38.0:
+			_trigger_wheat_motion_burst(0.95 if takeoff else 0.72)
 		return
 	var scene_root := _get_vfx_host()
 	if DisplayServer.get_name() == "headless" or scene_root == null:
@@ -1112,7 +1177,8 @@ func _update_run_cycle_footsteps() -> void:
 	if am != null and am.has_method("play_footstep"):
 		am.call("play_footstep", global_position, "", FOOTSTEP_RUN_DB)
 	if _is_in_outskirts_farmland(global_position):
-		_spawn_farmland_chaff_puff(global_position, 3, 5, false)
+		var fast_run := horiz_speed > 5.0
+		_spawn_farmland_chaff_puff(global_position, 4 if fast_run else 3, 8 if fast_run else 5, fast_run)
 
 
 func _on_player_died() -> void:

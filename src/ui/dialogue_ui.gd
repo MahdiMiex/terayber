@@ -29,6 +29,8 @@ var _option_buttons: Array[Button] = []
 var _option_actions: Array[String] = []
 var _option_disabled: Array[bool] = []
 var _voice_pitch: float = 1.0
+var _quick_accept_e: bool = false
+var _cancel_action: String = ""
 
 var _blip_player: AudioStreamPlayer
 var _blip_playback: AudioStreamGeneratorPlayback
@@ -60,7 +62,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("ui_cancel"):
-		close_dialogue()
+		if not _cancel_action.is_empty():
+			_on_option_selected(_cancel_action)
+		else:
+			close_dialogue()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -85,6 +90,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		elif kev.keycode == KEY_DOWN or kev.keycode == KEY_S:
 			_move_selection(1)
+			get_viewport().set_input_as_handled()
+			return
+		elif kev.keycode == KEY_E and _quick_accept_e and not _option_actions.is_empty():
+			if _is_revealing:
+				_finish_typewriter()
+			elif not _option_disabled[0]:
+				_on_option_selected(_option_actions[0])
 			get_viewport().set_input_as_handled()
 			return
 		elif kev.keycode >= KEY_1 and kev.keycode <= KEY_5:
@@ -157,6 +169,8 @@ func close_dialogue() -> void:
 	_current_npc = null
 	_comms_id = ""
 	_comms_ending_cb = Callable()
+	_quick_accept_e = false
+	_cancel_action = ""
 	if _blip_player != null and _blip_player.playing:
 		_blip_player.stop()
 	GameState.set_modal_open("dialogue", false)
@@ -172,14 +186,17 @@ func _populate(payload: Dictionary) -> void:
 		_faction_label.text = "[ %s ]" % str(payload.get("faction_tag", "SECTOR ZERO"))
 
 	_voice_pitch = float(payload.get("voice_pitch", 1.0))
+	_quick_accept_e = bool(payload.get("quick_accept_e", false))
+	_cancel_action = str(payload.get("cancel_action", ""))
+	var instant_reveal := bool(payload.get("instant_reveal", false))
 	_full_text = str(payload.get("text", ""))
-	_reveal_progress = 0.0
+	_reveal_progress = float(_full_text.length()) if instant_reveal else 0.0
 	_last_blip_char = -1
-	_is_revealing = not _full_text.is_empty()
+	_is_revealing = (not instant_reveal) and (not _full_text.is_empty())
 
 	if _body_label != null:
 		_body_label.text = _full_text
-		_body_label.visible_characters = 0 if _is_revealing else -1
+		_body_label.visible_characters = -1 if instant_reveal else (0 if _is_revealing else -1)
 
 	for child in _options_box.get_children():
 		_options_box.remove_child(child)

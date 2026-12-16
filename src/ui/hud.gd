@@ -165,6 +165,8 @@ func _connect_signals() -> void:
 		GameState.god_mode_changed.connect(_on_god_mode_changed)
 	if not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
 		GameState.companion_recruited_changed.connect(_on_companion_recruited_changed)
+	if not GameState.companion_follow_changed.is_connected(_on_companion_recruited_changed):
+		GameState.companion_follow_changed.connect(_on_companion_recruited_changed)
 	if not GameState.companion_status_changed.is_connected(_on_companion_status_changed):
 		GameState.companion_status_changed.connect(_on_companion_status_changed)
 	var qm := get_node_or_null("/root/QuestManager")
@@ -433,11 +435,11 @@ func _build_ui() -> void:
 	)
 	dbg_hbox.add_child(_debug_god_btn)
 
-	# Compact Top-Left Companion Chip (KAIRO — visible only once recruited; auto-ducks with _hud_margin during Boss Intro)
+	# Compact Top-Left Companion Chip (KAIRO — visible only when recruited AND actively following)
 	_companion_chip_panel = PanelContainer.new()
 	_companion_chip_panel.name = "CompanionKairoChip"
 	_companion_chip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_companion_chip_panel.visible = GameState.companion_kairo_recruited
+	_companion_chip_panel.visible = GameState.companion_kairo_recruited and GameState.companion_kairo_following
 	var cc_style := StyleBoxFlat.new()
 	cc_style.bg_color = Color(0.032, 0.048, 0.078, 0.84)
 	cc_style.border_color = Color("#b87c32")
@@ -1365,7 +1367,7 @@ func _on_companion_status_changed(c_hp: float, c_max_hp: float, downed: bool, do
 func _refresh_companion_chip() -> void:
 	if _companion_chip_panel == null:
 		return
-	_companion_chip_panel.visible = GameState.companion_kairo_recruited
+	_companion_chip_panel.visible = GameState.companion_kairo_recruited and GameState.companion_kairo_following
 	if not _companion_chip_panel.visible:
 		return
 

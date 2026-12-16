@@ -23,6 +23,10 @@ static func get_node_payload(npc_id: String, node_id: String = "root", opts: Dic
 			return _get_lyra_node(node_id)
 		"kairo":
 			return _get_kairo_node(node_id)
+		"kairo_session_choice":
+			return _get_kairo_session_choice_node()
+		"kairo_toggle":
+			return _get_kairo_toggle_node()
 		"elena":
 			return _get_elena_node(node_id)
 		"outskirts_scout", "hollis":
@@ -210,6 +214,12 @@ static func execute_action(npc_id: String, action: String, opts: Dictionary = {}
 		# --- RECRUITABLE COMBAT COMPANION: KAIRO ---
 		"recruit_kairo":
 			GameState.recruit_companion_kairo()
+			return {"close": true}
+		"kairo_follow_yes":
+			GameState.set_companion_kairo_following(true, false)
+			return {"close": true}
+		"kairo_follow_no":
+			GameState.set_companion_kairo_following(false, false)
 			return {"close": true}
 
 		# --- ACT 3 CLIMAX: PROTOCOL ZERO ENDING CHOICE ---
@@ -868,6 +878,50 @@ static func _get_lyra_node(node_id: String) -> Dictionary:
 		"options": [
 			{"label": "Tell me about Biosphere Vault Eden-01.", "action": "goto:vault_lore"},
 			{"label": "I'm on it, Lyra.", "action": "close"}
+		]
+	})
+
+
+static func _get_kairo_session_choice_node() -> Dictionary:
+	return {
+		"speaker_id": "kairo",
+		"speaker_name": "KAIRO // ROGUE RONIN",
+		"faction_tag": "COMPANION CHECK-IN",
+		"voice_pitch": 0.92,
+		"instant_reveal": true,
+		"quick_accept_e": true,
+		"cancel_action": "kairo_follow_no",
+		"text": "Heading back out? Want me to roll with you, or should I hold down the fort?",
+		"options": [
+			{"label": "Come with me.  [E]", "action": "kairo_follow_yes"},
+			{"label": "Stay here for now.  [Esc]", "action": "kairo_follow_no"}
+		]
+	}
+
+
+static func _get_kairo_toggle_node() -> Dictionary:
+	var header := {
+		"speaker_id": "kairo",
+		"speaker_name": "KAIRO // ROGUE RONIN",
+		"faction_tag": "COMBAT ALLY",
+		"voice_pitch": 0.92,
+		"instant_reveal": true,
+		"quick_accept_e": false
+	}
+	if GameState.companion_kairo_following:
+		return _merge(header, {
+			"text": "Need me to hang back here and watch the perimeter, or keep rolling with you?",
+			"options": [
+				{"label": "Stay here for now.", "action": "kairo_follow_no"},
+				{"label": "Keep rolling with me.", "action": "close"}
+			]
+		})
+	return _merge(header, {
+		"text": "Ready to move out? Say the word and I've got your six.",
+		"quick_accept_e": true,
+		"options": [
+			{"label": "Come with me.  [E]", "action": "kairo_follow_yes"},
+			{"label": "Hold down the fort a little longer.", "action": "close"}
 		]
 	})
 

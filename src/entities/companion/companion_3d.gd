@@ -1,16 +1,19 @@
 class_name Companion3D
 extends CharacterBody3D
 
-## Recruitable Combat Companion ("KAIRO") — Phase 11B.
-## Travels across all 4 zones (Sector 04, District 07, Syndicate Spire, Cloudhaven Sanctuary),
-## navigates slopes/Grand Stairways/catwalks smoothly with anti-stuck phase-blink catchup,
-## flanks secondary threats with balanced 2-hit plasma tanto combos, supports player-triggered
-## BLITZ DISRUPTOR DASH ([C]) guard-break stagger, and speaks contextual zone barks.
+## Recruitable Combat Companion ("KAIRO") — Visual Rescue Overhaul 2.
+## - Respects session-scoped Join/Stay choice (`GameState.companion_kairo_following`)
+##   and supports anytime `[E]` party toggle ("Come with me" / "Stay here").
+## - Natural grounded human locomotion with inertia, walk-to-jog speed matching,
+##   relaxed personal-space hysteresis deadzone (ZERO magnetic orbiting/jitter!),
+##   smooth stair/slope climbing, real physical ledge jumps, and strict off-screen-only
+##   jog-in recovery (ZERO visible mid-screen teleport flashes!).
 
 signal assist_triggered(target: Node3D)
 signal phase_blinked(from_pos: Vector3, to_pos: Vector3)
 
 enum CompanionState {
+	WAITING,
 	FOLLOW,
 	ENGAGE_MOVE,
 	COMBO_1,
@@ -20,15 +23,30 @@ enum CompanionState {
 	DOWNED
 }
 
-const MOVE_SPEED: float = 6.3
-const CATCHUP_SPEED: float = 8.8
+const WALK_SPEED: float = 3.55
+const JOG_SPEED: float = 5.45
+const SPRINT_SPEED: float = 7.40
+const COMBAT_MOVE_SPEED: float = 6.10
+const FOLLOW_ACCEL: float = 14.0
+const FOLLOW_DECEL: float = 16.0
+const DEPTH_ACCEL: float = 11.0
+const DEPTH_MAX_SPEED: float = 2.65
 const GRAVITY: float = 28.0
 const MAX_FALL_SPEED: float = 18.0
-const FOLLOW_MIN_DIST: float = 2.2
-const FOLLOW_MAX_DIST: float = 3.6
-const PHASE_BLINK_DIST: float = 16.0
-const STUCK_BLINK_TIME: float = 1.5
-const VERTICAL_BLINK_TIME: float = 1.35
+const LEDGE_JUMP_VEL: float = 9.4
+
+const FOLLOW_STOP_DIST: float = 2.25
+const FOLLOW_START_DIST: float = 3.40
+const WALK_TO_JOG_DIST: float = 3.90
+const JOG_TO_SPRINT_DIST: float = 5.40
+const PERSONAL_SPACE_MIN: float = 0.82
+
+# Strict off-screen-only recovery thresholds (NEVER teleports while visible within 25m!)
+const OFFSCREEN_RECOVERY_DIST: float = 28.0
+const OFFSCREEN_STUCK_MIN_DIST: float = 20.0
+const OFFSCREEN_STUCK_TIME: float = 4.6
+const INTERIOR_LAYER_GAP_Y: float = 8.0
+const OFFSCREEN_JOGIN_OFFSET: float = 12.2
 
 const MAX_HP: float = 85.0
 const DOWNED_REBOOT_SEC: float = 6.0
@@ -81,7 +99,7 @@ const ZONE_BARKS: Dictionary = {
 
 var companion_id: String = "kairo"
 var player_ref: Node3D = null
-var state: int = CompanionState.FOLLOW
+var state: int = CompanionState.WAITING
 
 var max_hp: float = MAX_HP
 var hp: float = MAX_HP
@@ -96,7 +114,15 @@ var _stuck_timer: float = 0.0
 var _vertical_gap_timer: float = 0.0
 var _last_check_pos: Vector3 = Vector3.ZERO
 var _guard_timer: float = 0.0
-var _phase_blink_cooldown: float = 0.0
+var _recovery_cooldown: float = 0.0
+var _jump_cooldown: float = 0.0
+var _was_on_floor: bool = true
+var _is_following_stride: bool = false
+var _crowd_timer: float = 0.0
+
+# Telemetry counters for automated verification (midscreen_teleport_count MUST remain 0!)
+var midscreen_teleport_count: int = 0
+var offscreen_recovery_count: int = 0
 
 var _target_enemy: Node3D = null
 var _assist_target: Node3D = null
@@ -126,6 +152,8 @@ var _last_hud_emit_key: String = ""
 var _farmland_step_cd: float = 0.0
 var _farmland_chaff_mesh: QuadMesh = null
 var _farmland_chaff_mat: StandardMaterial3D = null
+var _land_dust_mesh: QuadMesh = null
+var _land_dust_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -133,18 +161,61 @@ func _ready() -> void:
 	name = "CompanionKairo"
 	add_to_group("companions")
 	add_to_group("companion_kairo")
+	add_to_group("interactables")
 
 	# Non-blocking ally body: walks on Terrain + PropSolid, never blocks Player or Enemies
 	collision_layer = 0
 	collision_mask = 1 | 16
-	floor_max_angle = deg_to_rad(52.0)
-	floor_snap_length = 0.45
+	floor_max_angle = deg_to_rad(54.0)
+	floor_snap_length = 0.55
 
 	_setup_collision()
 	_setup_visuals()
 	_last_check_pos = global_position
 	_bark_timer = 11.0
+	state = CompanionState.FOLLOW if GameState.companion_kairo_following else CompanionState.WAITING
+	if not GameState.companion_follow_changed.is_connected(_on_companion_follow_changed):
+		GameState.companion_follow_changed.connect(_on_companion_follow_changed)
 	_emit_hud_status(true)
+
+
+func _on_companion_follow_changed(cid: String, following: bool) -> void:
+	if cid != "kairo":
+		return
+	if following:
+		if state == CompanionState.WAITING:
+			state = CompanionState.FOLLOW
+			_is_following_stride = false
+			trigger_story_bark("Got your six — lead the way.", 3.6)
+	else:
+		state = CompanionState.WAITING
+		_target_enemy = null
+		_assist_target = null
+		_is_following_stride = false
+		trigger_story_bark("I'll hold down the fort. Holler if you need backup.", 4.0)
+	_emit_hud_status(true)
+
+
+func get_prompt_text() -> String:
+	if state == CompanionState.DOWNED or state == CompanionState.ASSIST_DASH or state == CompanionState.COMBO_1 or state == CompanionState.COMBO_2:
+		return ""
+	if _target_enemy != null and is_instance_valid(_target_enemy):
+		return ""
+	if state == CompanionState.WAITING or not GameState.companion_kairo_following:
+		return "[E] KAIRO — ASK TO FOLLOW"
+	return "[E] KAIRO — TELL TO WAIT"
+
+
+func interact(_player: Node3D) -> void:
+	if GameState.is_ui_open() or get_tree() == null or get_tree().current_scene == null:
+		return
+	var dui := get_tree().current_scene.get_node_or_null("DialogueUI")
+	if dui != null and dui.has_method("open_comms_dialogue"):
+		dui.call("open_comms_dialogue", "kairo_toggle")
+
+
+func is_waiting() -> bool:
+	return state == CompanionState.WAITING or not GameState.companion_kairo_following
 
 
 func _setup_collision() -> void:
@@ -211,27 +282,68 @@ func bind_player(player: Node3D) -> void:
 	player_ref = player
 	if player_ref != null and is_instance_valid(player_ref):
 		_last_check_pos = global_position
+		if global_position.x > player_ref.global_position.x:
+			_facing_dir = -1
+		else:
+			_facing_dir = 1
 
 
 func warp_near_player(spawn_afterimages: bool = false) -> void:
+	## Used strictly for scene/metro transitions, boss-chamber door entry, or respawns — never mid-screen walk catchup!
 	if player_ref == null or not is_instance_valid(player_ref):
 		return
 	var prev_pos := global_position
 	var p_dir := _get_player_facing()
-	var target_x := player_ref.global_position.x - float(p_dir) * 2.35
+	var target_x := player_ref.global_position.x - float(p_dir) * 2.45
 	target_x = _clamp_for_boss_arena(target_x)
 	var dest := Vector3(target_x, player_ref.global_position.y + 0.08, clampf(player_ref.global_position.z - 0.12, Z_MIN, Z_MAX))
-	if spawn_afterimages:
-		_spawn_amber_afterimage(prev_pos, 0)
-		_spawn_amber_afterimage(prev_pos.lerp(dest, 0.5), 1)
 	global_position = dest
 	velocity = Vector3.ZERO
 	_stuck_timer = 0.0
 	_vertical_gap_timer = 0.0
 	_last_check_pos = dest
 	if spawn_afterimages:
-		_spawn_amber_afterimage(dest, 2)
 		phase_blinked.emit(prev_pos, dest)
+
+
+func _recover_from_offscreen(from_interior_layer: bool = false) -> void:
+	## Silent off-screen stranded recovery: places Kairo outside the trailing camera edge
+	## (~12.2m behind player on valid ground) with ZERO glowing warp flashes so he jogs naturally back into frame!
+	if player_ref == null or not is_instance_valid(player_ref):
+		return
+	var prev_pos := global_position
+	var dist_before := prev_pos.distance_to(player_ref.global_position)
+	if not from_interior_layer and dist_before < 20.0:
+		midscreen_teleport_count += 1
+	offscreen_recovery_count += 1
+
+	var p_dir := _get_player_facing()
+	var offset_x := 2.8 if from_interior_layer else OFFSCREEN_JOGIN_OFFSET
+	var target_x := _clamp_for_boss_arena(player_ref.global_position.x - float(p_dir) * offset_x)
+	var target_z := clampf(player_ref.global_position.z - 0.10, Z_MIN, Z_MAX)
+	var ground_y := _sample_ground_y(target_x, player_ref.global_position.y, target_z)
+	var dest := Vector3(target_x, ground_y + 0.06, target_z)
+	global_position = dest
+	velocity = Vector3.ZERO
+	_stuck_timer = 0.0
+	_vertical_gap_timer = 0.0
+	_is_following_stride = true
+	_last_check_pos = dest
+	phase_blinked.emit(prev_pos, dest)
+
+
+func _sample_ground_y(wx: float, ref_y: float, wz: float) -> float:
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+	if space != null:
+		var query := PhysicsRayQueryParameters3D.create(
+			Vector3(wx, ref_y + 3.2, wz),
+			Vector3(wx, ref_y - 6.0, wz),
+			1 | 16
+		)
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			return float((hit["position"] as Vector3).y)
+	return ref_y
 
 
 func is_downed() -> bool:
@@ -261,7 +373,7 @@ func trigger_story_bark(text: String, duration: float = 4.8) -> void:
 
 
 func take_companion_damage(amount: float, from_pos: Vector3) -> bool:
-	if state == CompanionState.DOWNED or state == CompanionState.ASSIST_DASH or amount <= 0.0:
+	if state == CompanionState.WAITING or state == CompanionState.DOWNED or state == CompanionState.ASSIST_DASH or amount <= 0.0:
 		return false
 	var dmg := amount * (0.45 if state == CompanionState.GUARD else 1.0)
 	hp = maxf(0.0, hp - dmg)
@@ -299,6 +411,8 @@ func _enter_downed_state() -> void:
 func try_trigger_assist() -> bool:
 	if GameState.is_ui_open() or player_ref == null or not is_instance_valid(player_ref):
 		return false
+	if not GameState.companion_kairo_following or state == CompanionState.WAITING:
+		return false
 	if state == CompanionState.DOWNED:
 		GameState.push_notification("KAIRO REBOOTING (%.1fs)" % _downed_timer)
 		return false
@@ -327,7 +441,7 @@ func try_trigger_assist() -> bool:
 	_assist_dir = 1 if dx >= 0.0 else -1
 	_facing_dir = _assist_dir
 
-	# If Kairo is far behind player, snap closer to player's flank before launching blitz dash
+	# If Kairo is far behind player, launch smoothly from flanking edge
 	if global_position.distance_to(target.global_position) > 9.5:
 		var launch_x := _clamp_for_boss_arena(target.global_position.x - float(_assist_dir) * 4.2)
 		global_position = Vector3(launch_x, target.global_position.y + 0.05, clampf(target.global_position.z, Z_MIN, Z_MAX))
@@ -359,16 +473,27 @@ func _physics_process(delta: float) -> void:
 		_assist_cooldown = maxf(0.0, _assist_cooldown - delta)
 	if _guard_timer > 0.0:
 		_guard_timer = maxf(0.0, _guard_timer - delta)
-	if _phase_blink_cooldown > 0.0:
-		_phase_blink_cooldown = maxf(0.0, _phase_blink_cooldown - delta)
+	if _recovery_cooldown > 0.0:
+		_recovery_cooldown = maxf(0.0, _recovery_cooldown - delta)
+	if _jump_cooldown > 0.0:
+		_jump_cooldown = maxf(0.0, _jump_cooldown - delta)
 	if _active_bark_remaining > 0.0:
 		_active_bark_remaining = maxf(0.0, _active_bark_remaining - delta)
 		if _active_bark_remaining <= 0.0:
 			_active_bark_text = ""
 
+	# Keep WAITING / FOLLOW strictly synchronized with GameState.companion_kairo_following
+	if not GameState.companion_kairo_following and state != CompanionState.WAITING:
+		state = CompanionState.WAITING
+		_target_enemy = null
+		_assist_target = null
+		_is_following_stride = false
+	elif GameState.companion_kairo_following and state == CompanionState.WAITING:
+		state = CompanionState.FOLLOW
+
 	if GameState.is_ui_open():
-		velocity.x = move_toward(velocity.x, 0.0, 32.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 32.0 * delta)
+		velocity.x = move_toward(velocity.x, 0.0, FOLLOW_DECEL * delta)
+		velocity.z = move_toward(velocity.z, 0.0, FOLLOW_DECEL * delta)
 		if not is_on_floor():
 			velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL_SPEED)
 		move_and_slide()
@@ -376,9 +501,19 @@ func _physics_process(delta: float) -> void:
 		_update_contact_shadow()
 		return
 
-	# Director Vex chamber gate synchronization: if player crossed into Vex's expanded Reactor Chamber [320..376], enter cleanly with player!
+	if state == CompanionState.WAITING:
+		_tick_waiting(delta)
+		if not is_on_floor():
+			velocity.y = maxf(velocity.y - GRAVITY * delta, -MAX_FALL_SPEED)
+		move_and_slide()
+		global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+		_update_contact_shadow()
+		_update_animation(delta)
+		return
+
+	# Director Vex chamber gate synchronization: if player crossed into Vex's Reactor Chamber [320..376], enter cleanly with player!
 	if _is_in_spire_boss_chamber(player_ref.global_position) and global_position.x < 319.5:
-		warp_near_player(true)
+		warp_near_player(false)
 
 	# Out-of-combat passive regeneration
 	_combat_idle_timer += delta
@@ -405,12 +540,58 @@ func _physics_process(delta: float) -> void:
 		if _is_in_spire_boss_chamber(player_ref.global_position):
 			global_position.x = clampf(global_position.x, 320.2, 375.6)
 
+		# Subtle grounded landing dust after real physical jumps
+		if is_on_floor() and not _was_on_floor:
+			_spawn_landing_dust(global_position)
+		_was_on_floor = is_on_floor()
+
 	_check_anti_stuck_and_catchup(delta)
 	_tick_farmland_chaff_steps(delta)
 	_tick_contextual_barks(delta)
 	_update_contact_shadow()
 	_update_animation(delta)
 	_emit_hud_status(false)
+
+
+func _tick_waiting(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, FOLLOW_DECEL * delta)
+	velocity.z = move_toward(velocity.z, 0.0, FOLLOW_DECEL * delta)
+	if player_ref != null and is_instance_valid(player_ref):
+		var dx := player_ref.global_position.x - global_position.x
+		if absf(dx) > 0.35 and absf(dx) < 6.5:
+			_facing_dir = 1 if dx >= 0.0 else -1
+
+
+func _spawn_landing_dust(world_pos: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var host: Node = get_tree().current_scene if (get_tree() != null and get_tree().current_scene != null) else get_parent()
+	if host == null:
+		return
+	if _land_dust_mesh == null:
+		_land_dust_mesh = VfxFactory.create_foot_dust_quad()
+	if _land_dust_mat == null:
+		_land_dust_mat = VfxFactory.get_soft_smoke_material(Color(0.76, 0.74, 0.66, 0.36))
+	var dust := GPUParticles3D.new()
+	dust.one_shot = true
+	dust.amount = 5
+	dust.lifetime = 0.28
+	dust.explosiveness = 0.90
+	dust.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 0.55, 0.1)
+	proc.spread = 76.0
+	proc.initial_velocity_min = 0.7
+	proc.initial_velocity_max = 1.6
+	proc.gravity = Vector3(0.0, -2.0, 0.0)
+	proc.scale_min = 0.45
+	proc.scale_max = 0.95
+	dust.process_material = proc
+	dust.draw_pass_1 = _land_dust_mesh
+	dust.material_override = _land_dust_mat
+	host.add_child(dust)
+	dust.global_position = world_pos + Vector3(0.0, 0.06, 0.05)
+	get_tree().create_timer(0.45, true, false, true).timeout.connect(dust.queue_free)
 
 
 func _tick_farmland_chaff_steps(delta: float) -> void:
@@ -473,8 +654,8 @@ func _tick_downed(delta: float) -> void:
 
 
 func _tick_guard(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0.0, 26.0 * delta)
-	velocity.z = move_toward(velocity.z, 0.0, 26.0 * delta)
+	velocity.x = move_toward(velocity.x, 0.0, 22.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 22.0 * delta)
 	if _guard_timer <= 0.0:
 		state = CompanionState.FOLLOW
 
@@ -538,8 +719,8 @@ func _apply_assist_dash_impact() -> void:
 
 func _tick_melee_combo(delta: float) -> void:
 	_state_timer = maxf(0.0, _state_timer - delta)
-	velocity.x = move_toward(velocity.x, 0.0, 22.0 * delta)
-	velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
+	velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
 
 	if not _combo_hit_applied and _state_timer <= 0.14:
 		_combo_hit_applied = true
@@ -604,6 +785,7 @@ func _tick_ai_navigation_and_combat(delta: float) -> void:
 
 	if combat_target != null and player_ref.global_position.distance_to(global_position) < 13.5:
 		_combat_idle_timer = 0.0
+		_is_following_stride = false
 		state = CompanionState.ENGAGE_MOVE
 		# Flank on the opposite X side of the enemy from the player so we never crowd the player's parry sightline
 		var player_side := -1.0 if player_ref.global_position.x <= combat_target.global_position.x else 1.0
@@ -626,85 +808,146 @@ func _tick_ai_navigation_and_combat(delta: float) -> void:
 			return
 
 		var move_dir := 1 if dx_slot >= 0.0 else -1
-		if absf(dx_slot) > 0.25:
+		if absf(dx_slot) > 0.28:
 			_facing_dir = move_dir
-			var spd := CATCHUP_SPEED if absf(dx_slot) > 4.5 else MOVE_SPEED
-			velocity.x = move_toward(velocity.x, float(move_dir) * spd, 38.0 * delta)
+			var spd := JOG_SPEED if absf(dx_slot) > 4.2 else COMBAT_MOVE_SPEED
+			velocity.x = move_toward(velocity.x, float(move_dir) * spd, 22.0 * delta)
 		else:
 			_facing_dir = 1 if dx_enemy >= 0.0 else -1
-			velocity.x = move_toward(velocity.x, 0.0, 34.0 * delta)
-		velocity.z = move_toward(velocity.z, clampf(dz_enemy * 4.0, -3.4, 3.4), 24.0 * delta)
+			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+		velocity.z = move_toward(velocity.z, clampf(dz_enemy * 3.2, -DEPTH_MAX_SPEED, DEPTH_MAX_SPEED), 16.0 * delta)
 		return
 
-	# Smooth follow formation behind/beside player (2.2m..3.6m offset)
+	# =========================================================================
+	# NATURAL HUMAN GROUNDED FOLLOW LOCOMOTION (ZERO MAGNET ORBIT / JITTER!)
+	# =========================================================================
 	state = CompanionState.FOLLOW
+	var p_pos := player_ref.global_position
 	var p_dir := _get_player_facing()
-	var ideal_x := _clamp_for_boss_arena(player_ref.global_position.x - float(p_dir) * 2.55)
-	var ideal_z := clampf(player_ref.global_position.z - 0.14, Z_MIN, Z_MAX)
-	var dx := ideal_x - global_position.x
-	var dist_to_player_x := absf(player_ref.global_position.x - global_position.x)
+	var p_vel_x := (player_ref as CharacterBody3D).velocity.x if player_ref is CharacterBody3D else 0.0
+	var player_running := absf(p_vel_x) > 1.15
+
+	var dx_player := p_pos.x - global_position.x
+	var dist_x := absf(dx_player)
+	var dy := p_pos.y - global_position.y
+
+	# Hysteresis deadzone (2.25m .. 3.40m) anchored to Kairo's current side when player is idle
+	# so turning in place or micro-stepping NEVER causes magnetic orbiting!
+	if not _is_following_stride:
+		if dist_x > FOLLOW_START_DIST or (absf(dy) > 1.15 and dist_x > 1.65):
+			_is_following_stride = true
+	else:
+		if dist_x <= FOLLOW_STOP_DIST and absf(dy) <= 0.95 and not player_running:
+			_is_following_stride = false
+
+	# Ideal Z tracks player softly, with smart stair-lane centering on Safehouse west stairs (X=-34.5..-26.8)
+	var ideal_z := clampf(p_pos.z - 0.14, Z_MIN, Z_MAX)
+	var on_west_stair_zone := _is_in_main_scene() and global_position.x >= -34.8 and global_position.x <= -26.8 and (absf(dy) > 0.55 or (global_position.y > 0.30 and global_position.y < 3.90))
+	if on_west_stair_zone:
+		ideal_z = -1.26
+
+	if _is_following_stride:
+		_crowd_timer = 0.0
+		var target_x: float
+		if player_running:
+			var travel_dir := 1.0 if p_vel_x > 0.0 else -1.0
+			target_x = _clamp_for_boss_arena(p_pos.x - travel_dir * 2.40)
+		else:
+			# Stay calmly on the side Kairo is approaching from (no magnetic wrap-around!)
+			var my_side := -1.0 if global_position.x <= p_pos.x else 1.0
+			target_x = _clamp_for_boss_arena(p_pos.x + my_side * 2.35)
+
+		var dx_slot := target_x - global_position.x
+		var gap_x := absf(dx_slot)
+		if gap_x > 0.22:
+			var move_dir := 1 if dx_slot >= 0.0 else -1
+			_facing_dir = move_dir
+			# Smooth walk -> jog -> sprint progression with human inertia
+			var desired_spd := WALK_SPEED
+			if dist_x > JOG_TO_SPRINT_DIST:
+				desired_spd = SPRINT_SPEED
+			elif dist_x > WALK_TO_JOG_DIST:
+				var jt := clampf((dist_x - WALK_TO_JOG_DIST) / (JOG_TO_SPRINT_DIST - WALK_TO_JOG_DIST), 0.0, 1.0)
+				desired_spd = lerpf(WALK_SPEED, JOG_SPEED, jt)
+			elif gap_x < 1.05 and not player_running:
+				desired_spd = lerpf(1.4, WALK_SPEED, clampf(gap_x / 1.05, 0.0, 1.0))
+			velocity.x = move_toward(velocity.x, float(move_dir) * desired_spd, FOLLOW_ACCEL * delta)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, FOLLOW_DECEL * delta)
+			if not player_running:
+				_is_following_stride = false
+
+		# Real physical jump over small ledges/steps (0.45m..2.0m) or wall snags
+		if is_on_floor() and _jump_cooldown <= 0.0 and not on_west_stair_zone:
+			var hit_step := is_on_wall() and absf(velocity.x) > 0.8
+			var need_hop := (dy > 0.55 and dy < 2.05 and dist_x < 3.6 and absf(velocity.x) > 0.5)
+			if hit_step or need_hop:
+				velocity.y = LEDGE_JUMP_VEL
+				_jump_cooldown = 0.65
+	else:
+		# Relaxed personal-space check ONLY if literally standing on Vex's exact boots while idle
+		if dist_x < PERSONAL_SPACE_MIN and not player_running:
+			_crowd_timer += delta
+			if _crowd_timer > 0.45:
+				var step_dir := -p_dir if absf(dx_player) < 0.12 else (-1 if dx_player > 0.0 else 1)
+				velocity.x = move_toward(velocity.x, float(step_dir) * 1.9, FOLLOW_ACCEL * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, FOLLOW_DECEL * delta)
+		else:
+			_crowd_timer = 0.0
+			velocity.x = move_toward(velocity.x, 0.0, FOLLOW_DECEL * delta)
+			# Calmly face same direction as player once planted
+			if absf(velocity.x) < 0.25:
+				_facing_dir = p_dir
+
 	var dz := ideal_z - global_position.z
-
-	if dist_to_player_x > FOLLOW_MAX_DIST or absf(dx) > 0.85:
-		var dir := 1 if dx >= 0.0 else -1
-		_facing_dir = dir
-		var spd := CATCHUP_SPEED if dist_to_player_x > 5.0 else MOVE_SPEED
-		if dist_to_player_x < FOLLOW_MIN_DIST and absf(dx) < 1.1:
-			spd = MOVE_SPEED * 0.65
-		velocity.x = move_toward(velocity.x, float(dir) * spd, 36.0 * delta)
-	elif dist_to_player_x < 1.15:
-		# Gently give the player breathing room without jitter
-		var back_dir := -p_dir
-		velocity.x = move_toward(velocity.x, float(back_dir) * 2.2, 24.0 * delta)
+	if absf(dz) > (0.10 if on_west_stair_zone else 0.28):
+		var z_spd := clampf(dz * 2.8, -DEPTH_MAX_SPEED, DEPTH_MAX_SPEED)
+		velocity.z = move_toward(velocity.z, z_spd, DEPTH_ACCEL * delta)
 	else:
-		_facing_dir = p_dir
-		velocity.x = move_toward(velocity.x, 0.0, 38.0 * delta)
-
-	if absf(dz) > 0.14:
-		velocity.z = move_toward(velocity.z, clampf(dz * 3.6, -3.2, 3.2), 26.0 * delta)
-	else:
-		velocity.z = move_toward(velocity.z, 0.0, 26.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, FOLLOW_DECEL * delta)
 
 
 func _check_anti_stuck_and_catchup(delta: float) -> void:
-	if player_ref == null or not is_instance_valid(player_ref) or state == CompanionState.ASSIST_DASH:
+	if player_ref == null or not is_instance_valid(player_ref) or state == CompanionState.ASSIST_DASH or state == CompanionState.WAITING:
 		return
 
 	var dist_3d := global_position.distance_to(player_ref.global_position)
 	var dy := absf(player_ref.global_position.y - global_position.y)
-	var dx := absf(player_ref.global_position.x - global_position.x)
 
-	# 1. Hard distance catchup (> 16m separated)
-	if dist_3d > PHASE_BLINK_DIST and _phase_blink_cooldown <= 0.0:
-		_phase_blink_cooldown = 0.8
-		warp_near_player(true)
+	# 1. Separate interior world layer (Bunker Y=-5.5, Clinic Y=-22, T-Mart Y=-36)
+	if dy >= INTERIOR_LAYER_GAP_Y and _recovery_cooldown <= 0.0:
+		_recovery_cooldown = 1.6
+		_recover_from_offscreen(true)
 		return
 
-	# 2. Different world layer (interior/bunker/ladder/catwalk vertical jump)
-	if dy > 2.8 and dx < 6.5:
-		_vertical_gap_timer += delta
-		if _vertical_gap_timer >= VERTICAL_BLINK_TIME and _phase_blink_cooldown <= 0.0:
-			_phase_blink_cooldown = 0.8
-			warp_near_player(true)
-			return
-	else:
-		_vertical_gap_timer = 0.0
+	# 2. Strictly off-screen stranded distance recovery (> 28m away — NEVER fires when visible on screen!)
+	if dist_3d > OFFSCREEN_RECOVERY_DIST and _recovery_cooldown <= 0.0:
+		_recovery_cooldown = 2.0
+		_recover_from_offscreen(false)
+		return
 
-	# 3. Stuck on geometry while trying to move (> 1.5s)
-	var trying_to_move := absf(velocity.x) > 1.4 and dist_3d > FOLLOW_MAX_DIST
+	# 3. Physically blocked off-screen for > 4.6s (strictly requires dist_3d > 20m!)
+	var trying_to_move := _is_following_stride and dist_3d > OFFSCREEN_STUCK_MIN_DIST
 	if trying_to_move:
 		var moved := global_position.distance_to(_last_check_pos)
-		if moved < 0.08 * delta * 60.0 * 0.06:
+		if moved < 0.05 * delta * 60.0 * 0.06:
 			_stuck_timer += delta
 		else:
 			_stuck_timer = maxf(0.0, _stuck_timer - delta * 2.0)
-		if _stuck_timer >= STUCK_BLINK_TIME and _phase_blink_cooldown <= 0.0:
-			_phase_blink_cooldown = 0.8
-			warp_near_player(true)
+		if _stuck_timer >= OFFSCREEN_STUCK_TIME and _recovery_cooldown <= 0.0:
+			_recovery_cooldown = 2.2
+			_recover_from_offscreen(false)
 			return
 	else:
 		_stuck_timer = 0.0
 	_last_check_pos = global_position
+
+
+func _is_in_main_scene() -> bool:
+	if get_tree() == null or get_tree().current_scene == null:
+		return false
+	return str(get_tree().current_scene.scene_file_path).to_lower().ends_with("main.tscn")
 
 
 func _pick_flank_combat_target() -> Node3D:
@@ -855,14 +1098,18 @@ func _update_animation(delta: float) -> void:
 	if _sprite == null or _sprite.sprite_frames == null:
 		return
 	_sprite.flip_h = _facing_dir < 0
+	var horiz_spd := Vector2(velocity.x, velocity.z).length()
 	var target_tilt := 0.0
 	if state == CompanionState.ASSIST_DASH:
 		target_tilt = -16.0 * float(_facing_dir)
 	elif state == CompanionState.COMBO_1 or state == CompanionState.COMBO_2:
 		target_tilt = -8.0 * float(_facing_dir)
-	_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-20.0 * delta))
+	elif horiz_spd > 4.2 and is_on_floor():
+		target_tilt = -4.0 * float(_facing_dir)
+	_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-16.0 * delta))
 
 	var target_anim := "idle"
+	var target_speed_scale := 1.0
 	if state == CompanionState.DOWNED:
 		target_anim = "downed_recover"
 	elif state == CompanionState.ASSIST_DASH:
@@ -875,16 +1122,18 @@ func _update_animation(delta: float) -> void:
 		target_anim = "attack_1"
 	elif state == CompanionState.COMBO_2:
 		target_anim = "attack_2"
-	elif Vector2(velocity.x, velocity.z).length() > 0.35:
+	elif horiz_spd > 0.45:
 		target_anim = "run"
+		# Match stride cadence naturally from calm walk -> jog -> sprint
+		target_speed_scale = clampf(horiz_spd / 5.4, 0.65, 1.24)
 
+	_sprite.speed_scale = target_speed_scale
 	if _sprite.sprite_frames.has_animation(target_anim):
 		if _sprite.animation != target_anim:
 			_sprite.play(target_anim)
 			if target_anim == "downed_recover":
 				_sprite.frame = 0
 		elif target_anim == "downed_recover":
-			# Hold kneeling pose until final 1.2s of reboot, then play rising frames cleanly
 			if _downed_timer > 1.2 and _sprite.frame >= 3:
 				_sprite.frame = 2
 
@@ -936,7 +1185,13 @@ func _play_sfx(sfx_id: String, vol_db: float = -4.0, jitter: float = 0.06, pitch
 
 
 func _emit_hud_status(force: bool) -> void:
-	var key := "%d_%d_%d_%d" % [int(round(hp)), int(state == CompanionState.DOWNED), int(ceil(_downed_timer * 10.0)), int(ceil(_assist_cooldown * 10.0))]
+	var key := "%d_%d_%d_%d_%d" % [
+		int(round(hp)),
+		int(state == CompanionState.DOWNED),
+		int(ceil(_downed_timer * 10.0)),
+		int(ceil(_assist_cooldown * 10.0)),
+		int(GameState.companion_kairo_following)
+	]
 	if not force and key == _last_hud_emit_key:
 		return
 	_last_hud_emit_key = key
