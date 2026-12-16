@@ -1876,6 +1876,279 @@ def draw_nyx_portrait() -> Canvas:
     return c
 
 
+def draw_elena_portrait() -> Canvas:
+    """
+    48x48 Crisp Head-Centered Dialogue Portrait for Dr. Elena Vance (Fix Pass D):
+    Sharp sterile white lab-coat collar with teal Bio-Lab lapel trim over dark
+    slate turtleneck, grounded windswept auburn-chestnut hair, determined eyes,
+    and sleek glowing cyan cyber-earpiece / micro-visor glint — zero collar cropping!
+    """
+    w, h = 48, 48
+    c = Canvas(w, h)
+
+    # Sterile clinical slate-teal backdrop with soft ice-cyan Bio-Lab key glow
+    for y in range(h):
+        ty = y / float(h - 1)
+        br = int(round(10 + ty * 12))
+        bg = int(round(26 + ty * 20))
+        bb = int(round(36 + ty * 22))
+        for x in range(w):
+            d_glow = math.hypot((x - 34.0) / 19.0, (y - 14.0) / 17.0)
+            gl = max(0.0, 1.0 - d_glow)
+            rr = min(255, int(round(br + gl * 22)))
+            gg = min(255, int(round(bg + gl * 62)))
+            bb2 = min(255, int(round(bb + gl * 66)))
+            c.set(x, y, (rr, gg, bb2, 255))
+
+    # Subtle clinical telemetry ticks in upper corners
+    tick_c = hex_col("#2d6678")
+    for yy in range(4, 13, 3):
+        c.line(2, yy, 6, yy, tick_c, 1.0)
+        c.line(41, yy, 45, yy, tick_c, 1.0)
+
+    coat_hi = hex_col("#f5fafe")
+    coat_mid = hex_col("#d4e4f0")
+    coat_sh = hex_col("#91acc0")
+    shirt_dk = hex_col("#162533")
+    shirt_mid = hex_col("#243d52")
+    teal_dk = hex_col("#1b9c94")
+    teal_hi = hex_col("#46f6e0")
+    cyan_glow = hex_col("#62f8ff")
+    cyan_hot = hex_col("#e8ffff")
+    skin_hi = hex_col("#f8d4ba")
+    skin_mid = hex_col("#e8ba9b")
+    skin_sh = hex_col("#bd8a6b")
+    hair_dk = hex_col("#401b16")
+    hair_mid = hex_col("#753226")
+    hair_hi = hex_col("#ad513c")
+    hair_rim = hex_col("#d47758")
+
+    # Sharp sterile white lab-coat shoulders & lapels (y = 35..46, zero collar cropping!)
+    c.poly([(3, 46), (10, 36), (38, 36), (45, 46)], OUTLINE)
+    c.poly([(4, 46), (11, 37), (37, 37), (44, 46)], coat_mid)
+    c.poly([(5, 46), (11, 37), (22, 37), (20, 46)], coat_hi)
+    c.poly([(31, 37), (37, 37), (43, 46), (34, 46)], coat_sh)
+
+    # Dark slate tactical turtleneck center V + teal Bio-Lab lapel trim & security lanyard
+    c.poly([(17, 35), (31, 35), (27, 46), (21, 46)], shirt_dk)
+    c.poly([(19, 36), (29, 36), (26, 46), (22, 46)], shirt_mid)
+    # Crisp raised white lab-coat collar framing turtleneck cleanly
+    c.poly([(13, 38), (16, 33), (21, 41), (17, 44)], coat_hi)
+    c.poly([(35, 38), (32, 33), (27, 41), (31, 44)], coat_mid)
+    c.line(16, 34, 21, 42, teal_hi, 1.1)
+    c.line(32, 34, 27, 42, teal_dk, 1.1)
+    c.line(24, 37, 24, 45, teal_hi, 1.0)
+    c.rect(23, 43, 25, 45, cyan_glow)
+
+    # Back windswept auburn-chestnut hair silhouette framing neck & shoulders (y = 5..35)
+    c.poly([
+        (11, 34), (10, 18), (13, 8), (20, 5), (29, 5),
+        (35, 9), (37, 19), (35, 34), (13, 35),
+    ], OUTLINE)
+    c.poly([
+        (12, 33), (11, 18), (14, 9), (20, 6), (29, 6),
+        (34, 10), (36, 19), (34, 33), (14, 34),
+    ], hair_dk)
+    c.poly([(12, 18), (15, 9), (28, 7), (34, 11), (35, 22), (13, 22)], hair_mid)
+    # Sweeping hair highlights & lower strands framing collar cleanly
+    c.poly([(12, 22), (16, 22), (15, 33), (12, 31)], hair_mid)
+    c.poly([(32, 22), (35, 22), (34, 32), (31, 33)], hair_dk)
+    c.line(15, 9, 27, 7, hair_hi, 1.5)
+    c.line(18, 8, 29, 9, hair_rim, 1.1)
+
+    # Slender neck
+    c.rect(20, 30, 28, 36, skin_sh)
+    c.rect(22, 30, 27, 35, skin_mid)
+
+    # Sculpted expressive face cleanly centered (y = 12..32)
+    c.ellipse(24.0, 22.4, 8.4, 9.2, OUTLINE)
+    c.ellipse(24.0, 22.3, 7.6, 8.4, skin_mid)
+    # Soft left-cheek shadow & warm right-cheek / nose key highlight
+    c.poly([(16, 20), (19, 20), (20, 29), (18, 28)], skin_sh)
+    c.ellipse(27.0, 23.6, 3.0, 2.2, skin_hi)
+    c.ellipse(22.5, 16.5, 3.6, 1.8, skin_hi)
+    c.line(24.2, 20.0, 24.8, 24.2, skin_hi, 1.1)
+    c.set(24, 25, skin_sh)
+
+    # Grounded asymmetrical auburn bangs sweeping across upper forehead (y = 10..16)
+    c.poly([(15, 13), (24, 10), (33, 12), (32, 16), (25, 14), (16, 17)], hair_mid)
+    c.line(17, 12, 27, 11, hair_hi, 1.2)
+    c.line(25, 12, 32, 14, hair_dk, 1.1)
+
+    # Determined eyebrows & expressive focused eyes (y = 18..22)
+    c.line(18, 18.5, 22, 19.2, hair_dk, 1.2)
+    c.line(26, 19.2, 30, 18.5, hair_dk, 1.2)
+    # Left eye
+    c.rect(18, 20, 22, 22, hex_col("#f2f7fa"))
+    c.rect(19, 20, 21, 22, hex_col("#1b4a5e"))
+    c.set(20, 21, hex_col("#101824"))
+    c.set(19, 20, hex_col("#ffffff"))
+    # Right eye
+    c.rect(26, 20, 30, 22, hex_col("#f2f7fa"))
+    c.rect(27, 20, 29, 22, hex_col("#1b4a5e"))
+    c.set(28, 21, hex_col("#101824"))
+    c.set(27, 20, hex_col("#ffffff"))
+
+    # Resolute focused mouth
+    c.line(21.5, 27.6, 26.5, 27.6, hex_col("#9e5c56"), 1.2)
+    c.set(23, 28, skin_sh)
+
+    # Sleek brushed-titanium cyber-earpiece & translucent cyan micro-visor glint on right temple!
+    c.rect(31, 18, 35, 25, OUTLINE)
+    c.rect(32, 19, 34, 24, hex_col("#6c8296"))
+    c.set(33, 20, cyan_glow)
+    c.set(33, 22, teal_hi)
+    # Translucent cyan micro-visor telemetry lens glinting cleanly across right eye outer corner
+    c.line(26, 19, 32, 19, cyan_glow, 1.0)
+    c.line(26, 23, 32, 23, teal_hi, 1.0)
+    c.set(31, 20, cyan_hot)
+    c.set(31, 21, cyan_glow)
+    c.set(30, 20, cyan_hot)
+
+    # Crisp 1px clinical teal-cyan border frame
+    frame_c = hex_col("#46e8d8")
+    for x in range(w):
+        c.set(x, 0, frame_c)
+        c.set(x, h - 1, frame_c)
+    for y in range(h):
+        c.set(0, y, frame_c)
+        c.set(w - 1, y, frame_c)
+    return c
+
+
+def draw_director_vex_portrait() -> Canvas:
+    """
+    48x48 Crisp Head-Centered Dialogue / Holo Portrait for Director Vex // Lazarus Prime (Fix Pass D):
+    Menacing high-collar corporate obsidian-titanium armor, twin swept executive crest accents,
+    glowing crimson cyber-optic eye, and crisp silver-gray architectural face shading.
+    """
+    w, h = 48, 48
+    c = Canvas(w, h)
+
+    # High-contrast obsidian-crimson Reactor Core backdrop
+    for y in range(h):
+        ty = y / float(h - 1)
+        br = int(round(14 + ty * 14))
+        bg = int(round(12 + ty * 8))
+        bb = int(round(20 + ty * 10))
+        for x in range(w):
+            d_glow = math.hypot((x - 24.0) / 21.0, (y - 16.0) / 18.0)
+            gl = max(0.0, 1.0 - d_glow)
+            rr = min(255, int(round(br + gl * 78)))
+            gg = min(255, int(round(bg + gl * 18)))
+            bb2 = min(255, int(round(bb + gl * 26)))
+            c.set(x, y, (rr, gg, bb2, 255))
+
+    # Subtle crimson SpireCorp HUD ticks in upper corners
+    tick_c = hex_col("#6b2434")
+    for yy in range(4, 13, 3):
+        c.line(2, yy, 6, yy, tick_c, 1.0)
+        c.line(41, yy, 45, yy, tick_c, 1.0)
+
+    armor_dk = hex_col("#111620")
+    armor_mid = hex_col("#242e3d")
+    armor_hi = hex_col("#53647a")
+    armor_rim = hex_col("#8ea4bd")
+    crim_dk = hex_col("#8a1426")
+    crim_mid = hex_col("#ff2644")
+    crim_hot = hex_col("#ffb8c4")
+    skin_hi = hex_col("#cfd9e3")
+    skin_mid = hex_col("#9eabb8")
+    skin_sh = hex_col("#626f7e")
+    hair_dk = hex_col("#1a202c")
+    hair_mid = hex_col("#3a4659")
+    hair_hi = hex_col("#76879e")
+
+    # Twin swept dark-crimson executive cyber-crests behind high collar (echoing Lazarus Prime boss!)
+    c.poly([(7, 25), (4, 8), (11, 14), (13, 27)], OUTLINE)
+    c.poly([(8, 24), (6, 10), (10, 15), (12, 26)], crim_dk)
+    c.line(7, 11, 10, 22, crim_mid, 1.0)
+    c.poly([(41, 25), (44, 8), (37, 14), (35, 27)], OUTLINE)
+    c.poly([(40, 24), (42, 10), (38, 15), (36, 26)], crim_dk)
+    c.line(41, 11, 38, 22, crim_mid, 1.0)
+
+    # Heavy high-collar corporate obsidian-titanium shoulders & armored gorget (y = 30..46)
+    c.poly([(2, 46), (8, 33), (14, 28), (34, 28), (40, 33), (46, 46)], OUTLINE)
+    c.poly([(3, 46), (9, 34), (15, 29), (33, 29), (39, 34), (45, 46)], armor_mid)
+    # Crisp architectural silver-gray bevel highlights on left pauldron & high collar rims
+    c.poly([(4, 46), (9, 35), (18, 35), (16, 46)], armor_hi)
+    c.line(9, 34, 15, 29, armor_rim, 1.3)
+    c.line(39, 34, 33, 29, armor_hi, 1.2)
+    c.poly([(30, 35), (39, 35), (44, 46), (32, 46)], armor_dk)
+    # Glowing crimson executive collar power conduits & sternum core
+    c.line(14, 31, 19, 43, crim_mid, 1.3)
+    c.line(34, 31, 29, 43, crim_mid, 1.3)
+    c.rect(22, 41, 26, 45, armor_dk)
+    c.rect(23, 42, 25, 44, crim_mid)
+    c.set(24, 43, crim_hot)
+
+    # Dark armored neck brace
+    c.rect(19, 29, 29, 36, armor_dk)
+    c.line(21, 33, 27, 33, armor_hi, 1.0)
+
+    # Sleek swept-back silver-slate executive hair & cranial crown (y = 6..23)
+    c.poly([
+        (13, 21), (13, 11), (18, 6), (30, 6), (35, 11), (35, 21),
+    ], OUTLINE)
+    c.poly([
+        (14, 20), (14, 12), (19, 7), (29, 7), (34, 12), (34, 20),
+    ], hair_dk)
+    c.poly([(15, 14), (19, 8), (29, 8), (33, 14), (24, 12)], hair_mid)
+    c.line(18, 9, 29, 9, hair_hi, 1.3)
+    c.line(16, 12, 22, 10, armor_rim, 1.0)
+
+    # Angular severe face with crisp silver-gray architectural shading (y = 13..32)
+    c.poly([
+        (16, 15), (32, 15), (32, 27), (27, 32), (21, 32), (16, 27),
+    ], OUTLINE)
+    c.poly([
+        (17, 15), (31, 15), (31, 26), (27, 31), (21, 31), (17, 26),
+    ], skin_mid)
+    # Sleek widow's-peak executive hairline framing upper forehead
+    c.poly([(16, 13), (32, 13), (32, 16), (25, 15), (24, 17), (23, 15), (16, 16)], hair_dk)
+    c.line(18, 14, 29, 14, hair_mid, 1.0)
+    # Sharp architectural shadow plane on right jaw & bright silver-gray key plane on left cheek
+    c.poly([(25, 16), (31, 16), (31, 26), (26, 31), (24, 24)], skin_sh)
+    c.poly([(17, 16), (23, 16), (23, 25), (18, 24)], skin_hi)
+    c.line(24, 18, 24, 24, skin_hi, 1.1)
+    c.set(24, 25, armor_dk)
+
+    # Metallic cybernetic cheek-plate seam on right side of face (integrating crimson optic!)
+    c.poly([(26, 18), (32, 18), (31, 26), (27, 26)], armor_mid)
+    c.line(26, 18, 27, 26, armor_rim, 1.0)
+    c.line(27, 26, 31, 26, armor_dk, 1.0)
+
+    # Severe angled eyebrows
+    c.line(17, 18.5, 22.5, 20.0, armor_dk, 1.5)
+    c.line(25.5, 20.0, 31, 18.5, armor_dk, 1.5)
+
+    # Left eye: cold piercing steel-cyan iris
+    c.rect(18, 20, 22, 22, hex_col("#dde8f2"))
+    c.rect(20, 20, 21, 22, hex_col("#1b2a3c"))
+    c.set(20, 20, hex_col("#ffffff"))
+
+    # Right eye: MENACING GLOWING CRIMSON CYBER-OPTIC EYE!
+    c.rect(26, 19, 31, 23, armor_dk)
+    c.rect(27, 20, 30, 22, crim_dk)
+    c.rect(27, 20, 30, 21, crim_mid)
+    c.set(28, 20, crim_hot)
+    c.set(29, 20, hex_col("#ffffff"))
+
+    # Cold ruthless executive mouth & chin bevel
+    c.line(20.5, 27.5, 27.5, 27.5, armor_dk, 1.3)
+    c.line(22, 29, 26, 29, skin_sh, 1.0)
+
+    # Crisp 1px crimson-steel border frame
+    frame_c = hex_col("#e03448")
+    for x in range(w):
+        c.set(x, 0, frame_c)
+        c.set(x, h - 1, frame_c)
+    for y in range(h):
+        c.set(0, y, frame_c)
+        c.set(w - 1, y, frame_c)
+    return c
+
+
 def main() -> None:
     spire_only = "--spire-only" in sys.argv
     d07_only = "--d07-only" in sys.argv
@@ -1984,6 +2257,16 @@ def main() -> None:
                 str((SPIRE_DIR / f"{role}_idle.png").relative_to(ROOT_DIR)),
                 str((SPIRE_DIR / f"{role}_walk.png").relative_to(ROOT_DIR)),
             ])
+
+        # --- Syndicate Spire Dedicated 48x48 Dialogue & Holo Portraits (Dr. Elena Vance & Director Vex) ---
+        elena_p = draw_elena_portrait()
+        save_png_raw(SPIRE_DIR / "elena_portrait.png", elena_p.w, elena_p.h, elena_p.px)
+        vex_p = draw_director_vex_portrait()
+        save_png_raw(SPIRE_DIR / "director_vex_portrait.png", vex_p.w, vex_p.h, vex_p.px)
+        generated.extend([
+            str((SPIRE_DIR / "elena_portrait.png").relative_to(ROOT_DIR)),
+            str((SPIRE_DIR / "director_vex_portrait.png").relative_to(ROOT_DIR)),
+        ])
 
     print(f"Generated {len(generated)} faction sprite assets under {OUT_ROOT}")
 

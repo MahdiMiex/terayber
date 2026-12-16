@@ -24,6 +24,10 @@ var _patrol_radius: float = 0.0
 var _patrol_dir: float = 1.0
 var _patrol_speed: float = 1.05
 var _pause_timer: float = 0.0
+var _pause_min: float = 2.0
+var _pause_span: float = 2.2
+var _walk_interval_min: float = 3.0
+var _walk_interval_span: float = 3.2
 var _next_admire_timer: float = 2.6
 var _admire_seed: float = 0.0
 var _variant_idx: int = 0
@@ -46,8 +50,14 @@ func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3,
 	_variant_idx = int(opts.get("variant", 0))
 	_admire_seed = fmod(absf(world_pos.x * 0.37) + float(_variant_idx) * 1.13, 3.7)
 	_patrol_speed = lerpf(0.88, 1.18, fmod(_admire_seed * 0.71, 1.0))
-	_next_admire_timer = 1.8 + fmod(_admire_seed * 1.37, 2.4)
-	_pause_timer = fmod(_admire_seed, 1.4)
+	if opts.has("patrol_speed"):
+		_patrol_speed = float(opts.get("patrol_speed"))
+	_pause_min = float(opts.get("pause_min", 2.0))
+	_pause_span = maxf(0.2, float(opts.get("pause_max", 4.2)) - _pause_min)
+	_walk_interval_min = float(opts.get("walk_interval_min", 3.0))
+	_walk_interval_span = maxf(0.4, float(opts.get("walk_interval_max", 6.2)) - _walk_interval_min)
+	_next_admire_timer = _walk_interval_min * 0.6 + fmod(_admire_seed * 1.37, _walk_interval_span * 0.75)
+	_pause_timer = _pause_min * 0.5 + fmod(_admire_seed, _pause_span * 0.65)
 	npc_archetype = str(opts.get("archetype", _default_archetype_for_id(p_id, _variant_idx)))
 	_rim_color = opts.get("rim_color", _default_rim_color(p_id))
 
@@ -218,12 +228,12 @@ func _process(delta: float) -> void:
 			_sprite.play("idle")
 		return
 
-	# Natural mid-stroll admiration pause (briefly stopping to admire market stalls, canal, or Spirit Pond)
+	# Natural mid-stroll admiration/workstation inspection pause (never robotic pacing)
 	_next_admire_timer -= delta
 	if _next_admire_timer <= 0.0:
 		_admire_seed = fmod(_admire_seed + 1.6180339, 10.0)
-		_pause_timer = 2.0 + fmod(_admire_seed * 1.25, 2.2)
-		_next_admire_timer = 3.2 + fmod(_admire_seed * 1.73, 3.4)
+		_pause_timer = _pause_min + fmod(_admire_seed * 1.25, _pause_span)
+		_next_admire_timer = _walk_interval_min + fmod(_admire_seed * 1.73, _walk_interval_span)
 		if _sprite != null and _sprite.animation != "idle":
 			_sprite.play("idle")
 		return
@@ -242,14 +252,14 @@ func _process(delta: float) -> void:
 		position.x = _home_x + _patrol_radius
 		_patrol_dir = -1.0
 		_admire_seed = fmod(_admire_seed + 1.17, 10.0)
-		_pause_timer = 2.2 + fmod(_admire_seed * 0.95, 2.1)
-		_next_admire_timer = 3.0 + fmod(_admire_seed * 1.4, 3.0)
+		_pause_timer = _pause_min + fmod(_admire_seed * 0.95, _pause_span)
+		_next_admire_timer = _walk_interval_min + fmod(_admire_seed * 1.4, _walk_interval_span)
 	elif position.x <= _home_x - _patrol_radius:
 		position.x = _home_x - _patrol_radius
 		_patrol_dir = 1.0
 		_admire_seed = fmod(_admire_seed + 1.17, 10.0)
-		_pause_timer = 2.2 + fmod(_admire_seed * 0.95, 2.1)
-		_next_admire_timer = 3.0 + fmod(_admire_seed * 1.4, 3.0)
+		_pause_timer = _pause_min + fmod(_admire_seed * 0.95, _pause_span)
+		_next_admire_timer = _walk_interval_min + fmod(_admire_seed * 1.4, _walk_interval_span)
 
 
 func get_interaction_world_pos() -> Vector3:

@@ -1,17 +1,17 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
 
-// Phase 11D: High-Fidelity Animated Swirling Crimson-Amber Plasma Reactor Core Shader.
-// Multi-octave swirling plasma turbulence, rising magnetic containment wave ripples,
-// hot incandescent core filaments, and Director Vex Phase 2 overdrive reactivity.
-// Strictly NO flat unshaded red slabs!
+// Fix Pass D: High-Contrast Swirling Molten Crimson-Amber Plasma Reactor Core Shader.
+// Multi-octave domain-warped helical plasma turbulence, magnetic harmonic wave ripples,
+// deep obsidian-crimson troughs contrasting blazing amber-gold plasma filaments,
+// Director Vex Phase 2 overdrive reactivity, and strictly controlled HDR ceiling (ZERO bloom washout!).
 
-uniform vec4 core_deep : source_color = vec4(0.18, 0.02, 0.06, 1.0);
-uniform vec4 core_crimson : source_color = vec4(0.95, 0.14, 0.24, 1.0);
-uniform vec4 core_amber : source_color = vec4(1.0, 0.58, 0.22, 1.0);
-uniform vec4 core_hot : source_color = vec4(1.0, 0.90, 0.74, 1.0);
+uniform vec4 core_deep : source_color = vec4(0.11, 0.015, 0.045, 1.0);
+uniform vec4 core_crimson : source_color = vec4(0.92, 0.12, 0.22, 1.0);
+uniform vec4 core_amber : source_color = vec4(1.0, 0.54, 0.16, 1.0);
+uniform vec4 core_hot : source_color = vec4(1.0, 0.88, 0.64, 1.0);
 uniform float pulse_boost : hint_range(0.0, 1.5) = 0.0;
-uniform float swirl_speed : hint_range(0.1, 4.0) = 1.0;
+uniform float swirl_speed : hint_range(0.1, 4.0) = 1.15;
 
 varying vec3 v_local_pos;
 
@@ -50,36 +50,36 @@ void vertex() {
 void fragment() {
 	float t = TIME * swirl_speed * (1.0 + pulse_boost * 0.75);
 	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fres = pow(1.0 - ndv, 2.1);
+	float fres = pow(1.0 - ndv, 2.3);
 
-	// Cylindrical spiral coordinates for seamless wrapping around the reactor column
+	// Seamless cylindrical helical coordinates wrapping smoothly around the reactor column
 	float angle = atan(v_local_pos.z, v_local_pos.x);
-	vec2 cyl_uv = vec2(angle * 1.91 + v_local_pos.y * 0.42 - t * 0.55, v_local_pos.y * 0.78 - t * 0.85);
+	vec2 cyl_uv = vec2(angle * 1.91 + v_local_pos.y * 0.44 - t * 0.58, v_local_pos.y * 0.82 - t * 0.88);
 
-	// Domain-warped swirling plasma turbulence
+	// Domain-warped swirling molten plasma turbulence
 	vec2 warp = vec2(
-		fbm(cyl_uv + vec2(0.0, t * 0.32)),
-		fbm(cyl_uv + vec2(4.3, -t * 0.44))
+		fbm(cyl_uv + vec2(0.0, t * 0.34)),
+		fbm(cyl_uv + vec2(4.3, -t * 0.46))
 	);
-	float turb = fbm(cyl_uv * 1.45 + warp * 2.15);
+	float turb = fbm(cyl_uv * 1.55 + warp * 2.30);
 	float ridge = 1.0 - abs(turb * 2.0 - 1.0);
-	float filament = pow(clamp(ridge, 0.0, 1.0), 3.2);
+	float filament = pow(clamp(ridge, 0.0, 1.0), 3.6);
 
-	// Vertical magnetic containment pulse ripples & harmonic rings
-	float wave_ripple = pow(0.5 + 0.5 * sin(v_local_pos.y * 3.8 - t * 3.6 + warp.x * 2.0), 5.0);
-	float mag_ring = 1.0 - smoothstep(0.06, 0.18, abs(fract(v_local_pos.y * 0.36 - t * 0.14) - 0.5));
+	// Vertical magnetic containment harmonic waves & pulse bands
+	float wave_ripple = pow(0.5 + 0.5 * sin(v_local_pos.y * 4.2 - t * 3.8 + warp.x * 2.2), 6.0);
+	float mag_ring = 1.0 - smoothstep(0.04, 0.14, abs(fract(v_local_pos.y * 0.38 - t * 0.16) - 0.5));
 
-	// Compose deep crimson -> blazing amber -> incandescent plasma filament palette (rich turbulence, zero white blowout!)
-	vec3 plasma = mix(core_deep.rgb, core_crimson.rgb, smoothstep(0.16, 0.72, turb));
-	plasma = mix(plasma, core_amber.rgb, clamp(filament * 0.72 + wave_ripple * 0.32, 0.0, 0.85));
-	plasma = mix(plasma, core_hot.rgb, clamp(pow(filament, 2.8) * 0.45 + mag_ring * 0.18 + fres * 0.16, 0.0, 0.52));
+	// High-contrast molten palette: deep obsidian-crimson troughs -> fiery crimson -> incandescent amber filaments
+	vec3 plasma = mix(core_deep.rgb, core_crimson.rgb, smoothstep(0.24, 0.78, turb));
+	plasma = mix(plasma, core_amber.rgb, clamp(filament * 0.72 + wave_ripple * 0.28, 0.0, 0.82));
+	plasma = mix(plasma, core_hot.rgb, clamp(pow(filament, 3.0) * 0.36 + mag_ring * 0.14 + fres * 0.14, 0.0, 0.38));
 
 	float heartbeat = 0.88 + 0.12 * sin(TIME * (2.8 + pulse_boost * 3.8));
-	float emit_str = (0.64 + filament * 0.44 + wave_ripple * 0.24 + fres * 0.20) * heartbeat * (1.0 + pulse_boost * 0.22);
+	float emit_str = (0.48 + filament * 0.42 + wave_ripple * 0.20 + fres * 0.18) * heartbeat * (1.0 + pulse_boost * 0.18);
 
 	ALBEDO = plasma;
-	METALLIC = 0.12;
-	ROUGHNESS = 0.20;
-	SPECULAR = 0.72;
-	EMISSION = plasma * clamp(emit_str, 0.40, 1.18);
+	METALLIC = 0.10;
+	ROUGHNESS = 0.18;
+	SPECULAR = 0.78;
+	EMISSION = plasma * clamp(emit_str, 0.30, 0.96);
 }

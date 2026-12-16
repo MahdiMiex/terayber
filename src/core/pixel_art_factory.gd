@@ -1276,6 +1276,19 @@ static func _build_sprite_frames() -> void:
 			if dimg != null and not dimg.is_empty():
 				_portraits[str(d07_p[0])] = ImageTexture.create_from_image(dimg)
 
+	# Fix Pass D: Override Syndicate Spire Dr. Elena Vance & Director Vex with dedicated crisp 48x48 portraits
+	for spire_p in [
+		["elena", "elena_portrait.png"],
+		["spire_npc_elena", "elena_portrait.png"],
+		["director_vex", "director_vex_portrait.png"],
+		["lazarus_prime", "director_vex_portrait.png"],
+	]:
+		var stex := load_pack_texture(FACTION_SPIRE_DIR + str(spire_p[1]))
+		if stex != null:
+			var simg := stex.get_image()
+			if simg != null and not simg.is_empty():
+				_portraits[str(spire_p[0])] = ImageTexture.create_from_image(simg)
+
 
 static func _create_companion_kairo_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
