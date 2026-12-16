@@ -432,7 +432,10 @@ func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> St
 		return "spire_facility"
 	if p.contains("district_07"):
 		return "underground_hum"
-	if player_pos.y < -2.5:
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and bool(gs.get("in_interior")):
+		return "underground_hum"
+	if player_pos.y < -1.5:
 		return "underground_hum"
 	# Phase 11E: Smoothly transition from city rain to golden-meadow breeze west of X = -38.0
 	if player_pos.x < -38.0:
@@ -513,6 +516,10 @@ func _sync_scene_audio_context() -> void:
 	var desired_amb := resolve_ambience_for_context(scene_path, player_pos)
 	if desired_amb != _current_ambience_id:
 		play_ambience(desired_amb)
+	elif DisplayServer.get_name() != "headless" and _amb_decks.size() > _amb_active_deck:
+		var active_amb := _amb_decks[_amb_active_deck]
+		if active_amb != null and active_amb.stream != null and not active_amb.playing:
+			active_amb.play()
 
 
 func play_music(track_id: String, immediate: bool = false) -> bool:

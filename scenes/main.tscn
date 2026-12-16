@@ -119,6 +119,9 @@ func _ready() -> void:
 		dir_light.rotation_degrees = Vector3(-42.0, 152.0, 0.0)
 
 	var spawn_pos := district_builder.build_district()
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null:
+		zm.set(\"current_zone_scene\", \"res://scenes/main.tscn\")
 	player.add_to_group(\"player\")
 	player.set_spawn_position(spawn_pos)
 	player.set_camera_rig(camera_rig)

@@ -133,11 +133,11 @@ func _setup_rain_and_splashes() -> void:
 	_rain_particles.process_material = proc
 
 	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.0032, 0.24, 0.0032)
+	streak_mesh.size = Vector3(0.011, 0.34, 0.011)
 	var rain_mat := StandardMaterial3D.new()
 	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rain_mat.albedo_color = Color(0.68, 0.84, 0.96, 0.14)
+	rain_mat.albedo_color = Color(0.72, 0.88, 0.98, 0.28)
 	_rain_mat = rain_mat
 	streak_mesh.material = rain_mat
 
@@ -415,43 +415,57 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 	}
 
 
-func should_emit_outdoor_rain() -> bool:
-	if GameState.in_interior:
-		return false
-	if owner != null and (
-		owner.scene_file_path.ends_with("syndicate_spire.tscn")
-		or owner.scene_file_path.ends_with("eden_sanctuary.tscn")
-		or owner.scene_file_path.ends_with("district_07.tscn")
-	):
-		return false
+func _resolve_active_scene_path() -> String:
+	if owner != null and not owner.scene_file_path.is_empty():
+		return owner.scene_file_path
+	if get_parent() != null and not get_parent().scene_file_path.is_empty():
+		return get_parent().scene_file_path
+	if get_tree() != null and get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.is_empty():
+		return get_tree().current_scene.scene_file_path
+	var zm := get_node_or_null("/root/ZoneManager")
+	if zm != null:
+		return str(zm.get("current_zone_scene"))
+	return ""
+
+
+func _is_non_rain_scene() -> bool:
 	if get_parent() != null and (
 		get_parent().name == "SyndicateSpire"
 		or get_parent().name == "EdenSanctuary"
 		or get_parent().name == "District07"
-		or get_parent().scene_file_path.ends_with("syndicate_spire.tscn")
-		or get_parent().scene_file_path.ends_with("eden_sanctuary.tscn")
-		or get_parent().scene_file_path.ends_with("district_07.tscn")
 	):
-		return false
-	if get_tree() != null and get_tree().current_scene != null:
-		var sp := get_tree().current_scene.scene_file_path
-		if sp.ends_with("syndicate_spire.tscn") or sp.ends_with("eden_sanctuary.tscn") or sp.ends_with("district_07.tscn"):
-			return false
-	var zm := get_node_or_null("/root/ZoneManager")
-	if zm != null:
-		var zsc := str(zm.get("current_zone_scene"))
-		if zsc.ends_with("syndicate_spire.tscn") or zsc.ends_with("eden_sanctuary.tscn") or zsc.ends_with("district_07.tscn"):
-			return false
+		return true
+	var sp := _resolve_active_scene_path().to_lower()
+	return (
+		sp.ends_with("syndicate_spire.tscn")
+		or sp.ends_with("eden_sanctuary.tscn")
+		or sp.ends_with("district_07.tscn")
+	)
+
+
+func _get_rain_check_position() -> Vector3:
+	if GameState.is_modal_open("main_menu"):
+		return global_position
 	var check_node: Node3D = target
 	if check_node == null and get_tree() != null:
 		check_node = get_tree().get_first_node_in_group("player") as Node3D
-	if check_node != null:
-		if check_node.global_position.y < -1.5 or check_node.global_position.y < -2.5:
-			return false
-		# Smoothly disable outdoor city rain west of X = -32.0 (Smog-Wall transition X = -22..-32)
-		if check_node.global_position.x < -32.0:
-			return false
-	elif global_position.y < -2.5:
+	if check_node != null and is_instance_valid(check_node):
+		return check_node.global_position
+	return global_position
+
+
+func should_emit_outdoor_rain() -> bool:
+	if _is_non_rain_scene():
+		return false
+	if GameState.is_modal_open("main_menu"):
+		return global_position.y >= -1.5
+	if GameState.in_interior:
+		return false
+	var pos := _get_rain_check_position()
+	if pos.y < -1.5:
+		return false
+	# Smoothly disable outdoor city rain west of X = -38.0 (Golden Wheat Farmland)
+	if pos.x < -38.0:
 		return false
 	return true
 
@@ -459,22 +473,19 @@ func should_emit_outdoor_rain() -> bool:
 func get_rain_intensity_factor() -> float:
 	if not should_emit_outdoor_rain():
 		return 0.0
-	var check_node: Node3D = target
-	if check_node == null and get_tree() != null:
-		check_node = get_tree().get_first_node_in_group("player") as Node3D
-	if check_node == null:
+	var pos := _get_rain_check_position()
+	# Keep urban Sector 04 outdoors (including Safehouse rooftop X=-26..+6 & street east of X=-28.0) at 100% rain;
+	# smoothly fade to 0% across X = -28.0..-38.0 into the Golden Wheat Farmland.
+	if pos.x >= -28.0:
 		return 1.0
-	# Keep urban Sector 04 (X >= -20.0) at 100% rain; smoothly fade to 0% across X = -22..-32
-	if check_node.global_position.x >= -22.0:
-		return 1.0
-	return clampf((check_node.global_position.x - (-32.0)) / 10.0, 0.0, 1.0)
+	return clampf((pos.x - (-38.0)) / 10.0, 0.0, 1.0)
 
 
 func _update_rain_visibility() -> void:
 	var outdoor_rain := should_emit_outdoor_rain()
 	var rain_factor := get_rain_intensity_factor()
 	if _rain_mat != null:
-		_rain_mat.albedo_color = Color(0.68, 0.84, 0.96, 0.14 * rain_factor)
+		_rain_mat.albedo_color = Color(0.72, 0.88, 0.98, 0.28 * rain_factor)
 	if _splash_mat != null:
 		_splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30 * rain_factor)
 	var transitioned := (outdoor_rain != _rain_active)
@@ -486,16 +497,20 @@ func _update_rain_visibility() -> void:
 			if extra is GPUParticles3D and not emitters.has(extra):
 				emitters.append(extra)
 
-	for emitter in emitters:
+	for emitter_var in emitters:
+		var emitter := emitter_var as GPUParticles3D
 		if emitter == null or not is_instance_valid(emitter):
 			continue
-		if outdoor_rain:
+		if outdoor_rain and rain_factor > 0.001:
+			var was_disabled: bool = (emitter.process_mode == Node.PROCESS_MODE_DISABLED) or (not emitter.emitting) or (not emitter.visible)
 			emitter.process_mode = Node.PROCESS_MODE_INHERIT
-			if transitioned:
+			emitter.amount_ratio = rain_factor
+			emitter.visible = true
+			if transitioned or was_disabled:
 				emitter.restart()
 			emitter.emitting = true
-			emitter.visible = true
 		else:
+			emitter.amount_ratio = 0.0
 			emitter.emitting = false
 			emitter.visible = false
 			emitter.process_mode = Node.PROCESS_MODE_DISABLED
