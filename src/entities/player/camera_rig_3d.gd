@@ -36,9 +36,11 @@ var _menu_time: float = 0.0
 var _sprint_hold_timer: float = 0.0
 var _rain_particles: GPUParticles3D
 var _splash_particles: GPUParticles3D
-var _rain_mat: StandardMaterial3D
+var _rain_floor_collider: GPUParticlesCollisionBox3D
+var _rain_mat: ShaderMaterial
 var _splash_mat: StandardMaterial3D
 var _rain_active: bool = true
+var _rain_depth_fade: float = 1.0
 
 
 func _ready() -> void:
@@ -130,20 +132,53 @@ func _setup_rain_and_splashes() -> void:
 	proc.initial_velocity_min = 22.0
 	proc.initial_velocity_max = 26.0
 	proc.gravity = Vector3.ZERO
+	proc.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 	_rain_particles.process_material = proc
 
 	var streak_mesh := BoxMesh.new()
 	streak_mesh.size = Vector3(0.011, 0.34, 0.011)
-	var rain_mat := StandardMaterial3D.new()
-	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rain_mat.albedo_color = Color(0.72, 0.88, 0.98, 0.28)
+	var rain_shader := Shader.new()
+	rain_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
+
+uniform vec4 albedo_color : source_color = vec4(0.72, 0.88, 0.98, 0.28);
+uniform float floor_clip_y = 0.04;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	if (v_world_pos.y < floor_clip_y) {
+		discard;
+	}
+	ALBEDO = albedo_color.rgb;
+	ALPHA = albedo_color.a;
+}
+"""
+	var rain_mat := ShaderMaterial.new()
+	rain_mat.shader = rain_shader
+	rain_mat.set_shader_parameter("albedo_color", Color(0.72, 0.88, 0.98, 0.28))
+	rain_mat.set_shader_parameter("floor_clip_y", 0.04)
 	_rain_mat = rain_mat
 	streak_mesh.material = rain_mat
 
 	_rain_particles.draw_pass_1 = streak_mesh
 	_rain_particles.position = Vector3(1.2, 8.8, -15.6)
 	add_child(_rain_particles)
+
+	# Physical street-level particle collider (X = -35..+220, top face at Y = 0.04) paired with
+	# the shader floor_clip_y so zero raindrops ever penetrate asphalt into the underground tunnel.
+	if not _is_non_rain_scene():
+		_rain_floor_collider = GPUParticlesCollisionBox3D.new()
+		_rain_floor_collider.name = "RainStreetFloorCollider"
+		_rain_floor_collider.size = Vector3(255.0, 16.0, 36.0)
+		_rain_floor_collider.top_level = true
+		add_child(_rain_floor_collider)
+		_rain_floor_collider.global_position = Vector3(92.5, -7.96, 0.0)
 
 	# 2. Crisp ground rain-splash rings on the wet asphalt surface
 	_splash_particles = GPUParticles3D.new()
@@ -236,7 +271,8 @@ func snap_to_target() -> void:
 		camera.fov = framing["fov"]
 		camera.position = Vector3.ZERO
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
-	_update_rain_visibility()
+	_rain_depth_fade = _compute_target_depth_rain_factor()
+	_update_rain_visibility(0.0)
 	_update_splash_height()
 	_update_foreground_dof()
 
@@ -266,7 +302,7 @@ func _process(delta: float) -> void:
 		camera.fov = lerpf(camera.fov, DEFAULT_FOV, 1.0 - exp(-3.0 * delta))
 		camera.rotation_degrees = Vector3(BASE_PITCH_DEG, 0.0, 0.0)
 		camera.position = Vector3.ZERO
-		_update_rain_visibility()
+		_update_rain_visibility(delta)
 		_update_splash_height()
 		return
 
@@ -351,7 +387,7 @@ func _process(delta: float) -> void:
 
 	camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, _shake_roll_deg)
 
-	_update_rain_visibility()
+	_update_rain_visibility(delta)
 	_update_splash_height()
 	_update_foreground_dof()
 
@@ -454,18 +490,36 @@ func _get_rain_check_position() -> Vector3:
 	return global_position
 
 
+func _compute_target_depth_rain_factor() -> float:
+	if GameState.is_modal_open("main_menu"):
+		return 1.0
+	if GameState.in_interior:
+		return 0.0
+	var pos := _get_rain_check_position()
+	if pos.y < -12.0:
+		return 0.0
+	# Keep full rain on street above while player climbs down the ladder; only smoothly dim
+	# rain emission once the camera itself descends deep underground where street Y=0 leaves frame.
+	if global_position.y >= -1.8:
+		return 1.0
+	return clampf((global_position.y - (-4.2)) / 2.4, 0.0, 1.0)
+
+
 func should_emit_outdoor_rain() -> bool:
 	if _is_non_rain_scene():
 		return false
 	if GameState.is_modal_open("main_menu"):
-		return global_position.y >= -1.5
+		return global_position.y >= -4.2
 	if GameState.in_interior:
 		return false
 	var pos := _get_rain_check_position()
-	if pos.y < -1.5:
+	if pos.y < -12.0:
 		return false
 	# Smoothly disable outdoor city rain west of X = -38.0 (Golden Wheat Farmland)
 	if pos.x < -38.0:
+		return false
+	# Only stop emission once camera is deep underground and street Y=0 is fully off-screen
+	if global_position.y <= -4.2 and pos.y < -4.5:
 		return false
 	return true
 
@@ -476,16 +530,31 @@ func get_rain_intensity_factor() -> float:
 	var pos := _get_rain_check_position()
 	# Keep urban Sector 04 outdoors (including Safehouse rooftop X=-26..+6 & street east of X=-28.0) at 100% rain;
 	# smoothly fade to 0% across X = -28.0..-38.0 into the Golden Wheat Farmland.
-	if pos.x >= -28.0:
-		return 1.0
-	return clampf((pos.x - (-38.0)) / 10.0, 0.0, 1.0)
+	var horiz_factor := 1.0
+	if pos.x < -28.0:
+		horiz_factor = clampf((pos.x - (-38.0)) / 10.0, 0.0, 1.0)
+	return clampf(horiz_factor * _rain_depth_fade, 0.0, 1.0)
 
 
-func _update_rain_visibility() -> void:
+func get_rain_floor_clip_y() -> float:
+	if _rain_mat != null:
+		return float(_rain_mat.get_shader_parameter("floor_clip_y"))
+	return 0.04
+
+
+func _update_rain_visibility(delta: float = 0.0) -> void:
+	var target_depth := _compute_target_depth_rain_factor()
+	if delta <= 0.0:
+		_rain_depth_fade = target_depth
+	else:
+		_rain_depth_fade = lerpf(_rain_depth_fade, target_depth, 1.0 - exp(-5.0 * delta))
+		if absf(_rain_depth_fade - target_depth) < 0.002:
+			_rain_depth_fade = target_depth
+
 	var outdoor_rain := should_emit_outdoor_rain()
 	var rain_factor := get_rain_intensity_factor()
 	if _rain_mat != null:
-		_rain_mat.albedo_color = Color(0.72, 0.88, 0.98, 0.28 * rain_factor)
+		_rain_mat.set_shader_parameter("albedo_color", Color(0.72, 0.88, 0.98, 0.28 * rain_factor))
 	if _splash_mat != null:
 		_splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30 * rain_factor)
 	var transitioned := (outdoor_rain != _rain_active)
@@ -495,18 +564,21 @@ func _update_rain_visibility() -> void:
 	if get_tree() != null:
 		for extra in get_tree().get_nodes_in_group("rain_emitters"):
 			if extra is GPUParticles3D and not emitters.has(extra):
+				# Do not override underground SewerDrip emitters managed by DistrictBuilder
+				if extra.name.begins_with("SewerDrip") or (extra as Node3D).global_position.y < -0.5:
+					continue
 				emitters.append(extra)
 
 	for emitter_var in emitters:
 		var emitter := emitter_var as GPUParticles3D
 		if emitter == null or not is_instance_valid(emitter):
 			continue
-		if outdoor_rain and rain_factor > 0.001:
+		if outdoor_rain and rain_factor > 0.004:
 			var was_disabled: bool = (emitter.process_mode == Node.PROCESS_MODE_DISABLED) or (not emitter.emitting) or (not emitter.visible)
 			emitter.process_mode = Node.PROCESS_MODE_INHERIT
-			emitter.amount_ratio = rain_factor
+			emitter.amount_ratio = clampf(rain_factor, 0.05, 1.0)
 			emitter.visible = true
-			if transitioned or was_disabled:
+			if transitioned and was_disabled:
 				emitter.restart()
 			emitter.emitting = true
 		else:
@@ -518,11 +590,12 @@ func _update_rain_visibility() -> void:
 
 func _update_splash_height() -> void:
 	if _rain_particles != null and is_instance_valid(_rain_particles):
-		# Keep world Z fixed in the street/midground band (-9.0..+5.4) regardless of zoom preset
-		_rain_particles.global_position = Vector3(global_position.x + 1.2, global_position.y + 6.4, -1.8)
+		# Keep world Z fixed in the street/midground band (-9.0..+5.4) and always spawn above street
+		# (Y >= 8.8) so streaks fall down onto asphalt Y=0.04 and never originate inside the bunker.
+		_rain_particles.global_position = Vector3(global_position.x + 1.2, maxf(global_position.y + 6.4, 8.8), -1.8)
 	if _splash_particles == null or not is_instance_valid(_splash_particles):
 		return
-	var surface_y := 0.03
+	var surface_y := 0.045
 	if target != null and target.global_position.y > 2.2:
 		var in_d07 := (get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("district_07.tscn"))
 		if in_d07:

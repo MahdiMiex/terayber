@@ -177,84 +177,97 @@ func _bind_spire_pbr_set(sm: ShaderMaterial, stem: String) -> void:
 
 
 func _init_materials() -> void:
-	# 1. Spire Circuit Deck Floor (Atrium, Neural Server Spire, Tactical Gallery)
+	# 1. Restored 9caa5ba Glossy Dark-Anodized Circuit Deck Floor (Atrium, Neural Server Spire, Tactical Gallery)
 	_floor_mat_clinical = ShaderMaterial.new()
 	_floor_mat_clinical.shader = FLOOR_SHADER
-	_bind_spire_pbr_set(_floor_mat_clinical, "spire_circuit_floor")
-	_floor_mat_clinical.set_shader_parameter("titanium_color", Color("#b8cbe0"))
-	_floor_mat_clinical.set_shader_parameter("glass_panel_color", Color("#071522"))
+	_floor_mat_clinical.set_shader_parameter("titanium_color", Color("#2d3a4b"))
+	_floor_mat_clinical.set_shader_parameter("glass_panel_color", Color("#091522"))
+	_floor_mat_clinical.set_shader_parameter("seam_color", Color("#050910"))
 	_floor_mat_clinical.set_shader_parameter("accent_strip_color", Color("#4ef2ff"))
-	_floor_mat_clinical.set_shader_parameter("accent_energy", 0.72)
-	_floor_mat_clinical.set_shader_parameter("panel_scale", 0.34)
-	_floor_mat_clinical.set_shader_parameter("normal_depth", 1.15)
+	_floor_mat_clinical.set_shader_parameter("accent_energy", 0.78)
+	_floor_mat_clinical.set_shader_parameter("circuit_energy", 0.68)
+	_floor_mat_clinical.set_shader_parameter("panel_scale", 0.52)
+	_floor_mat_clinical.set_shader_parameter("glass_roughness", 0.068)
+	_floor_mat_clinical.set_shader_parameter("titanium_roughness", 0.23)
+	_floor_mat_clinical.set_shader_parameter("metallic_base", 0.86)
 	_floor_mat_clinical.set_shader_parameter("alert_mix", 0.0)
 	_floor_mat_clinical.set_shader_parameter("keep_cyan_rim", 0.0)
+	_floor_mat_clinical.set_shader_parameter("enable_lane_inlay", 1.0)
 
-	# 2. Sterile Clinical Pearl-Ivory & Ice-Cyan Bio-Lab Floor (Sub-Zone 2)
+	# 2. Sleek Dark Surgical Slate-Teal Bio-Lab Floor (Sub-Zone 2 — glossy & moody, zero chalky white)
 	_floor_mat_biolab = ShaderMaterial.new()
 	_floor_mat_biolab.shader = FLOOR_SHADER
-	_bind_spire_pbr_set(_floor_mat_biolab, "spire_biolab_tile")
-	_floor_mat_biolab.set_shader_parameter("titanium_color", Color("#c6dce4"))
-	_floor_mat_biolab.set_shader_parameter("glass_panel_color", Color("#0b242e"))
+	_floor_mat_biolab.set_shader_parameter("titanium_color", Color("#283e4b"))
+	_floor_mat_biolab.set_shader_parameter("glass_panel_color", Color("#081d26"))
+	_floor_mat_biolab.set_shader_parameter("seam_color", Color("#040b10"))
 	_floor_mat_biolab.set_shader_parameter("accent_strip_color", Color("#3cf4d8"))
-	_floor_mat_biolab.set_shader_parameter("accent_energy", 0.68)
-	_floor_mat_biolab.set_shader_parameter("panel_scale", 0.32)
-	_floor_mat_biolab.set_shader_parameter("normal_depth", 0.95)
-	_floor_mat_biolab.set_shader_parameter("metallic_base", 0.38)
+	_floor_mat_biolab.set_shader_parameter("accent_energy", 0.74)
+	_floor_mat_biolab.set_shader_parameter("circuit_energy", 0.64)
+	_floor_mat_biolab.set_shader_parameter("panel_scale", 0.50)
+	_floor_mat_biolab.set_shader_parameter("glass_roughness", 0.065)
+	_floor_mat_biolab.set_shader_parameter("titanium_roughness", 0.22)
+	_floor_mat_biolab.set_shader_parameter("metallic_base", 0.84)
 	_floor_mat_biolab.set_shader_parameter("alert_mix", 0.0)
 	_floor_mat_biolab.set_shader_parameter("keep_cyan_rim", 0.0)
+	_floor_mat_biolab.set_shader_parameter("enable_lane_inlay", 1.0)
 
-	# 3. Elevated Tactical Catwalk PBR Circuit Deck (zero lane strip inlay)
+	# 3. Elevated Tactical Catwalk Dark-Titanium Deck (zero lane strip inlay)
 	_floor_mat_catwalk = ShaderMaterial.new()
 	_floor_mat_catwalk.shader = FLOOR_SHADER
-	_bind_spire_pbr_set(_floor_mat_catwalk, "spire_circuit_floor")
-	_floor_mat_catwalk.set_shader_parameter("titanium_color", Color("#98b4cc"))
-	_floor_mat_catwalk.set_shader_parameter("panel_scale", 0.56)
-	_floor_mat_catwalk.set_shader_parameter("normal_depth", 1.18)
+	_floor_mat_catwalk.set_shader_parameter("titanium_color", Color("#2c3a4c"))
+	_floor_mat_catwalk.set_shader_parameter("seam_color", Color("#070c14"))
+	_floor_mat_catwalk.set_shader_parameter("panel_scale", 0.64)
+	_floor_mat_catwalk.set_shader_parameter("titanium_roughness", 0.24)
+	_floor_mat_catwalk.set_shader_parameter("metallic_base", 0.88)
 	_floor_mat_catwalk.set_shader_parameter("enable_lane_inlay", 0.0)
 
-	# 4. Crimson Reactor Core Obsidian-Titanium Floor (molten crimson center + cool cyan rim rails!)
+	# 4. Crimson Reactor Core Obsidian-Titanium Reflective Circuit Floor (molten crimson center + cool cyan rim rails!)
 	_floor_mat_core = ShaderMaterial.new()
 	_floor_mat_core.shader = FLOOR_SHADER
-	_bind_spire_pbr_set(_floor_mat_core, "spire_circuit_floor")
-	_floor_mat_core.set_shader_parameter("titanium_color", Color("#8a869e"))
-	_floor_mat_core.set_shader_parameter("glass_panel_color", Color("#120914"))
+	_floor_mat_core.set_shader_parameter("titanium_color", Color("#232030"))
+	_floor_mat_core.set_shader_parameter("glass_panel_color", Color("#0e0712"))
+	_floor_mat_core.set_shader_parameter("seam_color", Color("#09060e"))
 	_floor_mat_core.set_shader_parameter("accent_strip_color", Color("#4ef2ff"))
 	_floor_mat_core.set_shader_parameter("alert_strip_color", Color("#ff3c2e"))
-	_floor_mat_core.set_shader_parameter("accent_energy", 0.88)
-	_floor_mat_core.set_shader_parameter("panel_scale", 0.34)
-	_floor_mat_core.set_shader_parameter("normal_depth", 1.22)
+	_floor_mat_core.set_shader_parameter("accent_energy", 0.94)
+	_floor_mat_core.set_shader_parameter("circuit_energy", 0.86)
+	_floor_mat_core.set_shader_parameter("panel_scale", 0.50)
+	_floor_mat_core.set_shader_parameter("glass_roughness", 0.062)
+	_floor_mat_core.set_shader_parameter("titanium_roughness", 0.22)
+	_floor_mat_core.set_shader_parameter("metallic_base", 0.88)
 	_floor_mat_core.set_shader_parameter("alert_mix", 1.0)
 	_floor_mat_core.set_shader_parameter("keep_cyan_rim", 1.0)
+	_floor_mat_core.set_shader_parameter("enable_lane_inlay", 1.0)
 
-	# 5. Corporate Titanium Bulkhead Wall (Atrium, Server Spire, Tactical Gallery)
+	# 5. Restored 9caa5ba Dark-Gunmetal Beveled Titanium Bulkhead Wall (Atrium, Server Spire, Tactical Gallery)
 	_bulkhead_mat_clinical = ShaderMaterial.new()
 	_bulkhead_mat_clinical.shader = BULKHEAD_SHADER
-	_bind_spire_pbr_set(_bulkhead_mat_clinical, "spire_titanium_bulkhead")
-	_bulkhead_mat_clinical.set_shader_parameter("primary_color", Color("#d8e6f4"))
-	_bulkhead_mat_clinical.set_shader_parameter("rib_color", Color("#131e2c"))
-	_bulkhead_mat_clinical.set_shader_parameter("strip_color", Color("#56f2ff"))
-	_bulkhead_mat_clinical.set_shader_parameter("strip_energy", 0.78)
-	_bulkhead_mat_clinical.set_shader_parameter("tex_scale", 0.28)
-	_bulkhead_mat_clinical.set_shader_parameter("normal_depth", 1.22)
-	_bulkhead_mat_clinical.set_shader_parameter("metallic_base", 0.72)
+	_bulkhead_mat_clinical.set_shader_parameter("primary_color", Color("#334254"))
+	_bulkhead_mat_clinical.set_shader_parameter("rib_color", Color("#131b26"))
+	_bulkhead_mat_clinical.set_shader_parameter("strip_color", Color("#52f0ff"))
+	_bulkhead_mat_clinical.set_shader_parameter("dado_trim_color", Color("#f2a43c"))
+	_bulkhead_mat_clinical.set_shader_parameter("strip_energy", 0.94)
+	_bulkhead_mat_clinical.set_shader_parameter("dado_trim_energy", 0.36)
+	_bulkhead_mat_clinical.set_shader_parameter("panel_width_x", 0.38)
+	_bulkhead_mat_clinical.set_shader_parameter("rib_density_y", 3.2)
 	_bulkhead_mat_clinical.set_shader_parameter("alert_mix", 0.0)
+	_bulkhead_mat_clinical.set_shader_parameter("enable_status_strip", 1.0)
 
-	# 6. Sterile Clinical Bio-Lab Wall Panels (Sub-Zone 2 Bio-Lab & Cryo-Containment)
+	# 6. Sleek Dark Clinical Slate-Teal Bio-Lab Bulkhead (Sub-Zone 2 — refined cyber-noir contrast!)
 	_bulkhead_mat_biolab = ShaderMaterial.new()
 	_bulkhead_mat_biolab.shader = BULKHEAD_SHADER
-	_bind_spire_pbr_set(_bulkhead_mat_biolab, "spire_biolab_tile")
-	_bulkhead_mat_biolab.set_shader_parameter("primary_color", Color("#e0eff4"))
-	_bulkhead_mat_biolab.set_shader_parameter("rib_color", Color("#19303c"))
+	_bulkhead_mat_biolab.set_shader_parameter("primary_color", Color("#2c4452"))
+	_bulkhead_mat_biolab.set_shader_parameter("rib_color", Color("#10202a"))
 	_bulkhead_mat_biolab.set_shader_parameter("strip_color", Color("#40f6dc"))
-	_bulkhead_mat_biolab.set_shader_parameter("strip_energy", 0.68)
-	_bulkhead_mat_biolab.set_shader_parameter("tex_scale", 0.25)
-	_bulkhead_mat_biolab.set_shader_parameter("normal_depth", 1.00)
-	_bulkhead_mat_biolab.set_shader_parameter("metallic_base", 0.30)
-	_bulkhead_mat_biolab.set_shader_parameter("dado_darken", 0.14)
+	_bulkhead_mat_biolab.set_shader_parameter("dado_trim_color", Color("#32d6c4"))
+	_bulkhead_mat_biolab.set_shader_parameter("strip_energy", 0.88)
+	_bulkhead_mat_biolab.set_shader_parameter("dado_trim_energy", 0.42)
+	_bulkhead_mat_biolab.set_shader_parameter("panel_width_x", 0.42)
+	_bulkhead_mat_biolab.set_shader_parameter("rib_density_y", 3.4)
 	_bulkhead_mat_biolab.set_shader_parameter("alert_mix", 0.0)
+	_bulkhead_mat_biolab.set_shader_parameter("enable_status_strip", 1.0)
 
-	# 7. Sub-Zone 5 Heavy Obsidian Heat-Shield Reactor Armor
+	# 7. Sub-Zone 5 Heavy Obsidian Heat-Shield Reactor Armor (PRESERVED!)
 	_bulkhead_mat_core = ShaderMaterial.new()
 	_bulkhead_mat_core.shader = REACTOR_ARMOR_SHADER
 	_bind_spire_pbr_set(_bulkhead_mat_core, "spire_reactor_obsidian")
@@ -269,13 +282,11 @@ func _init_materials() -> void:
 	# 8. Dark Anodized Titanium Monolith Armor (Quantum Server Monoliths & Abyss Walls)
 	_monolith_mat = ShaderMaterial.new()
 	_monolith_mat.shader = BULKHEAD_SHADER
-	_bind_spire_pbr_set(_monolith_mat, "spire_titanium_bulkhead")
-	_monolith_mat.set_shader_parameter("primary_color", Color("#586c82"))
-	_monolith_mat.set_shader_parameter("rib_color", Color("#0c141e"))
-	_monolith_mat.set_shader_parameter("tex_scale", 0.34)
-	_monolith_mat.set_shader_parameter("normal_depth", 1.15)
-	_monolith_mat.set_shader_parameter("metallic_base", 0.78)
-	_monolith_mat.set_shader_parameter("dado_darken", 0.08)
+	_monolith_mat.set_shader_parameter("primary_color", Color("#1e2938"))
+	_monolith_mat.set_shader_parameter("rib_color", Color("#0b1119"))
+	_monolith_mat.set_shader_parameter("panel_width_x", 0.56)
+	_monolith_mat.set_shader_parameter("rib_density_y", 3.6)
+	_monolith_mat.set_shader_parameter("dado_trim_energy", 0.0)
 	_monolith_mat.set_shader_parameter("enable_status_strip", 0.0)
 
 	# Crisp billboarded radial micro-bubble card shader for Cryo-Pods (ZERO SphereMesh!)
@@ -303,14 +314,14 @@ void fragment() {
 	_bubble_card_mat.shader = bubble_sh
 
 	_titanium_mat = StandardMaterial3D.new()
-	_titanium_mat.albedo_color = Color("#4d5d70")
-	_titanium_mat.metallic = 0.85
-	_titanium_mat.roughness = 0.25
+	_titanium_mat.albedo_color = Color("#3e4f63")
+	_titanium_mat.metallic = 0.87
+	_titanium_mat.roughness = 0.22
 
 	_dark_frame_mat = StandardMaterial3D.new()
-	_dark_frame_mat.albedo_color = Color("#151d28")
-	_dark_frame_mat.metallic = 0.80
-	_dark_frame_mat.roughness = 0.34
+	_dark_frame_mat.albedo_color = Color("#111822")
+	_dark_frame_mat.metallic = 0.82
+	_dark_frame_mat.roughness = 0.30
 
 	_chrome_mat = StandardMaterial3D.new()
 	_chrome_mat.albedo_color = Color("#aec2d4")
@@ -513,13 +524,23 @@ func _build_deck_and_bounds() -> void:
 	# Front structural fascia beam strictly beneath floor deck (Y = -0.82)
 	_create_visual_box("SpireFrontDeckBeam", Vector3(410.0, 1.4, 0.55), Vector3(185.0, -0.82, 3.65), _dark_frame_mat)
 
-	# Overhead megastructure ceiling canopy & structural rib arches (strictly Z <= +1.40 for zero camera occlusion!)
+	# Overhead megastructure ceiling canopy & chamfered architectural rib arches (strictly Z <= +1.40 for zero camera occlusion!)
 	_create_visual_box("SpireCeilingSpan", Vector3(408.0, 0.55, 9.6), Vector3(185.0, 9.5, -3.4), _dark_frame_mat)
+	var arch_trim_cyan := _make_emissive_mat(Color("#62f4ff"), Color("#38e2ff"), 0.92)
+	var arch_trim_amber := _make_emissive_mat(Color("#ffbe62"), Color("#f29628"), 0.86)
 	for rx in range(-12, 386, 8):
 		var is_core_rx := rx >= 310
 		var mat_rib: Material = _bulkhead_mat_core if is_core_rx else _monolith_mat
 		_create_visual_box("SpireCeilingRib_%d" % rx, Vector3(0.58, 0.88, 9.2), Vector3(float(rx), 8.95, -3.2), mat_rib)
-		_create_visual_box("SpireCeilingFlange_%d" % rx, Vector3(0.84, 0.16, 8.8), Vector3(float(rx), 8.48, -3.2), _dark_frame_mat)
+		_create_visual_box("SpireCeilingFlange_%d" % rx, Vector3(0.86, 0.14, 8.8), Vector3(float(rx), 8.48, -3.2), _titanium_mat)
+		if not is_core_rx:
+			# Chamfered rear arch haunch + sleek soffit spine + recessed hairline trim
+			var haunch := _create_visual_box("SpireArchHaunch_%d" % rx, Vector3(0.46, 2.05, 0.54), Vector3(float(rx), 7.82, -5.05), _dark_frame_mat)
+			haunch.rotation_degrees.x = 34.0
+			var h_flange := _create_visual_box("SpireArchHaunchTrim_%d" % rx, Vector3(0.56, 1.85, 0.10), Vector3(float(rx), 7.76, -4.76), _titanium_mat)
+			h_flange.rotation_degrees.x = 34.0
+			var soffit_trim := _create_visual_box("SpireArchTrim_%d" % rx, Vector3(0.08, 0.05, 6.4), Vector3(float(rx), 8.39, -2.5), arch_trim_amber if (rx >= 242 and rx % 16 == 0) else arch_trim_cyan)
+			soffit_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Continuous overhead bundled cable trays & industrial conduit runs across all 5 sub-zones
 	_build_overhead_conduit_run(-14.0, 62.0, 7.20, -3.55, false)
@@ -555,6 +576,14 @@ func _build_subzone_1_atrium() -> void:
 	for px in [-13.5, -4.5, 7.2, 58.5, 66.8]:
 		_build_wall_pilaster(px, -3.95, 8.5, false)
 
+	# Sleek architectural horizontal dado rails & recessed backlit glass bays along Arrival & Airlock walls
+	_create_visual_box("AtriumDadoRailW", Vector3(23.0, 0.14, 0.24), Vector3(-3.5, 1.34, -3.94), _titanium_mat)
+	_create_visual_box("AtriumFriezeRailW", Vector3(23.0, 0.16, 0.26), Vector3(-3.5, 5.46, -3.94), _titanium_mat)
+	_create_visual_box("AtriumDadoRailE", Vector3(10.6, 0.14, 0.24), Vector3(63.0, 1.34, -3.94), _titanium_mat)
+	_build_recessed_architectural_bay(-8.0, 3.15, -3.96, 2.8, 2.7, Color("#4ef2ff"))
+	_build_recessed_architectural_bay(4.6, 3.15, -3.96, 3.2, 2.7, Color("#4ef2ff"))
+	_build_recessed_architectural_bay(64.1, 3.15, -3.96, 3.2, 2.7, Color("#ffae42"))
+
 	_build_recessed_vent_louver(-11.2, 2.55, -3.96, 2.35, 1.55, Color("#3ce4f8"))
 	_build_wall_diagnostic_console(-5.2, -3.82, Color("#4ef0ff"))
 	_build_wall_diagnostic_console(60.6, -3.82, Color("#ffae42"))
@@ -562,9 +591,9 @@ func _build_subzone_1_atrium() -> void:
 	# Sculpted Illuminated SPIRE LIFT A3 Arrival Shaft at X = 0.0
 	_build_spire_lift_vestibule(0.0)
 
-	# Overhead Recessed Clinical Cyan-White Lighting Coffers
+	# Overhead Recessed Moody Cyber-Cyan Lighting Coffers (rich dark metallic specular contrast!)
 	for lx in [-8.0, 2.0, 14.0, 26.0, 38.0, 50.0, 60.0]:
-		_build_overhead_light_coffer(lx, 8.22, -0.75, 4.6, Color("#dcf9ff"), Color("#6cf4ff"), 3.05, 15.5)
+		_build_overhead_light_coffer(lx, 8.22, -0.75, 4.6, Color("#cef6ff"), Color("#56efff"), 2.72, 15.5)
 
 	# Crisp Architectural Signage
 	_spawn_spire_sign("Sign_SpireLiftA3", "SPIRE LIFT A3 // ALT 1,420M", Vector3(0.0, 5.10, -3.82), Vector2(7.8, 1.00), Color("#6cf4ff"), Color("#081622"))
@@ -578,9 +607,15 @@ func _build_subzone_1_atrium() -> void:
 
 	# === SOARING FLOOR-TO-CEILING ARMORED GLASS ATRIUM WALL (X = +8..+58) ===
 	_create_visual_box("PanoParapet", Vector3(51.0, 0.95, 0.68), Vector3(33.0, 0.475, -5.8), _bulkhead_mat_clinical)
-	_create_visual_box("PanoSillCap", Vector3(51.2, 0.14, 0.88), Vector3(33.0, 0.98, -5.75), _titanium_mat)
+	var sill_bevel := _create_visual_box("PanoSillBevel", Vector3(51.2, 0.22, 0.42), Vector3(33.0, 0.88, -5.42), _dark_frame_mat)
+	sill_bevel.rotation_degrees.x = 32.0
+	_create_visual_box("PanoSillCap", Vector3(51.2, 0.12, 0.84), Vector3(33.0, 0.98, -5.75), _titanium_mat)
+	var pano_cove_m := _make_emissive_mat(Color("#6cf4ff"), Color("#38e4ff"), 1.05)
+	var pano_cove := _create_visual_box("PanoParapetGlowStrip", Vector3(49.6, 0.045, 0.06), Vector3(33.0, 0.90, -5.32), pano_cove_m)
+	pano_cove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_create_visual_box("PanoHeader", Vector3(51.0, 1.40, 0.76), Vector3(33.0, 8.72, -5.8), _bulkhead_mat_clinical)
 	_create_visual_box("PanoTransomMid", Vector3(50.4, 0.22, 0.42), Vector3(33.0, 6.20, -5.92), _dark_frame_mat)
+	_create_visual_box("PanoTransomTrim", Vector3(50.4, 0.07, 0.48), Vector3(33.0, 6.08, -5.88), _titanium_mat)
 
 	var pano_glass := _create_visual_box("PanoArmoredGlass", Vector3(50.4, 7.1, 0.08), Vector3(33.0, 4.55, -6.1), _glass_mat)
 	pano_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -588,8 +623,11 @@ func _build_subzone_1_atrium() -> void:
 	for mx in [8.2, 16.5, 24.8, 33.1, 41.4, 49.7, 57.8]:
 		_create_visual_box("PanoMullionWeb_%d" % int(mx * 10), Vector3(0.28, 8.6, 0.72), Vector3(mx, 4.4, -5.85), _dark_frame_mat)
 		_create_visual_box("PanoMullionFlange_%d" % int(mx * 10), Vector3(0.44, 8.6, 0.14), Vector3(mx, 4.4, -5.48), _titanium_mat)
-		var gusset_top := _create_visual_box("PanoGussetTop_%d" % int(mx * 10), Vector3(0.30, 1.35, 0.50), Vector3(mx, 7.55, -5.50), _dark_frame_mat)
-		gusset_top.rotation_degrees.x = 26.0
+		_create_visual_box("PanoMullionBase_%d" % int(mx * 10), Vector3(0.62, 1.08, 0.86), Vector3(mx, 0.54, -5.66), _dark_frame_mat)
+		var gusset_top := _create_visual_box("PanoGussetTop_%d" % int(mx * 10), Vector3(0.32, 1.65, 0.52), Vector3(mx, 7.50, -5.42), _dark_frame_mat)
+		gusset_top.rotation_degrees.x = 30.0
+		var gusset_trim := _create_visual_box("PanoGussetTrim_%d" % int(mx * 10), Vector3(0.40, 1.45, 0.10), Vector3(mx, 7.42, -5.18), _titanium_mat)
+		gusset_trim.rotation_degrees.x = 30.0
 
 	# Deep Nocturnal Storm-Lit Mega-Skyline View Far Below (Z = -18..-120)
 	_build_panoramic_nocturnal_skyline(4.0, 64.0)
@@ -598,8 +636,8 @@ func _build_subzone_1_atrium() -> void:
 	_build_laser_security_turnstile(18.0)
 	_build_laser_security_turnstile(28.0)
 
-	# Floating Holographic Syndicate Corporate Logo hovering cleanly at X = +24.0
-	_build_syndicate_holo_logo(Vector3(24.0, 4.10, -3.75))
+	# Floating Holographic Syndicate Corporate Logo hovering cleanly below Sign_SpireAtrium at X = +24.0
+	_build_syndicate_holo_logo(Vector3(24.0, 3.35, -3.75))
 
 	# Bidirectional SPIRE LIFT A3 Return Terminal at X = 0.0 -> returns cleanly to District 07!
 	var lift_ret := _spawn_prop(InteractableProp.PropKind.SPIRE_LIFT, Vector3(0.0, 0.0, -1.18), {
@@ -828,13 +866,20 @@ func _build_laser_security_turnstile(x_pos: float) -> void:
 	root.position = Vector3(x_pos, 0.0, -0.30)
 	_world_root.add_child(root)
 
-	# Twin brushed-titanium security scanner bollards + overhead arch (never blocks camera/player)
+	# Twin brushed-titanium security scanner bollards + chamfered overhead arch (never blocks camera/player)
 	_create_visual_box("TurnstilePostBack", Vector3(0.28, 3.35, 0.30), Vector3(0.0, 1.68, -1.68), _titanium_mat, root)
-	_create_visual_box("TurnstileBaseFront", Vector3(0.32, 0.72, 0.32), Vector3(0.0, 0.36, 1.25), _dark_frame_mat, root)
-	_create_visual_box("TurnstileArchTop", Vector3(0.34, 0.22, 2.2), Vector3(0.0, 3.36, -0.75), _dark_frame_mat, root)
+	_create_visual_box("TurnstilePostPlinth", Vector3(0.44, 0.58, 0.48), Vector3(0.0, 0.29, -1.68), _dark_frame_mat, root)
+	_create_visual_box("TurnstileBaseFront", Vector3(0.36, 0.64, 0.38), Vector3(0.0, 0.32, 1.25), _dark_frame_mat, root)
+	var front_cap := _create_visual_box("TurnstileFrontBevel", Vector3(0.32, 0.18, 0.32), Vector3(0.0, 0.68, 1.22), _titanium_mat, root)
+	front_cap.rotation_degrees.x = -22.0
+	_create_visual_box("TurnstileArchTop", Vector3(0.36, 0.22, 2.2), Vector3(0.0, 3.36, -0.75), _dark_frame_mat, root)
+	var arch_knee := _create_visual_box("TurnstileArchKnee", Vector3(0.30, 0.62, 0.30), Vector3(0.0, 3.06, -1.46), _titanium_mat, root)
+	arch_knee.rotation_degrees.x = 38.0
 	var scan_m := _make_emissive_mat(Color("#6cf8ff"), Color("#34e8ff"), 1.30)
 	var strip := _create_visual_box("TurnstileScanLED", Vector3(0.06, 2.75, 0.06), Vector3(0.0, 1.65, -1.52), scan_m, root)
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var front_led := _create_visual_box("TurnstileFrontLED", Vector3(0.26, 0.05, 0.05), Vector3(0.0, 0.58, 1.08), scan_m, root)
+	front_led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var holo_pane := _create_visual_box("TurnstileHoloField", Vector3(0.04, 2.85, 1.65), Vector3(0.0, 1.70, -0.72), _glass_mat, root)
 	holo_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -891,13 +936,19 @@ func _build_subzone_2_biolab() -> void:
 	for px in [68.5, 79.5, 91.5, 97.5, 110.5, 118.5, 129.5, 140.5, 152.5]:
 		_build_wall_pilaster(px, -4.95, 8.6, false)
 
+	# Sleek architectural dado/frieze rails & recessed backlit Bio-Lab glass bays (framing, zero overlap with PROJECT LAZARUS!)
+	_create_visual_box("BioLabDadoRail", Vector3(87.0, 0.14, 0.24), Vector3(111.5, 1.34, -4.94), _titanium_mat)
+	_create_visual_box("BioLabFriezeRail", Vector3(87.0, 0.16, 0.26), Vector3(111.5, 5.46, -4.94), _titanium_mat)
+	for bay_x in [76.0, 86.0, 124.5, 135.5, 147.0]:
+		_build_recessed_architectural_bay(bay_x, 3.25, -4.96, 3.6, 2.85, Color("#3cf4d8"))
+
 	for vx in [71.5, 121.0, 143.0]:
 		_build_recessed_vent_louver(vx, 2.35, -4.96, 1.75, 1.35, Color("#2ae8c0"))
 	for cx in [82.0, 132.0]:
 		_build_wall_diagnostic_console(cx, -4.82, Color("#3cf2cc"))
 
 	for lx in [76.0, 90.0, 104.0, 118.0, 132.0, 146.0]:
-		_build_overhead_light_coffer(lx, 8.22, -0.75, 5.2, Color("#d4faf7"), Color("#48ecd8"), 2.35, 14.5)
+		_build_overhead_light_coffer(lx, 8.22, -0.75, 5.2, Color("#bcf5f0"), Color("#42ebd6"), 2.02, 14.0)
 
 	# === FIX PROJECT LAZARUS SIGNAGE FRAMING ===
 	# Grand architectural header mounted cleanly at Y = 5.18 (>= 4.2, completely above AlcoveLintel & below top HUD!),
@@ -1013,7 +1064,14 @@ func _build_elena_observation_alcove(x_pos: float) -> void:
 	_create_visual_box("AlcoveFloorPad", Vector3(6.6, 0.10, 2.5), Vector3(0.0, 0.05, 0.25), _dark_frame_mat, alc)
 	_create_visual_box("AlcoveFrameL", Vector3(0.32, 3.86, 1.85), Vector3(-3.2, 1.93, 0.10), _titanium_mat, alc)
 	_create_visual_box("AlcoveFrameR", Vector3(0.32, 3.86, 1.85), Vector3(3.2, 1.93, 0.10), _titanium_mat, alc)
-	_create_visual_box("AlcoveLintel", Vector3(6.8, 0.24, 1.85), Vector3(0.0, 3.84, 0.10), _dark_frame_mat, alc)
+	_create_visual_box("AlcovePlinthL", Vector3(0.46, 0.62, 1.96), Vector3(-3.2, 0.31, 0.12), _dark_frame_mat, alc)
+	_create_visual_box("AlcovePlinthR", Vector3(0.46, 0.62, 1.96), Vector3(3.2, 0.31, 0.12), _dark_frame_mat, alc)
+	_create_visual_box("AlcoveLintel", Vector3(6.8, 0.26, 1.88), Vector3(0.0, 3.84, 0.10), _dark_frame_mat, alc)
+	for side_a in [-1.0, 1.0]:
+		var alc_knee := _create_visual_box("AlcoveChamfer_%d" % int(side_a + 2), Vector3(0.28, 0.84, 1.72), Vector3(side_a * 2.86, 3.48, 0.10), _dark_frame_mat, alc)
+		alc_knee.rotation_degrees.z = side_a * 42.0
+		var alc_trim := _create_visual_box("AlcoveSideTrim_%d" % int(side_a + 2), Vector3(0.06, 3.25, 0.06), Vector3(side_a * 3.02, 1.92, 1.02), _make_emissive_mat(Color("#54f4e4"), Color("#2ce0d0"), 1.05), alc)
+		alc_trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Cracked glass side partitions (open center so Elena is crystal clear & easy to talk to)
 	var gl_l := _create_visual_box("AlcoveCrackedGlassL", Vector3(1.45, 3.35, 0.06), Vector3(-2.3, 1.76, 0.88), _glass_mat, alc)
 	var gl_r := _create_visual_box("AlcoveCrackedGlassR", Vector3(1.45, 3.35, 0.06), Vector3(2.3, 1.76, 0.88), _glass_mat, alc)
@@ -1110,8 +1168,13 @@ func _build_subzone_3_server_spire() -> void:
 		_create_visual_box("ServerBridgePost_%d" % bx, Vector3(0.20, 1.24, 0.20), Vector3(float(bx), 0.60, -2.38), _titanium_mat)
 		_create_visual_box("ServerBridgePier_%d" % bx, Vector3(0.46, 15.0, 0.46), Vector3(float(bx), -7.9, -2.6), _dark_frame_mat, _backdrop_root)
 	for bmx in [160.0, 174.0, 188.0, 202.0, 216.0, 230.0]:
-		_create_visual_box("ServerPortalMullion_%d" % int(bmx), Vector3(0.38, 8.6, 0.54), Vector3(bmx, 4.3, -3.55), _dark_frame_mat)
+		_create_visual_box("ServerPortalMullion_%d" % int(bmx), Vector3(0.38, 8.6, 0.56), Vector3(bmx, 4.3, -3.55), _dark_frame_mat)
+		_create_visual_box("ServerPortalPlinth_%d" % int(bmx), Vector3(0.56, 1.05, 0.72), Vector3(bmx, 0.52, -3.52), _dark_frame_mat)
 		_create_visual_box("ServerPortalTrim_%d" % int(bmx), Vector3(0.46, 8.6, 0.12), Vector3(bmx, 4.3, -3.26), _titanium_mat)
+		var p_knee := _create_visual_box("ServerPortalKnee_%d" % int(bmx), Vector3(0.34, 1.75, 0.48), Vector3(bmx, 7.62, -3.02), _dark_frame_mat)
+		p_knee.rotation_degrees.x = 34.0
+		var p_led := _create_visual_box("ServerPortalLED_%d" % int(bmx), Vector3(0.06, 2.2, 0.05), Vector3(bmx, 2.65, -3.18), _make_emissive_mat(Color("#5cf2ff"), Color("#34e2ff"), 1.05))
+		p_led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# === TOWERING DARK-TITANIUM QUANTUM SERVER MONOLITHS WITH BLINKING OPTICAL CONDUITS ===
 	var opt_cyan := _make_emissive_mat(Color("#76f8ff"), Color("#38e6ff"), 1.38)
@@ -1178,6 +1241,9 @@ func _build_subzone_3_server_spire() -> void:
 	_create_visual_box("ServerCatwalkBar", Vector3(54.0, 0.07, 0.09), Vector3(199.0, CATWALK_Y + 0.96, -1.94), _titanium_mat)
 	for cx in [173.5, 185.0, 195.5, 202.5, 214.0, 224.5]:
 		_create_visual_box("ServerCatCol_%d" % int(cx * 10), Vector3(0.24, CATWALK_Y - 0.12, 0.24), Vector3(cx, (CATWALK_Y - 0.12) * 0.5, -1.85), _titanium_mat)
+		_create_visual_box("ServerCatBase_%d" % int(cx * 10), Vector3(0.42, 0.44, 0.42), Vector3(cx, 0.22, -1.85), _dark_frame_mat)
+		var cat_brace := _create_visual_box("ServerCatBrace_%d" % int(cx * 10), Vector3(0.18, 0.92, 0.22), Vector3(cx, CATWALK_Y - 0.52, -1.52), _dark_frame_mat)
+		cat_brace.rotation_degrees.x = 40.0
 
 	_build_walkable_stairs("ServerWestStairs", 165.0, 172.0, 0.0, CATWALK_Y, -0.85)
 	_build_walkable_stairs("ServerEastStairs", 233.0, 226.0, 0.0, CATWALK_Y, -0.85)
@@ -1256,16 +1322,25 @@ func _build_quantum_server_monolith(pos: Vector3, idx: int, led_mat: Material) -
 	_backdrop_root.add_child(mono)
 
 	_create_visual_box("MonolithShaft", Vector3(2.8, 24.0, 2.2), Vector3(0.0, 1.5, 0.0), _monolith_mat, mono)
-	_create_visual_box("MonolithArmorL", Vector3(0.32, 24.4, 2.35), Vector3(-1.42, 1.5, 0.0), _titanium_mat, mono)
-	_create_visual_box("MonolithArmorR", Vector3(0.32, 24.4, 2.35), Vector3(1.42, 1.5, 0.0), _titanium_mat, mono)
+	_create_visual_box("MonolithCoreInset", Vector3(2.15, 23.6, 0.36), Vector3(0.0, 1.5, 1.02), _dark_frame_mat, mono)
+	for side in [-1.0, 1.0]:
+		_create_visual_box("MonolithArmor_%d" % int(side + 2), Vector3(0.36, 24.4, 2.42), Vector3(side * 1.44, 1.5, 0.02), _titanium_mat, mono)
+		var chamfer := _create_visual_box("MonolithChamfer_%d" % int(side + 2), Vector3(0.26, 24.2, 0.44), Vector3(side * 1.24, 1.5, 1.12), _dark_frame_mat, mono)
+		chamfer.rotation_degrees.y = side * 35.0
+		_create_cylinder("MonolithConduit_%d" % int(side + 2), 0.09, 23.8, Vector3(side * 1.66, 1.5, 0.65), Vector3.ZERO, _copper_pipe_mat if idx % 2 == 1 else _dark_frame_mat, mono, 8)
+	# Stepped horizontal heat-sink collars breaking up vertical monolith silhouettes
+	for cy in [-2.6, 1.8, 6.2]:
+		_create_visual_box("MonolithCollar_%d" % int(cy * 10), Vector3(3.38, 0.42, 2.66), Vector3(0.0, cy, 0.04), _dark_frame_mat, mono)
+		_create_visual_box("MonolithCollarRim_%d" % int(cy * 10), Vector3(3.46, 0.10, 2.74), Vector3(0.0, cy + 0.22, 0.04), _titanium_mat, mono)
 	# Vertical optical data conduits running full height
-	for ox in [-0.72, 0.72]:
-		var opt := _create_visual_box("OpticalConduit_%d" % int(ox * 10), Vector3(0.12, 22.0, 0.12), Vector3(ox, 1.5, 1.14), led_mat, mono)
+	for ox in [-0.74, 0.74]:
+		var opt := _create_visual_box("OpticalConduit_%d" % int(ox * 10), Vector3(0.11, 22.0, 0.12), Vector3(ox, 1.5, 1.24), led_mat, mono)
 		opt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Stacked blinking quantum blade rows
+	# Stacked blinking quantum blade rows with recessed titanium shrouds
 	for ri in range(8):
 		var ry := -2.0 + float(ri) * 1.45
-		var bar := _create_visual_box("QuantumBlade_%d" % ri, Vector3(1.15, 0.16, 0.08), Vector3(0.0, ry, 1.14), led_mat, mono)
+		_create_visual_box("QuantumBladeShroud_%d" % ri, Vector3(1.28, 0.34, 0.14), Vector3(0.0, ry, 1.18), _titanium_mat, mono)
+		var bar := _create_visual_box("QuantumBlade_%d" % ri, Vector3(1.12, 0.11, 0.08), Vector3(0.0, ry, 1.26), led_mat, mono)
 		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -1279,9 +1354,17 @@ func _build_subzone_4_tactical_gallery() -> void:
 	for px in [243.0, 255.0, 265.0, 279.0, 289.0, 302.0]:
 		_build_wall_pilaster(px, -4.95, 8.6, px >= 295.0)
 
+	# Executive Gallery dado/frieze rails & recessed amber/cyan backlit glass observation bays
+	_create_visual_box("GalleryDadoRail", Vector3(69.0, 0.14, 0.24), Vector3(276.0, 1.34, -4.94), _titanium_mat)
+	_create_visual_box("GalleryFriezeRail", Vector3(69.0, 0.16, 0.26), Vector3(276.0, 5.46, -4.94), _titanium_mat)
+	_build_recessed_architectural_bay(249.5, 3.25, -4.96, 4.8, 2.9, Color("#52f0ff"))
+	_build_recessed_architectural_bay(272.0, 3.25, -4.96, 6.2, 2.9, Color("#ffae42"))
+	_build_recessed_architectural_bay(284.0, 3.25, -4.96, 4.4, 2.9, Color("#52f0ff"))
+	_build_recessed_architectural_bay(295.5, 3.25, -4.96, 4.8, 2.9, Color("#ff465c"))
+
 	for lx in [250.0, 264.0, 278.0, 292.0, 303.0]:
 		var near_vault: bool = float(lx) >= 296.0
-		_build_overhead_light_coffer(float(lx), 8.22, -0.75, 4.6, Color("#ffd8cc") if near_vault else Color("#d2f4ff"), Color("#ff5a52") if near_vault else Color("#5ceeff"), 2.45, 14.2)
+		_build_overhead_light_coffer(float(lx), 8.22, -0.75, 4.6, Color("#ffd0c4") if near_vault else Color("#c2eeff"), Color("#ff504c") if near_vault else Color("#52ecff"), 2.15, 13.8)
 
 	# Signage
 	_spawn_spire_sign("Sign_ExecGallery", "DIRECTOR'S GALLERY // AEGIS ARMORY", Vector3(256.0, 5.20, -4.82), Vector2(8.6, 0.98), Color("#6cf4ff"), Color("#091622"))
@@ -1368,8 +1451,12 @@ func _build_holographic_city_grid_table(pos: Vector3) -> void:
 	tbl.position = pos
 	_world_root.add_child(tbl)
 
-	# Sculpted dark-titanium console table plinth
+	# Sculpted dark-titanium console table plinth with beveled corner buttresses & rim glow
 	_create_visual_box("TablePedestal", Vector3(5.4, 0.85, 2.0), Vector3(0.0, 0.425, 0.0), _dark_frame_mat, tbl)
+	_create_visual_box("TableBaseSkirt", Vector3(5.9, 0.18, 2.32), Vector3(0.0, 0.09, 0.0), _titanium_mat, tbl)
+	for sx_t in [-2.68, 2.68]:
+		var buttress := _create_visual_box("TableButtress_%d" % int(sx_t * 10), Vector3(0.28, 0.84, 2.18), Vector3(sx_t, 0.44, 0.0), _titanium_mat, tbl)
+		buttress.rotation_degrees.z = -signf(sx_t) * 14.0
 	_create_visual_box("TableDeck", Vector3(6.2, 0.18, 2.45), Vector3(0.0, 0.92, 0.0), _titanium_mat, tbl)
 
 	var holo_cyan := _make_emissive_mat(Color("#6cf8ff"), Color("#34e4ff"), 1.32)
@@ -2481,13 +2568,14 @@ func _update_core_lighting(delta: float, player_x: float) -> void:
 	var wenv := parent_scene.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if wenv != null and wenv.environment != null:
 		var env := wenv.environment
-		env.ambient_light_color = Color("#203c54").lerp(Color("#2d1522"), _current_core_blend)
-		env.ambient_light_energy = lerpf(0.80, 0.70, _current_core_blend)
-		env.fog_light_color = Color("#0a1523").lerp(Color("#1a0a12"), _current_core_blend)
-		env.volumetric_fog_albedo = Color("#73bddc").lerp(Color("#d45658"), _current_core_blend)
+		env.ambient_light_color = Color("#1e374c").lerp(Color("#2a121e"), _current_core_blend)
+		env.ambient_light_energy = lerpf(0.76, 0.68, _current_core_blend)
+		env.fog_light_color = Color("#0b1521").lerp(Color("#190910"), _current_core_blend)
+		env.volumetric_fog_albedo = Color("#6cb0cd").lerp(Color("#d45658"), _current_core_blend)
 	var dlight := parent_scene.get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if dlight != null:
-		dlight.light_color = Color("#c8eeff").lerp(Color("#f2b4b8"), _current_core_blend)
+		dlight.light_color = Color("#bde8ff").lerp(Color("#f2b4b8"), _current_core_blend)
+		dlight.light_energy = lerpf(0.42, 0.48, _current_core_blend)
 
 
 # ==============================================================================
@@ -2500,15 +2588,60 @@ func _build_wall_pilaster(x_pos: float, z_pos: float, height: float, is_core: bo
 	root.position = Vector3(x_pos, 0.0, z_pos)
 	_world_root.add_child(root)
 
-	_create_visual_box("KickPlate", Vector3(0.76, 1.38, 0.68), Vector3(0.0, 0.69, 0.08), _dark_frame_mat, root)
-	_create_visual_box("MainRib", Vector3(0.54, height, 0.48), Vector3(0.0, height * 0.5, 0.0), _dark_frame_mat, root)
-	_create_visual_box("OuterFlange", Vector3(0.62, height - 1.2, 0.14), Vector3(0.0, height * 0.5 + 0.4, 0.24), _titanium_mat, root)
-	var knee := _create_visual_box("UpperKnee", Vector3(0.46, 1.65, 0.52), Vector3(0.0, height - 1.15, 0.52), _dark_frame_mat, root)
+	# Tapered armored plinth foot + chamfered collar
+	_create_visual_box("KickPlate", Vector3(0.84, 1.24, 0.74), Vector3(0.0, 0.62, 0.08), _dark_frame_mat, root)
+	var plinth_bevel := _create_visual_box("KickBevel", Vector3(0.76, 0.28, 0.46), Vector3(0.0, 1.32, 0.20), _titanium_mat, root)
+	plinth_bevel.rotation_degrees.x = 28.0
+	# Sleek beveled dark-titanium vertical rib with twin side flanges & recessed center channel
+	_create_visual_box("MainRib", Vector3(0.56, height, 0.48), Vector3(0.0, height * 0.5, 0.0), _dark_frame_mat, root)
+	for side_f in [-0.26, 0.26]:
+		_create_visual_box("SideFlange_%d" % int(side_f * 100), Vector3(0.14, height - 1.15, 0.22), Vector3(side_f, height * 0.5 + 0.45, 0.22), _titanium_mat, root)
+	# Twin chamfered upper ceiling arch knees
+	var knee := _create_visual_box("UpperKnee", Vector3(0.52, 1.85, 0.56), Vector3(0.0, height - 1.12, 0.56), _dark_frame_mat, root)
 	knee.rotation_degrees.x = 34.0
+	var knee_trim := _create_visual_box("UpperKneeTrim", Vector3(0.60, 1.65, 0.10), Vector3(0.0, height - 1.18, 0.84), _titanium_mat, root)
+	knee_trim.rotation_degrees.x = 34.0
+	# Sleek vertical server conduit pipe hugging one side of the rib
+	_create_cylinder("PilasterConduit", 0.065, height - 0.8, Vector3(0.42, height * 0.5, 0.14), Vector3.ZERO, _copper_pipe_mat if is_core else _dark_frame_mat, root, 8)
+	# Crisp dual recessed LED status slits
 	var pip_col := Color("#ff354e") if is_core else Color("#4ceeff")
-	var pip_mat := _make_emissive_mat(pip_col, pip_col, 0.95)
-	var pip := _create_visual_box("PilasterPip", Vector3(0.10, 0.62, 0.04), Vector3(0.0, 2.65, 0.32), pip_mat, root)
-	pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pip_mat := _make_emissive_mat(pip_col, pip_col, 1.05)
+	var pip_lo := _create_visual_box("PilasterPipLo", Vector3(0.08, 0.72, 0.04), Vector3(0.0, 2.65, 0.28), pip_mat, root)
+	var pip_hi := _create_visual_box("PilasterPipHi", Vector3(0.08, 0.42, 0.04), Vector3(0.0, 5.26, 0.28), pip_mat, root)
+	pip_lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pip_hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_recessed_architectural_bay(x_pos: float, y_pos: float, z_pos: float, w: float, h: float, accent_col: Color) -> void:
+	## Sleek recessed backlit glass & titanium conduit bay breaking up long Sub-Zone 1..4 walls.
+	var bay := Node3D.new()
+	bay.name = "RecessedGlassBay_%d" % int(x_pos * 10)
+	bay.position = Vector3(x_pos, y_pos, z_pos)
+	_world_root.add_child(bay)
+
+	# Outer chamfered dark-titanium frame
+	_create_visual_box("BayFrameT", Vector3(w + 0.32, 0.18, 0.34), Vector3(0.0, h * 0.5 + 0.08, 0.06), _dark_frame_mat, bay)
+	_create_visual_box("BayFrameB", Vector3(w + 0.32, 0.18, 0.34), Vector3(0.0, -h * 0.5 - 0.08, 0.06), _dark_frame_mat, bay)
+	_create_visual_box("BayFrameL", Vector3(0.18, h + 0.20, 0.34), Vector3(-w * 0.5 - 0.08, 0.0, 0.06), _titanium_mat, bay)
+	_create_visual_box("BayFrameR", Vector3(0.18, h + 0.20, 0.34), Vector3(w * 0.5 + 0.08, 0.0, 0.06), _titanium_mat, bay)
+
+	# Deep dark recessed interior shadow-cavity with subtle server conduits inside
+	var cav_mat := StandardMaterial3D.new()
+	cav_mat.albedo_color = Color("#050a11")
+	cav_mat.metallic = 0.65
+	cav_mat.roughness = 0.22
+	_create_visual_box("BayCavityBack", Vector3(w - 0.04, h - 0.04, 0.04), Vector3(0.0, 0.0, -0.05), cav_mat, bay)
+	for ci in [-0.28, 0.0, 0.28]:
+		_create_cylinder("BayConduit_%d" % int(ci * 100), 0.045, h - 0.20, Vector3(ci * w, 0.0, 0.01), Vector3.ZERO, _titanium_mat, bay, 6)
+	# Subtle recessed top & bottom architectural cove LED lines
+	var cove_mat := _make_emissive_mat(accent_col.lightened(0.16), accent_col, 1.05)
+	var cove_t := _create_visual_box("BayCoveTop", Vector3(w - 0.22, 0.045, 0.04), Vector3(0.0, h * 0.5 - 0.06, 0.08), cove_mat, bay)
+	var cove_b := _create_visual_box("BayCoveBot", Vector3(w - 0.22, 0.038, 0.04), Vector3(0.0, -h * 0.5 + 0.06, 0.08), cove_mat, bay)
+	cove_t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cove_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Translucent reflective holographic glass pane covering the recessed bay
+	var pane := _create_visual_box("BayGlassPane", Vector3(w - 0.06, h - 0.06, 0.04), Vector3(0.0, 0.0, 0.14), _glass_mat, bay)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_overhead_light_coffer(x_pos: float, y_pos: float, z_pos: float, length_x: float, light_col: Color, emit_col: Color, light_energy: float, omni_range: float) -> void:

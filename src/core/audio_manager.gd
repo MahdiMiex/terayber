@@ -107,9 +107,11 @@ var _music_weights: Array[float] = [0.0, 0.0]
 var _current_music_id: String = ""
 
 var _amb_decks: Array[AudioStreamPlayer] = []
+var _amb_deck_ids: Array[String] = ["", ""]
 var _amb_active_deck: int = 0
 var _amb_weights: Array[float] = [0.0, 0.0]
 var _current_ambience_id: String = ""
+var _rain_bunker_muffle: float = 0.0
 
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
@@ -204,6 +206,13 @@ func _ensure_audio_buses() -> void:
 		lpf.resonance = 0.50
 		AudioServer.add_bus_effect(music_idx, lpf)
 
+	var amb_idx := AudioServer.get_bus_index("Ambience")
+	if amb_idx != -1 and _find_ambience_lowpass() == null:
+		var amb_lpf := AudioEffectLowPassFilter.new()
+		amb_lpf.cutoff_hz = NORMAL_CUTOFF_HZ
+		amb_lpf.resonance = 0.50
+		AudioServer.add_bus_effect(amb_idx, amb_lpf)
+
 
 func _find_music_lowpass() -> AudioEffectLowPassFilter:
 	var music_idx := AudioServer.get_bus_index("Music")
@@ -212,6 +221,18 @@ func _find_music_lowpass() -> AudioEffectLowPassFilter:
 	var count := AudioServer.get_bus_effect_count(music_idx)
 	for i in range(count):
 		var eff := AudioServer.get_bus_effect(music_idx, i)
+		if eff is AudioEffectLowPassFilter:
+			return eff as AudioEffectLowPassFilter
+	return null
+
+
+func _find_ambience_lowpass() -> AudioEffectLowPassFilter:
+	var amb_idx := AudioServer.get_bus_index("Ambience")
+	if amb_idx == -1:
+		return null
+	var count := AudioServer.get_bus_effect_count(amb_idx)
+	for i in range(count):
+		var eff := AudioServer.get_bus_effect(amb_idx, i)
 		if eff is AudioEffectLowPassFilter:
 			return eff as AudioEffectLowPassFilter
 	return null
@@ -378,6 +399,7 @@ func _process(delta: float) -> void:
 	_sync_scene_audio_context()
 	_update_music_crossfade(delta)
 	_update_ambience_crossfade(delta)
+	_update_rain_bunker_muffle(delta)
 	_update_modal_ducking(delta)
 	_update_metro_train_passby(delta)
 	_update_wheat_rustle(delta)
@@ -436,7 +458,9 @@ func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> St
 	var gs := get_node_or_null("/root/GameState")
 	if gs != null and bool(gs.get("in_interior")):
 		return "underground_hum"
-	if player_pos.y < -1.5:
+	# Smoothly muffle outdoor rain while climbing down the ladder (Y < -1.0),
+	# then crossfade into underground bunker hum once deep inside the tunnel (Y < -2.6).
+	if player_pos.y < -2.6:
 		return "underground_hum"
 	# Phase 11E: Smoothly transition from city rain to golden-meadow breeze west of X = -38.0
 	if player_pos.x < -38.0:
@@ -565,6 +589,7 @@ func play_ambience(amb_id: String, immediate: bool = false) -> bool:
 	_current_ambience_id = amb_id
 	var next_deck := 1 - _amb_active_deck
 	_amb_active_deck = next_deck
+	_amb_deck_ids[next_deck] = amb_id
 	var player := _amb_decks[next_deck]
 	player.stream = stream
 
@@ -623,13 +648,51 @@ func _update_ambience_crossfade(delta: float) -> void:
 		_apply_ambience_deck_volumes()
 
 
+func get_rain_bunker_muffle() -> float:
+	return _rain_bunker_muffle
+
+
+func get_ambience_rain_attenuation_db() -> float:
+	return -10.5 * _rain_bunker_muffle
+
+
+func _update_rain_bunker_muffle(delta: float) -> void:
+	var target_muffle := 0.0
+	var scene_path := _get_active_scene_path().to_lower()
+	if scene_path.ends_with("main.tscn") and get_tree() != null:
+		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		if pl != null and is_instance_valid(pl):
+			var py := pl.global_position.y
+			if py < -1.0:
+				target_muffle = clampf((-1.0 - py) / 2.6, 0.0, 1.0)
+	var next_muffle := lerpf(_rain_bunker_muffle, target_muffle, 1.0 - exp(-5.5 * delta))
+	if absf(next_muffle - target_muffle) < 0.002:
+		next_muffle = target_muffle
+	var changed := not is_equal_approx(next_muffle, _rain_bunker_muffle)
+	_rain_bunker_muffle = next_muffle
+
+	var amb_lpf := _find_ambience_lowpass()
+	if amb_lpf != null:
+		# Apply low-pass muffling only while city_rain is contributing to the ambience mix
+		var rain_weight := 0.0
+		for i in range(2):
+			if _amb_deck_ids[i] == "city_rain":
+				rain_weight = maxf(rain_weight, _amb_weights[i])
+		var lpf_amt := _rain_bunker_muffle * rain_weight
+		amb_lpf.cutoff_hz = exp(lerpf(log(NORMAL_CUTOFF_HZ), log(1050.0), lpf_amt))
+	if changed:
+		_apply_ambience_deck_volumes()
+
+
 func _apply_ambience_deck_volumes() -> void:
+	var rain_atten_db := get_ambience_rain_attenuation_db()
 	for i in range(2):
 		var w := clampf(_amb_weights[i], 0.0, 1.0)
 		if w <= 0.0005:
 			_amb_decks[i].volume_db = SILENCE_DB
 		else:
-			_amb_decks[i].volume_db = AMBIENCE_BASE_DB + linear_to_db(sqrt(w))
+			var extra_db := rain_atten_db if _amb_deck_ids[i] == "city_rain" else 0.0
+			_amb_decks[i].volume_db = AMBIENCE_BASE_DB + extra_db + linear_to_db(sqrt(w))
 
 
 func _update_modal_ducking(delta: float) -> void:

@@ -1,27 +1,22 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Fix Pass D — Syndicate Spire High-Tech PBR Bulkhead & Bio-Lab Wall Shader.
-// Samples seamless 512x512 Albedo + Normal + Roughness PNG maps (spire_titanium_bulkhead_*
-// or spire_biolab_tile_*) via crisp world-aligned triplanar projection with subtle
-// architectural dado/frieze framing, low-bloom recessed status LED channels, and clean
-// two-tone clinical steel / pearl-ivory contrast.
+// Act 3 Syndicate Spire & Bio-Lab Bulkhead Shader (Restored & Polished 9caa5ba Aesthetic):
+// Deep dark-gunmetal beveled titanium bulkhead plates, crisp chamfer bevel normals,
+// micro-brushed metallic specular sheen, deep recessed expansion seams, corner hex-bolt
+// rivet clusters, corrugated dado & upper frieze armor ribs, and crisp recessed glowing
+// cyan/amber architectural trim channels.
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
-
-uniform vec4 primary_color : source_color = vec4(0.86, 0.91, 0.96, 1.0);
-uniform vec4 rib_color : source_color = vec4(0.11, 0.16, 0.22, 1.0);
-uniform vec4 strip_color : source_color = vec4(0.32, 0.94, 1.0, 1.0);
-uniform vec4 alert_color : source_color = vec4(1.0, 0.24, 0.34, 1.0);
-uniform float tex_scale : hint_range(0.1, 4.0) = 0.28;
-uniform float normal_depth : hint_range(0.0, 2.5) = 1.15;
-uniform float metallic_base : hint_range(0.0, 1.0) = 0.72;
-uniform float roughness_bias : hint_range(-0.3, 0.3) = 0.0;
-uniform float dado_darken : hint_range(0.0, 0.6) = 0.22;
-uniform float strip_energy : hint_range(0.0, 2.5) = 0.78;
+uniform vec4 primary_color : source_color = vec4(0.19, 0.24, 0.30, 1.0);
+uniform vec4 rib_color : source_color = vec4(0.075, 0.105, 0.145, 1.0);
+uniform vec4 strip_color : source_color = vec4(0.34, 0.94, 1.0, 1.0);
+uniform vec4 dado_trim_color : source_color = vec4(0.95, 0.64, 0.24, 1.0);
+uniform vec4 alert_color : source_color = vec4(1.0, 0.20, 0.28, 1.0);
+uniform float strip_energy : hint_range(0.0, 3.0) = 0.94;
+uniform float dado_trim_energy : hint_range(0.0, 2.0) = 0.42;
 uniform float alert_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float rib_density_y : hint_range(0.5, 8.0) = 3.2;
+uniform float panel_width_x : hint_range(0.2, 4.0) = 0.38;
 uniform float strip_height_y : hint_range(0.0, 10.0) = 2.65;
 uniform float enable_status_strip : hint_range(0.0, 1.0) = 1.0;
 
@@ -52,64 +47,130 @@ void vertex() {
 
 void fragment() {
 	vec3 wn = abs(v_world_normal);
-	vec2 tri_uv;
-	float horiz;
-	if (wn.y >= wn.x && wn.y >= wn.z) {
-		tri_uv = v_world_pos.xz;
-		horiz = v_world_pos.x;
-	} else if (wn.x >= wn.z) {
-		tri_uv = vec2(v_world_pos.z, -v_world_pos.y);
-		horiz = v_world_pos.z;
-	} else {
-		tri_uv = vec2(v_world_pos.x, -v_world_pos.y);
-		horiz = v_world_pos.x;
-	}
-	float vert = v_world_pos.y;
-
-	vec2 uv = tri_uv * tex_scale;
-	vec3 tex_alb = texture(albedo_tex, uv).rgb;
-	vec3 tex_nrm = texture(normal_tex, uv).rgb;
-	float tex_rgh = texture(rough_tex, uv).r;
-
-	// Subtle macro tonal variation so long 80m walls never look repetitively tiled
-	float macro = value_noise(tri_uv * 0.14 + vec2(4.1, 7.3));
-	vec3 plate_col = tex_alb * primary_color.rgb * (0.93 + 0.14 * macro);
-
-	// Architectural dado base (Y < 1.32) & upper header frieze (Y > 5.55) framing
 	float is_wall = 1.0 - step(0.65, wn.y);
-	float lower_dado = (1.0 - smoothstep(1.26, 1.36, vert)) * is_wall;
-	float upper_frieze = smoothstep(5.50, 5.64, vert) * is_wall;
-	float dado_seam = (1.0 - smoothstep(0.015, 0.036, abs(vert - 1.32))) * is_wall;
-	float frieze_seam = (1.0 - smoothstep(0.015, 0.036, abs(vert - 5.56))) * is_wall;
+	float horiz = wn.x > 0.6 ? v_world_pos.z : v_world_pos.x;
+	float vert = wn.y >= 0.65 ? v_world_pos.z : v_world_pos.y;
 
-	plate_col = mix(plate_col, plate_col * (1.0 - dado_darken) + rib_color.rgb * 0.12, clamp(lower_dado + upper_frieze * 0.75, 0.0, 1.0));
-	plate_col = mix(plate_col, rib_color.rgb * 0.42, clamp(dado_seam + frieze_seam, 0.0, 1.0) * 0.90);
+	// Architectural vertical zones: armored plinth (Y < 1.35), main bulkhead (1.35..5.45), upper header (> 5.45)
+	float lower_dado = (1.0 - smoothstep(1.28, 1.38, vert)) * is_wall;
+	float upper_frieze = smoothstep(5.40, 5.52, vert) * is_wall;
+	float mid_zone = clamp(1.0 - lower_dado - upper_frieze, 0.0, 1.0);
 
-	// Crisp recessed waist LED status channel + upper telemetry pips (strictly low-bloom)
+	// Primary beveled bulkhead plate grid (staggered slightly on upper rows for authentic megastructure framing)
+	float row_idx = floor(vert * 0.46);
+	float row_offset = mod(row_idx, 2.0) * 0.5 * mid_zone;
+	vec2 p_scaled = vec2(horiz * panel_width_x + row_offset, vert * 0.46);
+	vec2 p_id = floor(p_scaled);
+	vec2 p_uv = fract(p_scaled);
+
+	// Recessed dark expansion seams + crisp metallic chamfer bevels
+	float ex = min(p_uv.x, 1.0 - p_uv.x);
+	float ey = min(p_uv.y, 1.0 - p_uv.y);
+	float edge_d = min(ex, ey);
+	float v_seam = 1.0 - smoothstep(0.011, 0.025, ex);
+	float h_seam = 1.0 - smoothstep(0.013, 0.029, ey);
+	float zone_seam_low = (1.0 - smoothstep(0.018, 0.042, abs(vert - 1.34))) * is_wall;
+	float zone_seam_hi = (1.0 - smoothstep(0.018, 0.042, abs(vert - 5.46))) * is_wall;
+	float seam = clamp(max(max(v_seam, h_seam), max(zone_seam_low, zone_seam_hi)), 0.0, 1.0);
+
+	// Secondary inner inset sub-panel groove inside main bulkhead plates
+	float inset_x = min(abs(p_uv.x - 0.10), abs(p_uv.x - 0.90));
+	float inset_y = min(abs(p_uv.y - 0.14), abs(p_uv.y - 0.86));
+	float in_box = step(0.10, p_uv.x) * step(p_uv.x, 0.90) * step(0.14, p_uv.y) * step(p_uv.y, 0.86);
+	float sub_seam = (1.0 - smoothstep(0.004, 0.011, min(inset_x, inset_y))) * mid_zone * step(0.09, p_uv.x) * step(p_uv.x, 0.91) * step(0.13, p_uv.y) * step(p_uv.y, 0.87);
+
+	// Chamfer bevel highlight band right beside primary seams
+	float bevel_band = smoothstep(0.020, 0.040, edge_d) * (1.0 - smoothstep(0.040, 0.072, edge_d));
+	float top_edge_wear = smoothstep(0.91, 0.968, p_uv.y) * (1.0 - h_seam);
+
+	// Corner rivet / hex-bolt clusters at all 4 panel corners (2 bolts per corner horizontally)
+	vec2 corner_uv = vec2(min(p_uv.x, 1.0 - p_uv.x), min(p_uv.y, 1.0 - p_uv.y));
+	float d_bolt1 = length((corner_uv - vec2(0.056, 0.068)) * vec2(1.0, 0.85));
+	float d_bolt2 = length((corner_uv - vec2(0.102, 0.068)) * vec2(1.0, 0.85));
+	float d_bolt = min(d_bolt1, d_bolt2);
+	float bolt_head = 1.0 - smoothstep(0.008, 0.015, d_bolt);
+	float bolt_ring = (1.0 - smoothstep(0.014, 0.024, d_bolt)) * (1.0 - bolt_head);
+
+	// Corrugated industrial armor ribs on lower plinth & upper structural frieze
+	float rib_wave = fract(vert * rib_density_y);
+	float rib_groove = smoothstep(0.16, 0.28, rib_wave) * (1.0 - smoothstep(0.72, 0.84, rib_wave));
+	float dado_rib = clamp(lower_dado + upper_frieze * 0.85, 0.0, 1.0) * rib_groove;
+
+	// Micro-brushed titanium horizontal streaks, per-panel anodized variation & subtle grime
+	float panel_tone = (hash21(p_id) - 0.5) * 0.14;
+	float panel_rough_var = (hash21(p_id + vec2(19.3, 7.1)) - 0.5) * 0.13;
+	float brush = value_noise(vec2(horiz * 6.5, vert * 48.0)) * 0.6 + value_noise(vec2(horiz * 18.0, vert * 96.0)) * 0.4;
+	float grime_macro = value_noise(vec2(horiz * 0.9, vert * 1.4));
+	float vertical_streak = value_noise(vec2(horiz * 7.5, vert * 0.7)) * smoothstep(0.45, 0.85, value_noise(vec2(horiz * 1.8, vert * 0.35)));
+	float lower_grime = smoothstep(1.45, 0.0, vert) * (0.45 + 0.55 * grime_macro) * is_wall;
+	float seam_grime = (1.0 - smoothstep(0.02, 0.14, p_uv.y)) * vertical_streak * 0.42;
+	float grime_total = clamp(lower_grime * 0.40 + seam_grime * 0.50 + (1.0 - grime_macro) * 0.08, 0.0, 0.58);
+
+	// Compose layered dark gunmetal / anodized titanium surface color
+	vec3 plate_col = primary_color.rgb * (0.95 + panel_tone + (brush - 0.5) * 0.11);
+	plate_col = mix(plate_col, plate_col * 0.86, in_box * mid_zone * 0.38);
+	plate_col = mix(plate_col, rib_color.rgb * 1.15, lower_dado * 0.36 + upper_frieze * 0.28);
+	plate_col = mix(plate_col, rib_color.rgb * 0.74, dado_rib * 0.74);
+
+	// Crisp brushed metallic chamfer highlights & edge sheen
+	vec3 wear_tint = primary_color.rgb * 1.56 + vec3(0.065, 0.082, 0.102);
+	float wear_mask = (bevel_band * 0.48 + top_edge_wear * 0.34) * (0.65 + 0.35 * brush) * (1.0 - seam);
+	plate_col = mix(plate_col, wear_tint, clamp(wear_mask, 0.0, 0.48));
+
+	// Rivet / bolt shading
+	plate_col = mix(plate_col, rib_color.rgb * 0.42, bolt_ring * 0.88);
+	plate_col = mix(plate_col, wear_tint * 1.16, bolt_head * 0.76);
+
+	// Apply grime & dark recessed seams
+	plate_col = mix(plate_col, rib_color.rgb * 0.46, grime_total * 0.52);
+	plate_col = mix(plate_col, rib_color.rgb * 0.34, sub_seam * 0.68);
+	plate_col = mix(plate_col, rib_color.rgb * 0.24, seam * 0.94);
+
+	// Crisp recessed status LED micro-strips (main waist channel + upper telemetry pips + fine dado trim line)
 	float strip_dist = abs(vert - strip_height_y);
-	float led_dash = step(0.16, fract(horiz * 0.92));
-	float strip_core = (1.0 - smoothstep(0.016, 0.034, strip_dist)) * led_dash * enable_status_strip * is_wall;
-	float strip_channel = (1.0 - smoothstep(0.034, 0.095, strip_dist)) * (1.0 - strip_core) * enable_status_strip * is_wall;
+	float led_dash = step(0.18, fract(horiz * 1.65)) * (1.0 - v_seam);
+	float strip_core = (1.0 - smoothstep(0.020, 0.040, strip_dist)) * led_dash * enable_status_strip * is_wall;
+	float strip_channel = (1.0 - smoothstep(0.040, 0.112, strip_dist)) * (1.0 - strip_core) * enable_status_strip * is_wall;
 
-	float hi_dist = abs(vert - 5.38);
-	float hi_pip = (1.0 - smoothstep(0.012, 0.025, hi_dist)) * step(0.68, fract(horiz * 0.65)) * enable_status_strip * is_wall;
-	float hi_channel = (1.0 - smoothstep(0.025, 0.062, hi_dist)) * (1.0 - hi_pip) * enable_status_strip * is_wall;
+	float hi_dist = abs(vert - 5.26);
+	float hi_pip = (1.0 - smoothstep(0.013, 0.028, hi_dist)) * step(0.66, fract(horiz * 0.85)) * (1.0 - v_seam) * enable_status_strip * is_wall;
+	float hi_channel = (1.0 - smoothstep(0.028, 0.070, hi_dist)) * (1.0 - hi_pip) * enable_status_strip * is_wall;
 
-	plate_col = mix(plate_col, rib_color.rgb * 0.25, clamp(strip_channel + hi_channel, 0.0, 1.0) * 0.92);
+	// Subtle recessed architectural hairline accent tucked cleanly along the lower dado rail
+	float dado_line = (1.0 - smoothstep(0.008, 0.020, abs(vert - 1.34))) * step(0.12, fract(horiz * 0.55)) * enable_status_strip * is_wall;
+
+	plate_col = mix(plate_col, rib_color.rgb * 0.20, clamp(strip_channel + hi_channel, 0.0, 1.0) * 0.92);
 
 	vec3 active_strip_col = mix(strip_color.rgb, alert_color.rgb, alert_mix);
-	float pulse = 0.88 + 0.12 * sin(TIME * (2.0 + alert_mix * 4.2) + horiz * 0.28);
-	float led_mask = clamp(strip_core + hi_pip * 0.68, 0.0, 1.0);
+	vec3 active_dado_col = mix(dado_trim_color.rgb, alert_color.rgb, alert_mix);
+	float pulse = 0.88 + 0.12 * sin(TIME * (2.0 + alert_mix * 4.8) + horiz * 0.32);
+	float led_mask = clamp(strip_core + hi_pip * 0.78, 0.0, 1.0);
 
-	// Seam & groove pixels automatically have higher roughness and lower metallic
-	float rough = clamp(tex_rgh + roughness_bias + (dado_seam + frieze_seam) * 0.35 + (strip_channel + hi_channel) * 0.28, 0.14, 0.92);
-	float metal = clamp(metallic_base * (1.18 - tex_rgh * 0.85) - (dado_seam + frieze_seam) * 0.45, 0.06, 0.92);
+	// Procedural beveled architectural normal map (crisp chamfers + ribs + rivets + micro-brush)
+	float n_x = 0.0;
+	if (p_uv.x < 0.058) {
+		n_x = -0.38 * (1.0 - v_seam);
+	} else if (p_uv.x > 0.942) {
+		n_x = 0.38 * (1.0 - v_seam);
+	}
+	float n_y = 0.0;
+	if (p_uv.y < 0.058) {
+		n_y = -0.38 * (1.0 - h_seam);
+	} else if (p_uv.y > 0.942) {
+		n_y = 0.38 * (1.0 - h_seam);
+	}
+	n_y += (rib_wave < 0.24 ? 0.34 : (rib_wave > 0.76 ? -0.34 : 0.0)) * clamp(lower_dado + upper_frieze * 0.85, 0.0, 1.0);
+	n_y += (strip_dist < 0.11 ? sign(vert - strip_height_y) * 0.28 : 0.0) * enable_status_strip * is_wall;
+	n_x += (bolt_head * 0.20 - bolt_ring * 0.22) + (brush - 0.5) * 0.07;
+	vec3 n_vec = normalize(vec3(n_x, n_y, 1.0));
+	NORMAL_MAP = n_vec * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 1.06;
 
-	ALBEDO = mix(plate_col, active_strip_col, led_mask * 0.92);
-	METALLIC = metal;
-	ROUGHNESS = rough;
-	SPECULAR = 0.62;
-	NORMAL_MAP = tex_nrm;
-	NORMAL_MAP_DEPTH = normal_depth;
-	EMISSION = active_strip_col * (led_mask * strip_energy * pulse);
+	vec3 final_albedo = mix(plate_col, active_dado_col, dado_line * 0.72);
+	final_albedo = mix(final_albedo, active_strip_col, led_mask);
+	ALBEDO = final_albedo;
+	METALLIC = clamp(0.72 + dado_rib * 0.14 + bolt_head * 0.18 + wear_mask * 0.15 - seam * 0.50 - grime_total * 0.30, 0.12, 0.94);
+	ROUGHNESS = clamp(0.26 + panel_rough_var + dado_rib * 0.09 + seam * 0.42 + grime_total * 0.32 - wear_mask * 0.17 - (brush - 0.5) * 0.09, 0.12, 0.90);
+	SPECULAR = 0.72;
+	EMISSION = active_strip_col * (led_mask * strip_energy * pulse) + active_dado_col * (dado_line * dado_trim_energy);
 }
