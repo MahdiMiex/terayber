@@ -321,7 +321,8 @@ func _recover_from_offscreen(from_interior_layer: bool = false) -> void:
 	var offset_x := 2.8 if from_interior_layer else OFFSCREEN_JOGIN_OFFSET
 	var target_x := _clamp_for_boss_arena(player_ref.global_position.x - float(p_dir) * offset_x)
 	var target_z := clampf(player_ref.global_position.z - 0.10, Z_MIN, Z_MAX)
-	var ground_y := _sample_ground_y(target_x, player_ref.global_position.y, target_z)
+	var ref_y := 0.05 if _is_player_aerial_or_crane_high() else player_ref.global_position.y
+	var ground_y := _sample_ground_y(target_x, ref_y, target_z)
 	var dest := Vector3(target_x, ground_y + 0.06, target_z)
 	global_position = dest
 	velocity = Vector3.ZERO
@@ -830,14 +831,15 @@ func _tick_ai_navigation_and_combat(delta: float) -> void:
 	var dx_player := p_pos.x - global_position.x
 	var dist_x := absf(dx_player)
 	var dy := p_pos.y - global_position.y
+	var player_aerial_high := _is_player_aerial_or_crane_high()
 
 	# Hysteresis deadzone (2.25m .. 3.40m) anchored to Kairo's current side when player is idle
 	# so turning in place or micro-stepping NEVER causes magnetic orbiting!
 	if not _is_following_stride:
-		if dist_x > FOLLOW_START_DIST or (absf(dy) > 1.15 and dist_x > 1.65):
+		if dist_x > FOLLOW_START_DIST or ((not player_aerial_high) and absf(dy) > 1.15 and dist_x > 1.65):
 			_is_following_stride = true
 	else:
-		if dist_x <= FOLLOW_STOP_DIST and absf(dy) <= 0.95 and not player_running:
+		if dist_x <= FOLLOW_STOP_DIST and (player_aerial_high or absf(dy) <= 0.95) and not player_running:
 			_is_following_stride = false
 
 	# Ideal Z tracks player softly, with smart stair-lane centering on Safehouse west stairs (X=-34.5..-26.8)
@@ -878,7 +880,7 @@ func _tick_ai_navigation_and_combat(delta: float) -> void:
 				_is_following_stride = false
 
 		# Real physical jump over small ledges/steps (0.45m..2.0m) or wall snags
-		if is_on_floor() and _jump_cooldown <= 0.0 and not on_west_stair_zone:
+		if is_on_floor() and _jump_cooldown <= 0.0 and not on_west_stair_zone and not player_aerial_high:
 			var hit_step := is_on_wall() and absf(velocity.x) > 0.8
 			var need_hop := (dy > 0.55 and dy < 2.05 and dist_x < 3.6 and absf(velocity.x) > 0.5)
 			if hit_step or need_hop:
@@ -908,15 +910,42 @@ func _tick_ai_navigation_and_combat(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, FOLLOW_DECEL * delta)
 
 
+func _is_player_aerial_or_crane_high() -> bool:
+	if player_ref == null or not is_instance_valid(player_ref):
+		return false
+	if player_ref.has_method("is_swinging") and bool(player_ref.call("is_swinging")):
+		return true
+	if player_ref.has_method("is_climbing") and bool(player_ref.call("is_climbing")) and player_ref.global_position.y > 2.4:
+		return true
+	if _resolve_zone_key() == "district_07" and player_ref.global_position.y > 4.5 and global_position.y < 4.0:
+		return true
+	if player_ref is CharacterBody3D and not (player_ref as CharacterBody3D).is_on_floor() and (player_ref.global_position.y - global_position.y) > 3.6:
+		return true
+	return false
+
+
 func _check_anti_stuck_and_catchup(delta: float) -> void:
 	if player_ref == null or not is_instance_valid(player_ref) or state == CompanionState.ASSIST_DASH or state == CompanionState.WAITING:
 		return
 
 	var dist_3d := global_position.distance_to(player_ref.global_position)
+	var dist_x := absf(player_ref.global_position.x - global_position.x)
 	var dy := absf(player_ref.global_position.y - global_position.y)
+	var player_aerial_high := _is_player_aerial_or_crane_high()
 
-	# 1. Separate interior world layer (Bunker Y=-5.5, Clinic Y=-22, T-Mart Y=-36)
-	if dy >= INTERIOR_LAYER_GAP_Y and _recovery_cooldown <= 0.0:
+	# While Vex is climbing towering harbor cranes or swinging high in the air, NEVER teleport Kairo
+	# mid-screen into the sky — keep Kairo grounded on the pier below and regroup smoothly once Vex lands!
+	if player_aerial_high:
+		if dist_x > OFFSCREEN_RECOVERY_DIST + 8.0 and _recovery_cooldown <= 0.0:
+			_recovery_cooldown = 2.6
+			_recover_from_offscreen(false)
+		_stuck_timer = 0.0
+		_last_check_pos = global_position
+		return
+
+	# 1. Separate interior world layer (Bunker Y=-5.5, Clinic Y=-22, T-Mart Y=-36 — strictly below ground/interior!)
+	var across_interior_layer := GameState.in_interior or player_ref.global_position.y < -2.0 or global_position.y < -2.0
+	if across_interior_layer and dy >= INTERIOR_LAYER_GAP_Y and _recovery_cooldown <= 0.0:
 		_recovery_cooldown = 1.6
 		_recover_from_offscreen(true)
 		return

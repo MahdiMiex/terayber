@@ -5,6 +5,7 @@ extends CharacterBody3D
 ## footstep dust puffs, dodge afterimages, squash/stretch landing, crate pushing, and tactical combat.
 
 signal nearby_prompts_changed(interact_prompt: String, hack_prompt: String)
+signal grapple_target_changed(anchor: Node3D, is_swinging: bool)
 signal player_respawned
 
 const MOVE_SPEED: float = 6.2
@@ -23,6 +24,24 @@ const COYOTE_TIME: float = 0.10
 const JUMP_BUFFER: float = 0.10
 const CLIMB_SPEED: float = 4.6
 const LADDER_REGRAB_COOLDOWN: float = 0.24
+
+# Spider-Man-style Pendulum Grapple-Swing & Boom-Lip Mantle constants
+const GRAPPLE_MIN_RANGE: float = 3.5
+const GRAPPLE_MAX_RANGE: float = 24.0
+const GRAPPLE_MIN_ROPE_LEN: float = 3.6
+const GRAPPLE_MAX_ROPE_LEN: float = 16.5
+const GRAPPLE_GRAVITY: float = 27.5
+const GRAPPLE_PUMP_ACCEL: float = 21.0
+const GRAPPLE_REEL_SPEED: float = 4.8
+const GRAPPLE_AUTO_REEL_SPEED: float = 2.8
+const GRAPPLE_MAX_TANGENTIAL_SPEED: float = 23.5
+const GRAPPLE_RELEASE_BOOST_X: float = 3.4
+const GRAPPLE_RELEASE_BOOST_Y: float = 5.6
+const GRAPPLE_RELEASE_MIN_VY: float = 8.4
+const GRAPPLE_RELATCH_COOLDOWN: float = 0.22
+const GRAPPLE_CHEST_Y: float = 1.15
+const BOOM_MANTLE_GRACE_Y: float = 1.35
+const HERO_LANDING_MIN_DROP_Y: float = 5.5
 
 const Z_MIN: float = -1.75
 const Z_MAX: float = 1.05
@@ -58,7 +77,43 @@ const LANDING_MIN_AIRBORNE_SEC: float = 0.14
 
 var _footstep_cooldown: float = 0.0
 var _airborne_time: float = 0.0
+var _airborne_peak_y: float = 0.0
 var _last_footstep_frame: int = -1
+
+# Grapple-Swing state & visuals
+var _locked_swing_anchor: Node3D = null
+var _active_swing_anchor: Node3D = null
+var _last_swing_anchor: Node3D = null
+var _swing_anchor_pos: Vector3 = Vector3.ZERO
+var _swing_rope_len: float = 7.5
+var _swing_tangential_vel: float = 0.0
+var _swing_time: float = 0.0
+var _swing_hold_time: float = 0.0
+var _swing_trigger_mode: String = ""
+var _swing_toggle_latched: bool = false
+var _swing_whoosh_played: bool = false
+var _swing_air_momentum_timer: float = 0.0
+var _grapple_same_anchor_cd: float = 0.0
+var _space_grapple_lockout: float = 0.0
+var _swing_tilt_deg: float = 0.0
+
+# Forgiving crane boom-lip mantle & hero fall landing state
+var _mantle_timer: float = 0.0
+var _mantle_duration: float = 0.15
+var _mantle_start_pos: Vector3 = Vector3.ZERO
+var _mantle_end_pos: Vector3 = Vector3.ZERO
+var _mantle_exit_vx: float = 0.0
+var _hero_land_timer: float = 0.0
+var _hero_land_dir: int = 1
+
+var _grapple_cable_root: Node3D = null
+var _grapple_outer_mesh: MeshInstance3D = null
+var _grapple_core_mesh: MeshInstance3D = null
+var _grapple_hook_collar: MeshInstance3D = null
+var _grapple_hand_glow: MeshInstance3D = null
+var _grapple_core_mat: StandardMaterial3D = null
+var _wind_streak_mesh: QuadMesh = null
+var _wind_streak_mat: StandardMaterial3D = null
 
 var _sprite: AnimatedSprite3D
 var _palette_mat: ShaderMaterial
@@ -90,6 +145,7 @@ func _ready() -> void:
 
 	_setup_collision()
 	_setup_visuals()
+	_setup_grapple_visuals()
 	_setup_components()
 	_setup_fx_assets()
 	_apply_customization()
@@ -292,10 +348,14 @@ func _apply_customization() -> void:
 
 
 func teleport_to(pos: Vector3) -> void:
+	if _active_swing_anchor != null:
+		_cancel_swing_clean()
+	_mantle_timer = 0.0
 	if _climbing_ladder != null:
 		_stop_climbing(false)
 	global_position = pos
 	velocity = Vector3.ZERO
+	_airborne_peak_y = pos.y
 	_cleanup_pass_through_exceptions(true)
 	GameState.update_player_district(global_position)
 	if _companion_kairo != null and is_instance_valid(_companion_kairo) and GameState.companion_kairo_following:
@@ -433,14 +493,36 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameState.is_ui_open():
 		return
 
+	if event.is_action_pressed("grapple_swing"):
+		if _active_swing_anchor != null:
+			if _swing_toggle_latched:
+				_release_swing(true)
+			get_viewport().set_input_as_handled()
+			return
+		elif _can_start_grapple_from_action(event):
+			_start_swing(_locked_swing_anchor, "grapple_action")
+			get_viewport().set_input_as_handled()
+			return
+
 	if event.is_action_pressed("jump"):
+		if _active_swing_anchor != null:
+			_release_swing(true)
+			get_viewport().set_input_as_handled()
+			return
 		_jump_buffer_timer = JUMP_BUFFER
 	elif event.is_action_pressed("attack"):
+		if _active_swing_anchor != null:
+			return
 		combat.try_attack(_facing_dir)
 	elif event.is_action_pressed("parry"):
+		if _active_swing_anchor != null:
+			return
 		combat.try_parry(_facing_dir)
 		_notify_tutorial_action("parry")
 	elif event.is_action_pressed("dodge"):
+		if _active_swing_anchor != null:
+			_release_swing(true)
+			return
 		var mx := int(signf(Input.get_axis("move_left", "move_right")))
 		if combat.try_dodge(mx if mx != 0 else _facing_dir):
 			_notify_tutorial_action("dodge")
@@ -450,6 +532,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				velocity.y = 2.05
 			_spawn_dodge_spray(global_position, combat.get_dodge_dir(), true)
 	elif event.is_action_pressed("shoot"):
+		if _active_swing_anchor != null:
+			return
 		combat.try_shoot(_facing_dir)
 	elif event.is_action_pressed("companion_assist"):
 		if GameState.companion_kairo_following:
@@ -471,17 +555,33 @@ func _unhandled_input(event: InputEvent) -> void:
 				_notify_tutorial_action("hack")
 
 
+func _process(_delta: float) -> void:
+	if _active_swing_anchor != null and is_instance_valid(_active_swing_anchor):
+		_update_grapple_cable_visual()
+
+
 func _physics_process(delta: float) -> void:
 	if _hurt_timer > 0.0:
 		_hurt_timer = maxf(0.0, _hurt_timer - delta)
 	if _ladder_regrab_timer > 0.0:
 		_ladder_regrab_timer = maxf(0.0, _ladder_regrab_timer - delta)
+	if _grapple_same_anchor_cd > 0.0:
+		_grapple_same_anchor_cd = maxf(0.0, _grapple_same_anchor_cd - delta)
+	if _space_grapple_lockout > 0.0:
+		_space_grapple_lockout = maxf(0.0, _space_grapple_lockout - delta)
+	if _swing_air_momentum_timer > 0.0:
+		_swing_air_momentum_timer = maxf(0.0, _swing_air_momentum_timer - delta)
+	if _hero_land_timer > 0.0:
+		_hero_land_timer = maxf(0.0, _hero_land_timer - delta)
 
 	_cleanup_pass_through_exceptions(false)
 	_nearby_ladder = _find_nearby_ladder()
 	_tick_pending_kairo_session_prompt(delta)
 
 	if GameState.is_ui_open():
+		if _active_swing_anchor != null:
+			_cancel_swing_clean()
+		_set_locked_swing_anchor(null)
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		velocity.z = move_toward(velocity.z, 0.0, GROUND_DECEL * delta)
 		if _climbing_ladder == null and not is_on_floor():
@@ -492,15 +592,30 @@ func _physics_process(delta: float) -> void:
 		_update_animation(delta)
 		return
 
+	if _mantle_timer > 0.0:
+		_process_boom_mantle(delta)
+		return
+
+	if _active_swing_anchor != null:
+		if not is_instance_valid(_active_swing_anchor):
+			_cancel_swing_clean()
+		else:
+			_process_swing(delta)
+			return
+
 	if _climbing_ladder != null:
+		_set_locked_swing_anchor(null)
 		if not is_instance_valid(_climbing_ladder) or not _climbing_ladder.is_player_in_zone(global_position):
 			_stop_climbing(false)
 		else:
 			_process_ladder_climb(delta)
 			return
 
+	_scan_grapple_anchor()
+
 	if is_on_floor():
 		_coyote_timer = COYOTE_TIME
+		_swing_air_momentum_timer = 0.0
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
 
@@ -511,6 +626,13 @@ func _physics_process(delta: float) -> void:
 
 	var move_x := Input.get_axis("move_left", "move_right")
 	var move_z := Input.get_axis("move_depth_in", "move_depth_out")
+
+	# Mid-air [Space] Hold effortless Spider-Man grapple latch when airborne near a locked crane hook!
+	if not is_on_floor() and _locked_swing_anchor != null and is_instance_valid(_locked_swing_anchor):
+		if _space_grapple_lockout <= 0.0 and Input.is_action_pressed("jump") and (_airborne_time >= 0.22 or (_airborne_time >= 0.12 and velocity.y <= 5.4)):
+			_start_swing(_locked_swing_anchor, "space_hold")
+			_process_swing(delta)
+			return
 
 	if _nearby_ladder != null and _ladder_regrab_timer <= 0.0 and not combat.is_dodging():
 		var want_up := Input.is_action_pressed("move_depth_in")
@@ -550,6 +672,7 @@ func _physics_process(delta: float) -> void:
 			combat.tick_lunge(delta)
 		else:
 			var moving_now := absf(move_x) > 0.05
+			var preserve_swing_glide := (not is_on_floor()) and _swing_air_momentum_timer > 0.0
 			if moving_now:
 				var new_dir := 1 if move_x > 0.0 else -1
 				if is_on_floor() and (not _was_moving or new_dir != _facing_dir):
@@ -560,9 +683,13 @@ func _physics_process(delta: float) -> void:
 				if Input.is_action_pressed("interact") and _is_near_push_crate():
 					speed = 3.6
 					_nearest_interactable.call("push_step", signf(move_x), delta)
-				velocity.x = move_toward(velocity.x, move_x * speed, accel * delta)
+				if preserve_swing_glide and (velocity.x * move_x > 0.0) and absf(velocity.x) > speed:
+					# Preserve thrilling post-swing forward flight speed instead of clamping down to MOVE_SPEED!
+					velocity.x = move_toward(velocity.x, move_x * speed, 3.2 * delta)
+				else:
+					velocity.x = move_toward(velocity.x, move_x * speed, accel * delta)
 			else:
-				var decel := GROUND_DECEL if is_on_floor() else AIR_DECEL
+				var decel := GROUND_DECEL if is_on_floor() else (3.6 if preserve_swing_glide else AIR_DECEL)
 				velocity.x = move_toward(velocity.x, 0.0, decel * delta)
 			_was_moving = moving_now
 
@@ -579,7 +706,7 @@ func _physics_process(delta: float) -> void:
 		if _sprite != null:
 			_sprite.scale = Vector3(0.88, 1.12, 1.0)
 
-	if Input.is_action_just_released("jump") and velocity.y > 0.0:
+	if Input.is_action_just_released("jump") and velocity.y > 0.0 and _swing_air_momentum_timer <= 0.0:
 		velocity.y *= 0.45
 
 	if not is_on_floor():
@@ -589,21 +716,34 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
 
-	# Landing dust & squash feedback (only trigger landing step after genuine airtime, never on terrain micro-seams)
+	# Forgiving 1.35m crane boom-lip mantle when approaching the lip of an elevated deck mid-air!
+	if not is_on_floor() and _try_start_boom_lip_mantle(move_x):
+		return
+
+	# Landing dust, squash & superhero drop-roll feedback (ZERO lethal fall damage!)
 	if is_on_floor():
 		if not _was_on_floor:
-			_spawn_dust_puff(global_position, 6)
-			if _sprite != null:
-				_sprite.scale = Vector3(1.12, 0.88, 1.0)
-			if _airborne_time >= LANDING_MIN_AIRBORNE_SEC and _footstep_cooldown <= 0.0:
-				_footstep_cooldown = FOOTSTEP_MIN_COOLDOWN
-				var am_land := get_node_or_null("/root/AudioManager")
-				if am_land != null and am_land.has_method("play_footstep"):
-					am_land.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
-				if _is_in_outskirts_farmland(global_position) and global_position.x < -38.0:
-					_trigger_wheat_motion_burst(0.85)
+			var fall_drop := maxf(0.0, _airborne_peak_y - global_position.y)
+			if fall_drop >= HERO_LANDING_MIN_DROP_Y:
+				_trigger_hero_landing_roll(fall_drop)
+			else:
+				_spawn_dust_puff(global_position, 6)
+				if _sprite != null:
+					_sprite.scale = Vector3(1.12, 0.88, 1.0)
+				if _airborne_time >= LANDING_MIN_AIRBORNE_SEC and _footstep_cooldown <= 0.0:
+					_footstep_cooldown = FOOTSTEP_MIN_COOLDOWN
+					var am_land := get_node_or_null("/root/AudioManager")
+					if am_land != null and am_land.has_method("play_footstep"):
+						am_land.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
+					if _is_in_outskirts_farmland(global_position) and global_position.x < -38.0:
+						_trigger_wheat_motion_burst(0.85)
 		_airborne_time = 0.0
+		_airborne_peak_y = global_position.y
 	else:
+		if _was_on_floor:
+			_airborne_peak_y = global_position.y
+		else:
+			_airborne_peak_y = maxf(_airborne_peak_y, global_position.y)
 		_airborne_time += delta
 	_was_on_floor = is_on_floor()
 
@@ -748,13 +888,30 @@ func _update_animation(delta: float) -> void:
 
 	_sprite.flip_h = _facing_dir < 0
 	if combat == null or not combat.is_dodging():
-		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
-		var target_tilt := (-10.0 * float(_facing_dir)) if (combat != null and (combat.is_lunging() or combat.is_attacking())) else 0.0
-		_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-20.0 * delta))
+		if _active_swing_anchor != null:
+			_sprite.scale = _sprite.scale.lerp(Vector3(0.95, 1.07, 1.0), 1.0 - exp(-12.0 * delta))
+			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, _swing_tilt_deg, 1.0 - exp(-15.0 * delta))
+		elif _hero_land_timer > 0.0:
+			var roll_t := clampf(_hero_land_timer / 0.28, 0.0, 1.0)
+			var roll_arc := sin(roll_t * PI)
+			_sprite.scale = _sprite.scale.lerp(Vector3(1.18, 0.78, 1.0), 1.0 - exp(-18.0 * delta))
+			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, -24.0 * float(_hero_land_dir) * roll_arc, 1.0 - exp(-22.0 * delta))
+		else:
+			_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+			var target_tilt := (-10.0 * float(_facing_dir)) if (combat != null and (combat.is_lunging() or combat.is_attacking())) else 0.0
+			if not is_on_floor() and _swing_air_momentum_timer > 0.0:
+				target_tilt = clampf(-velocity.x * 1.1, -18.0, 18.0)
+			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-20.0 * delta))
 
 	var target_anim := "idle"
 	if _hurt_timer > 0.0:
 		target_anim = "hurt"
+	elif _active_swing_anchor != null:
+		target_anim = "jump"
+	elif _mantle_timer > 0.0:
+		target_anim = "jump"
+	elif _hero_land_timer > 0.0 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("dodge"):
+		target_anim = "dodge"
 	elif _climbing_ladder != null:
 		target_anim = "climb"
 	elif combat != null:
@@ -1187,6 +1344,9 @@ func _on_player_died() -> void:
 	var cfx := get_node_or_null("/root/CombatFXManager")
 	if cfx != null and cfx.has_method("on_player_died_or_respawned"):
 		cfx.call("on_player_died_or_respawned")
+	if _active_swing_anchor != null:
+		_cancel_swing_clean()
+	_mantle_timer = 0.0
 	if _climbing_ladder != null:
 		_stop_climbing(false)
 	_cleanup_pass_through_exceptions(true)
@@ -1195,7 +1355,628 @@ func _on_player_died() -> void:
 	GameState.set_hp(GameState.max_hp)
 	global_position = _spawn_pos
 	velocity = Vector3.ZERO
+	_airborne_peak_y = _spawn_pos.y
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("on_player_respawned"):
 		am.call("on_player_respawned")
 	player_respawned.emit()
+
+
+# ==============================================================================
+# SPIDER-MAN-STYLE PENDULUM GRAPPLE-SWING, BOOM-LIP MANTLE & HERO LANDING
+# ==============================================================================
+
+func is_swinging() -> bool:
+	return _active_swing_anchor != null and is_instance_valid(_active_swing_anchor)
+
+
+func get_locked_swing_anchor() -> Node3D:
+	if _locked_swing_anchor != null and is_instance_valid(_locked_swing_anchor):
+		return _locked_swing_anchor
+	return null
+
+
+func get_active_swing_anchor() -> Node3D:
+	if _active_swing_anchor != null and is_instance_valid(_active_swing_anchor):
+		return _active_swing_anchor
+	return null
+
+
+func is_grapple_cable_visible() -> bool:
+	return _grapple_cable_root != null and is_instance_valid(_grapple_cable_root) and _grapple_cable_root.visible
+
+
+func get_swing_rope_length() -> float:
+	return _swing_rope_len
+
+
+func _setup_grapple_visuals() -> void:
+	_grapple_cable_root = Node3D.new()
+	_grapple_cable_root.name = "GrappleTetherCable"
+	_grapple_cable_root.top_level = true
+	_grapple_cable_root.visible = false
+	add_child(_grapple_cable_root)
+
+	# Braided metallic steel cable core
+	var outer_cyl := CylinderMesh.new()
+	outer_cyl.top_radius = 0.022
+	outer_cyl.bottom_radius = 0.025
+	outer_cyl.height = 1.0
+	outer_cyl.radial_segments = 8
+	var steel_mat := StandardMaterial3D.new()
+	steel_mat.albedo_color = Color("#283440")
+	steel_mat.metallic = 0.88
+	steel_mat.roughness = 0.28
+	_grapple_outer_mesh = MeshInstance3D.new()
+	_grapple_outer_mesh.name = "SteelBraidedCable"
+	_grapple_outer_mesh.mesh = outer_cyl
+	_grapple_outer_mesh.material_override = steel_mat
+	_grapple_outer_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grapple_cable_root.add_child(_grapple_outer_mesh)
+
+	# Translucent luminous cyan-amber energy sheath wrapping the braided steel cable so it reads crisply against both sky and dark hulls
+	var core_cyl := CylinderMesh.new()
+	core_cyl.top_radius = 0.038
+	core_cyl.bottom_radius = 0.038
+	core_cyl.height = 1.0
+	core_cyl.radial_segments = 8
+	_grapple_core_mat = StandardMaterial3D.new()
+	_grapple_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_grapple_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_grapple_core_mat.albedo_color = Color(0.42, 0.95, 1.0, 0.56)
+	_grapple_core_mat.emission_enabled = true
+	_grapple_core_mat.emission = Color("#54eeff")
+	_grapple_core_mat.emission_energy_multiplier = 2.0
+	_grapple_core_mesh = MeshInstance3D.new()
+	_grapple_core_mesh.name = "CableEnergyCore"
+	_grapple_core_mesh.mesh = core_cyl
+	_grapple_core_mesh.material_override = _grapple_core_mat
+	_grapple_core_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grapple_cable_root.add_child(_grapple_core_mesh)
+
+	# Glowing magnetic clamp collar at anchor hook & gauntlet emitter at hand
+	var collar_mesh := SphereMesh.new()
+	collar_mesh.radius = 0.14
+	collar_mesh.height = 0.28
+	var amber_mat := StandardMaterial3D.new()
+	amber_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amber_mat.albedo_color = Color("#ffe086")
+	amber_mat.emission_enabled = true
+	amber_mat.emission = Color("#ffbe48")
+	amber_mat.emission_energy_multiplier = 2.2
+	_grapple_hook_collar = MeshInstance3D.new()
+	_grapple_hook_collar.name = "AnchorClampGlow"
+	_grapple_hook_collar.mesh = collar_mesh
+	_grapple_hook_collar.material_override = amber_mat
+	_grapple_hook_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grapple_cable_root.add_child(_grapple_hook_collar)
+
+	var hand_mesh := SphereMesh.new()
+	hand_mesh.radius = 0.095
+	hand_mesh.height = 0.19
+	_grapple_hand_glow = MeshInstance3D.new()
+	_grapple_hand_glow.name = "GauntletEmitterGlow"
+	_grapple_hand_glow.mesh = hand_mesh
+	_grapple_hand_glow.material_override = _grapple_core_mat
+	_grapple_hand_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grapple_cable_root.add_child(_grapple_hand_glow)
+
+
+func _set_locked_swing_anchor(anchor: Node3D) -> void:
+	if _locked_swing_anchor == anchor:
+		return
+	_locked_swing_anchor = anchor
+	grapple_target_changed.emit(_locked_swing_anchor, is_swinging())
+
+
+func _has_nearby_parry_threat() -> bool:
+	if get_tree() == null:
+		return false
+	for en_node in get_tree().get_nodes_in_group("enemies"):
+		var en := en_node as Node3D
+		if en == null or not is_instance_valid(en):
+			continue
+		if en.has_method("is_alive") and not bool(en.call("is_alive")):
+			continue
+		if en.has_method("is_in_parry_window") and bool(en.call("is_in_parry_window")):
+			var d := en.global_position - global_position
+			if absf(d.x) <= 4.6 and absf(d.y) <= 2.2:
+				return true
+	return false
+
+
+func _has_close_shoot_threat() -> bool:
+	if get_tree() == null or GameState.sidearm_energy < 100.0:
+		return false
+	for en_node in get_tree().get_nodes_in_group("enemies"):
+		var en := en_node as Node3D
+		if en == null or not is_instance_valid(en):
+			continue
+		if en.has_method("is_alive") and not bool(en.call("is_alive")):
+			continue
+		var d := en.global_position - global_position
+		if absf(d.y) <= 1.9 and (d.x * float(_facing_dir)) >= -0.4 and absf(d.x) <= 4.5:
+			return true
+	return false
+
+
+func _can_start_grapple_from_action(event: InputEvent) -> bool:
+	if _locked_swing_anchor == null or not is_instance_valid(_locked_swing_anchor):
+		return false
+	if _climbing_ladder != null or _mantle_timer > 0.0:
+		return false
+	if is_on_floor():
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			if _has_nearby_parry_threat():
+				return false
+		elif event is InputEventKey:
+			if _has_close_shoot_threat():
+				return false
+	return true
+
+
+func _scan_grapple_anchor() -> void:
+	if get_tree() == null:
+		_set_locked_swing_anchor(null)
+		return
+	var anchors := get_tree().get_nodes_in_group("crane_swing_anchor")
+	if anchors.is_empty():
+		_set_locked_swing_anchor(null)
+		return
+
+	var chest := global_position + Vector3(0.0, GRAPPLE_CHEST_Y, 0.0)
+	var move_x := Input.get_axis("move_left", "move_right")
+	var intent_dir := float(_facing_dir)
+	if absf(move_x) > 0.15:
+		intent_dir = 1.0 if move_x > 0.0 else -1.0
+	elif absf(velocity.x) > 1.2:
+		intent_dir = 1.0 if velocity.x > 0.0 else -1.0
+
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+	var best: Node3D = null
+	var best_score := INF
+
+	for node in anchors:
+		var a := node as Node3D
+		if a == null or not is_instance_valid(a):
+			continue
+		if a == _last_swing_anchor and _grapple_same_anchor_cd > 0.0:
+			continue
+		var apos := a.global_position
+		var to_a := Vector2(apos.x - chest.x, apos.y - chest.y)
+		var dist := to_a.length()
+		if dist < GRAPPLE_MIN_RANGE or dist > GRAPPLE_MAX_RANGE:
+			continue
+		# Must be overhead (slightly more forgiving when airborne)
+		var min_dy := 1.0 if is_on_floor() else -0.4
+		if (apos.y - global_position.y) < min_dy:
+			continue
+		var dx_signed := to_a.x * intent_dir
+		# Prevent accidental latching to far behind-player anchors unless moving that way
+		if dx_signed < -3.6:
+			continue
+		# Line-of-sight check (allow thin deck lip grazes near start/end)
+		if space != null:
+			var q := PhysicsRayQueryParameters3D.create(chest, apos, 1)
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				var hp: Vector3 = hit["position"]
+				if hp.distance_to(apos) > 1.35 and hp.distance_to(chest) > 1.10:
+					continue
+
+		var score := dist
+		if dx_signed >= 0.4 and dx_signed <= 16.5:
+			score -= 5.8
+		elif dx_signed < -0.5:
+			score += 4.5
+		if to_a.y >= 2.2 and to_a.y <= 11.5:
+			score -= 2.2
+		if score < best_score:
+			best_score = score
+			best = a
+
+	_set_locked_swing_anchor(best)
+
+
+func _start_swing(anchor: Node3D, trigger_mode: String) -> void:
+	if anchor == null or not is_instance_valid(anchor):
+		return
+	if _climbing_ladder != null:
+		_stop_climbing(false)
+	if combat != null:
+		combat.cancel_melee_for_defense("grapple")
+
+	_active_swing_anchor = anchor
+	_swing_anchor_pos = anchor.global_position
+	_swing_trigger_mode = trigger_mode
+	_swing_time = 0.0
+	_swing_hold_time = 0.0
+	_swing_toggle_latched = false
+	_swing_whoosh_played = false
+	_swing_air_momentum_timer = 0.0
+	_hero_land_timer = 0.0
+	_coyote_timer = 0.0
+	_jump_buffer_timer = 0.0
+
+	# Lift smoothly off deck if latching directly from standing on a crane boom edge
+	if is_on_floor():
+		global_position.y += 0.28
+
+	var chest := global_position + Vector3(0.0, GRAPPLE_CHEST_Y, 0.0)
+	var r_vec := Vector2(chest.x - _swing_anchor_pos.x, chest.y - _swing_anchor_pos.y)
+	if r_vec.length() < 0.2:
+		r_vec = Vector2(-1.0, -3.5)
+	_swing_rope_len = clampf(r_vec.length(), GRAPPLE_MIN_ROPE_LEN, GRAPPLE_MAX_ROPE_LEN)
+
+	var r_hat := r_vec.normalized()
+	var t_hat := Vector2(-r_hat.y, r_hat.x)
+	var v2 := Vector2(velocity.x, velocity.y)
+	var proj := v2.dot(t_hat)
+	var natural_dir := 1.0 if r_vec.x <= 0.0 else -1.0
+	var move_x := Input.get_axis("move_left", "move_right")
+	if absf(move_x) > 0.15:
+		natural_dir = 1.0 if move_x > 0.0 else -1.0
+	elif absf(velocity.x) > 1.5:
+		natural_dir = 1.0 if velocity.x > 0.0 else -1.0
+
+	# Conserve sprint/jump speed seamlessly into tangential swing velocity + crisp initial zip!
+	var incoming_spd := v2.length()
+	var conserved := natural_dir * maxf(incoming_spd * 0.90, 7.2)
+	if absf(proj) > absf(conserved) and (proj * natural_dir > 0.0):
+		_swing_tangential_vel = proj
+	else:
+		_swing_tangential_vel = lerpf(proj, conserved, 0.72)
+	_swing_tangential_vel = clampf(_swing_tangential_vel, -GRAPPLE_MAX_TANGENTIAL_SPEED, GRAPPLE_MAX_TANGENTIAL_SPEED)
+	_facing_dir = 1 if natural_dir >= 0.0 else -1
+
+	_update_grapple_cable_visual()
+	if _grapple_cable_root != null:
+		_grapple_cable_root.visible = true
+	_spawn_grapple_latch_flash(_swing_anchor_pos)
+	_spawn_grapple_latch_flash(_get_grapple_hand_world_pos(), 0.55)
+	if _sprite != null:
+		_sprite.scale = Vector3(0.90, 1.14, 1.0)
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_grapple_latch"):
+		am.call("play_grapple_latch", -4.2)
+	grapple_target_changed.emit(_active_swing_anchor, true)
+
+
+func _process_swing(delta: float) -> void:
+	_swing_time += delta
+	_swing_anchor_pos = _active_swing_anchor.global_position
+	var move_x := Input.get_axis("move_left", "move_right")
+	var reel_in := Input.get_axis("move_depth_out", "move_depth_in")
+
+	# Release logic supporting BOTH press-and-hold AND quick-tap toggle + mid-air Space hold!
+	if _swing_trigger_mode == "space_hold":
+		if _swing_time >= 0.08 and not Input.is_action_pressed("jump"):
+			_space_grapple_lockout = 0.18
+			_release_swing(true)
+			return
+	elif _swing_trigger_mode == "grapple_action":
+		if Input.is_action_pressed("grapple_swing"):
+			_swing_hold_time += delta
+		elif not _swing_toggle_latched:
+			if _swing_hold_time >= 0.16:
+				_release_swing(true)
+				return
+			else:
+				_swing_toggle_latched = true
+
+	var chest := global_position + Vector3(0.0, GRAPPLE_CHEST_Y, 0.0)
+	var r_vec := Vector2(chest.x - _swing_anchor_pos.x, chest.y - _swing_anchor_pos.y)
+	var cur_dist := r_vec.length()
+	if cur_dist < 0.25:
+		r_vec = Vector2(0.0, -GRAPPLE_MIN_ROPE_LEN)
+		cur_dist = GRAPPLE_MIN_ROPE_LEN
+
+	# Manual W/S reel control OR gentle smart auto-reel so Vex clears the next crane boom effortlessly!
+	if absf(reel_in) > 0.12:
+		_swing_rope_len = clampf(_swing_rope_len - reel_in * GRAPPLE_REEL_SPEED * delta, GRAPPLE_MIN_ROPE_LEN, GRAPPLE_MAX_ROPE_LEN)
+	else:
+		var target_auto_len := 7.0
+		if _swing_rope_len > target_auto_len:
+			var reel_rate := GRAPPLE_AUTO_REEL_SPEED * (1.35 if global_position.y < (_swing_anchor_pos.y - 6.5) else 1.0)
+			_swing_rope_len = maxf(target_auto_len, _swing_rope_len - reel_rate * delta)
+
+	var r_hat := r_vec / cur_dist
+	var t_hat := Vector2(-r_hat.y, r_hat.x)
+
+	# True pendulum gravity + responsive A/D swing pumping
+	var a_grav := Vector2(0.0, -GRAPPLE_GRAVITY).dot(t_hat)
+	var a_pump := move_x * GRAPPLE_PUMP_ACCEL * (0.48 + 0.52 * absf(t_hat.x))
+	_swing_tangential_vel += (a_grav + a_pump) * delta
+	_swing_tangential_vel *= exp(-0.16 * delta)
+
+	# Softly cap swing height near horizontal (~74 deg) so Vex never loops awkwardly over the jib bar
+	if r_hat.y > -0.28:
+		if (r_hat.x > 0.0 and _swing_tangential_vel > 0.0) or (r_hat.x < 0.0 and _swing_tangential_vel < 0.0):
+			_swing_tangential_vel *= exp(-8.5 * delta)
+
+	_swing_tangential_vel = clampf(_swing_tangential_vel, -GRAPPLE_MAX_TANGENTIAL_SPEED, GRAPPLE_MAX_TANGENTIAL_SPEED)
+
+	var v_tan := t_hat * _swing_tangential_vel
+	var r_err := cur_dist - _swing_rope_len
+	var v_rad := -r_hat * clampf(r_err * 18.0, -16.0, 16.0)
+	var vel_2d := v_tan + v_rad
+
+	# Gently align Z to the crane boom centerline (-0.58) so Vex lands squarely on every boom!
+	var target_z := clampf(-0.58, Z_MIN, Z_MAX)
+	var vel_z := clampf((target_z - global_position.z) * 7.2, -4.5, 4.5)
+	velocity = Vector3(vel_2d.x, vel_2d.y, vel_z)
+
+	move_and_slide()
+	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+
+	# Update tangential velocity gently from actual motion if a solid wall blocked the arc
+	if is_on_wall():
+		var post_tan := Vector2(velocity.x, velocity.y).dot(t_hat)
+		_swing_tangential_vel = lerpf(_swing_tangential_vel, post_tan, 0.55)
+
+	# Trigger airy wind-whoosh SFX near high-speed bottom of swing arc
+	if not _swing_whoosh_played and absf(_swing_tangential_vel) >= 10.2 and absf(r_hat.x) < 0.35:
+		_swing_whoosh_played = true
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_swing_whoosh"):
+			am.call("play_swing_whoosh", clampf(absf(_swing_tangential_vel) / 14.0, 0.7, 1.5), -9.5)
+
+	# Smoothly face swing direction & compute dynamic Spider-Man sprite lean angle
+	if absf(velocity.x) > 0.85:
+		_facing_dir = 1 if velocity.x > 0.0 else -1
+	var rope_angle_deg := rad_to_deg(atan2(r_hat.x, -r_hat.y))
+	_swing_tilt_deg = clampf(rope_angle_deg * 0.45 - clampf(_swing_tangential_vel * 0.85, -16.0, 16.0), -34.0, 34.0)
+
+	_airborne_time += delta
+	_airborne_peak_y = maxf(_airborne_peak_y, global_position.y)
+	_was_on_floor = false
+	_update_grapple_cable_visual()
+	GameState.update_player_district(global_position)
+	_update_companion_drone(delta)
+	_update_contact_shadow()
+	_scan_nearby_prompts()
+	_update_animation(delta)
+
+
+func _release_swing(with_boost: bool = true) -> void:
+	if _active_swing_anchor == null:
+		return
+	var released_anchor := _active_swing_anchor
+	var launch_speed := Vector2(velocity.x, velocity.y).length()
+	var move_x := Input.get_axis("move_left", "move_right")
+	var launch_dir := float(_facing_dir)
+	if absf(move_x) > 0.15:
+		launch_dir = 1.0 if move_x > 0.0 else -1.0
+	elif absf(velocity.x) > 0.85:
+		launch_dir = 1.0 if velocity.x > 0.0 else -1.0
+
+	_active_swing_anchor = null
+	_last_swing_anchor = released_anchor
+	_grapple_same_anchor_cd = GRAPPLE_RELATCH_COOLDOWN
+	_swing_trigger_mode = ""
+	_swing_toggle_latched = false
+	_swing_tilt_deg = 0.0
+	if _grapple_cable_root != null:
+		_grapple_cable_root.visible = false
+
+	if with_boost:
+		var boosted_vx := velocity.x
+		if (velocity.x * launch_dir) >= -1.0:
+			var base_spd := maxf(absf(velocity.x), 8.2)
+			boosted_vx = launch_dir * clampf(base_spd + GRAPPLE_RELEASE_BOOST_X, 9.2, 15.6)
+		var boosted_vy := clampf(maxf(velocity.y + GRAPPLE_RELEASE_BOOST_Y, GRAPPLE_RELEASE_MIN_VY), 6.2, 13.8)
+		velocity = Vector3(boosted_vx, boosted_vy, 0.0)
+		_facing_dir = 1 if launch_dir >= 0.0 else -1
+		_swing_air_momentum_timer = 0.90
+		_airborne_peak_y = global_position.y
+		if _sprite != null:
+			_sprite.scale = Vector3(0.88, 1.15, 1.0)
+		_spawn_wind_streaks(global_position + Vector3(0.0, 1.0, 0.0), velocity)
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_swing_whoosh"):
+			am.call("play_swing_whoosh", clampf(launch_speed / 12.0, 0.85, 1.5), -7.5)
+
+	_scan_grapple_anchor()
+	grapple_target_changed.emit(_locked_swing_anchor, false)
+
+
+func _cancel_swing_clean() -> void:
+	_active_swing_anchor = null
+	_swing_trigger_mode = ""
+	_swing_toggle_latched = false
+	_swing_tilt_deg = 0.0
+	if _grapple_cable_root != null:
+		_grapple_cable_root.visible = false
+	grapple_target_changed.emit(_locked_swing_anchor, false)
+
+
+func _get_grapple_hand_world_pos() -> Vector3:
+	return global_position + Vector3(float(_facing_dir) * 0.24, 1.32, 0.08)
+
+
+func _update_grapple_cable_visual() -> void:
+	if _grapple_cable_root == null or _active_swing_anchor == null or not is_instance_valid(_active_swing_anchor):
+		return
+	var start_pos := _get_grapple_hand_world_pos()
+	var end_pos := _active_swing_anchor.global_position
+	var diff := end_pos - start_pos
+	var dist := diff.length()
+	if dist < 0.05:
+		return
+	var up := diff / dist
+	var ref := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.92 else Vector3.RIGHT
+	var x_ax := ref.cross(up).normalized()
+	var z_ax := up.cross(x_ax).normalized()
+	_grapple_cable_root.global_position = (start_pos + end_pos) * 0.5
+	_grapple_cable_root.global_basis = Basis(x_ax, up, z_ax)
+	if _grapple_outer_mesh != null:
+		_grapple_outer_mesh.scale = Vector3(1.0, dist, 1.0)
+	if _grapple_core_mesh != null:
+		_grapple_core_mesh.scale = Vector3(1.0, dist, 1.0)
+	if _grapple_hook_collar != null:
+		_grapple_hook_collar.position = Vector3(0.0, dist * 0.5, 0.0)
+	if _grapple_hand_glow != null:
+		_grapple_hand_glow.position = Vector3(0.0, -dist * 0.5, 0.0)
+	if _grapple_core_mat != null:
+		var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.016)
+		_grapple_core_mat.emission = Color("#48ecff").lerp(Color("#ffc854"), pulse * 0.42)
+
+
+func _spawn_grapple_latch_flash(world_pos: Vector3, scale_mult: float = 1.0) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("spawn_impact_sparks"):
+		cfx.call("spawn_impact_sparks", world_pos, Vector3(0.0, -0.4, 0.2), Color("#7cf4ff"), int(round(12.0 * scale_mult)), 0.85 * scale_mult)
+	var flash := OmniLight3D.new()
+	flash.light_color = Color("#82f4ff")
+	flash.light_energy = 2.4 * scale_mult
+	flash.omni_range = 3.8 * scale_mult
+	flash.light_volumetric_fog_energy = 0.0
+	flash.shadow_enabled = false
+	scene_root.add_child(flash)
+	flash.global_position = world_pos
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "light_energy", 0.0, 0.14)
+	tw.finished.connect(flash.queue_free)
+
+
+func _spawn_wind_streaks(world_pos: Vector3, vel: Vector3) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+	if _wind_streak_mesh == null:
+		_wind_streak_mesh = QuadMesh.new()
+		_wind_streak_mesh.size = Vector2(0.55, 0.045)
+	if _wind_streak_mat == null:
+		_wind_streak_mat = StandardMaterial3D.new()
+		_wind_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_wind_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_wind_streak_mat.albedo_color = Color(0.76, 0.94, 1.0, 0.44)
+		_wind_streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var streaks := GPUParticles3D.new()
+	streaks.one_shot = true
+	streaks.amount = 10
+	streaks.lifetime = 0.28
+	streaks.explosiveness = 0.85
+	streaks.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	var back_dir := -vel.normalized() if vel.length() > 0.5 else Vector3(-float(_facing_dir), -0.2, 0.0)
+	proc.direction = back_dir
+	proc.spread = 22.0
+	proc.initial_velocity_min = 3.5
+	proc.initial_velocity_max = 7.2
+	proc.gravity = Vector3.ZERO
+	proc.scale_min = 0.65
+	proc.scale_max = 1.25
+	streaks.process_material = proc
+	streaks.draw_pass_1 = _wind_streak_mesh
+	streaks.material_override = _wind_streak_mat
+	scene_root.add_child(streaks)
+	streaks.global_position = world_pos
+	get_tree().create_timer(0.45, true, false, true).timeout.connect(streaks.queue_free)
+
+
+func _try_start_boom_lip_mantle(move_x: float) -> bool:
+	if global_position.y < 1.8 or velocity.y > 4.2 or get_world_3d() == null:
+		return false
+	var dir := 0.0
+	if absf(velocity.x) > 0.9:
+		dir = 1.0 if velocity.x > 0.0 else -1.0
+	elif absf(move_x) > 0.2:
+		dir = 1.0 if move_x > 0.0 else -1.0
+	if dir == 0.0:
+		return false
+
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return false
+
+	var z_probes := [clampf(global_position.z, -1.20, 0.05), -0.58]
+	for probe_dist: float in [0.52, 0.92]:
+		var probe_x := global_position.x + dir * probe_dist
+		for pz: float in z_probes:
+			var ray_start := Vector3(probe_x, global_position.y + BOOM_MANTLE_GRACE_Y + 0.08, pz)
+			var ray_end := Vector3(probe_x, global_position.y + 0.04, pz)
+			var q := PhysicsRayQueryParameters3D.create(ray_start, ray_end, 1)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			var nrm: Vector3 = hit["normal"]
+			if nrm.y < 0.85:
+				continue
+			var col_node := hit.get("collider") as Node
+			var is_crane_deck := col_node != null and col_node.is_in_group("d07_crane_deck_slabs")
+			if not is_crane_deck:
+				continue
+			var hit_pos: Vector3 = hit["position"]
+			var dy := hit_pos.y - global_position.y
+			if dy < 0.06 or dy > BOOM_MANTLE_GRACE_Y:
+				continue
+			# Verify clear headroom on top of boom deck
+			var head_q := PhysicsRayQueryParameters3D.create(
+				Vector3(hit_pos.x, hit_pos.y + 0.16, pz),
+				Vector3(hit_pos.x, hit_pos.y + 1.65, pz),
+				1
+			)
+			if not space.intersect_ray(head_q).is_empty():
+				continue
+			_mantle_start_pos = global_position
+			_mantle_end_pos = Vector3(hit_pos.x + dir * 0.26, hit_pos.y + 0.04, clampf(pz, Z_MIN, Z_MAX))
+			_mantle_exit_vx = dir * maxf(MOVE_SPEED * 0.90, clampf(absf(velocity.x) * 0.72, 4.8, 8.2))
+			_mantle_duration = 0.14
+			_mantle_timer = _mantle_duration
+			_facing_dir = 1 if dir > 0.0 else -1
+			velocity = Vector3.ZERO
+			_spawn_dust_puff(_mantle_end_pos, 5)
+			var am := get_node_or_null("/root/AudioManager")
+			if am != null and am.has_method("play_footstep"):
+				am.call("play_footstep", _mantle_end_pos, "", FOOTSTEP_LAND_DB)
+			return true
+	return false
+
+
+func _process_boom_mantle(delta: float) -> void:
+	_mantle_timer = maxf(0.0, _mantle_timer - delta)
+	var t := 1.0 - (_mantle_timer / maxf(0.02, _mantle_duration))
+	var ease_t := 1.0 - pow(1.0 - clampf(t, 0.0, 1.0), 2.2)
+	var pos := _mantle_start_pos.lerp(_mantle_end_pos, ease_t)
+	pos.y += sin(clampf(t, 0.0, 1.0) * PI) * 0.22
+	global_position = pos
+	velocity = Vector3.ZERO
+	if _mantle_timer <= 0.0:
+		global_position = _mantle_end_pos
+		velocity = Vector3(_mantle_exit_vx, 0.0, 0.0)
+		_airborne_time = 0.0
+		_airborne_peak_y = global_position.y
+		_was_on_floor = true
+		if _sprite != null:
+			_sprite.scale = Vector3(1.10, 0.90, 1.0)
+	GameState.update_player_district(global_position)
+	_update_companion_drone(delta)
+	_update_contact_shadow()
+	_scan_nearby_prompts()
+	_update_animation(delta)
+
+
+func _trigger_hero_landing_roll(fall_drop: float) -> void:
+	# Dramatic zero-damage superhero landing roll & expanding dust burst after dropping off 6-7 story cranes!
+	_hero_land_timer = 0.28
+	_hero_land_dir = _facing_dir if absf(velocity.x) < 0.6 else (1 if velocity.x > 0.0 else -1)
+	velocity.x = float(_hero_land_dir) * maxf(absf(velocity.x) * 0.55, 3.6)
+	_spawn_dust_puff(global_position, 14)
+	_spawn_dodge_spray(global_position, _hero_land_dir, false)
+	if _sprite != null:
+		_sprite.scale = Vector3(1.24, 0.74, 1.0)
+	if camera_rig != null and camera_rig.has_method("add_shake"):
+		var shake_amt := clampf(0.14 + (fall_drop - HERO_LANDING_MIN_DROP_Y) * 0.012, 0.16, 0.28)
+		camera_rig.call("add_shake", shake_amt, Vector2(0.0, -1.0))
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null:
+		if am.has_method("play_footstep"):
+			am.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
+		if am.has_method("play_sfx"):
+			am.call("play_sfx", "dive_dodge", -8.0, 0.06, 0.88)

@@ -125,6 +125,7 @@ var _wheat_rustle_pitch: float = 1.0
 var _footstep_cooldown_timer: float = 0.0
 var _last_step_variant: int = 0
 var _sfx_last_trigger_sec: Dictionary = {}
+var _procedural_sfx_cache: Dictionary = {}
 var _audio_clock_sec: float = 0.0
 var _telemetry_enabled: bool = false
 var _telemetry_events: Array[Dictionary] = []
@@ -962,3 +963,151 @@ func _update_wheat_rustle(delta: float) -> void:
 				_wheat_rustle_player.stream = _load_stream(str(SFX_PATHS["wheat_rustle"]), true)
 			if _wheat_rustle_player.stream != null and not _wheat_rustle_player.playing:
 				_wheat_rustle_player.play()
+
+
+# ==============================================================================
+# PROCEDURAL IN-MEMORY GRAPPLE-SWING SFX (ZERO MODIFICATIONS TO assets/audio/**)
+# ==============================================================================
+
+func play_grapple_latch(volume_db: float = -4.5) -> bool:
+	return _play_procedural_sfx("grapple_latch", volume_db, 0.05, 1.0)
+
+
+func play_swing_whoosh(speed_ratio: float = 1.0, volume_db: float = -8.5) -> bool:
+	var pitch := clampf(0.88 + clampf(speed_ratio, 0.0, 1.6) * 0.22, 0.80, 1.35)
+	return _play_procedural_sfx("swing_whoosh", volume_db, 0.04, pitch)
+
+
+func _play_procedural_sfx(
+	sfx_id: String,
+	volume_db: float = -5.0,
+	pitch_jitter: float = 0.05,
+	base_pitch: float = 1.0
+) -> bool:
+	var prev_t: float = float(_sfx_last_trigger_sec.get(sfx_id, -999.0))
+	if (_audio_clock_sec - prev_t) < 0.08:
+		return false
+	var stream := _get_or_build_procedural_sfx(sfx_id)
+	if stream == null:
+		return false
+	_sfx_last_trigger_sec[sfx_id] = _audio_clock_sec
+
+	if _telemetry_enabled:
+		_telemetry_events.append({
+			"sfx_id": sfx_id,
+			"volume_db": volume_db,
+			"bus": "SFX",
+			"time": _audio_clock_sec,
+		})
+	sfx_played.emit(sfx_id, volume_db, "SFX")
+
+	if DisplayServer.get_name() == "headless":
+		return true
+
+	var voice: AudioStreamPlayer = null
+	for v in _sfx_pool:
+		if not v.playing:
+			voice = v
+			break
+	if voice == null:
+		voice = _sfx_pool[_sfx_cursor % _sfx_pool.size()]
+		_sfx_cursor += 1
+	voice.bus = "SFX"
+	voice.stream = stream
+	voice.volume_db = volume_db
+	var jitter := randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
+	voice.pitch_scale = clampf(base_pitch * jitter, 0.5, 2.0)
+	voice.play()
+	return true
+
+
+func _get_or_build_procedural_sfx(sfx_id: String) -> AudioStreamWAV:
+	if _procedural_sfx_cache.has(sfx_id):
+		return _procedural_sfx_cache[sfx_id] as AudioStreamWAV
+	var stream: AudioStreamWAV = null
+	if sfx_id == "grapple_latch":
+		stream = _synth_grapple_latch_wav()
+	elif sfx_id == "swing_whoosh":
+		stream = _synth_swing_whoosh_wav()
+	if stream != null:
+		_procedural_sfx_cache[sfx_id] = stream
+	return stream
+
+
+func _synth_grapple_latch_wav() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var dur := 0.21
+	var count := int(round(float(sample_rate) * dur))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40721
+	var phase_zip := 0.0
+	var phase_clink1 := 0.0
+	var phase_clink2 := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(sample_rate)
+		var env_zip := exp(-t * 22.0) * minf(1.0, t / 0.008)
+		var zip_freq := lerpf(420.0, 1950.0, clampf(t / 0.085, 0.0, 1.0))
+		phase_zip += TAU * zip_freq / float(sample_rate)
+		var noise := rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, noise, 0.28)
+		var zip_sig := (sin(phase_zip) * 0.45 + (noise - lp) * 0.55) * env_zip
+
+		# Metallic pulley hook magnetic clink at t = 0.048s
+		var ct := t - 0.048
+		var clink_sig := 0.0
+		if ct >= 0.0:
+			var c_env := exp(-ct * 28.0) * minf(1.0, ct / 0.0025)
+			phase_clink1 += TAU * 1680.0 / float(sample_rate)
+			phase_clink2 += TAU * 2890.0 / float(sample_rate)
+			clink_sig = (sin(phase_clink1) * 0.62 + sin(phase_clink2) * 0.38) * c_env * 0.85
+
+		var s := clampf((zip_sig * 0.65 + clink_sig) * 0.82, -1.0, 1.0)
+		var v := int(round(s * 32767.0))
+		pcm[i * 2] = v & 0xFF
+		pcm[i * 2 + 1] = (v >> 8) & 0xFF
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm
+	return wav
+
+
+func _synth_swing_whoosh_wav() -> AudioStreamWAV:
+	var sample_rate := 22050
+	var dur := 0.30
+	var count := int(round(float(sample_rate) * dur))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90734
+	var lp1 := 0.0
+	var lp2 := 0.0
+	var hp_prev := 0.0
+	for i in range(count):
+		var t := float(i) / float(sample_rate)
+		var u := t / dur
+		var env := sin(PI * clampf(u, 0.0, 1.0)) * pow(1.0 - u, 0.55)
+		var n := rng.randf_range(-1.0, 1.0)
+		var cutoff := lerpf(0.06, 0.24, sin(PI * clampf(u, 0.0, 1.0)))
+		lp1 = lerpf(lp1, n, cutoff)
+		lp2 = lerpf(lp2, lp1, cutoff * 0.85)
+		var bp := lp2 - hp_prev * 0.72
+		hp_prev = lerpf(hp_prev, lp2, 0.04)
+		var s := clampf(bp * env * 2.2, -1.0, 1.0)
+		var v := int(round(s * 32767.0))
+		pcm[i * 2] = v & 0xFF
+		pcm[i * 2 + 1] = (v >> 8) & 0xFF
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm
+	return wav

@@ -142,6 +142,7 @@ func rebuild_content() -> void:
 	var move_vbox := _add_section_card("MOVEMENT & EXPLORATION", Color("#4ecdc4"))
 	_add_key_row(move_vbox, move_lr, "Move Left / Right along streets, rooftops & interiors", Color("#79e8df"))
 	_add_key_row(move_vbox, "%s  |  %s" % [jump_k, depth_ud], "Jump gaps, shift depth lane & climb ladders / bunker hatches", Color("#79e8df"))
+	_add_key_row(move_vbox, "F / RMB / AIR SPACE", "Grapple-Swing — Latch onto harbor crane hooks, pump with A/D & launch across booms", Color("#64f2ff"))
 	_add_key_row(move_vbox, interact_k, "Interact — doors, NPCs, Safehouse crafting pads, Metro & dumpsters", Color("#ffd86b"))
 	_add_key_row(move_vbox, hack_k, "Hack — override Syndicate relays, gates, searchlights & stun drones (RAM)", Color("#4ecdc4"))
 	_add_key_row(move_vbox, pda_k, "Open Wingman PDA — Quests, Intel/Lore, Inventory, Upgrades & Guide", Color("#a8d4e6"))

@@ -1176,8 +1176,8 @@ func _build_towering_crane_skyline_and_swing_anchors() -> void:
 	District07Dressing.spawn_climbable_port_gantry_crane(_world_root, "PortGantryCrane_03", 130.0, 24.0, 16.8, 25.4, mats, handles, false)
 	_build_high_crane_sky_boom("Crane03Boom", 118.0, 142.0, 16.8, -0.85, [121.0, 139.0], "CRANE 03 SKY-BOOM")
 
-	# Swing Anchor #3 bridging Crane 03 East (X=142) -> Crane 04 West (X=160) (18m sky gap!)
-	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Berth03_04", Vector3(151.0, 22.8, -0.85), _mat_crane_yellow, _beacon_mats)
+	# Swing Anchor #3 bridging Crane 03 East (X=142) -> Crane 04 West (X=160) (18m sky gap, +1.6m climb!)
+	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Berth03_04", Vector3(151.0, 23.6, -0.85), _mat_crane_yellow, _beacon_mats)
 
 	# 4. CRANE 04 (Berth 04 Heavy Lift & Substation #1, X = 160..186, Boom Y = +18.4m, Apex Y = +27.2m — mid-air hoisted container!)
 	District07Dressing.spawn_climbable_port_gantry_crane(_world_root, "PortGantryCrane_04", 173.0, 26.0, 18.4, 27.2, mats, handles, true)
@@ -1186,8 +1186,8 @@ func _build_towering_crane_skyline_and_swing_anchors() -> void:
 		"title": "Crane 04 High-Boom Crate", "scrap": 30, "credits": 90, "stims": 1
 	})
 
-	# Swing Anchor #4 bridging Crane 04 East (X=186) -> Crane 05 West (X=204) (18m sky gap!)
-	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Berth04_05", Vector3(195.0, 24.0, -0.85), _mat_crane_yellow, _beacon_mats)
+	# Swing Anchor #4 bridging Crane 04 East (X=186) -> Crane 05 West (X=204) (18m sky gap, +0.8m climb!)
+	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Berth04_05", Vector3(195.0, 24.6, -0.85), _mat_crane_yellow, _beacon_mats)
 
 	# 5. CRANE 05 (Berth 04-05 Mega Ship-to-Shore Crane, X = 204..230, Boom Y = +19.2m, Apex Y = +28.4m — 7 stories high!)
 	District07Dressing.spawn_climbable_port_gantry_crane(_world_root, "PortGantryCrane_05", 217.0, 26.0, 19.2, 28.4, mats, handles, false)
@@ -1206,6 +1206,10 @@ func _build_towering_crane_skyline_and_swing_anchors() -> void:
 	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_HeavyLift_Mid", Vector3(277.0, 23.6, -0.85), _mat_crane_yellow, _beacon_mats)
 	# Swing Anchor #7 launching off Crane 06 East (X=304) overlooking the Pierhead Boss Arena!
 	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_ArenaEntry", Vector3(312.5, 22.8, -0.85), _mat_crane_yellow, _beacon_mats)
+
+	# Lower Container-Yard Quick-Swing Anchors (Y = +11.0m..+11.5m) over Berth 02-03 for stylish container-deck & crane mid-deck swings!
+	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Yard_Berth02", Vector3(83.5, 11.0, -0.85), _mat_crane_yellow, _beacon_mats)
+	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Yard_Berth03", Vector3(126.5, 11.5, -0.85), _mat_crane_yellow, _beacon_mats)
 
 
 func _build_illuminated_spire_lift_a3_terminal() -> void:

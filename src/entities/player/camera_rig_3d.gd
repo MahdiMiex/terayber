@@ -41,6 +41,8 @@ var _rain_mat: ShaderMaterial
 var _splash_mat: StandardMaterial3D
 var _rain_active: bool = true
 var _rain_depth_fade: float = 1.0
+var _harbor_altitude_blend: float = 0.0
+var _harbor_swing_blend: float = 0.0
 
 
 func _ready() -> void:
@@ -262,6 +264,8 @@ func snap_to_target() -> void:
 	_zoom_punch_target_z = 0.0
 	_zoom_punch_current_z = 0.0
 	_zoom_punch_hold_timer = 0.0
+	_harbor_altitude_blend = _compute_target_harbor_altitude_blend()
+	_harbor_swing_blend = 1.0 if (_is_district_07_scene() and target.has_method("is_swinging") and bool(target.call("is_swinging"))) else 0.0
 	var framing := _compute_desired_framing(0.0)
 	_current_offset = framing["offset"]
 	_current_pitch_deg = framing["pitch"]
@@ -340,22 +344,34 @@ func _process(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, desired_fov, fov_blend)
 
 	var lookahead_target := 0.0
+	var is_d07_high := _is_district_07_scene() and (_harbor_altitude_blend > 0.05 or _harbor_swing_blend > 0.05)
 	if not bool(framing.get("lock_lookahead", false)):
 		var facing := 1.0
 		if target.has_method("get_facing_dir"):
 			facing = float(target.call("get_facing_dir"))
-		lookahead_target = facing * 1.6
+		lookahead_target = facing * (1.6 + 1.15 * _harbor_altitude_blend)
+		if is_d07_high and target is CharacterBody3D:
+			var vel_x := (target as CharacterBody3D).velocity.x
+			var vel_lead := clampf(vel_x * 0.24, -3.4, 3.4)
+			lookahead_target = lerpf(lookahead_target, vel_lead + facing * 1.45, maxf(_harbor_swing_blend, _harbor_altitude_blend * 0.65))
 	_current_lookahead_x = lerpf(_current_lookahead_x, lookahead_target, 1.0 - exp(-4.2 * delta))
 
 	var desired_z := maxf(8.2, _current_offset.z + _zoom_punch_current_z)
+	var target_focus_y := target.global_position.y
+	if _is_district_07_scene() and target.has_method("get_active_swing_anchor"):
+		var active_anc := target.call("get_active_swing_anchor") as Node3D
+		if active_anc != null and is_instance_valid(active_anc):
+			# Frame both the swinging operative AND the overhead pulley hook + taut grapple tether!
+			target_focus_y = lerpf(target.global_position.y, active_anc.global_position.y - 1.2, 0.24)
 	var desired_pos := Vector3(
 		target.global_position.x + _current_offset.x + _current_lookahead_x,
-		target.global_position.y + _current_offset.y,
+		target_focus_y + _current_offset.y,
 		desired_z
 	)
 	var blend_xz := 1.0 - exp(-7.8 * delta)
 	var is_climbing_target := target.has_method("is_climbing") and bool(target.call("is_climbing"))
-	var y_damp_rate := 7.2 if is_climbing_target else 5.0
+	var is_swinging_target := _is_district_07_scene() and target.has_method("is_swinging") and bool(target.call("is_swinging"))
+	var y_damp_rate := 7.2 if is_climbing_target else (6.8 if is_swinging_target else 5.0)
 	var blend_y := 1.0 - exp(-y_damp_rate * delta)
 	global_position = Vector3(
 		lerpf(global_position.x, desired_pos.x, blend_xz),
@@ -443,12 +459,63 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 		desired_z = minf(desired_z, 10.8)
 		desired_y = 1.95
 
+	var desired_fov := DEFAULT_FOV
+	# Dynamic High-Altitude Panoramic Harbor Camera — STRICTLY isolated to Port Sector 07 (district_07.tscn)!
+	if _is_district_07_scene() and not in_interior and not in_dialogue:
+		var target_alt := _compute_target_harbor_altitude_blend()
+		var swinging_now := target.has_method("is_swinging") and bool(target.call("is_swinging"))
+		var target_swing := 1.0 if swinging_now else 0.0
+		if delta <= 0.0:
+			_harbor_altitude_blend = target_alt
+			_harbor_swing_blend = target_swing
+		else:
+			var alt_rate := 2.9 if target_alt >= _harbor_altitude_blend else 2.2
+			_harbor_altitude_blend = lerpf(_harbor_altitude_blend, target_alt, 1.0 - exp(-alt_rate * delta))
+			_harbor_swing_blend = lerpf(_harbor_swing_blend, target_swing, 1.0 - exp(-3.4 * delta))
+
+		if _harbor_altitude_blend > 0.004 or _harbor_swing_blend > 0.004:
+			# Pull back +4.5m..+7.4m smoothly so player sees sweeping crane skyline, overhead hooks, ships & sunrise bay!
+			var extra_z := lerpf(0.0, 6.1, _harbor_altitude_blend) + 1.35 * _harbor_swing_blend
+			var extra_y := lerpf(0.0, 1.25, _harbor_altitude_blend) + 0.65 * _harbor_swing_blend
+			desired_z += extra_z
+			desired_y += extra_y
+			desired_pitch = lerpf(desired_pitch, -6.5, maxf(_harbor_altitude_blend, _harbor_swing_blend * 0.85))
+			desired_fov = lerpf(DEFAULT_FOV, 41.5, maxf(_harbor_altitude_blend, _harbor_swing_blend * 0.90))
+	else:
+		_harbor_altitude_blend = 0.0
+		_harbor_swing_blend = 0.0
+
 	return {
 		"offset": Vector3(0.0, desired_y + y_delta, desired_z + z_delta),
 		"pitch": desired_pitch,
-		"fov": DEFAULT_FOV,
+		"fov": desired_fov,
 		"lock_lookahead": in_dialogue
 	}
+
+
+func _is_district_07_scene() -> bool:
+	if get_parent() != null and get_parent().name == "District07":
+		return true
+	return _resolve_active_scene_path().to_lower().ends_with("district_07.tscn")
+
+
+func _compute_target_harbor_altitude_blend() -> float:
+	if target == null or not _is_district_07_scene():
+		return 0.0
+	var py := target.global_position.y
+	var swinging := target.has_method("is_swinging") and bool(target.call("is_swinging"))
+	if swinging:
+		return clampf(maxf((py - 3.0) / 11.5, 0.76), 0.0, 1.0)
+	if py > 4.5:
+		return clampf((py - 4.5) / 11.5, 0.0, 1.0)
+	if py < 3.0:
+		return 0.0
+	# Smooth hysteresis band (3.0..4.5m) eases cleanly down to street framing
+	return clampf(_harbor_altitude_blend * 0.45, 0.0, 1.0)
+
+
+func get_harbor_altitude_blend() -> float:
+	return _harbor_altitude_blend
 
 
 func _resolve_active_scene_path() -> String:

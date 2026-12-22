@@ -110,6 +110,14 @@ var _ambient_tooltip_lbl: Label
 var _companion_bark_tooltip: PanelContainer
 var _companion_bark_lbl: Label
 
+# Sleek World-Space Grapple Lock-On Reticle (Port Sector 07 Crane Swing Hooks)
+var _grapple_reticle_root: Control
+var _grapple_brackets: Control
+var _grapple_hint_panel: PanelContainer
+var _grapple_hint_label: Label
+var _grapple_pulse_time: float = 0.0
+var _grapple_reticle_latched: bool = false
+
 var _companion_chip_panel: PanelContainer
 var _companion_portrait: TextureRect
 var _companion_name_lbl: Label
@@ -308,6 +316,7 @@ func _process(delta: float) -> void:
 		]
 
 	_update_floating_texts(delta)
+	_update_grapple_reticle(delta)
 	_update_citizen_speech_bubbles()
 	_update_companion_bark_bubble()
 
@@ -367,6 +376,7 @@ func _build_ui() -> void:
 	_floating_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_floating_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_floating_layer)
+	_build_grapple_reticle()
 
 	# Sleek 4% top & bottom letterbox framing bars
 	_letterbox_top = ColorRect.new()
@@ -2410,3 +2420,132 @@ func _find_nearest_active_surveillance_relay(from_pos: Vector3) -> InteractableP
 			best_d = d
 			best = p
 	return best
+
+
+# ==============================================================================
+# DIEGETIC WORLD-SPACE CRANE GRAPPLE LOCK-ON RETICLE (PORT SECTOR 07)
+# ==============================================================================
+
+func _build_grapple_reticle() -> void:
+	_grapple_reticle_root = Control.new()
+	_grapple_reticle_root.name = "GrappleLockReticle"
+	_grapple_reticle_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grapple_reticle_root.visible = false
+	_floating_layer.add_child(_grapple_reticle_root)
+
+	_grapple_brackets = Control.new()
+	_grapple_brackets.name = "ReticleBrackets"
+	_grapple_brackets.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grapple_brackets.size = Vector2(72.0, 72.0)
+	_grapple_brackets.position = Vector2(-36.0, -36.0)
+	_grapple_brackets.draw.connect(_draw_grapple_brackets)
+	_grapple_reticle_root.add_child(_grapple_brackets)
+
+	_grapple_hint_panel = PanelContainer.new()
+	_grapple_hint_panel.name = "GrappleHintPill"
+	_grapple_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.032, 0.056, 0.088, 0.86)
+	style.border_color = Color("#5eeeff")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.content_margin_left = 7
+	style.content_margin_right = 7
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	_grapple_hint_panel.add_theme_stylebox_override("panel", style)
+	_grapple_reticle_root.add_child(_grapple_hint_panel)
+
+	_grapple_hint_label = Label.new()
+	_grapple_hint_label.text = "[F / RMB / HOLD SPACE] SWING"
+	_grapple_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_grapple_hint_label.add_theme_font_size_override("font_size", 10)
+	_grapple_hint_label.add_theme_color_override("font_color", Color("#ffe48a"))
+	_grapple_hint_label.add_theme_color_override("font_outline_color", Color("#050a10"))
+	_grapple_hint_label.add_theme_constant_override("outline_size", 3)
+	_grapple_hint_panel.add_child(_grapple_hint_label)
+
+
+func _draw_grapple_brackets() -> void:
+	if _grapple_brackets == null:
+		return
+	var c := _grapple_brackets.size * 0.5
+	var pulse := 0.5 + 0.5 * sin(_grapple_pulse_time * 5.2)
+	var half_r := (16.0 if _grapple_reticle_latched else lerpf(21.0, 26.0, pulse))
+	var arm := 9.0 if _grapple_reticle_latched else 10.5
+	var cyan_col := Color(0.36, 0.94, 1.0, 0.95)
+	var gold_col := Color(1.0, 0.82, 0.34, 0.95)
+	var primary := gold_col.lerp(cyan_col, 0.35) if _grapple_reticle_latched else cyan_col.lerp(gold_col, pulse * 0.38)
+	var shadow := Color(0.02, 0.05, 0.08, 0.72)
+
+	# 4 crisp tactical corner brackets
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			var corner := c + Vector2(sx * half_r, sy * half_r)
+			var p_h := corner + Vector2(-sx * arm, 0.0)
+			var p_v := corner + Vector2(0.0, -sy * arm)
+			_grapple_brackets.draw_line(corner, p_h, shadow, 4.0)
+			_grapple_brackets.draw_line(corner, p_v, shadow, 4.0)
+			_grapple_brackets.draw_line(corner, p_h, primary, 2.2)
+			_grapple_brackets.draw_line(corner, p_v, primary, 2.2)
+
+	# Subtle inner diamond reticle centered directly on pulley hook
+	var d := 5.5 if _grapple_reticle_latched else lerpf(6.5, 8.0, pulse)
+	var pts := PackedVector2Array([
+		c + Vector2(0.0, -d),
+		c + Vector2(d, 0.0),
+		c + Vector2(0.0, d),
+		c + Vector2(-d, 0.0),
+		c + Vector2(0.0, -d),
+	])
+	_grapple_brackets.draw_polyline(pts, gold_col if not _grapple_reticle_latched else cyan_col, 1.6, true)
+
+
+func _update_grapple_reticle(delta: float) -> void:
+	if _grapple_reticle_root == null:
+		return
+	if GameState.is_ui_open() or _player_ref == null or not is_instance_valid(_player_ref):
+		_grapple_reticle_root.visible = false
+		return
+
+	var anchor: Node3D = null
+	var latched := false
+	if _player_ref.has_method("get_active_swing_anchor"):
+		anchor = _player_ref.call("get_active_swing_anchor") as Node3D
+		if anchor != null and is_instance_valid(anchor):
+			latched = true
+	if anchor == null and _player_ref.has_method("get_locked_swing_anchor"):
+		anchor = _player_ref.call("get_locked_swing_anchor") as Node3D
+
+	if anchor == null or not is_instance_valid(anchor):
+		_grapple_reticle_root.visible = false
+		return
+
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(anchor.global_position):
+		_grapple_reticle_root.visible = false
+		return
+
+	_grapple_pulse_time += delta
+	_grapple_reticle_latched = latched
+	var spos := cam.unproject_position(anchor.global_position)
+	_grapple_reticle_root.position = spos
+	_grapple_reticle_root.visible = true
+
+	if _grapple_hint_label != null and _grapple_hint_panel != null:
+		if latched:
+			_grapple_hint_label.text = "[A/D] PUMP  ·  [RELEASE / SPACE] LAUNCH"
+			_grapple_hint_panel.modulate.a = 0.72
+		else:
+			_grapple_hint_label.text = "[F / RMB / HOLD SPACE] SWING"
+			_grapple_hint_panel.modulate.a = 0.96
+		var pill_sz := _grapple_hint_panel.get_combined_minimum_size()
+		_grapple_hint_panel.size = pill_sz
+		_grapple_hint_panel.position = Vector2(-pill_sz.x * 0.5, 29.0)
+
+	if _grapple_brackets != null:
+		_grapple_brackets.queue_redraw()
+
+
+func is_grapple_reticle_visible() -> bool:
+	return _grapple_reticle_root != null and _grapple_reticle_root.visible
