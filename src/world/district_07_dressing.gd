@@ -18,7 +18,8 @@ const HARBOR_PBR_DIR: String = "res://assets/textures/harbor_pbr/"
 const HARBOR_CONCRETE_SHADER := preload("res://shaders/d07_harbor_concrete.gdshader")
 const HARBOR_CONTAINER_SHADER := preload("res://shaders/d07_harbor_container.gdshader")
 const HARBOR_CRANE_SHADER := preload("res://shaders/d07_harbor_crane_metal.gdshader")
-const HARBOR_SHIP_HULL_SHADER := preload("res://shaders/d07_harbor_ship_hull.gdshader")
+const HARBOR_SHIP_HULL_SHADER := preload("res://shaders/d07_ship_hull.gdshader")
+const HARBOR_SKYLINE_CITY_SHADER := preload("res://shaders/d07_skyline_city.gdshader")
 const HARBOR_CATWALK_SHADER := preload("res://shaders/d07_harbor_catwalk.gdshader")
 const HARBOR_OCEAN_SHADER := preload("res://shaders/d07_harbor_ocean.gdshader")
 
@@ -105,16 +106,49 @@ static func make_harbor_crane_metal_mat(
 static func make_harbor_ship_hull_mat(
 	hull_tint: Color = Color("#1b2c3d"),
 	salt_weathering: float = 0.45,
-	tex_scale: float = 0.22
+	tex_scale: float = 0.22,
+	hull_mode: float = 0.0,
+	mist_strength: float = 0.32,
+	upper_tint: Color = Color("#d0d5da"),
+	deck_spacing: float = 1.65
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_SHIP_HULL_SHADER
 	_bind_ambientcg_pbr(sm, "ship_hull_metal", "PaintedMetal004", true, false)
 	sm.set_shader_parameter("hull_tint", hull_tint)
+	sm.set_shader_parameter("upper_tint", upper_tint)
+	sm.set_shader_parameter("glass_tint", Color("#102230"))
+	sm.set_shader_parameter("haze_color", Color("#c89d90"))
+	sm.set_shader_parameter("hull_mode", hull_mode)
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("waterline_y", -2.60)
 	sm.set_shader_parameter("salt_weathering", salt_weathering)
-	sm.set_shader_parameter("normal_depth", 1.05)
+	sm.set_shader_parameter("mist_strength", mist_strength)
+	sm.set_shader_parameter("normal_depth", 1.12)
+	sm.set_shader_parameter("deck_spacing", deck_spacing)
+	return sm
+
+
+static func make_skyline_city_mat(
+	facade_col: Color = Color("#4d596e"),
+	lit_density: float = 0.28,
+	floor_h: float = 3.2,
+	bay_w: float = 2.3
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_SKYLINE_CITY_SHADER
+	sm.set_shader_parameter("facade_base_col", facade_col)
+	sm.set_shader_parameter("glass_cool_col", Color("#324966"))
+	sm.set_shader_parameter("glass_sky_col", Color("#b88e88"))
+	sm.set_shader_parameter("office_warm_col", Color("#ffd488"))
+	sm.set_shader_parameter("mist_low_col", Color("#d89e86"))
+	sm.set_shader_parameter("mist_high_col", Color("#8e8aad"))
+	sm.set_shader_parameter("floor_height", floor_h)
+	sm.set_shader_parameter("bay_width", bay_w)
+	sm.set_shader_parameter("lit_density", lit_density)
+	sm.set_shader_parameter("mist_start_z", 130.0)
+	sm.set_shader_parameter("mist_end_z", 315.0)
+	sm.set_shader_parameter("water_y", -2.60)
 	return sm
 
 
@@ -1142,11 +1176,14 @@ static func build_foreground_parallax_framing(parent: Node) -> void:
 	add_cyl(root, "FG_DockConduitB", 0.042, 396.0, Vector3(186.0, 0.05, 2.86), Vector3(0.0, 0.0, 90.0), yellow_mat, 6, false)
 
 	var idx := 0
-	for fx_i in range(-6, 378, 12):
+	for fx_i in range(-8, 382, 10):
 		var fx := float(fx_i)
 		# Heavy rubber pier bumper fenders mounted on outer foreground dock lip (Z = +4.12, Y <= 0.24m)
-		add_cyl(root, "FG_RubberFender_%d" % idx, 0.22, 1.05, Vector3(fx + 3.0, -0.28, 4.12), Vector3.ZERO, rubber_mat, 8, false)
-		add_box(root, "FG_FenderBracket_%d" % idx, Vector3(0.46, 0.09, 0.28), Vector3(fx + 3.0, 0.18, 4.02), iron_mat, false)
+		add_cyl(root, "FG_RubberFender_%d" % idx, 0.22, 1.05, Vector3(fx + 2.6, -0.28, 4.12), Vector3.ZERO, rubber_mat, 8, false)
+		add_box(root, "FG_FenderBracket_%d" % idx, Vector3(0.46, 0.09, 0.28), Vector3(fx + 2.6, 0.18, 4.02), iron_mat, false)
+		# Cast-iron steel dock cleat bolted along foreground coping every 10m (Y <= 0.26m)
+		add_box(root, "FG_CleatBase_%d" % idx, Vector3(0.36, 0.06, 0.16), Vector3(fx + 5.2, 0.15, 3.74), iron_mat, false)
+		add_cyl(root, "FG_CleatHorn_%d" % idx, 0.042, 0.48, Vector3(fx + 5.2, 0.22, 3.74), Vector3(0.0, 0.0, 90.0), iron_mat, 6, false)
 
 		match idx % 4:
 			0:
@@ -2131,10 +2168,11 @@ static func spawn_crane_swing_anchor(
 	crane_mat: Material,
 	beacon_mats: Array[StandardMaterial3D]
 ) -> Marker3D:
-	## Phase 2 Pre-Wired High-Altitude Swing Anchor Rig (Y = +22m..+25m)!
+	## Sleek Industrial High-Altitude Crane Swing Anchor Rig (Y = +22m..+25m)!
 	## Marker3D in group "crane_swing_anchor" positioned cleanly at world_pos (Z = -0.85) with
 	## an open steel lattice cantilever mast behind the quay (Z = -5.45), overhead trolley jib arm,
-	## dual steel cables, pulsing amber-cyan magnetic grapple ring, and heavy steel hook!
+	## dark-steel pulley sheave wheel, forged iron grapple hook, and ONLY a subtle thin emissive
+	## amber-cyan target ring (radius ~0.42m) — ZERO bulky cartoon cubes or neon squares!
 	var marker := Marker3D.new()
 	marker.name = anchor_name
 	marker.position = world_pos
@@ -2142,56 +2180,72 @@ static func spawn_crane_swing_anchor(
 	marker.set_meta("swing_radius", 7.8)
 	parent.add_child(marker)
 
-	var dark_steel := make_matte_mat(Color("#1f2730"), 0.52, 0.72)
-	var ring_cyan := make_emissive_mat(Color("#9cf8ff"), Color("#38e4ff"), 3.4)
-	var ring_amber := make_emissive_mat(Color("#ffd878"), Color("#ffa228"), 2.8)
-	beacon_mats.append(ring_amber)
+	var dark_steel := make_matte_mat(Color("#1d242c"), 0.48, 0.78)
+	var gunmetal := make_matte_mat(Color("#2e3844"), 0.42, 0.82)
+	var cable_steel := make_matte_mat(Color("#181e24"), 0.54, 0.75)
+	var ring_mat := make_emissive_mat(Color("#b8ece4"), Color("#6ad6cc"), 1.35)
+	var pilot_amber := make_emissive_mat(Color("#f2be68"), Color("#e89a38"), 1.25)
+	beacon_mats.append(pilot_amber)
 
 	# Tall open-lattice cantilever jib support mast behind quay (Z = -5.45 -> local z = -4.60)
 	var mast_h := world_pos.y + 3.6
 	var mz := -4.60
 	for mx_off: float in [-0.35, 0.35]:
-		add_box(marker, "SwingMastLeg_%d" % int(mx_off * 100), Vector3(0.22, mast_h, 0.22), Vector3(mx_off, -world_pos.y + mast_h * 0.5, mz), crane_mat, true)
+		add_box(marker, "SwingMastLeg_%d" % int(mx_off * 100), Vector3(0.20, mast_h, 0.20), Vector3(mx_off, -world_pos.y + mast_h * 0.5, mz), crane_mat, true)
 	var rungs := int(floor(mast_h / 3.4))
 	for ri in range(rungs):
 		var ry := -world_pos.y + 1.6 + float(ri) * 3.4
-		add_box(marker, "SwingMastTie_%d" % ri, Vector3(0.76, 0.14, 0.18), Vector3(0.0, ry, mz), crane_mat, false)
-	# Overhead cantilever jib truss reaching from Z=-5.45 out to Z=-0.85 at +3.1m above grapple ring
-	add_box(marker, "SwingJibTop", Vector3(0.54, 0.34, 5.2), Vector3(0.0, 3.15, mz * 0.48), crane_mat, false)
-	add_box(marker, "SwingJibLow", Vector3(0.46, 0.24, 5.0), Vector3(0.0, 2.55, mz * 0.48), crane_mat, false)
-	var diag := add_box(marker, "SwingJibBrace", Vector3(0.20, 0.20, 4.4), Vector3(0.0, 1.55, mz * 0.62), crane_mat, false)
+		add_box(marker, "SwingMastTie_%d" % ri, Vector3(0.74, 0.12, 0.16), Vector3(0.0, ry, mz), crane_mat, false)
+	# Overhead cantilever jib truss reaching from Z=-5.45 out to Z=-0.85 at +3.1m above grapple hook
+	add_box(marker, "SwingJibTop", Vector3(0.46, 0.28, 5.2), Vector3(0.0, 3.15, mz * 0.48), crane_mat, false)
+	add_box(marker, "SwingJibLow", Vector3(0.38, 0.20, 5.0), Vector3(0.0, 2.58, mz * 0.48), dark_steel, false)
+	var diag := add_box(marker, "SwingJibBrace", Vector3(0.16, 0.16, 4.4), Vector3(0.0, 1.55, mz * 0.62), dark_steel, false)
 	diag.rotation_degrees.x = 34.0
-	# Trolley carriage & hanging dual steel cables down to grapple ring at Marker3D origin (0,0,0)
-	add_box(marker, "TrolleyCarriage", Vector3(1.35, 0.44, 1.05), Vector3(0.0, 2.38, 0.0), dark_steel, false)
-	add_cyl(marker, "CableL", 0.032, 2.05, Vector3(-0.26, 1.28, 0.0), Vector3.ZERO, dark_steel, 6, false)
-	add_cyl(marker, "CableR", 0.032, 2.05, Vector3(0.26, 1.28, 0.0), Vector3.ZERO, dark_steel, 6, false)
 
-	# Heavy Sheave Block + Pulsing Amber-Cyan Magnetic Grapple Ring & Heavy Crane Hook
-	add_box(marker, "SheaveBlock", Vector3(0.88, 0.60, 0.44), Vector3(0.0, 0.46, 0.0), crane_mat, false)
-	add_box(marker, "GrappleBeaconTop", Vector3(0.72, 0.14, 0.48), Vector3(0.0, 0.78, 0.0), ring_amber, false)
+	# Sleek Industrial Dark-Steel Trolley Carriage with twin flanged steel wheels & vertical wire ropes
+	add_box(marker, "TrolleyCarriage", Vector3(1.10, 0.30, 0.72), Vector3(0.0, 2.40, 0.0), dark_steel, false)
+	for wx_off: float in [-0.38, 0.38]:
+		add_cyl(marker, "TrolleyWheel_%d" % int(wx_off * 100), 0.13, 0.08, Vector3(wx_off, 2.56, 0.38), Vector3(90.0, 0.0, 0.0), gunmetal, 10, false)
+		add_cyl(marker, "TrolleyWheelB_%d" % int(wx_off * 100), 0.13, 0.08, Vector3(wx_off, 2.56, -0.38), Vector3(90.0, 0.0, 0.0), gunmetal, 10, false)
+	add_cyl(marker, "CableL", 0.022, 1.98, Vector3(-0.14, 1.38, 0.0), Vector3.ZERO, cable_steel, 6, false)
+	add_cyl(marker, "CableR", 0.022, 1.98, Vector3(0.14, 1.38, 0.0), Vector3.ZERO, cable_steel, 6, false)
+
+	# Realistic Dark-Steel Pulley Sheave Wheel + Cheek Plates (ZERO bulky neon boxes!)
+	add_cyl(marker, "PulleySheaveWheel", 0.24, 0.10, Vector3(0.0, 0.42, 0.0), Vector3(90.0, 0.0, 0.0), gunmetal, 16, false)
+	add_cyl(marker, "PulleyAxlePin", 0.06, 0.22, Vector3(0.0, 0.42, 0.0), Vector3(90.0, 0.0, 0.0), dark_steel, 10, false)
+	for cz_off: float in [-0.09, 0.09]:
+		add_cyl(marker, "PulleyCheek_%d" % int(cz_off * 100), 0.22, 0.035, Vector3(0.0, 0.42, cz_off), Vector3(90.0, 0.0, 0.0), dark_steel, 12, false)
+	add_cyl(marker, "TinyPilotLamp", 0.045, 0.06, Vector3(0.0, 0.68, 0.0), Vector3.ZERO, pilot_amber, 8, false)
+
+	# Forged Dark-Iron Crane Grapple Hook (swivel clevis + multi-segment curved J-hook + safety latch)
+	add_cyl(marker, "HookSwivel", 0.075, 0.22, Vector3(0.0, 0.16, 0.0), Vector3.ZERO, dark_steel, 8, false)
+	add_cyl(marker, "HookShank", 0.052, 0.28, Vector3(-0.04, -0.06, 0.0), Vector3(0.0, 0.0, 14.0), gunmetal, 8, false)
+	add_cyl(marker, "HookBendLow", 0.055, 0.30, Vector3(0.04, -0.26, 0.0), Vector3(0.0, 0.0, 82.0), gunmetal, 8, false)
+	add_cyl(marker, "HookTip", 0.045, 0.24, Vector3(0.20, -0.16, 0.0), Vector3(0.0, 0.0, -24.0), gunmetal, 8, false)
+	add_box(marker, "HookSafetyLatch", Vector3(0.22, 0.025, 0.03), Vector3(0.08, -0.02, 0.0), crane_mat, false)
+
+	# Subtle Thin Emissive Amber-Cyan Target Ring (outer_radius = 0.42m, razor-slim 0.028m tube!)
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.44
-	torus.outer_radius = 0.58
-	torus.rings = 16
-	torus.ring_segments = 8
+	torus.inner_radius = 0.392
+	torus.outer_radius = 0.420
+	torus.rings = 24
+	torus.ring_segments = 10
 	var ring_mi := MeshInstance3D.new()
-	ring_mi.name = "MagGrappleTorus"
+	ring_mi.name = "SwingTargetRing"
 	ring_mi.mesh = torus
-	ring_mi.material_override = ring_cyan
-	ring_mi.position = Vector3(0.0, -0.02, 0.0)
+	ring_mi.material_override = ring_mat
+	ring_mi.position = Vector3(0.0, -0.06, 0.0)
 	ring_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker.add_child(ring_mi)
-	add_box(marker, "HookShank", Vector3(0.16, 0.42, 0.16), Vector3(0.0, -0.26, 0.0), dark_steel, false)
-	add_box(marker, "HookBottomJ", Vector3(0.48, 0.16, 0.18), Vector3(0.14, -0.50, 0.0), dark_steel, false)
 
 	var gl := OmniLight3D.new()
-	gl.light_color = Color("#58ecff")
-	gl.light_energy = 2.2
-	gl.omni_range = 9.0
-	gl.light_volumetric_fog_energy = 0.20
+	gl.light_color = Color("#86e0d2")
+	gl.light_energy = 0.45
+	gl.omni_range = 3.2
+	gl.light_volumetric_fog_energy = 0.03
 	gl.shadow_enabled = false
-	gl.position = Vector3(0.0, -0.05, 0.55)
+	gl.position = Vector3(0.0, -0.06, 0.35)
 	marker.add_child(gl)
 	return marker
 
@@ -2331,12 +2385,20 @@ static func spawn_climbable_port_gantry_crane(
 		add_cyl(root, "BeaconPole_%d" % int(lx), 0.055, 1.4, Vector3(lx, apex_y + 0.95, z_back), Vector3.ZERO, dark_steel, 6, false)
 		add_box(root, "AviationBeacon_%d" % int(lx), Vector3(0.42, 0.42, 0.42), Vector3(lx, apex_y + 1.72, z_back), red_beacon, false)
 
-	# 3. Cantilever Walkable Boom Support Brackets reaching Z = -0.85 underneath DiamondPlate001 deck
-	var bracket_count := maxi(4, int(floor(span_x / 5.5)) + 1)
+	# 3. Cantilever Walkable Boom Support Brackets reaching Z = -0.58 underneath DiamondPlate001 deck
+	# Skip brackets directly overlapping exterior tower ladders at leg_xs +/- 1.5m so ZERO beams clip ladders!
+	var bracket_count := maxi(5, int(floor(span_x / 5.0)) + 1)
 	for bi in range(bracket_count):
-		var bx := lerpf(-half_span + 1.8, half_span - 1.8, float(bi) / float(maxi(1, bracket_count - 1)))
-		add_box(root, "BoomSupportArm_%d" % bi, Vector3(0.36, 0.30, 2.35), Vector3(bx, boom_y - 0.32, -1.42), yellow_mat, false)
-		var knee := add_box(root, "BoomKneeBrace_%d" % bi, Vector3(0.20, 0.20, 2.05), Vector3(bx, boom_y - 1.05, -1.78), yellow_mat, false)
+		var bx := lerpf(-half_span + 1.2, half_span - 1.2, float(bi) / float(maxi(1, bracket_count - 1)))
+		var near_ladder := false
+		for leg_x_v in leg_xs:
+			if absf(bx - float(leg_x_v)) < 1.85:
+				near_ladder = true
+				break
+		if near_ladder:
+			continue
+		add_box(root, "BoomSupportArm_%d" % bi, Vector3(0.32, 0.28, 2.35), Vector3(bx, boom_y - 0.34, -1.25), yellow_mat, false)
+		var knee := add_box(root, "BoomKneeBrace_%d" % bi, Vector3(0.18, 0.18, 2.05), Vector3(bx, boom_y - 1.08, -1.68), yellow_mat, false)
 		knee.rotation_degrees.x = -38.0
 
 	# 4. Long Seaside Cantilever Ship-to-Shore Boom projecting over the harbor (Z = -5.55 .. -24.5) + Tension Forestays!
@@ -2345,9 +2407,11 @@ static func spawn_climbable_port_gantry_crane(
 	add_box(root, "SeasideBoomR", Vector3(0.56, 0.84, 21.0), Vector3(2.6, sea_boom_y, -14.2), yellow_mat, false)
 	for sz_tie in [-8.5, -12.5, -16.5, -20.5, -24.2]:
 		add_box(root, "SeaBoomTie_%d" % int(-sz_tie), Vector3(5.8, 0.40, 0.40), Vector3(0.0, sea_boom_y, sz_tie), yellow_mat, false)
-	# Rear Counterweight Machinery House + Concrete Counterweight
-	add_box(root, "CounterweightHouse", Vector3(6.2, 2.6, 3.6), Vector3(0.0, sea_boom_y + 0.9, -4.4), yellow_mat, true)
-	add_box(root, "CounterweightConcrete", Vector3(5.4, 1.5, 1.2), Vector3(0.0, sea_boom_y + 0.3, -2.7), conc_cw, false)
+	# Rear Counterweight Machinery House + Recessed Dark Steel Louver Grilles (weathered industrial steel, zero blue slab!)
+	add_box(root, "CounterweightHouse", Vector3(6.2, 2.4, 3.4), Vector3(0.0, sea_boom_y + 0.85, -4.4), yellow_mat, true)
+	add_box(root, "CounterweightCap", Vector3(6.4, 0.18, 3.6), Vector3(0.0, sea_boom_y + 2.12, -4.4), dark_steel, false)
+	for li in range(4):
+		add_box(root, "MachLouver_%d" % li, Vector3(4.6, 0.14, 0.14), Vector3(0.0, sea_boom_y + 0.25 + float(li) * 0.36, -2.68), dark_steel, false)
 	# Diagonal Steel Tension Forestays from Apex Tower down to mid-boom and boom tip!
 	for sx_stay: float in [-2.6, 2.6]:
 		for target_z: float in [-16.0, -23.8]:
@@ -2378,26 +2442,32 @@ static func spawn_climbable_port_gantry_crane(
 		"phase": center_x * 0.07,
 	})
 
-	# 5. High-Altitude Glass-Walled Operator Cabin with Interior Console Light
-	var cab_x := half_span - 5.2
-	var cab_y := boom_y + 1.95
+	# 5. Authentic Underslung Port Gantry Operator Cabin mounted cleanly UNDERNEATH the boom trolley
+	# on heavy structural dark-steel hanger brackets (never sitting atop or blocking the runnable catwalk!)
+	var cab_x := half_span * 0.28
+	var cab_y := boom_y - 2.45
 	var cab_z := -3.95
-	add_box(root, "OpCabFloor", Vector3(3.1, 0.22, 2.35), Vector3(cab_x, cab_y - 1.05, cab_z), dark_steel, false)
-	add_box(root, "OpCabRoof", Vector3(3.2, 0.22, 2.45), Vector3(cab_x, cab_y + 1.05, cab_z), yellow_mat, false)
-	add_box(root, "OpCabBack", Vector3(3.0, 2.0, 0.16), Vector3(cab_x, cab_y, cab_z - 1.12), yellow_mat, false)
-	for cx_p: float in [-1.45, 0.0, 1.45]:
-		add_box(root, "OpCabPost_%d" % int(cx_p * 10), Vector3(0.12, 2.0, 0.12), Vector3(cab_x + cx_p, cab_y, cab_z + 1.12), dark_steel, false)
-	add_box(root, "OpCabGlassFront", Vector3(2.85, 1.75, 0.06), Vector3(cab_x, cab_y, cab_z + 1.10), cab_glass, false)
-	add_box(root, "OpCabGlassSide", Vector3(0.06, 1.75, 2.15), Vector3(cab_x + 1.48, cab_y, cab_z), cab_glass, false)
-	add_box(root, "OpCabConsole", Vector3(1.6, 0.65, 0.55), Vector3(cab_x, cab_y - 0.55, cab_z + 0.45), dark_steel, false)
-	add_box(root, "OpCabConsoleGlow", Vector3(1.3, 0.18, 0.12), Vector3(cab_x, cab_y - 0.15, cab_z + 0.55), console_glow, false)
+	# Trolley carriage riding between MainGirderFront & MainGirderBack + 4 structural steel hanger struts
+	add_box(root, "OpTrolleyFrame", Vector3(3.6, 0.42, leg_dz + 0.35), Vector3(cab_x, boom_y - 0.56, z_mid), dark_steel, false)
+	for hx_off: float in [-1.35, 1.35]:
+		for hz_off: float in [-0.95, 0.95]:
+			add_box(root, "OpCabHanger_%d_%d" % [int(hx_off * 10), int(hz_off * 10)], Vector3(0.16, 1.15, 0.16), Vector3(cab_x + hx_off, boom_y - 1.12, cab_z + hz_off), dark_steel, false)
+	add_box(root, "OpCabRoof", Vector3(3.15, 0.20, 2.35), Vector3(cab_x, cab_y + 0.96, cab_z), yellow_mat, false)
+	add_box(root, "OpCabFloor", Vector3(3.05, 0.22, 2.25), Vector3(cab_x, cab_y - 0.96, cab_z), dark_steel, false)
+	add_box(root, "OpCabBack", Vector3(2.95, 1.80, 0.16), Vector3(cab_x, cab_y, cab_z - 1.08), yellow_mat, false)
+	for cx_p: float in [-1.42, 0.0, 1.42]:
+		add_box(root, "OpCabPost_%d" % int(cx_p * 10), Vector3(0.11, 1.82, 0.11), Vector3(cab_x + cx_p, cab_y, cab_z + 1.06), dark_steel, false)
+	add_box(root, "OpCabGlassFront", Vector3(2.82, 1.56, 0.06), Vector3(cab_x, cab_y, cab_z + 1.05), cab_glass, false)
+	add_box(root, "OpCabGlassSide", Vector3(0.06, 1.56, 2.08), Vector3(cab_x + 1.45, cab_y, cab_z), cab_glass, false)
+	add_box(root, "OpCabConsole", Vector3(1.55, 0.55, 0.50), Vector3(cab_x, cab_y - 0.52, cab_z + 0.42), dark_steel, false)
+	add_box(root, "OpCabConsoleGlow", Vector3(1.20, 0.14, 0.10), Vector3(cab_x, cab_y - 0.16, cab_z + 0.52), console_glow, false)
 	var cab_l := OmniLight3D.new()
 	cab_l.light_color = Color("#ffbe62")
-	cab_l.light_energy = 1.4
-	cab_l.omni_range = 6.5
-	cab_l.light_volumetric_fog_energy = 0.08
+	cab_l.light_energy = 1.25
+	cab_l.omni_range = 6.0
+	cab_l.light_volumetric_fog_energy = 0.06
 	cab_l.shadow_enabled = false
-	cab_l.position = Vector3(cab_x, cab_y + 0.35, cab_z + 0.4)
+	cab_l.position = Vector3(cab_x, cab_y + 0.25, cab_z + 0.45)
 	root.add_child(cab_l)
 
 	# 6. Warm Dawn Work-Lamps mounted under high crane girder (subtle dawn accents, never washing out sunrise)
@@ -2679,18 +2749,20 @@ static func spawn_tugboat_repair_slipway(parent: Node, node_name: String, pos: V
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var steel_mat := make_matte_mat(Color("#2a343e"), 0.56, 0.66)
-	var hull_red := make_matte_mat(Color("#8c2a26"), 0.62, 0.32)
-	var hull_navy := make_matte_mat(Color("#233a52"), 0.56, 0.36)
+	var steel_mat := make_harbor_crane_metal_mat(Color("#323e4a"), 0.0, 1.0)
+	var hull_red := make_harbor_ship_hull_mat(Color("#8c2a26"), 0.48, 0.34, 0.0, 0.05)
+	var hull_navy := make_harbor_ship_hull_mat(Color("#233a52"), 0.42, 0.34, 0.0, 0.05)
+	var hull_white := make_harbor_ship_hull_mat(Color("#bfc7cf"), 0.32, 0.34, 2.0, 0.05)
 	var wood_mat := PixelArtFactory.get_crate_material()
-	var crane_yel := make_matte_mat(Color("#dfa022"), 0.48, 0.36)
+	var crane_yel := make_harbor_crane_metal_mat(Color("#dfa022"), 0.0, 1.0)
 
 	# Steel slipway cradle & keel blocks supporting a tugboat hull undergoing repair
 	for kx: float in [-3.4, -1.2, 1.2, 3.4]:
 		add_box(root, "KeelBlock_%d" % int(kx * 10), Vector3(0.65, 0.72, 2.1), Vector3(kx, 0.36, 0.0), wood_mat, false)
 	add_box(root, "RepairHullBot", Vector3(8.2, 1.35, 2.4), Vector3(0.0, 1.35, 0.0), hull_red, true)
 	add_box(root, "RepairHullTop", Vector3(8.6, 1.15, 2.55), Vector3(0.2, 2.55, 0.0), hull_navy, true)
-	add_box(root, "RepairWheelhouse", Vector3(2.6, 1.75, 1.95), Vector3(-1.4, 3.95, 0.0), make_matte_mat(Color("#dfe5ea"), 0.45, 0.18), false)
+	add_box(root, "RepairWheelhouse", Vector3(2.6, 1.75, 1.95), Vector3(-1.4, 3.95, 0.0), hull_white, false)
+	add_box(root, "RepairWheelhouseGlass", Vector3(2.68, 0.62, 2.02), Vector3(-1.35, 4.15, 0.0), make_matte_mat(Color("#122432"), 0.08, 0.74), false)
 	# A-frame portable dockyard chain hoist straddling the repair hull
 	for hx: float in [-4.5, 4.5]:
 		add_box(root, "HoistLeg_%d" % int(hx * 10), Vector3(0.24, 5.6, 0.24), Vector3(hx, 2.8, 0.0), crane_yel, false)
@@ -2710,9 +2782,9 @@ static func spawn_harbor_radar_tower(parent: Node, node_name: String, pos: Vecto
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var steel_mat := make_matte_mat(Color("#323e4a"), 0.52, 0.68)
-	var white_cab := make_matte_mat(Color("#dde4ea"), 0.40, 0.22)
-	var glass_mat := make_matte_mat(Color("#193040"), 0.08, 0.72)
+	var steel_mat := make_harbor_crane_metal_mat(Color("#364452"), 0.0, 1.0)
+	var white_cab := make_harbor_ship_hull_mat(Color("#bfc7cf"), 0.30, 0.36, 2.0, 0.05)
+	var glass_mat := make_matte_mat(Color("#142838"), 0.08, 0.76)
 	var red_mat := make_emissive_mat(Color("#ff5248"), Color("#ff2820"), 3.0)
 	beacon_mats.append(red_mat)
 
@@ -2737,4 +2809,374 @@ static func spawn_harbor_radar_tower(parent: Node, node_name: String, pos: Vecto
 	add_box(spin, "ScannerBar", Vector3(3.8, 0.24, 0.32), Vector3.ZERO, white_cab, false)
 	radars.append(spin)
 	add_box(root, "RadarAviationLight", Vector3(0.32, 0.32, 0.32), Vector3(0.0, 16.55, 0.0), red_mat, false)
+	return root
+
+
+# ==============================================================================
+# PART 8: DETAILED PBR PORT WAREHOUSES, BERTH 05 EQUIPMENT & PIER STORYTELLING
+# ==============================================================================
+
+static func spawn_caged_bulkhead_lamp(parent: Node, lamp_name: String, pos: Vector3, emit_col: Color = Color("#ffba62"), with_light: bool = true) -> Node3D:
+	## Industrial marine caged bulkhead wall lamp with steel guard bars & warm amber glow.
+	var root := Node3D.new()
+	root.name = lamp_name
+	root.position = pos
+	parent.add_child(root)
+	var steel := make_matte_mat(Color("#252e38"), 0.54, 0.70)
+	var bulb := make_emissive_mat(emit_col.lightened(0.18), emit_col, 2.2)
+	add_box(root, "MountPlate", Vector3(0.28, 0.34, 0.06), Vector3(0.0, 0.0, 0.03), steel, false)
+	add_cyl(root, "GlassDome", 0.095, 0.16, Vector3(0.0, 0.0, 0.11), Vector3(90.0, 0.0, 0.0), bulb, 10, false)
+	add_box(root, "CageBarV", Vector3(0.025, 0.24, 0.04), Vector3(0.0, 0.0, 0.18), steel, false)
+	add_box(root, "CageBarH", Vector3(0.22, 0.025, 0.04), Vector3(0.0, 0.0, 0.18), steel, false)
+	if with_light:
+		var ol := OmniLight3D.new()
+		ol.light_color = emit_col
+		ol.light_energy = 1.15
+		ol.omni_range = 6.2
+		ol.light_volumetric_fog_energy = 0.04
+		ol.shadow_enabled = false
+		ol.position = Vector3(0.0, -0.08, 0.45)
+		root.add_child(ol)
+	return root
+
+
+static func spawn_dock_cable_reel(parent: Node, reel_name: String, pos: Vector3, radius: float = 0.68, yaw_deg: float = 0.0) -> Node3D:
+	## Giant weathered wooden & steel maritime cable reel spool sitting on chocks.
+	var root := Node3D.new()
+	root.name = reel_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var wood := PixelArtFactory.get_crate_material()
+	var steel_wire := make_matte_mat(Color("#242b33"), 0.48, 0.76)
+	var iron := make_matte_mat(Color("#1e242c"), 0.56, 0.70)
+	var w := radius * 0.82
+	add_cyl(root, "FlangeF", radius, 0.08, Vector3(0.0, radius, w * 0.5), Vector3(90.0, 0.0, 0.0), wood, 14, true)
+	add_cyl(root, "FlangeB", radius, 0.08, Vector3(0.0, radius, -w * 0.5), Vector3(90.0, 0.0, 0.0), wood, 14, true)
+	add_cyl(root, "WireDrum", radius * 0.78, w - 0.06, Vector3(0.0, radius, 0.0), Vector3(90.0, 0.0, 0.0), steel_wire, 14, false)
+	add_cyl(root, "CenterHub", radius * 0.22, w + 0.14, Vector3(0.0, radius, 0.0), Vector3(90.0, 0.0, 0.0), iron, 10, false)
+	add_box(root, "ChockL", Vector3(0.24, 0.14, w + 0.10), Vector3(-radius * 0.65, 0.07, 0.0), wood, false)
+	add_box(root, "ChockR", Vector3(0.24, 0.14, w + 0.10), Vector3(radius * 0.65, 0.07, 0.0), wood, false)
+	return root
+
+
+static func spawn_chainlink_fence_section(parent: Node, fence_name: String, pos: Vector3, width: float = 5.2, height: float = 2.45) -> Node3D:
+	## Heavy galvanized steel industrial chain-link security fence bay with barbed-wire top arm.
+	var root := Node3D.new()
+	root.name = fence_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var post_mat := make_matte_mat(Color("#4c5660"), 0.46, 0.78)
+	var wire_mat := StandardMaterial3D.new()
+	wire_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wire_mat.albedo_color = Color(0.54, 0.60, 0.66, 0.34)
+	wire_mat.roughness = 0.42
+	wire_mat.metallic = 0.78
+	wire_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var posts := maxi(2, int(round(width / 2.4)) + 1)
+	for pi in range(posts):
+		var px := lerpf(-width * 0.5, width * 0.5, float(pi) / float(posts - 1))
+		add_cyl(root, "FencePost_%d" % pi, 0.042, height, Vector3(px, height * 0.5, 0.0), Vector3.ZERO, post_mat, 8, false)
+		var arm := add_cyl(root, "BarbArm_%d" % pi, 0.025, 0.42, Vector3(px, height + 0.15, 0.12), Vector3(36.0, 0.0, 0.0), post_mat, 6, false)
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_cyl(root, "TopRail", 0.032, width, Vector3(0.0, height - 0.04, 0.0), Vector3(0.0, 0.0, 90.0), post_mat, 6, false)
+	add_cyl(root, "MidRail", 0.026, width, Vector3(0.0, height * 0.50, 0.0), Vector3(0.0, 0.0, 90.0), post_mat, 6, false)
+	add_cyl(root, "BotRail", 0.026, width, Vector3(0.0, 0.10, 0.0), Vector3(0.0, 0.0, 90.0), post_mat, 6, false)
+	# Crisp open steel mesh lattice bars + subtle translucent wire screen
+	add_box(root, "MeshScreen", Vector3(width - 0.08, height - 0.14, 0.02), Vector3(0.0, height * 0.5, 0.0), wire_mat, false)
+	var diag_n := maxi(4, int(floor(width / 0.55)))
+	for di in range(diag_n):
+		var dx := lerpf(-width * 0.46, width * 0.46, float(di) / float(maxi(1, diag_n - 1)))
+		var wire := add_box(root, "MeshWire_%d" % di, Vector3(0.016, height - 0.16, 0.016), Vector3(dx, height * 0.5, 0.0), post_mat, false)
+		wire.rotation_degrees.z = 16.0 if di % 2 == 0 else -16.0
+	return root
+
+
+static func spawn_port_warehouse_shed(
+	parent: Node,
+	shed_name: String,
+	pos: Vector3,
+	width: float,
+	height: float,
+	depth: float,
+	wall_tint: Color,
+	concrete_mat: Material,
+	spinning_fans: Array[Node3D]
+) -> Node3D:
+	## Authentic PBR Port Warehouse / Heavy Lift Crane Yard Shed:
+	## - Concrete034 stepped foundation plinth + CorrugatedSteel009 weathered siding
+	## - Pitched corrugated steel roof with exposed steel rafters, gutters & roof exhaust vents
+	## - Recessed roll-up cargo bay shutter doors + multi-pane lit dock office window + weathered awning
+	## - Exterior steel conduit runs, wall AC unit, rainwater drainpipe & warm caged bulkhead lamps!
+	var root := Node3D.new()
+	root.name = shed_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	root.add_to_group("d07_port_buildings")
+	parent.add_child(root)
+
+	var wall_mat := make_harbor_container_mat(wall_tint, false, false, 0.30)
+	var roof_mat := make_harbor_container_mat(Color("#3a4652"), true, false, 0.40)
+	var trim_steel := make_matte_mat(Color("#202933"), 0.52, 0.72)
+	var hazard_mat := make_harbor_crane_metal_mat(Color("#dea024"), 0.85, 0.45)
+
+	var front_z := depth * 0.5
+	# Concrete foundation plinth & corrugated main walls
+	add_box(root, "ConcreteFoundation", Vector3(width + 0.36, 0.52, depth + 0.28), Vector3(0.0, 0.26, 0.0), concrete_mat, true)
+	add_box(root, "CorrugatedWalls", Vector3(width, height, depth), Vector3(0.0, 0.52 + height * 0.5, 0.0), wall_mat, true)
+	# Heavy vertical steel I-beam corner pilasters & mid-bay columns
+	for px: float in [-width * 0.5, -width * 0.18, width * 0.18, width * 0.5]:
+		add_box(root, "SteelPilaster_%d" % int(px * 10), Vector3(0.24, height + 0.12, 0.26), Vector3(px, 0.52 + height * 0.5, front_z + 0.04), trim_steel, false)
+	# Pitched corrugated steel roof with overhanging front eave, exposed steel rafters & rain gutter!
+	var roof_y := 0.52 + height
+	var roof := add_box(root, "PitchedRoof", Vector3(width + 0.85, 0.18, depth + 1.25), Vector3(0.0, roof_y + 0.24, 0.18), roof_mat, true)
+	roof.rotation_degrees.x = 7.5
+	add_box(root, "FrontEaveFascia", Vector3(width + 0.90, 0.26, 0.14), Vector3(0.0, roof_y + 0.05, front_z + 0.76), trim_steel, false)
+	add_box(root, "HazardTrimBand", Vector3(width + 0.10, 0.18, 0.08), Vector3(0.0, 0.62, front_z + 0.06), hazard_mat, false)
+	var rafter_n := maxi(4, int(floor(width / 2.2)) + 1)
+	for ri in range(rafter_n):
+		var rx := lerpf(-width * 0.48, width * 0.48, float(ri) / float(rafter_n - 1))
+		add_box(root, "RoofRafter_%d" % ri, Vector3(0.12, 0.18, 0.82), Vector3(rx, roof_y - 0.02, front_z + 0.34), trim_steel, false)
+	# Roof exhaust turbine vents & galvanized ducting
+	for vx: float in [-width * 0.28, width * 0.26]:
+		add_cyl(root, "RoofVentBase_%d" % int(vx * 10), 0.34, 0.42, Vector3(vx, roof_y + 0.58, 0.0), Vector3.ZERO, trim_steel, 10, false)
+		add_cyl(root, "RoofVentCap_%d" % int(vx * 10), 0.44, 0.24, Vector3(vx, roof_y + 0.88, 0.0), Vector3.ZERO, make_matte_mat(Color("#6b7885"), 0.38, 0.78), 10, false)
+
+	# Recessed roll-up cargo bay shutter door(s) + recessed lit dock office window + weathered awning
+	if width >= 11.0:
+		spawn_recessed_shutter_bay(root, "CargoBayDoor_W", Vector3(-width * 0.26, 0.52, front_z + 0.02), 3.4, minf(3.05, height - 0.55))
+		spawn_recessed_shutter_bay(root, "CargoBayDoor_E", Vector3(width * 0.26, 0.52, front_z + 0.02), 3.4, minf(3.05, height - 0.55))
+		spawn_recessed_window(root, "OfficeWin_Mid", Vector3(0.0, 2.35, front_z + 0.02), 2.4, 1.15, "lit_amber", Color("#f2a648"), pos.x * 0.7)
+		spawn_facade_awning(root, "OfficeAwning", Vector3(0.0, 3.18, front_z + 0.04), 3.0, 0.78, Color("#243d58"), Color("#e0a224"), true)
+	else:
+		spawn_recessed_shutter_bay(root, "CargoBayDoor_Main", Vector3(-width * 0.18, 0.52, front_z + 0.02), 3.2, minf(2.95, height - 0.55))
+		spawn_recessed_window(root, "OfficeWin_Side", Vector3(width * 0.25, 2.25, front_z + 0.02), 2.1, 1.10, "lit_amber", Color("#f2a648"), pos.x * 0.9)
+		spawn_facade_awning(root, "OfficeAwning", Vector3(width * 0.25, 3.05, front_z + 0.04), 2.6, 0.72, Color("#243d58"), Color("#e0a224"), true)
+
+	# Exterior steel conduits, wall junction box, AC unit, drainpipes & warm caged bulkhead lamps
+	spawn_wall_ac_unit(root, "ShedACUnit", Vector3(width * 0.36, 1.42, front_z + 0.02), spinning_fans)
+	spawn_wall_junction_box(root, "ShedJBox", Vector3(-width * 0.44, 1.65, front_z + 0.02), Color("#ffae52"))
+	spawn_drainpipe(root, "ShedDrainL", -width * 0.49, 0.0, roof_y, front_z)
+	spawn_drainpipe(root, "ShedDrainR", width * 0.49, 0.0, roof_y, front_z)
+	spawn_caged_bulkhead_lamp(root, "BulkheadLampL", Vector3(-width * 0.26, roof_y - 0.28, front_z + 0.04), Color("#ffba62"), true)
+	spawn_caged_bulkhead_lamp(root, "BulkheadLampR", Vector3(width * 0.26, roof_y - 0.28, front_z + 0.04), Color("#ffba62"), false)
+	return root
+
+
+static func spawn_harbor_substation_house(
+	parent: Node,
+	sub_name: String,
+	pos: Vector3,
+	concrete_mat: Material,
+	crane_yellow: Material,
+	arc_mats: Array[StandardMaterial3D]
+) -> Node3D:
+	## Authentic Harbor Power Substation Switchgear House replacing flat striped blocks at X=192 & X=288:
+	## Concrete pad, weathered corrugated steel switchgear cabinet, louvered cooling bays,
+	## open HV busbar gantry rack with ceramic insulators, conduit risers & caged warning lamp!
+	var root := Node3D.new()
+	root.name = sub_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var body_mat := make_harbor_container_mat(Color("#364652"), false, false, 0.34)
+	var steel := make_matte_mat(Color("#222b34"), 0.50, 0.74)
+	var ceramic := make_matte_mat(Color("#5a4438"), 0.36, 0.18)
+	var copper := make_matte_mat(Color("#9e6438"), 0.38, 0.82)
+	var warn_red := make_emissive_mat(Color("#ff6256"), Color("#ff3428"), 1.85)
+	arc_mats.append(warn_red)
+
+	add_box(root, "SubPad", Vector3(7.0, 0.42, 2.35), Vector3(0.0, 0.21, 0.0), concrete_mat, true)
+	add_box(root, "SwitchgearHouse", Vector3(4.6, 2.95, 1.75), Vector3(-0.6, 1.88, -0.05), body_mat, true)
+	add_box(root, "SwitchgearRoof", Vector3(5.0, 0.18, 2.10), Vector3(-0.6, 3.44, 0.04), steel, false)
+	# Recessed dark-steel louvered transformer vents + access panel door
+	for vi in range(4):
+		add_box(root, "Louver_%d" % vi, Vector3(1.45, 0.09, 0.10), Vector3(-1.85, 1.35 + float(vi) * 0.22, 0.85), steel, false)
+	add_box(root, "AccessDoorFrame", Vector3(1.18, 2.15, 0.12), Vector3(0.45, 1.52, 0.84), steel, false)
+	add_box(root, "AccessDoorLeaf", Vector3(1.02, 2.00, 0.08), Vector3(0.45, 1.52, 0.88), make_matte_mat(Color("#2c3640"), 0.58, 0.62), false)
+	spawn_caged_bulkhead_lamp(root, "SubWarnLamp", Vector3(0.45, 2.86, 0.86), Color("#ff8842"), true)
+	# Open HV transformer coil & steel busbar gantry on east flank of concrete pad
+	add_cyl(root, "HVTankA", 0.52, 1.95, Vector3(2.35, 1.40, -0.05), Vector3.ZERO, steel, 12, true)
+	add_box(root, "BusbarGantryL", Vector3(0.14, 3.8, 0.14), Vector3(1.75, 2.30, -0.05), crane_yellow, false)
+	add_box(root, "BusbarGantryR", Vector3(0.14, 3.8, 0.14), Vector3(3.05, 2.30, -0.05), crane_yellow, false)
+	add_box(root, "BusbarCross", Vector3(1.60, 0.16, 0.18), Vector3(2.40, 4.10, -0.05), crane_yellow, false)
+	for ix: float in [-1.6, -0.5, 0.6, 2.35]:
+		add_cyl(root, "CeramicIns_%d" % int(ix * 10), 0.13, 0.82, Vector3(ix, 3.92, -0.05), Vector3.ZERO, ceramic, 8, false)
+		add_cyl(root, "CopperLead_%d" % int(ix * 10), 0.032, 0.45, Vector3(ix, 4.46, -0.05), Vector3.ZERO, copper, 6, false)
+	add_box(root, "StatusBeacon", Vector3(0.18, 0.18, 0.18), Vector3(2.40, 4.30, 0.04), warn_red, false)
+	return root
+
+
+static func spawn_marine_generator_skid(parent: Node, gen_name: String, pos: Vector3, concrete_mat: Material) -> Node3D:
+	## Berth 05 Station 0: Heavy weathered marine diesel generator skid with dual exhaust stacks,
+	## louver grilles, control panel, yellow fuel belly tank & spill-pallet fuel drums!
+	var root := Node3D.new()
+	root.name = gen_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var gen_body := make_harbor_container_mat(Color("#2a4a3f"), true, false, 0.36)
+	var steel := make_matte_mat(Color("#212932"), 0.54, 0.72)
+	var fuel_yel := make_matte_mat(Color("#d49622"), 0.50, 0.34)
+	var drum_red := make_matte_mat(Color("#7c2824"), 0.62, 0.42)
+	var led_grn := make_emissive_mat(Color("#6ef2a4"), Color("#3ae07c"), 1.65)
+
+	add_box(root, "GenPad", Vector3(5.8, 0.24, 2.2), Vector3(0.0, 0.12, 0.0), concrete_mat, false)
+	add_box(root, "SkidBeamF", Vector3(4.6, 0.26, 0.24), Vector3(-0.35, 0.36, 0.72), steel, false)
+	add_box(root, "SkidBeamB", Vector3(4.6, 0.26, 0.24), Vector3(-0.35, 0.36, -0.72), steel, false)
+	add_box(root, "BellyFuelTank", Vector3(4.2, 0.44, 1.52), Vector3(-0.35, 0.68, 0.0), fuel_yel, true)
+	add_box(root, "GenEnclosure", Vector3(4.1, 1.95, 1.62), Vector3(-0.35, 1.86, 0.0), gen_body, true)
+	add_box(root, "GenRoofCap", Vector3(4.3, 0.14, 1.76), Vector3(-0.35, 2.90, 0.0), steel, false)
+	# Recessed intake louvers & hinged inspection doors
+	for li in range(5):
+		add_box(root, "GenLouver_%d" % li, Vector3(1.35, 0.07, 0.08), Vector3(-1.35, 1.40 + float(li) * 0.20, 0.84), steel, false)
+	add_box(root, "ControlCabinet", Vector3(0.95, 1.25, 0.14), Vector3(0.92, 1.85, 0.84), steel, false)
+	add_box(root, "ControlLED", Vector3(0.14, 0.08, 0.04), Vector3(1.12, 2.25, 0.92), led_grn, false)
+	# Dual vertical muffled exhaust pipes rising above generator
+	for ex_x: float in [-1.55, -1.05]:
+		add_cyl(root, "ExhaustPipe_%d" % int(ex_x * 100), 0.075, 1.55, Vector3(ex_x, 3.65, -0.25), Vector3.ZERO, steel, 8, false)
+		add_cyl(root, "ExhaustMuffler_%d" % int(ex_x * 100), 0.15, 0.62, Vector3(ex_x, 3.42, -0.25), Vector3.ZERO, make_matte_mat(Color("#483830"), 0.72, 0.56), 8, false)
+	# Yellow spill containment pallet + 2 weathered fuel drums on right side
+	add_box(root, "SpillPallet", Vector3(1.35, 0.18, 1.28), Vector3(2.45, 0.32, 0.15), fuel_yel, false)
+	add_cyl(root, "FuelDrumA", 0.28, 0.88, Vector3(2.15, 0.85, 0.22), Vector3.ZERO, drum_red, 10, true)
+	add_cyl(root, "FuelDrumB", 0.28, 0.88, Vector3(2.76, 0.85, 0.08), Vector3.ZERO, steel, 10, true)
+	return root
+
+
+static func spawn_dockside_cargo_staging(parent: Node, stage_name: String, pos: Vector3) -> Node3D:
+	## Berth 05 Station 1: Stacked timber pallets, strapped cargo crates under weathered canvas tarp,
+	## giant wooden steel-cable reel & heavy chain-link security fence bay!
+	var root := Node3D.new()
+	root.name = stage_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var wood := PixelArtFactory.get_crate_material()
+	var tarp_mat := make_matte_mat(Color("#38564c"), 0.86, 0.04)
+	var strap_mat := make_matte_mat(Color("#d49622"), 0.65, 0.15)
+	var crate_navy := make_matte_mat(Color("#293d4e"), 0.66, 0.32)
+
+	spawn_chainlink_fence_section(root, "StagingFence", Vector3(0.0, 0.0, -0.82), 6.2, 2.55)
+	# Stacked wooden pallets + strapped crates under draped weathered canvas tarp
+	for pi in range(3):
+		add_box(root, "TimberPallet_%d" % pi, Vector3(1.45, 0.13, 1.05), Vector3(-2.15, 0.065 + float(pi) * 0.135, 0.15), wood, false)
+	add_box(root, "StrappedCrateA", Vector3(1.32, 0.92, 0.96), Vector3(-2.15, 0.88, 0.15), wood, true)
+	add_box(root, "CrateStrap1", Vector3(0.07, 0.95, 1.00), Vector3(-2.45, 0.88, 0.15), strap_mat, false)
+	add_box(root, "CrateStrap2", Vector3(0.07, 0.95, 1.00), Vector3(-1.85, 0.88, 0.15), strap_mat, false)
+	# Tarped cargo stack in center
+	add_box(root, "TarpPalletBase", Vector3(2.25, 0.14, 1.25), Vector3(-0.15, 0.07, 0.10), wood, false)
+	add_box(root, "TarpedCargoCore", Vector3(2.05, 1.42, 1.12), Vector3(-0.15, 0.85, 0.10), tarp_mat, true)
+	var tarp_top := add_box(root, "TarpRidge", Vector3(2.14, 0.24, 1.18), Vector3(-0.15, 1.56, 0.10), tarp_mat, false)
+	tarp_top.rotation_degrees.z = -3.0
+	add_box(root, "SideCargoCrate", Vector3(0.88, 0.72, 0.78), Vector3(1.42, 0.36, 0.26), crate_navy, false)
+	# Giant wooden steel-cable reel on right flank
+	spawn_dock_cable_reel(root, "GiantCableReel", Vector3(2.55, 0.0, 0.12), 0.74, 12.0)
+	return root
+
+
+static func spawn_pierhead_customs_checkpoint(parent: Node, cp_name: String, pos: Vector3, concrete_mat: Material) -> Node3D:
+	## Berth 05 Station 3: Compact corrugated-steel harbor customs security booth with caged bulkhead lamp,
+	## yellow-black checkpoint bollards, spill-pallet fuel drums, cable reel & lifebuoy station!
+	var root := Node3D.new()
+	root.name = cp_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var booth_mat := make_harbor_container_mat(Color("#32475a"), false, false, 0.26)
+	var steel := make_matte_mat(Color("#202832"), 0.52, 0.72)
+	var yel := make_matte_mat(Color("#e0a224"), 0.48, 0.26)
+	var drum_teal := make_matte_mat(Color("#245258"), 0.64, 0.42)
+	var orange_buoy := make_matte_mat(Color("#e85824"), 0.44, 0.08)
+
+	add_box(root, "BoothPad", Vector3(3.4, 0.20, 2.0), Vector3(-0.9, 0.10, -0.05), concrete_mat, false)
+	add_box(root, "BoothWalls", Vector3(2.75, 2.45, 1.65), Vector3(-0.9, 1.42, -0.05), booth_mat, true)
+	var broof := add_box(root, "BoothRoof", Vector3(3.35, 0.16, 2.25), Vector3(-0.9, 2.74, 0.15), steel, false)
+	broof.rotation_degrees.x = 7.0
+	spawn_recessed_window(root, "BoothWindow", Vector3(-0.9, 1.68, 0.78), 1.85, 0.96, "lit_amber", Color("#f2a84e"), pos.x)
+	spawn_caged_bulkhead_lamp(root, "BoothLamp", Vector3(-0.9, 2.42, 0.80), Color("#ffbc62"), true)
+	# Yellow-black customs checkpoint bollards
+	for bi in range(3):
+		var bx := 1.15 + float(bi) * 0.68
+		add_cyl(root, "CheckpointBollard_%d" % bi, 0.10, 0.96, Vector3(bx, 0.48, 0.58), Vector3.ZERO, yel, 8, false)
+		add_cyl(root, "BollardBand_%d" % bi, 0.106, 0.16, Vector3(bx, 0.76, 0.58), Vector3.ZERO, steel, 8, false)
+	# Spill pallet with fuel drums + coiled hose + lifebuoy safety post
+	add_box(root, "HazSpillPallet", Vector3(1.38, 0.16, 1.15), Vector3(1.85, 0.08, -0.25), yel, false)
+	add_cyl(root, "HazDrumA", 0.27, 0.88, Vector3(1.55, 0.60, -0.22), Vector3.ZERO, drum_teal, 10, false)
+	add_cyl(root, "HazDrumB", 0.27, 0.88, Vector3(2.14, 0.60, -0.28), Vector3.ZERO, make_matte_mat(Color("#8c3026"), 0.62, 0.42), 10, false)
+	add_cyl(root, "LifePost", 0.045, 1.45, Vector3(-2.65, 0.72, 0.42), Vector3.ZERO, steel, 8, false)
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.18
+	torus.outer_radius = 0.30
+	torus.rings = 14
+	torus.ring_segments = 8
+	var buoy := MeshInstance3D.new()
+	buoy.name = "CheckpointLifeBuoy"
+	buoy.mesh = torus
+	buoy.material_override = orange_buoy
+	buoy.position = Vector3(-2.65, 1.12, 0.50)
+	buoy.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	buoy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(buoy)
+	return root
+
+
+static func spawn_harbor_pickup_truck(parent: Node, truck_name: String, pos: Vector3, facing_dir: float, paint_col: Color) -> Node3D:
+	## Weathered Harbor Utility Pickup Truck properly scaled to Vex (~1.92m tall cab, 5.1m long)
+	## with recessed dark wheel wells, sloped windshield, side glass, flatbed cargo & amber roof beacon!
+	var root := Node3D.new()
+	root.name = truck_name
+	root.position = pos
+	root.scale.x = 1.0 if facing_dir >= 0.0 else -1.0
+	root.add_to_group("d07_vehicles")
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var body_mat := make_harbor_ship_hull_mat(paint_col, 0.30, 0.42, 0.0, 0.05)
+	var chassis := make_matte_mat(Color("#191f26"), 0.68, 0.56)
+	var glass := make_matte_mat(Color("#162836"), 0.08, 0.72)
+	var chrome := make_matte_mat(Color("#aebac6"), 0.22, 0.86)
+	var tire := make_matte_mat(Color("#121417"), 0.88, 0.06)
+	var wood := PixelArtFactory.get_crate_material()
+	var beacon := make_emissive_mat(Color("#ffbe48"), Color("#ff8c1e"), 1.55)
+	var head := make_emissive_mat(Color("#fff2c8"), Color("#ffd47c"), 1.35)
+	var tail := make_emissive_mat(Color("#ff4c3c"), Color("#e8281c"), 1.15)
+
+	# Underbody chassis & dark recessed wheel well arches
+	add_box(root, "PickupChassis", Vector3(4.85, 0.28, 1.72), Vector3(0.0, 0.46, 0.0), chassis, true)
+	add_box(root, "WheelWellRear", Vector3(0.95, 0.48, 1.92), Vector3(-1.42, 0.54, 0.0), chassis, false)
+	add_box(root, "WheelWellFront", Vector3(0.95, 0.48, 1.92), Vector3(1.52, 0.54, 0.0), chassis, false)
+	# Flatbed cargo box (X = -2.42 .. +0.10) + cab & engine hood (X = +0.10 .. +2.52)
+	add_box(root, "BedFloor", Vector3(2.45, 0.56, 1.88), Vector3(-1.18, 0.86, 0.0), body_mat, true)
+	add_box(root, "CabLower", Vector3(1.48, 0.72, 1.86), Vector3(0.76, 0.94, 0.0), body_mat, true)
+	add_box(root, "CabUpper", Vector3(1.26, 0.66, 1.76), Vector3(0.68, 1.56, 0.0), body_mat, true)
+	add_box(root, "EngineHood", Vector3(1.12, 0.68, 1.80), Vector3(1.94, 0.92, 0.0), body_mat, true)
+	var wind := add_box(root, "Windshield", Vector3(0.10, 0.62, 1.62), Vector3(1.36, 1.52, 0.0), glass, false)
+	wind.rotation_degrees.z = 24.0
+	add_box(root, "SideCabGlass", Vector3(0.96, 0.48, 1.80), Vector3(0.74, 1.54, 0.0), glass, false)
+	add_box(root, "HeadacheRack", Vector3(0.10, 0.72, 1.78), Vector3(-0.02, 1.50, 0.0), chassis, false)
+	add_cyl(root, "AmberBeacon", 0.08, 0.14, Vector3(0.68, 1.96, 0.0), Vector3.ZERO, beacon, 8, false)
+	# Front chrome bumper, grille & lights
+	add_box(root, "FrontBumper", Vector3(0.20, 0.24, 1.92), Vector3(2.54, 0.56, 0.0), chrome, false)
+	add_box(root, "RearBumper", Vector3(0.18, 0.24, 1.92), Vector3(-2.46, 0.56, 0.0), chrome, false)
+	add_box(root, "Grille", Vector3(0.08, 0.44, 1.24), Vector3(2.50, 0.94, 0.0), chrome, false)
+	for lz: float in [-0.72, 0.72]:
+		add_box(root, "HeadLight_%d" % int(lz * 100), Vector3(0.08, 0.18, 0.26), Vector3(2.51, 0.96, lz), head, false)
+		add_box(root, "TailLight_%d" % int(lz * 100), Vector3(0.08, 0.22, 0.20), Vector3(-2.43, 0.92, lz), tail, false)
+	# Cargo crate & hose coil tucked inside pickup bed
+	add_box(root, "BedCrate", Vector3(0.92, 0.58, 0.88), Vector3(-1.05, 1.38, -0.22), wood, false)
+	add_cyl(root, "BedCoil", 0.34, 0.22, Vector3(-1.82, 1.26, 0.22), Vector3.ZERO, make_matte_mat(Color("#b85826"), 0.65, 0.15), 10, false)
+	# 4 Tires + Steel Wheel Hubs
+	for ax: float in [-1.42, 1.52]:
+		for wz: float in [-0.90, 0.90]:
+			add_cyl(root, "Tire_%d_%d" % [int(ax * 100), int(wz * 100)], 0.38, 0.26, Vector3(ax, 0.38, wz), Vector3(90.0, 0.0, 0.0), tire, 12, false)
+			add_cyl(root, "Hub_%d_%d" % [int(ax * 100), int(wz * 100)], 0.18, 0.29, Vector3(ax, 0.38, wz), Vector3(90.0, 0.0, 0.0), chrome, 10, false)
 	return root
