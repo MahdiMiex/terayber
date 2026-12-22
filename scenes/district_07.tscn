@@ -27,6 +27,8 @@ script/source = "extends Node3D
 @onready var metro_ui: MetroUI = $MetroUI
 @onready var pause_menu_ui: PauseMenuUI = $PauseMenuUI
 
+var _portal_fade_rect: ColorRect = null
+
 
 func _ready() -> void:
 	PixelArtFactory.ensure_initialized()
@@ -42,10 +44,26 @@ func _ready() -> void:
 	player.set_camera_rig(camera_rig)
 	camera_rig.target = player
 	camera_rig.snap_to_target()
+	# Expand far clip plane strictly inside Zone 2 so Layers 4-6 (Z = -115..-340) render completely!
+	if camera_rig.camera != null:
+		camera_rig.camera.far = 540.0
 	hud.bind_player(player)
+
+	# Lightweight fade overlay for fast crane hoist transitions
+	var fade_layer := CanvasLayer.new()
+	fade_layer.name = \"CraneHoistFadeLayer\"
+	fade_layer.layer = 60
+	add_child(fade_layer)
+	_portal_fade_rect = ColorRect.new()
+	_portal_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_portal_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portal_fade_rect.color = Color(0.06, 0.08, 0.12, 0.0)
+	fade_layer.add_child(_portal_fade_rect)
 
 	district_builder.npc_dialogue_requested.connect(_on_npc_dialogue_requested)
 	district_builder.metro_requested.connect(_on_metro_requested)
+	if district_builder.has_signal(\"portal_requested\"):
+		district_builder.connect(\"portal_requested\", _on_portal_requested)
 	if pause_menu_ui != null:
 		pause_menu_ui.debug_overlay_requested.connect(hud.toggle_debug_overlay)
 		pause_menu_ui.main_menu_requested.connect(_on_return_main_menu)
@@ -70,6 +88,30 @@ func _on_metro_requested(station_id: String) -> void:
 		metro_ui.open_metro(station_id)
 
 
+func _on_portal_requested(target_pos: Vector3, _enter_interior: bool) -> void:
+	if GameState.portal_transitioning or GameState.is_ui_open():
+		return
+	GameState.portal_transitioning = true
+	var am := get_node_or_null(\"/root/AudioManager\")
+	if am != null and am.has_method(\"play_sfx\"):
+		am.call(\"play_sfx\", \"ui_click\", -8.0, 0.06)
+	var tw := create_tween()
+	if _portal_fade_rect != null:
+		tw.tween_property(_portal_fade_rect, \"color:a\", 0.72, 0.14)
+	tw.tween_callback(func() -> void:
+		player.teleport_to(target_pos)
+		if target_pos.y > 10.0:
+			GameState.push_notification(\"CRANE SERVICE HOIST — UPPER SKY-BOOM DECK (%.1fm)\" % target_pos.y)
+		else:
+			GameState.push_notification(\"CRANE SERVICE HOIST — PIER APRON\")
+	)
+	if _portal_fade_rect != null:
+		tw.tween_property(_portal_fade_rect, \"color:a\", 0.0, 0.18)
+	tw.tween_callback(func() -> void:
+		GameState.portal_transitioning = false
+	)
+
+
 func _on_return_main_menu() -> void:
 	var zm := get_node_or_null(\"/root/ZoneManager\")
 	if zm != null:
@@ -78,15 +120,15 @@ func _on_return_main_menu() -> void:
 "
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_d07"]
-sky_top_color = Color(0.039216, 0.082353, 0.156863, 1)
-sky_horizon_color = Color(0.168627, 0.313725, 0.431373, 1)
-sky_curve = 0.16
-sky_energy_multiplier = 1.02
-ground_bottom_color = Color(0.027451, 0.070588, 0.121569, 1)
-ground_horizon_color = Color(0.105882, 0.219608, 0.317647, 1)
+sky_top_color = Color(0.098039, 0.207843, 0.376471, 1)
+sky_horizon_color = Color(0.933333, 0.596078, 0.313725, 1)
+sky_curve = 0.13
+sky_energy_multiplier = 0.96
+ground_bottom_color = Color(0.07451, 0.156863, 0.25098, 1)
+ground_horizon_color = Color(0.8, 0.52549, 0.368627, 1)
 ground_curve = 0.14
-sun_angle_max = 32.0
-sun_curve = 0.15
+sun_angle_max = 11.0
+sun_curve = 0.055
 
 [sub_resource type="Sky" id="Sky_d07"]
 sky_material = SubResource("ProceduralSkyMaterial_d07")
@@ -95,45 +137,47 @@ sky_material = SubResource("ProceduralSkyMaterial_d07")
 background_mode = 2
 sky = SubResource("Sky_d07")
 ambient_light_source = 3
-ambient_light_color = Color(0.113725, 0.184314, 0.270588, 1)
-ambient_light_sky_contribution = 0.28
-ambient_light_energy = 0.31
+ambient_light_color = Color(0.427451, 0.572549, 0.721569, 1)
+ambient_light_sky_contribution = 0.48
+ambient_light_energy = 0.42
 tonemap_mode = 3
-tonemap_exposure = 1.02
+tonemap_exposure = 0.98
 ssr_enabled = true
-ssr_max_steps = 48
-ssr_fade_in = 0.15
-ssr_fade_out = 1.8
+ssr_max_steps = 64
+ssr_fade_in = 0.12
+ssr_fade_out = 2.0
 ssr_depth_tolerance = 0.35
 ssao_enabled = true
-ssao_radius = 1.2
-ssao_intensity = 1.45
+ssao_radius = 1.15
+ssao_intensity = 1.25
 ssil_enabled = true
-ssil_radius = 4.2
-ssil_intensity = 0.45
+ssil_radius = 4.0
+ssil_intensity = 0.35
 glow_enabled = true
-glow_intensity = 0.28
-glow_bloom = 0.05
-glow_hdr_threshold = 1.22
+glow_intensity = 0.16
+glow_bloom = 0.02
+glow_hdr_threshold = 1.55
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.12, 0.23, 0.33, 1)
-fog_light_energy = 0.95
-fog_density = 0.0042
-fog_sky_affect = 0.62
-fog_height = 16.0
-fog_height_density = 0.015
+fog_light_color = Color(0.58, 0.47, 0.55, 1)
+fog_light_energy = 0.78
+fog_sun_scatter = 0.22
+fog_density = 0.0013
+fog_sky_affect = 0.14
+fog_height = 24.0
+fog_height_density = 0.005
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.0075
-volumetric_fog_albedo = Color(0.22, 0.36, 0.48, 1)
-volumetric_fog_emission = Color(0.07, 0.12, 0.18, 1)
-volumetric_fog_emission_energy = 0.035
-volumetric_fog_anisotropy = 0.60
-volumetric_fog_length = 125.0
+volumetric_fog_density = 0.0018
+volumetric_fog_albedo = Color(0.76, 0.64, 0.66, 1)
+volumetric_fog_emission = Color(0.18, 0.14, 0.16, 1)
+volumetric_fog_emission_energy = 0.012
+volumetric_fog_anisotropy = 0.48
+volumetric_fog_length = 155.0
 volumetric_fog_sky_affect = 0.0
 adjustment_enabled = true
+adjustment_brightness = 1.0
 adjustment_contrast = 1.08
-adjustment_saturation = 1.06
+adjustment_saturation = 1.12
 
 [node name="District07" type="Node3D"]
 script = SubResource("GDScript_d07")
@@ -142,15 +186,22 @@ script = SubResource("GDScript_d07")
 environment = SubResource("Environment_d07")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.788011, -0.218824, 0.575461, 0, 0.934826, 0.355107, -0.615661, 0.279995, -0.736653, 40, 28, -24)
-light_color = Color(0.88, 0.64, 0.44, 1)
-light_energy = 1.15
-light_volumetric_fog_energy = 0.24
+transform = Transform3D(-0.919529, -0.094712, 0.38144, 0, 0.970577, 0.24079, -0.393022, 0.221614, -0.892475, 40, 32, -30)
+light_color = Color(1, 0.72549, 0.443137, 1)
+light_energy = 1.28
+light_volumetric_fog_energy = 0.28
 shadow_enabled = true
-shadow_bias = 0.035
-shadow_opacity = 0.8
-shadow_blur = 1.4
-directional_shadow_max_distance = 145.0
+shadow_bias = 0.032
+shadow_opacity = 0.78
+shadow_blur = 1.35
+directional_shadow_max_distance = 165.0
+
+[node name="SunriseSkyBounceLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.951057, 0.139173, -0.276285, 0, 0.893371, 0.449319, 0.309017, -0.428328, 0.849647, -20, 24, 30)
+light_color = Color(0.478431, 0.654902, 0.835294, 1)
+light_energy = 0.52
+light_volumetric_fog_energy = 0.0
+shadow_enabled = false
 
 [node name="District07Builder" type="Node3D" parent="."]
 script = ExtResource("1_d07")
