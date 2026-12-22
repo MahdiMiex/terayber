@@ -44,9 +44,9 @@ func _ready() -> void:
 	player.set_camera_rig(camera_rig)
 	camera_rig.target = player
 	camera_rig.snap_to_target()
-	# Expand far clip plane strictly inside Zone 2 so Layers 4-6 (Z = -115..-340) render completely!
+	# Expand far clip plane strictly inside Zone 2 so Layers 4-6 (Z = -115..-345) & distant mountains render completely!
 	if camera_rig.camera != null:
-		camera_rig.camera.far = 540.0
+		camera_rig.camera.far = 620.0
 	hud.bind_player(player)
 
 	# Lightweight fade overlay for fast crane hoist transitions

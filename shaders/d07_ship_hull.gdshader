@@ -120,19 +120,26 @@ void fragment() {
 		col = mix(col, vec3(0.32, 0.15, 0.09) * (0.68 + 0.44 * lum), rust_streak * 0.54);
 
 		if (hull_mode >= 1.5 && !is_top) {
-			// Mode 2: Cargo ship bridge/accommodation superstructure — horizontal deck seams, subtle dark portholes & rain weathering
-			float deck_band = 1.0 - smoothstep(0.02, 0.06, abs(fract(v_local_pos.y * 0.36) - 0.5));
-			col *= (1.0 - deck_band * 0.28);
+			// Mode 2: Cargo ship bridge/accommodation superstructure — horizontal deck seams,
+			// dark steel porthole rims, vertical rust drip streaks beneath portholes & scuppers!
+			float deck_band = 1.0 - smoothstep(0.02, 0.055, abs(fract(v_local_pos.y * 0.36) - 0.5));
+			col *= (1.0 - deck_band * 0.34);
 			vec2 port_cell = fract(vec2(tri_uv.x * 0.52, v_local_pos.y * 0.36));
-			vec2 port_d = (port_cell - vec2(0.5, 0.52)) * vec2(1.0, 1.35);
+			vec2 port_d = (port_cell - vec2(0.5, 0.56)) * vec2(1.0, 1.35);
 			float porthole = 1.0 - smoothstep(0.09, 0.125, length(port_d));
-			float port_rim = smoothstep(0.09, 0.125, length(port_d)) * (1.0 - smoothstep(0.135, 0.175, length(port_d)));
+			float port_rim = smoothstep(0.09, 0.125, length(port_d)) * (1.0 - smoothstep(0.135, 0.185, length(port_d)));
+			// Authentic downward rust-drip tear-streak right underneath each porthole!
+			float drip_x = 1.0 - smoothstep(0.02, 0.095, abs(port_cell.x - 0.5));
+			float drip_y = smoothstep(0.06, 0.45, port_cell.y) * (1.0 - smoothstep(0.45, 0.52, port_cell.y));
+			float port_rust_drip = drip_x * drip_y * (0.45 + 0.55 * streak) * salt_weathering;
+			col = mix(col, vec3(0.36, 0.17, 0.09), port_rust_drip * 0.72);
+
 			vec2 port_id = floor(vec2(tri_uv.x * 0.52, v_local_pos.y * 0.36));
-			float warm_p = step(0.82, hash21(port_id)) * porthole;
-			col = mix(col, glass_tint.rgb, porthole * 0.92);
-			col = mix(col, vec3(0.20, 0.24, 0.28), port_rim * 0.80);
-			emit = vec3(1.0, 0.74, 0.42) * warm_p * 0.22;
-			rough = mix(rough, 0.18, porthole * 0.8);
+			float warm_p = step(0.80, hash21(port_id)) * porthole;
+			col = mix(col, glass_tint.rgb, porthole * 0.94);
+			col = mix(col, vec3(0.16, 0.20, 0.24), port_rim * 0.88);
+			emit = vec3(1.0, 0.74, 0.42) * warm_p * 0.24;
+			rough = mix(rough, 0.16, porthole * 0.82);
 		}
 
 		// Wet darkened splash zone & salt rim right above ocean waterline

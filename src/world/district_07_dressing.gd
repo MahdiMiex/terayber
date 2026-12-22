@@ -22,6 +22,7 @@ const HARBOR_SHIP_HULL_SHADER := preload("res://shaders/d07_ship_hull.gdshader")
 const HARBOR_SKYLINE_CITY_SHADER := preload("res://shaders/d07_skyline_city.gdshader")
 const HARBOR_CATWALK_SHADER := preload("res://shaders/d07_harbor_catwalk.gdshader")
 const HARBOR_OCEAN_SHADER := preload("res://shaders/d07_harbor_ocean.gdshader")
+const HARBOR_WIND_CLOTH_SHADER := preload("res://shaders/d07_wind_cloth.gdshader")
 
 
 static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: String, has_metal: bool = true, has_ao: bool = false) -> void:
@@ -47,9 +48,9 @@ static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: Stri
 
 static func make_harbor_pier_concrete_mat(
 	tint: Color = Color("#74808c"),
-	wetness: float = 0.65,
+	wetness: float = 0.56,
 	enable_stripes: bool = true,
-	slab_scale: float = 0.28
+	slab_scale: float = 0.34
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_CONCRETE_SHADER
@@ -60,7 +61,7 @@ static func make_harbor_pier_concrete_mat(
 	sm.set_shader_parameter("slab_scale", slab_scale)
 	sm.set_shader_parameter("wetness", wetness)
 	sm.set_shader_parameter("enable_quay_stripes", 1.0 if enable_stripes else 0.0)
-	sm.set_shader_parameter("normal_depth", 1.18)
+	sm.set_shader_parameter("normal_depth", 1.44)
 	return sm
 
 
@@ -146,8 +147,8 @@ static func make_skyline_city_mat(
 	sm.set_shader_parameter("floor_height", floor_h)
 	sm.set_shader_parameter("bay_width", bay_w)
 	sm.set_shader_parameter("lit_density", lit_density)
-	sm.set_shader_parameter("mist_start_z", 130.0)
-	sm.set_shader_parameter("mist_end_z", 315.0)
+	sm.set_shader_parameter("mist_start_z", 165.0)
+	sm.set_shader_parameter("mist_end_z", 285.0)
 	sm.set_shader_parameter("water_y", -2.60)
 	return sm
 
@@ -168,16 +169,16 @@ static func make_harbor_catwalk_mat(
 static func make_harbor_ocean_mat() -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("deep_water_color", Color("#0e2d44"))
-	sm.set_shader_parameter("mid_teal_color", Color("#1c4d5e"))
-	sm.set_shader_parameter("sky_reflect_color", Color("#8e748c"))
-	sm.set_shader_parameter("horizon_amber_glint", Color("#fab866"))
+	sm.set_shader_parameter("deep_water_color", Color("#0b2538"))
+	sm.set_shader_parameter("mid_teal_color", Color("#184556"))
+	sm.set_shader_parameter("sky_reflect_color", Color("#94748e"))
+	sm.set_shader_parameter("horizon_amber_glint", Color("#fab868"))
 	sm.set_shader_parameter("foam_color", Color("#f2ede8"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.381, 0.241, -0.893).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.16)
-	sm.set_shader_parameter("wave_speed", 0.85)
-	sm.set_shader_parameter("normal_strength", 0.46)
+	sm.set_shader_parameter("wave_height", 0.14)
+	sm.set_shader_parameter("wave_speed", 0.88)
+	sm.set_shader_parameter("normal_strength", 0.52)
 	return sm
 
 
@@ -2483,8 +2484,8 @@ static func spawn_climbable_port_gantry_crane(
 # ==============================================================================
 
 static func spawn_recessed_crane_rails_and_drains(parent: Node, x_min: float, x_max: float) -> void:
-	## Embedded steel gantry crane I-rails in sunken channels at Z = -2.35 & Z = -5.55
-	## plus metal drainage grates running along the front edge of Layer 0 (Z = +1.72).
+	## Embedded steel gantry crane I-rails in sunken channels with rusted tie-plates (Z = -2.35 & Z = -5.55)
+	## plus detailed slotted cast-iron storm-drainage grates along both Z = +1.70 and Z = -1.90!
 	var root := Node3D.new()
 	root.name = "Layer0_CraneRailsAndDrains"
 	root.add_to_group("d07_crane_rails")
@@ -2492,17 +2493,31 @@ static func spawn_recessed_crane_rails_and_drains(parent: Node, x_min: float, x_
 
 	var span := x_max - x_min
 	var mid_x := (x_min + x_max) * 0.5
-	var channel_mat := make_matte_mat(Color("#151a20"), 0.85, 0.25)
-	var rail_steel := make_matte_mat(Color("#6b7682"), 0.26, 0.88)
-	var grate_mat := make_matte_mat(Color("#323c46"), 0.52, 0.72)
+	var channel_mat := make_matte_mat(Color("#15191e"), 0.88, 0.22)
+	var rail_steel := make_matte_mat(Color("#727d88"), 0.28, 0.86)
+	var rust_plate := make_matte_mat(Color("#543120"), 0.84, 0.48)
+	var grate_frame := make_matte_mat(Color("#2a323a"), 0.62, 0.68)
+	var grate_bar := make_matte_mat(Color("#444e58"), 0.46, 0.78)
 
 	for rz: float in [-2.35, -5.55]:
-		add_box(root, "RailChannel_%d" % int(-rz * 100), Vector3(span, 0.03, 0.44), Vector3(mid_x, 0.145, rz), channel_mat, false)
-		add_box(root, "RailHead_%d" % int(-rz * 100), Vector3(span, 0.055, 0.13), Vector3(mid_x, 0.165, rz), rail_steel, false)
+		add_box(root, "RailChannel_%d" % int(-rz * 100), Vector3(span, 0.032, 0.48), Vector3(mid_x, 0.144, rz), channel_mat, false)
+		add_box(root, "RailEdgeA_%d" % int(-rz * 100), Vector3(span, 0.038, 0.06), Vector3(mid_x, 0.148, rz + 0.24), rust_plate, false)
+		add_box(root, "RailEdgeB_%d" % int(-rz * 100), Vector3(span, 0.038, 0.06), Vector3(mid_x, 0.148, rz - 0.24), rust_plate, false)
+		add_box(root, "RailHead_%d" % int(-rz * 100), Vector3(span, 0.056, 0.13), Vector3(mid_x, 0.166, rz), rail_steel, false)
+		for tx in range(int(x_min) + 2, int(x_max) - 2, 5):
+			add_box(root, "RailTie_%d_%d" % [int(-rz * 10), tx], Vector3(0.32, 0.042, 0.42), Vector3(float(tx), 0.150, rz), rust_plate, false)
 
-	# Drainage grate strips recessed flush at Y = 0.005 along Z = +1.72
-	for dx in range(int(x_min) + 6, int(x_max) - 4, 16):
-		add_box(root, "DrainGrate_%d" % dx, Vector3(2.4, 0.025, 0.42), Vector3(float(dx), 0.008, 1.72), grate_mat, false)
+	# Heavy slotted cast-iron storm-drainage grates every 10m along front edge (Z = +1.70) & rear curb (Z = -1.88)
+	for dx in range(int(x_min) + 4, int(x_max) - 4, 10):
+		var fx := float(dx)
+		for gz: float in [1.70, -1.86]:
+			var gy := 0.008 if gz > 0.0 else 0.010
+			add_box(root, "DrainPit_%d_%d" % [dx, int(gz * 10)], Vector3(2.2, 0.018, 0.48), Vector3(fx, gy, gz), channel_mat, false)
+			add_box(root, "DrainFrameF_%d_%d" % [dx, int(gz * 10)], Vector3(2.32, 0.028, 0.06), Vector3(fx, gy + 0.008, gz + 0.23), grate_frame, false)
+			add_box(root, "DrainFrameB_%d_%d" % [dx, int(gz * 10)], Vector3(2.32, 0.028, 0.06), Vector3(fx, gy + 0.008, gz - 0.23), grate_frame, false)
+			for bi in range(6):
+				var bx := fx - 0.90 + float(bi) * 0.36
+				add_box(root, "DrainBar_%d_%d_%d" % [dx, int(gz * 10), bi], Vector3(0.08, 0.026, 0.40), Vector3(bx, gy + 0.010, gz), grate_bar, false)
 
 
 static func spawn_flatbed_container_truck(
@@ -3180,3 +3195,510 @@ static func spawn_harbor_pickup_truck(parent: Node, truck_name: String, pos: Vec
 			add_cyl(root, "Tire_%d_%d" % [int(ax * 100), int(wz * 100)], 0.38, 0.26, Vector3(ax, 0.38, wz), Vector3(90.0, 0.0, 0.0), tire, 12, false)
 			add_cyl(root, "Hub_%d_%d" % [int(ax * 100), int(wz * 100)], 0.18, 0.29, Vector3(ax, 0.38, wz), Vector3(90.0, 0.0, 0.0), chrome, 10, false)
 	return root
+
+
+# ==============================================================================
+# PART 8: BUSTLING DOCKSIDE OPERATIONS PROPS, WINDSOCKS, BOARDS & PERCHED GULLS
+# ==============================================================================
+
+static func spawn_wrapped_cargo_pallet_stack(parent: Node, node_name: String, pos: Vector3, yaw_deg: float = 0.0, tarp_col: Color = Color("#345468")) -> Node3D:
+	## Stacked timber cargo pallets wrapped in weathered tarp & yellow tension straps!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var wood := PixelArtFactory.get_crate_material()
+	var tarp := make_matte_mat(tarp_col, 0.84, 0.04)
+	var strap := make_matte_mat(Color("#e2a622"), 0.56, 0.14)
+	var box_tan := make_matte_mat(Color("#8c6d48"), 0.86, 0.04)
+
+	# Double-stacked timber pallet base with forklift slot cutouts
+	for pi in range(2):
+		add_box(root, "Pallet_%d" % pi, Vector3(1.42, 0.12, 1.04), Vector3(0.0, 0.06 + float(pi) * 0.125, 0.0), wood, false)
+	# Tarped main cargo stack + angled folded tarp corners + yellow ratchet straps
+	add_box(root, "WrappedBody", Vector3(1.28, 0.96, 0.92), Vector3(0.0, 0.72, 0.0), tarp, true)
+	var top_fold := add_box(root, "TarpTopFold", Vector3(1.34, 0.14, 0.96), Vector3(0.0, 1.24, 0.0), tarp, false)
+	top_fold.rotation_degrees.z = 2.5
+	for sx: float in [-0.38, 0.38]:
+		add_box(root, "RatchetStrap_%d" % int(sx * 100), Vector3(0.065, 1.02, 0.96), Vector3(sx, 0.74, 0.0), strap, false)
+	# Secondary strapped carton next to pallet
+	add_box(root, "SideBox", Vector3(0.62, 0.52, 0.58), Vector3(0.98, 0.26, 0.12), box_tan, false)
+	return root
+
+
+static func spawn_maritime_fish_crates_and_nets(parent: Node, node_name: String, pos: Vector3, yaw_deg: float = 0.0) -> Node3D:
+	## Blue & orange slatted maritime/fish supply crates with draped coiled green fishing nets & orange floats!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var blue_crate := make_matte_mat(Color("#1f648e"), 0.58, 0.08)
+	var org_crate := make_matte_mat(Color("#d45c22"), 0.56, 0.08)
+	var rim_white := make_matte_mat(Color("#dce2e6"), 0.62, 0.05)
+	var net_green := make_matte_mat(Color("#254a36"), 0.92, 0.02)
+	var buoy_org := make_matte_mat(Color("#f05a24"), 0.44, 0.08)
+
+	# Stack of 3 blue/orange maritime supply crates
+	add_box(root, "FishCrateA", Vector3(0.84, 0.34, 0.54), Vector3(-0.34, 0.17, 0.04), blue_crate, false)
+	add_box(root, "FishCrateARim", Vector3(0.88, 0.06, 0.58), Vector3(-0.34, 0.34, 0.04), rim_white, false)
+	var cb := add_box(root, "FishCrateB", Vector3(0.82, 0.34, 0.52), Vector3(-0.32, 0.53, 0.02), org_crate, false)
+	cb.rotation_degrees.y = 7.0
+	add_box(root, "FishCrateC", Vector3(0.82, 0.34, 0.52), Vector3(0.54, 0.17, -0.06), org_crate, false)
+	add_box(root, "FishCrateD", Vector3(0.78, 0.32, 0.50), Vector3(0.56, 0.50, -0.04), blue_crate, false)
+
+	# Coiled weathered green fishing net bundle & spherical orange trawl floats!
+	for ni in range(3):
+		var nc := add_cyl(root, "NetCoil_%d" % ni, 0.34 - float(ni) * 0.05, 0.12, Vector3(0.14, 0.08 + float(ni) * 0.10, 0.48), Vector3(float(ni) * 4.0, float(ni) * 28.0, 0.0), net_green, 10, false)
+		nc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sp := SphereMesh.new()
+	sp.radius = 0.12
+	sp.height = 0.24
+	for fi in range(3):
+		var fl := MeshInstance3D.new()
+		fl.name = "NetFloat_%d" % fi
+		fl.mesh = sp
+		fl.material_override = buoy_org
+		fl.position = Vector3(-0.12 + float(fi) * 0.24, 0.26 + float(fi % 2) * 0.08, 0.52)
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(fl)
+	return root
+
+
+static func spawn_traffic_cones_and_barricade(parent: Node, node_name: String, pos: Vector3, with_barricade: bool = true, yaw_deg: float = 0.0) -> Node3D:
+	## Low-profile striped orange-white traffic cones & folding hazard A-frame barricade (max Y <= 0.74m — ZERO occlusion!).
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var cone_org := make_matte_mat(Color("#f0581e"), 0.44, 0.06)
+	var stripe_wht := make_emissive_mat(Color("#f5f7fa"), Color("#e8f0f8"), 0.18)
+	var base_blk := make_matte_mat(Color("#181b1f"), 0.86, 0.08)
+	var steel := make_matte_mat(Color("#36404a"), 0.52, 0.65)
+
+	var cone_offs := [Vector3(-0.92, 0.0, 0.10), Vector3(0.95, 0.0, -0.06)] if with_barricade else [Vector3(-0.48, 0.0, 0.08), Vector3(0.45, 0.0, -0.08), Vector3(0.05, 0.0, 0.22)]
+	for ci in range(cone_offs.size()):
+		var cp: Vector3 = cone_offs[ci]
+		add_box(root, "ConeBase_%d" % ci, Vector3(0.32, 0.04, 0.32), cp + Vector3(0.0, 0.02, 0.0), base_blk, false)
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.032
+		cm.bottom_radius = 0.13
+		cm.height = 0.56
+		cm.radial_segments = 10
+		var cmi := MeshInstance3D.new()
+		cmi.name = "ConeBody_%d" % ci
+		cmi.mesh = cm
+		cmi.material_override = cone_org
+		cmi.position = cp + Vector3(0.0, 0.31, 0.0)
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(cmi)
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.068
+		sm.bottom_radius = 0.092
+		sm.height = 0.13
+		sm.radial_segments = 10
+		var smi := MeshInstance3D.new()
+		smi.name = "ConeCollar_%d" % ci
+		smi.mesh = sm
+		smi.material_override = stripe_wht
+		smi.position = cp + Vector3(0.0, 0.38, 0.0)
+		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(smi)
+
+	if with_barricade:
+		# Folding orange/white striped steel A-frame barricade (height = 0.72m)
+		for lx: float in [-0.56, 0.56]:
+			var leg_a := add_box(root, "BarLegA_%d" % int(lx * 100), Vector3(0.045, 0.76, 0.045), Vector3(lx, 0.36, 0.14), steel, false)
+			leg_a.rotation_degrees.x = -18.0
+			var leg_b := add_box(root, "BarLegB_%d" % int(lx * 100), Vector3(0.045, 0.76, 0.045), Vector3(lx, 0.36, -0.14), steel, false)
+			leg_b.rotation_degrees.x = 18.0
+		add_box(root, "BarBoardTop", Vector3(1.32, 0.18, 0.04), Vector3(0.0, 0.58, 0.06), cone_org, false)
+		for si in range(3):
+			add_box(root, "BarStripe_%d" % si, Vector3(0.18, 0.19, 0.048), Vector3(-0.38 + float(si) * 0.38, 0.58, 0.06), stripe_wht, false)
+		add_box(root, "BarBoardLow", Vector3(1.26, 0.12, 0.04), Vector3(0.0, 0.30, 0.12), stripe_wht, false)
+	return root
+
+
+static func spawn_wheeled_tool_cart(parent: Node, node_name: String, pos: Vector3, yaw_deg: float = 0.0) -> Node3D:
+	## Wheeled yellow industrial harbor mechanic tool cart with recessed drawers, handle & top toolbox!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var yel := make_matte_mat(Color("#e6a622"), 0.42, 0.45)
+	var red_box := make_matte_mat(Color("#b82d26"), 0.46, 0.38)
+	var dark := make_matte_mat(Color("#1d232a"), 0.65, 0.60)
+	var chrome := make_matte_mat(Color("#bcc6d0"), 0.24, 0.88)
+
+	add_box(root, "CartCabinet", Vector3(0.96, 0.76, 0.54), Vector3(0.0, 0.52, 0.0), yel, true)
+	for di in range(4):
+		var dy := 0.26 + float(di) * 0.165
+		add_box(root, "DrawerFace_%d" % di, Vector3(0.86, 0.13, 0.03), Vector3(0.0, dy, 0.275), yel, false)
+		add_box(root, "DrawerPull_%d" % di, Vector3(0.68, 0.028, 0.045), Vector3(0.0, dy + 0.03, 0.29), chrome, false)
+	# Chrome push handle & rubber top mat + red portable toolbox
+	add_cyl(root, "PushHandle", 0.022, 0.48, Vector3(0.56, 0.86, 0.0), Vector3(90.0, 0.0, 0.0), chrome, 8, false)
+	add_box(root, "TopMat", Vector3(0.92, 0.03, 0.50), Vector3(0.0, 0.915, 0.0), dark, false)
+	add_box(root, "TopToolbox", Vector3(0.46, 0.22, 0.24), Vector3(-0.18, 1.04, -0.04), red_box, false)
+	add_box(root, "TopToolboxHandle", Vector3(0.18, 0.04, 0.03), Vector3(-0.18, 1.17, -0.04), chrome, false)
+	for cx: float in [-0.36, 0.36]:
+		for cz: float in [-0.20, 0.20]:
+			add_cyl(root, "Caster_%d_%d" % [int(cx * 100), int(cz * 100)], 0.07, 0.05, Vector3(cx, 0.07, cz), Vector3(90.0, 0.0, 0.0), dark, 8, false)
+	return root
+
+
+static func spawn_welding_gas_cylinder_cage(parent: Node, node_name: String, pos: Vector3, yaw_deg: float = 0.0) -> Node3D:
+	## Yellow steel safety cage holding pressurized oxygen (green), acetylene (maroon) & nitrogen (blue) welding cylinders!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var cage_yel := make_matte_mat(Color("#dca020"), 0.52, 0.56)
+	var steel := make_matte_mat(Color("#2a323a"), 0.58, 0.72)
+	var brass := make_matte_mat(Color("#c49d3c"), 0.32, 0.84)
+	var tank_cols := [Color("#246840"), Color("#7c2426"), Color("#24527a"), Color("#246840")]
+
+	add_box(root, "CageFloor", Vector3(1.18, 0.08, 0.86), Vector3(0.0, 0.04, 0.0), steel, false)
+	for cx: float in [-0.56, 0.56]:
+		for cz: float in [-0.40, 0.40]:
+			add_box(root, "CagePost_%d_%d" % [int(cx * 100), int(cz * 100)], Vector3(0.05, 1.56, 0.05), Vector3(cx, 0.82, cz), cage_yel, false)
+	for hy: float in [0.58, 1.12, 1.58]:
+		add_box(root, "CageRailF_%d" % int(hy * 100), Vector3(1.16, 0.045, 0.045), Vector3(0.0, hy, 0.40), cage_yel, false)
+		add_box(root, "CageRailB_%d" % int(hy * 100), Vector3(1.16, 0.045, 0.045), Vector3(0.0, hy, -0.40), cage_yel, false)
+		add_box(root, "CageRailL_%d" % int(hy * 100), Vector3(0.045, 0.045, 0.82), Vector3(-0.56, hy, 0.0), cage_yel, false)
+		add_box(root, "CageRailR_%d" % int(hy * 100), Vector3(0.045, 0.045, 0.82), Vector3(0.56, hy, 0.0), cage_yel, false)
+	for ti in range(4):
+		var tx := -0.34 + float(ti % 2) * 0.42 + (0.14 if ti >= 2 else 0.0)
+		var tz := -0.16 if ti < 2 else 0.16
+		var th := 1.24 + float(ti % 2) * 0.14
+		var tmat := make_matte_mat(tank_cols[ti] as Color, 0.44, 0.48)
+		add_cyl(root, "GasTank_%d" % ti, 0.115, th, Vector3(tx, 0.08 + th * 0.5, tz), Vector3.ZERO, tmat, 10, true)
+		add_cyl(root, "GasValve_%d" % ti, 0.045, 0.14, Vector3(tx, 0.08 + th + 0.07, tz), Vector3.ZERO, brass, 8, false)
+	return root
+
+
+static func spawn_port_vessel_schedule_board(parent: Node, node_name: String, pos: Vector3, title_line: String = "PORT SECTOR 07 // VESSEL SCHEDULE") -> Node3D:
+	## Glowing Digital Port Vessel Departure/Arrival Board mounted on heavy steel I-posts with rain hood!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var frame_mat := make_matte_mat(Color("#1d2630"), 0.52, 0.74)
+	var hazard_mat := make_matte_mat(Color("#e0a224"), 0.48, 0.30)
+	var amber_led := make_emissive_mat(Color("#ffcf6e"), Color("#ff9c2a"), 1.85)
+	var cyan_led := make_emissive_mat(Color("#70f0ff"), Color("#28d2f0"), 1.65)
+	var green_led := make_emissive_mat(Color("#60f49c"), Color("#28dc72"), 1.65)
+	var screen_bg := make_matte_mat(Color("#09111a"), 0.16, 0.30)
+
+	# Heavy steel twin support posts + angled steel rain visor hood
+	for px: float in [-1.22, 1.22]:
+		add_box(root, "BoardFoot_%d" % int(px * 100), Vector3(0.32, 0.10, 0.32), Vector3(px, 0.05, 0.0), hazard_mat, false)
+		add_box(root, "BoardPost_%d" % int(px * 100), Vector3(0.14, 2.72, 0.14), Vector3(px, 1.36, 0.0), frame_mat, true)
+	add_box(root, "BoardHousing", Vector3(2.86, 1.56, 0.24), Vector3(0.0, 2.12, 0.0), frame_mat, true)
+	var hood := add_box(root, "BoardRainHood", Vector3(2.96, 0.08, 0.56), Vector3(0.0, 2.94, 0.16), frame_mat, false)
+	hood.rotation_degrees.x = 12.0
+	add_box(root, "BoardScreen", Vector3(2.62, 1.32, 0.04), Vector3(0.0, 2.12, 0.115), screen_bg, false)
+
+	# Crisp pixel-art header sign + glowing LED vessel manifest status bars!
+	var hdr_w := maxi(160, title_line.length() * 6 + 22)
+	var hdr_mat := PixelArtFactory.create_weathered_sign_material(title_line, Color("#ffbe4c"), Color("#0a131d"), hdr_w, 28, 1.15)
+	var hdr_mi := MeshInstance3D.new()
+	hdr_mi.name = "BoardHeaderQuad"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.48, 0.28)
+	hdr_mi.mesh = qm
+	hdr_mi.material_override = hdr_mat
+	hdr_mi.position = Vector3(0.0, 2.60, 0.142)
+	hdr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(hdr_mi)
+
+	var row_labels := [
+		["B01 MV IRON HORIZON MOORED", Color("#5ef2a0")],
+		["B03 TITAN FREIGHT LOADING", Color("#ffbe4c")],
+		["CH2 AURELIA DAWN INBOUND", Color("#64e4ff")],
+		["B05 SPIRE LIFT A3 STANDBY", Color("#ff7654")],
+	]
+	for ri in range(row_labels.size()):
+		var rl: Array = row_labels[ri]
+		var rtxt := str(rl[0])
+		var rw := maxi(180, rtxt.length() * 6 + 22)
+		var rmat := PixelArtFactory.create_weathered_sign_material(rtxt, rl[1] as Color, Color("#0a121b"), rw, 24, 1.10)
+		var rmi := MeshInstance3D.new()
+		rmi.name = "BoardRow_%d" % ri
+		var rqm := QuadMesh.new()
+		rqm.size = Vector2(2.46, 0.20)
+		rmi.mesh = rqm
+		rmi.material_override = rmat
+		rmi.position = Vector3(0.0, 2.30 - float(ri) * 0.24, 0.142)
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(rmi)
+
+	add_box(root, "BoardBeaconL", Vector3(0.14, 0.14, 0.14), Vector3(-1.28, 2.98, 0.04), amber_led, false)
+	add_box(root, "BoardBeaconR", Vector3(0.14, 0.14, 0.14), Vector3(1.28, 2.98, 0.04), cyan_led if int(pos.x) % 2 == 0 else green_led, false)
+	return root
+
+
+static func spawn_halogen_work_light_tripod(parent: Node, node_name: String, pos: Vector3, yaw_deg: float = 0.0, with_omni: bool = false) -> Node3D:
+	## Portable yellow industrial tripod with twin glowing warm-white halogen work floodlamps!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var yel := make_matte_mat(Color("#e8a822"), 0.46, 0.42)
+	var steel := make_matte_mat(Color("#242c34"), 0.56, 0.72)
+	var lamp_glow := make_emissive_mat(Color("#fff8e0"), Color("#ffdf9c"), 2.65)
+
+	# 3 splayed tripod legs + telescoping yellow mast
+	for li in range(3):
+		var ang := deg_to_rad(float(li) * 120.0 + 30.0)
+		var leg := add_cyl(root, "TripodLeg_%d" % li, 0.022, 0.92, Vector3(cos(ang) * 0.28, 0.38, sin(ang) * 0.28), Vector3(sin(ang) * 28.0, 0.0, -cos(ang) * 28.0), steel, 6, false)
+		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_cyl(root, "TripodMast", 0.026, 2.05, Vector3(0.0, 1.15, 0.0), Vector3.ZERO, yel, 8, false)
+	add_box(root, "LampCrossbar", Vector3(0.68, 0.055, 0.055), Vector3(0.0, 2.18, 0.0), yel, false)
+	for hx: float in [-0.24, 0.24]:
+		add_box(root, "LampHead_%d" % int(hx * 100), Vector3(0.24, 0.18, 0.14), Vector3(hx, 2.30, 0.0), yel, false)
+		add_box(root, "LampFace_%d" % int(hx * 100), Vector3(0.20, 0.14, 0.04), Vector3(hx, 2.30, 0.072), lamp_glow, false)
+	if with_omni:
+		var ol := OmniLight3D.new()
+		ol.light_color = Color("#ffdc9c")
+		ol.light_energy = 1.10
+		ol.omni_range = 7.5
+		ol.light_volumetric_fog_energy = 0.05
+		ol.shadow_enabled = false
+		ol.position = Vector3(0.0, 2.25, 0.45)
+		root.add_child(ol)
+	return root
+
+
+static func spawn_stacked_pier_fenders(parent: Node, node_name: String, pos: Vector3, yaw_deg: float = 0.0) -> Node3D:
+	## Low-profile stacked heavy black rubber marine pier fenders on timber cribbing (max Y <= 0.68m!).
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var rubber := make_matte_mat(Color("#15191e"), 0.86, 0.08)
+	var wood := PixelArtFactory.get_crate_material()
+	var chain := make_matte_mat(Color("#54606c"), 0.50, 0.78)
+
+	add_box(root, "FenderCribbingA", Vector3(1.55, 0.10, 0.16), Vector3(0.0, 0.05, -0.26), wood, false)
+	add_box(root, "FenderCribbingB", Vector3(1.55, 0.10, 0.16), Vector3(0.0, 0.05, 0.26), wood, false)
+	add_cyl(root, "FenderCylA", 0.22, 1.48, Vector3(0.0, 0.28, -0.22), Vector3(0.0, 0.0, 90.0), rubber, 10, false)
+	add_cyl(root, "FenderCylB", 0.22, 1.48, Vector3(0.0, 0.28, 0.24), Vector3(0.0, 0.0, 90.0), rubber, 10, false)
+	add_cyl(root, "FenderCylTop", 0.21, 1.44, Vector3(0.02, 0.56, 0.0), Vector3(0.0, 4.0, 90.0), rubber, 10, false)
+	add_box(root, "FenderStrap", Vector3(0.07, 0.52, 0.78), Vector3(0.0, 0.38, 0.0), chain, false)
+	return root
+
+
+static func _build_subdivided_cloth_strip(length_x: float, height_y: float, is_cone: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs_x := 10
+	if is_cone:
+		var segs_r := 8
+		for ix in range(segs_x):
+			var u0 := float(ix) / float(segs_x)
+			var u1 := float(ix + 1) / float(segs_x)
+			var x0 := u0 * length_x
+			var x1 := u1 * length_x
+			var r0 := lerpf(height_y * 0.5, height_y * 0.20, u0)
+			var r1 := lerpf(height_y * 0.5, height_y * 0.20, u1)
+			for ir in range(segs_r):
+				var v0 := float(ir) / float(segs_r)
+				var v1 := float(ir + 1) / float(segs_r)
+				var a0 := v0 * TAU
+				var a1 := v1 * TAU
+				var p00 := Vector3(x0, cos(a0) * r0, sin(a0) * r0)
+				var p10 := Vector3(x1, cos(a0) * r1, sin(a0) * r1)
+				var p11 := Vector3(x1, cos(a1) * r1, sin(a1) * r1)
+				var p01 := Vector3(x0, cos(a1) * r0, sin(a1) * r0)
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+	else:
+		var segs_y := 2
+		for ix in range(segs_x):
+			var u0 := float(ix) / float(segs_x)
+			var u1 := float(ix + 1) / float(segs_x)
+			var x0 := u0 * length_x
+			var x1 := u1 * length_x
+			for iy in range(segs_y):
+				var v0 := float(iy) / float(segs_y)
+				var v1 := float(iy + 1) / float(segs_y)
+				var y0 := (v0 - 0.5) * height_y
+				var y1 := (v1 - 0.5) * height_y
+				var p00 := Vector3(x0, y0, 0.0)
+				var p10 := Vector3(x1, y0, 0.0)
+				var p11 := Vector3(x1, y1, 0.0)
+				var p01 := Vector3(x0, y1, 0.0)
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+	st.generate_normals()
+	return st.commit()
+
+
+static func spawn_fluttering_windsock_or_flag(
+	parent: Node,
+	node_name: String,
+	pos: Vector3,
+	is_windsock: bool = true,
+	flag_col: Color = Color("#e85020"),
+	pole_h: float = 4.4,
+	phase_off: float = 0.0
+) -> Node3D:
+	## Animated sea-breeze fluttering harbor windsock or weathered maritime warning flag!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.add_to_group("d07_wind_flags")
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var pole_mat := make_matte_mat(Color("#54626e"), 0.44, 0.78)
+	add_cyl(root, "FlagPole", 0.042, pole_h, Vector3(0.0, pole_h * 0.5, 0.0), Vector3.ZERO, pole_mat, 8, false)
+	add_box(root, "PoleBase", Vector3(0.26, 0.08, 0.26), Vector3(0.0, 0.04, 0.0), pole_mat, false)
+
+	var cloth_mat := ShaderMaterial.new()
+	cloth_mat.shader = HARBOR_WIND_CLOTH_SHADER
+	cloth_mat.set_shader_parameter("color_a", flag_col)
+	cloth_mat.set_shader_parameter("color_b", Color("#f2f0ea"))
+	cloth_mat.set_shader_parameter("stripe_count", 5.0 if is_windsock else 0.0)
+	cloth_mat.set_shader_parameter("wind_speed", 4.6 if is_windsock else 5.2)
+	cloth_mat.set_shader_parameter("wind_amp", 0.16 if is_windsock else 0.18)
+	cloth_mat.set_shader_parameter("phase_offset", phase_off)
+
+	var cloth_mi := MeshInstance3D.new()
+	cloth_mi.name = "WindsockCloth" if is_windsock else "MaritimeFlagCloth"
+	cloth_mi.mesh = _build_subdivided_cloth_strip(1.75 if is_windsock else 1.55, 0.56 if is_windsock else 0.86, is_windsock)
+	cloth_mi.material_override = cloth_mat
+	cloth_mi.position = Vector3(0.06, pole_h - (0.30 if is_windsock else 0.48), 0.0)
+	cloth_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(cloth_mi)
+	return root
+
+
+static func spawn_perched_3d_seagull(
+	parent: Node,
+	node_name: String,
+	pos: Vector3,
+	yaw_deg: float,
+	perched_handles: Array[Dictionary],
+	phase_off: float = 0.0
+) -> Node3D:
+	## Sculpted animated perched harbor seagull resting on bollards, container corners & crane railings!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_perched_seagulls")
+	root.add_to_group("d07_harbor_wildlife")
+	parent.add_child(root)
+
+	var white := make_emissive_mat(Color("#f7f4ee"), Color("#ffe6c8"), 0.20)
+	var wing_g := make_matte_mat(Color("#9aa6b4"), 0.72, 0.08)
+	var tip_d := make_matte_mat(Color("#252d36"), 0.74, 0.08)
+	var beak_o := make_matte_mat(Color("#ee8a22"), 0.45, 0.06)
+
+	var body_piv := Node3D.new()
+	body_piv.name = "BodyPivot"
+	root.add_child(body_piv)
+
+	# Slender yellow-orange legs standing cleanly on perch
+	add_cyl(body_piv, "LegL", 0.012, 0.14, Vector3(0.0, 0.07, -0.042), Vector3.ZERO, beak_o, 6, false)
+	add_cyl(body_piv, "LegR", 0.012, 0.14, Vector3(0.0, 0.07, 0.042), Vector3.ZERO, beak_o, 6, false)
+	# Plump white body & tucked grey wings with dark tips
+	var b := add_box(body_piv, "GullBody", Vector3(0.32, 0.15, 0.15), Vector3(0.0, 0.21, 0.0), white, false)
+	b.rotation_degrees.z = 8.0
+	var wl := add_box(body_piv, "TuckedWingL", Vector3(0.28, 0.11, 0.04), Vector3(-0.04, 0.22, -0.085), wing_g, false)
+	wl.rotation_degrees.z = -10.0
+	var wr := add_box(body_piv, "TuckedWingR", Vector3(0.28, 0.11, 0.04), Vector3(-0.04, 0.22, 0.085), wing_g, false)
+	wr.rotation_degrees.z = -10.0
+	add_box(body_piv, "TailTip", Vector3(0.14, 0.04, 0.09), Vector3(-0.21, 0.18, 0.0), tip_d, false)
+
+	var head_piv := Node3D.new()
+	head_piv.name = "HeadPivot"
+	head_piv.position = Vector3(0.14, 0.30, 0.0)
+	body_piv.add_child(head_piv)
+	add_box(head_piv, "GullHead", Vector3(0.13, 0.12, 0.11), Vector3(0.02, 0.04, 0.0), white, false)
+	add_box(head_piv, "GullBeak", Vector3(0.11, 0.038, 0.036), Vector3(0.12, 0.03, 0.0), beak_o, false)
+
+	perched_handles.append({
+		"body": body_piv,
+		"head": head_piv,
+		"phase": phase_off,
+	})
+	return root
+
+
+static func spawn_sunlit_sea_mist_motes(parent: Node, node_name: String, pos: Vector3, span_x: float) -> GPUParticles3D:
+	## Subtle golden sunlit sea-mist motes drifting lazily through the coastal morning breeze!
+	var motes := GPUParticles3D.new()
+	motes.name = node_name
+	motes.position = pos
+	motes.amount = 28
+	motes.lifetime = 5.5
+	motes.preprocess = 2.0
+	motes.visibility_aabb = AABB(Vector3(-span_x * 0.5, -2.0, -3.5), Vector3(span_x, 8.0, 7.0))
+
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(span_x * 0.5, 2.2, 2.0)
+	pm.direction = Vector3(0.85, 0.22, 0.08)
+	pm.spread = 28.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.65
+	pm.gravity = Vector3(0.0, 0.04, 0.0)
+	pm.scale_min = 0.04
+	pm.scale_max = 0.11
+	var grad := Gradient.new()
+	grad.add_point(0.0, Color(1.0, 0.86, 0.64, 0.0))
+	grad.add_point(0.28, Color(1.0, 0.86, 0.64, 0.34))
+	grad.add_point(0.75, Color(1.0, 0.80, 0.56, 0.26))
+	grad.add_point(1.0, Color(1.0, 0.76, 0.50, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	motes.process_material = pm
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.14, 0.14)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.90, 0.72, 0.55)
+	qm.material = mat
+	motes.draw_pass_1 = qm
+	motes.emitting = (DisplayServer.get_name() != "headless")
+	parent.add_child(motes)
+	return motes
+

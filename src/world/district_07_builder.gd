@@ -74,6 +74,8 @@ var _bridge_traffic: Array[Dictionary] = []
 var _drifting_clouds: Array[Dictionary] = []
 var _buoys: Array[Dictionary] = []
 var _seagulls: Array[Dictionary] = []
+var _perched_seagulls: Array[Dictionary] = []
+var _air_traffic: Array[Dictionary] = []
 
 var _slum_gate: InteractableProp = null
 var _spire_lift_seal_mat: StandardMaterial3D = null
@@ -112,6 +114,8 @@ func build_district() -> Vector3:
 	_drifting_clouds.clear()
 	_buoys.clear()
 	_seagulls.clear()
+	_perched_seagulls.clear()
+	_air_traffic.clear()
 	_slum_gate = null
 	_spire_lift_seal_mat = null
 	_spire_lift_status_light = null
@@ -143,6 +147,7 @@ func build_district() -> Vector3:
 	_build_berth_04_heavy_lift_and_substations()
 	_build_berth_05_pierhead_arena_and_spire_lift()
 	_build_towering_crane_skyline_and_swing_anchors()
+	_populate_bustling_pier_corridor_vignettes()
 	_build_harbor_lights_and_power_grid()
 	_build_harbor_sunrise_atmosphere()
 	_build_ocean_and_ships_vista()
@@ -156,10 +161,10 @@ func build_district() -> Vector3:
 
 
 func _init_harbor_pbr_materials() -> void:
-	# 1. pier_concrete (Concrete034_1K-JPG) — calibrated for bright golden-rose sunrise!
-	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#8c96a0"), 0.68, true, 0.28)
-	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#7e8994"), 0.56, true, 0.30)
-	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#727d87"), 0.25, false, 0.24)
+	# 1. pier_concrete (Concrete034_1K-JPG) — gritty wet-vs-dry puddle contrast (matte dry concrete vs mirror puddles!)
+	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#86909a"), 0.56, true, 0.34)
+	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#7a848e"), 0.48, true, 0.34)
+	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#707a84"), 0.22, false, 0.26)
 
 	# 2. catwalk_grate (DiamondPlate001_1K-JPG)
 	_mat_catwalk_grate = District07Dressing.make_harbor_catwalk_mat(Color("#cfdbe6"), 0.85)
@@ -216,6 +221,7 @@ func _get_anim_handles_dict() -> Dictionary:
 		"drifting_clouds": _drifting_clouds,
 		"buoys": _buoys,
 		"seagulls": _seagulls,
+		"air_traffic": _air_traffic,
 	}
 
 
@@ -450,15 +456,73 @@ func _process(delta: float) -> void:
 			bn.rotation_degrees.z = sin(_fx_time * bsp * 0.9 + bph) * 5.8
 
 	for sg in _seagulls:
-		var gn := sg["node"] as AnimatedSprite3D
-		if is_instance_valid(gn):
+		var gn := sg["node"] as Node3D
+		if not is_instance_valid(gn):
+			continue
+		var mode := str(sg.get("mode", "circle"))
+		var fl_freq := float(sg.get("flap_freq", 6.2))
+		var fl_ph := float(sg.get("flap_phase", 0.0))
+		# Natural flap-and-soar rhythm: bursts of rhythmic wing beats alternating with graceful gliding!
+		var soar_env := smoothstep(-0.15, 0.35, sin(_fx_time * 0.72 + fl_ph))
+		var flap_ang := sin(_fx_time * fl_freq + fl_ph) * 32.0 * (0.28 + 0.72 * soar_env) + 6.0 * (1.0 - soar_env)
+		var wl := sg.get("wing_l") as Node3D
+		var wr := sg.get("wing_r") as Node3D
+		if is_instance_valid(wl):
+			wl.rotation_degrees.x = flap_ang
+		if is_instance_valid(wr):
+			wr.rotation_degrees.x = -flap_ang
+
+		if mode == "glide_v":
+			var spx := float(sg["speed_x"])
+			var nx := gn.position.x + spx * delta
+			if nx > float(sg["max_x"]):
+				nx = float(sg["min_x"])
+			var ph := float(sg["phase"])
+			var ny := float(sg["base_y"]) + sin(_fx_time * 0.9 + ph) * 0.85
+			var nz := float(sg["base_z"]) + cos(_fx_time * 0.55 + ph) * 0.90
+			gn.position = Vector3(nx, ny, nz)
+			gn.rotation_degrees = Vector3(sin(_fx_time * 0.9 + ph) * 5.0, 0.0, 0.0)
+		else:
 			var c: Vector3 = sg["center"]
 			var ang := _fx_time * float(sg["speed"]) + float(sg["phase"])
-			var nx := c.x + cos(ang) * float(sg["rx"])
-			var nz := c.z + sin(ang) * float(sg["rz"])
-			var ny := c.y + sin(ang * 2.0) * 0.72
-			gn.flip_h = (-sin(ang) < 0.0)
+			var rx := float(sg["rx"])
+			var rz := float(sg["rz"])
+			var nx := c.x + cos(ang) * rx
+			var nz := c.z + sin(ang) * rz
+			var ny := c.y + sin(ang * 2.0) * 0.95
+			var vx := -sin(ang) * rx
+			var vz := cos(ang) * rz
 			gn.position = Vector3(nx, ny, nz)
+			gn.rotation.y = atan2(-vz, vx)
+			gn.rotation_degrees.x = clampf(cos(ang) * 18.0, -22.0, 22.0)
+
+	for pg in _perched_seagulls:
+		var bp := pg["body"] as Node3D
+		var hp := pg["head"] as Node3D
+		var ph := float(pg["phase"])
+		if is_instance_valid(bp):
+			bp.position.y = sin(_fx_time * 2.4 + ph) * 0.015
+		if is_instance_valid(hp):
+			hp.rotation_degrees.y = sin(_fx_time * 1.15 + ph * 1.7) * 34.0
+			hp.rotation_degrees.x = sin(_fx_time * 2.3 + ph) * 6.0
+
+	for at in _air_traffic:
+		var an := at["node"] as Node3D
+		if not is_instance_valid(an):
+			continue
+		var aspd := float(at["speed_x"])
+		an.position.x += aspd * delta
+		if aspd > 0.0 and an.position.x > float(at["max_x"]):
+			an.position.x = float(at["min_x"])
+		elif aspd < 0.0 and an.position.x < float(at["min_x"]):
+			an.position.x = float(at["max_x"])
+		an.position.y = float(at["base_y"]) + sin(_fx_time * 0.55 + float(at["phase"])) * float(at["bob_amp"])
+		for r in (at["rotors"] as Array):
+			if is_instance_valid(r):
+				(r as Node3D).rotation.y += delta * 22.0
+		for sr in (at["side_rotors"] as Array):
+			if is_instance_valid(sr):
+				(sr as Node3D).rotation.x += delta * 24.0
 
 	if not _varken_lockout_notified and not GameState.varken_defeated and _varken_boss == null and player_pos != Vector3.INF and player_pos.x >= 320.0:
 		var qm := get_node_or_null("/root/QuestManager")
@@ -1210,6 +1274,180 @@ func _build_towering_crane_skyline_and_swing_anchors() -> void:
 	# Lower Container-Yard Quick-Swing Anchors (Y = +11.0m..+11.5m) over Berth 02-03 for stylish container-deck & crane mid-deck swings!
 	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Yard_Berth02", Vector3(83.5, 11.0, -0.85), _mat_crane_yellow, _beacon_mats)
 	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Yard_Berth03", Vector3(126.5, 11.5, -0.85), _mat_crane_yellow, _beacon_mats)
+
+
+# ==============================================================================
+# BUSTLING LIVED-IN PIER CORRIDOR VIGNETTES (X = 0..+365, ZERO PATH BLOCKING!)
+# ==============================================================================
+
+func _populate_bustling_pier_corridor_vignettes() -> void:
+	## Eliminates every empty stretch along the 370m harbor main path with grounded maritime storytelling
+	## vignettes every 6m-10m (strictly Z <= -2.18 rear curb OR low Y <= 0.76m on Z = +1.78..+2.50 front edge):
+	##  - Wrapped timber cargo pallets, blue/orange fish & maritime crates with coiled fishing nets
+	##  - Striped orange-white traffic cones & folding hazard barricades
+	##  - Wheeled yellow mechanic tool carts, welding gas cylinder cages, stacked rubber pier fenders
+	##  - Glowing Port Vessel Departure/Arrival Boards, coffee/drink kiosks & halogen work-light tripods
+	##  - Fluttering fabric windsocks & maritime warning flags on pier poles & crane booms
+	##  - Perched animated 3D seagulls on bollards, container corners & crane railings
+	##  - Rising drainage/exhaust steam wisps, sunlit sea-mist motes & 6 extra grounded ambient Harbor NPCs!
+	var vig_root := Node3D.new()
+	vig_root.name = "BustlingPierCorridorVignettes"
+	vig_root.add_to_group("d07_pier_vignettes")
+	_world_root.add_child(vig_root)
+
+	# 1. Glowing Digital Port Vessel Departure/Arrival Boards at Berth 01, Berth 03 & Berth 05 Pierhead
+	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth01", Vector3(20.6, SIDEWALK_Y, -2.95), "PORT SECTOR 07 // BERTH 01-03")
+	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth03", Vector3(158.0, SIDEWALK_Y, -3.10), "PORT HARBOR // VESSEL TRAFFIC")
+	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth05", Vector3(329.5, SIDEWALK_Y, -3.10), "PIERHEAD 05 // ARRIVALS & LIFT")
+
+	# 2. Additional Dockside Drink/Coffee Vending Kiosks along mid/east berths
+	District07Dressing.spawn_vending_machine(vig_root, "DockCoffeeKiosk_55", Vector3(55.5, SIDEWALK_Y, -3.12), Color("#ffae4a"), "DOCK-BREW")
+	District07Dressing.spawn_vending_machine(vig_root, "DockCoffeeKiosk_179", Vector3(179.0, SIDEWALK_Y, -3.15), Color("#58e2f0"), "SEA-VEND")
+	District07Dressing.spawn_vending_machine(vig_root, "DockCoffeeKiosk_266", Vector3(265.2, SIDEWALK_Y, -3.12), Color("#ffba54"), "SHIFT-CAF")
+
+	# 3. Continuous 6m-10m Rear Curb Maritime Vignettes (Z = -2.35 .. -3.25) across X = +4 .. +364
+	var rear_vignettes := [
+		{"x": 4.2,   "kind": "fish",      "yaw": 12.0},
+		{"x": 13.8,  "kind": "cones",     "yaw": -8.0},
+		{"x": 27.6,  "kind": "cart",      "yaw": 16.0},
+		{"x": 35.0,  "kind": "pallet",    "yaw": -6.0, "col": Color("#2e5064")},
+		{"x": 41.2,  "kind": "gas",       "yaw": 8.0},
+		{"x": 49.4,  "kind": "tripod",    "yaw": -18.0},
+		{"x": 57.0,  "kind": "fish",      "yaw": -14.0},
+		{"x": 63.5,  "kind": "fenders",   "yaw": 6.0},
+		{"x": 76.5,  "kind": "pallet",    "yaw": 11.0, "col": Color("#42583c")},
+		{"x": 83.2,  "kind": "cones",     "yaw": 5.0},
+		{"x": 96.5,  "kind": "fish",      "yaw": -10.0},
+		{"x": 108.5, "kind": "cart",      "yaw": -15.0},
+		{"x": 114.8, "kind": "tripod",    "yaw": 14.0},
+		{"x": 122.4, "kind": "gas",       "yaw": -6.0},
+		{"x": 130.0, "kind": "pallet",    "yaw": 7.0,  "col": Color("#6a4628")},
+		{"x": 138.2, "kind": "cones",     "yaw": -12.0},
+		{"x": 148.5, "kind": "fish",      "yaw": 15.0},
+		{"x": 161.5, "kind": "fenders",   "yaw": -8.0},
+		{"x": 172.0, "kind": "pallet",    "yaw": 9.0,  "col": Color("#2e5064")},
+		{"x": 182.2, "kind": "tripod",    "yaw": 12.0},
+		{"x": 189.0, "kind": "cones",     "yaw": 6.0},
+		{"x": 197.5, "kind": "cart",      "yaw": -10.0},
+		{"x": 204.5, "kind": "gas",       "yaw": 14.0},
+		{"x": 212.5, "kind": "pallet",    "yaw": -7.0, "col": Color("#445a40")},
+		{"x": 222.5, "kind": "fish",      "yaw": 10.0},
+		{"x": 230.5, "kind": "tripod",    "yaw": -16.0},
+		{"x": 236.5, "kind": "fenders",   "yaw": 5.0},
+		{"x": 247.5, "kind": "cart",      "yaw": 18.0},
+		{"x": 258.2, "kind": "gas",       "yaw": -9.0},
+		{"x": 268.2, "kind": "pallet",    "yaw": 12.0, "col": Color("#664428")},
+		{"x": 274.5, "kind": "cones",     "yaw": -5.0},
+		{"x": 284.5, "kind": "tripod",    "yaw": 16.0},
+		{"x": 294.5, "kind": "fish",      "yaw": -12.0},
+		{"x": 302.5, "kind": "cart",      "yaw": 11.0},
+		{"x": 310.0, "kind": "pallet",    "yaw": -8.0, "col": Color("#2d4e62")},
+		{"x": 322.2, "kind": "gas",       "yaw": 6.0},
+		{"x": 333.0, "kind": "fish",      "yaw": 14.0},
+		{"x": 343.5, "kind": "tripod",    "yaw": -12.0},
+		{"x": 354.0, "kind": "pallet",    "yaw": 8.0,  "col": Color("#3c5644")},
+		{"x": 363.2, "kind": "cones",     "yaw": -10.0},
+	]
+	for vi in range(rear_vignettes.size()):
+		var rv: Dictionary = rear_vignettes[vi]
+		var vx := float(rv["x"])
+		var vyaw := float(rv["yaw"])
+		var kind := str(rv["kind"])
+		match kind:
+			"pallet":
+				District07Dressing.spawn_wrapped_cargo_pallet_stack(vig_root, "RearPallet_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.78), vyaw, rv.get("col", Color("#345468")) as Color)
+			"fish":
+				District07Dressing.spawn_maritime_fish_crates_and_nets(vig_root, "RearFishCrates_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.62), vyaw)
+			"cones":
+				District07Dressing.spawn_traffic_cones_and_barricade(vig_root, "RearBarricade_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.26), true, vyaw)
+			"cart":
+				District07Dressing.spawn_wheeled_tool_cart(vig_root, "RearToolCart_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.52), vyaw)
+			"gas":
+				District07Dressing.spawn_welding_gas_cylinder_cage(vig_root, "RearGasCage_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.66), vyaw)
+			"tripod":
+				District07Dressing.spawn_halogen_work_light_tripod(vig_root, "RearWorkTripod_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.42), vyaw, (vi % 2 == 0))
+			"fenders":
+				District07Dressing.spawn_stacked_pier_fenders(vig_root, "RearPierFenders_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.72), vyaw)
+
+	# 4. Low-Profile Foreground Curb Edge Accents (Z = +1.96 .. +2.48, STRICTLY Y <= 0.74m — ZERO camera occlusion!)
+	var fg_idx := 0
+	for fgx in range(8, 368, 18):
+		var fx := float(fgx)
+		match fg_idx % 3:
+			0:
+				District07Dressing.spawn_traffic_cones_and_barricade(vig_root, "FrontCones_%d" % fgx, Vector3(fx, 0.0, 2.08), (fg_idx % 6 == 0), 8.0)
+			1:
+				District07Dressing.spawn_stacked_pier_fenders(vig_root, "FrontFenders_%d" % fgx, Vector3(fx, 0.0, 2.38), -6.0)
+			_:
+				District07Dressing.spawn_maritime_fish_crates_and_nets(vig_root, "FrontFishCrates_%d" % fgx, Vector3(fx, 0.0, 2.26), 12.0)
+		fg_idx += 1
+
+	# 5. Fluttering Fabric Windsocks & Weathered Maritime Warning Flags on Pier Poles & High Crane Booms!
+	var flag_specs := [
+		{"pos": Vector3(11.5,  SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.8, "ph": 0.2},
+		{"pos": Vector3(59.0,  SIDEWALK_Y, -5.20), "sock": false, "col": Color("#e0981c"), "h": 4.6, "ph": 1.1},
+		{"pos": Vector3(112.0, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.9, "ph": 2.3},
+		{"pos": Vector3(174.0, SIDEWALK_Y, -5.20), "sock": false, "col": Color("#c83228"), "h": 4.7, "ph": 3.5},
+		{"pos": Vector3(238.0, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.9, "ph": 4.4},
+		{"pos": Vector3(316.0, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 5.0, "ph": 5.2},
+		{"pos": Vector3(366.5, SIDEWALK_Y, -5.20), "sock": false, "col": Color("#2a84a8"), "h": 4.6, "ph": 6.1},
+		# High crane boom apex windsocks/pennants fluttering dramatically in the high-altitude sunrise breeze!
+		{"pos": Vector3(47.0,  16.6, -2.05), "sock": true,  "col": Color("#ef501e"), "h": 3.2, "ph": 0.8},
+		{"pos": Vector3(87.0,  17.6, -2.05), "sock": false, "col": Color("#e6a220"), "h": 3.0, "ph": 2.0},
+		{"pos": Vector3(173.0, 18.4, -2.05), "sock": true,  "col": Color("#ef501e"), "h": 3.2, "ph": 3.4},
+		{"pos": Vector3(276.0, 18.2, -2.05), "sock": true,  "col": Color("#ef501e"), "h": 3.2, "ph": 4.8},
+	]
+	for fli in range(flag_specs.size()):
+		var fs: Dictionary = flag_specs[fli]
+		District07Dressing.spawn_fluttering_windsock_or_flag(
+			vig_root,
+			"HarborWindFlag_%d" % fli,
+			fs["pos"] as Vector3,
+			bool(fs["sock"]),
+			fs["col"] as Color,
+			float(fs["h"]),
+			float(fs["ph"])
+		)
+
+	# 6. Eight Perched Animated 3D Seagulls on Dockside Bollards, Container Corners & Crane Railings!
+	var perched_specs := [
+		{"pos": Vector3(12.0,  SIDEWALK_Y + 0.68, -5.36), "yaw": 24.0},   # Bollard near Berth 01
+		{"pos": Vector3(44.2,  SIDEWALK_Y + 2.64, -3.12), "yaw": -18.0},  # Berth 01 Container corner
+		{"pos": Vector3(89.0,  SIDEWALK_Y + 0.68, -5.36), "yaw": 12.0},   # Bollard near Nyx's booth
+		{"pos": Vector3(132.5, SIDEWALK_Y + 5.28, -3.28), "yaw": -32.0},  # Berth 03 Container roof corner
+		{"pos": Vector3(177.0, SIDEWALK_Y + 0.68, -5.36), "yaw": 36.0},   # Bollard near Berth 04
+		{"pos": Vector3(233.5, SIDEWALK_Y + 5.28, -3.28), "yaw": -14.0},  # Berth 04 Container corner
+		{"pos": Vector3(52.5,  17.64, -1.78),             "yaw": 42.0},   # Crane 01 high boom railing
+		{"pos": Vector3(169.5, 19.44, -1.78),             "yaw": -28.0},  # Crane 04 high boom railing
+	]
+	for pi in range(perched_specs.size()):
+		var ps: Dictionary = perched_specs[pi]
+		District07Dressing.spawn_perched_3d_seagull(
+			vig_root,
+			"PerchedSeagull_%d" % pi,
+			ps["pos"] as Vector3,
+			float(ps["yaw"]),
+			_perched_seagulls,
+			float(pi) * 1.15
+		)
+
+	# 7. Six Extra Grounded Ambient Harbor Workers (Dockworkers, Crane Spotters, Sailors by Trucks & Bollards!)
+	_spawn_bg_citizen(Vector3(18.6,  SIDEWALK_Y, -2.56), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(56.2,  SIDEWALK_Y, -2.58), 1, false, {"axis": "x", "span": 2.0, "speed": 0.78, "phase": 0.5, "warm_lit": true, "archetype": "d07_npc_crane_tech"})
+	_spawn_bg_citizen(Vector3(156.5, SIDEWALK_Y, -2.56), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_sailor"})
+	_spawn_bg_citizen(Vector3(203.0, SIDEWALK_Y, -2.56), 3, false, {"axis": "x", "span": 2.2, "speed": 0.82, "phase": 2.1, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(266.8, SIDEWALK_Y, -2.56), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_crane_tech"})
+	_spawn_bg_citizen(Vector3(330.8, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 2.4, "speed": 0.76, "phase": 3.4, "warm_lit": true, "archetype": "d07_npc_sailor"})
+
+	# 8. Extra Gentle Rising Steam Wisps from Drainage Grates & Semi-Truck Exhausts + Floating Sunlit Sea-Mist Motes!
+	for gx in [24.0, 44.0, 84.0, 134.0, 174.0, 224.0, 274.0, 324.0, 358.0]:
+		_spawn_steam_vent(Vector3(float(gx), 0.04, 1.70))
+	# Truck exhaust steam wisps from Berth 01 & Berth 03 Semi-Trucks
+	_spawn_steam_vent(Vector3(19.2, SIDEWALK_Y + 3.1, -3.90))
+	_spawn_steam_vent(Vector3(163.2, SIDEWALK_Y + 3.1, -3.95))
+	# Floating sunlit morning sea-mist motes across the pier
+	for mx in [32.0, 118.0, 210.0, 315.0]:
+		District07Dressing.spawn_sunlit_sea_mist_motes(vig_root, "SunlitSeaMotes_%d" % int(mx), Vector3(float(mx), 2.4, -1.8), 78.0)
 
 
 func _build_illuminated_spire_lift_a3_terminal() -> void:
