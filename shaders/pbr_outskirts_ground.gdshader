@@ -100,16 +100,29 @@ void fragment() {
 	float shoulder_t = smoothstep(shoulder_start_x, shoulder_end_x, wp.x + edge_noise);
 	col = mix(col, shoulder_asphalt_col.rgb, shoulder_t * 0.86);
 
-	vec3 world_grad = vec3(n_xy.x, 0.0, n_xy.y) * mix(normal_strength, normal_strength * 0.48, shoulder_t);
+	// Subtle reflective sunset dirt puddles tucked organically along the rural track (X = -41..-146)
+	float in_track_x = smoothstep(-39.5, -43.5, wp.x) * (1.0 - smoothstep(-144.0, -149.0, wp.x));
+	float on_lane_z = 1.0 - smoothstep(0.18, 1.35, abs(wp.y + 0.35));
+	float puddle_n = fbm(vec2(wp.x * 0.16, wp.y * 0.48) + vec2(3.7, 9.2));
+	float puddle_mask = smoothstep(0.58, 0.72, puddle_n) * in_track_x * on_lane_z * (1.0 - meadow_mask * 0.75);
+	// Damp dark earth rim ringing each puddle + glossy golden-rose sunset sky reflection in center
+	float damp_ring = smoothstep(0.49, 0.62, puddle_n) * in_track_x * on_lane_z * (1.0 - meadow_mask * 0.75);
+	col = mix(col, col * vec3(0.62, 0.56, 0.50), damp_ring * 0.55);
+	float ripple = 0.5 + 0.5 * sin(wp.x * 5.2 + wp.y * 6.8 + TIME * 1.15);
+	vec3 puddle_sky_ref = mix(vec3(0.52, 0.34, 0.28), vec3(0.96, 0.68, 0.34), 0.45 + 0.45 * ripple);
+	col = mix(col, puddle_sky_ref, puddle_mask * 0.72);
+
+	vec3 world_grad = vec3(n_xy.x, 0.0, n_xy.y) * mix(normal_strength, normal_strength * 0.48, shoulder_t) * (1.0 - puddle_mask * 0.92);
 	vec3 view_grad = (VIEW_MATRIX * vec4(world_grad, 0.0)).xyz;
 	float nx = dot(view_grad, normalize(TANGENT + vec3(1e-5, 0.0, 0.0)));
 	float ny = dot(view_grad, normalize(BINORMAL + vec3(0.0, 1e-5, 0.0)));
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(0.56, 0.96, rough), 0.52, 0.96);
-	METALLIC = 0.02;
-	SPECULAR = 0.46;
+	EMISSION = vec3(0.88, 0.54, 0.22) * puddle_mask * (0.14 + 0.08 * ripple);
+	ROUGHNESS = mix(clamp(mix(0.56, 0.96, rough), 0.52, 0.96), 0.07, puddle_mask);
+	METALLIC = mix(0.02, 0.24, puddle_mask);
+	SPECULAR = mix(0.46, 0.88, puddle_mask);
 	AO = ao;
 	NORMAL_MAP = vec3(clamp(nx * 0.55 + 0.5, 0.04, 0.96), clamp(ny * 0.55 + 0.5, 0.04, 0.96), 1.0);
-	NORMAL_MAP_DEPTH = 1.35;
+	NORMAL_MAP_DEPTH = mix(1.35, 0.14, puddle_mask);
 }

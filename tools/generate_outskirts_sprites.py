@@ -375,199 +375,397 @@ def make_portrait(frame: Canvas, crop_x: int, crop_y: int) -> Canvas:
 
 def make_wheat_stalk_card(variant_idx: int) -> Canvas:
     """
-    64x96 lush, fuller painterly pixel-art golden wheat cluster with densely packed
-    curved stalks, broad golden straw leaves, heavy drooping grain ears & fine awns.
-    Bright sunlit honey-straw albedo so outskirts_wheat_sway.gdshader renders rich golden wheat!
+    88x128 slender, taller, multi-layered organic golden wheat & wild tall-grass card.
+    Built for Replaced-style backlit sunset meadows:
+      - Deep warm umber-olive lower stems & dense criss-crossing wild grass under-layer
+      - 30-36 slender, graceful wind-swept stalks of widely varied heights (32%..98%)
+      - Delicate tapered feathery wheat seed-heads, wild oat panicles & fine sunlit awns
+      - ZERO chunky uniform orange fan-tufts!
     """
-    w, h = 64, 96
+    w, h = 88, 128
     c = Canvas(w, h)
-    rng = random.Random(11500 + variant_idx * 137)
+    rng = random.Random(21500 + variant_idx * 193)
 
-    # Rich warm golden-straw albedo (never dark muddy twigs!)
-    col_stem_dark = (186, 166, 120, 255)
-    col_stem_mid = (224, 204, 152, 255)
-    col_leaf = (206, 190, 134, 255)
-    col_ear_deep = (220, 194, 130, 255)
-    col_ear_mid = (244, 222, 162, 255)
-    col_ear_lit = (255, 246, 206, 255)
+    # Rich tonal range built right into the card so every slender blade separates cleanly!
+    col_root_deep = (118, 96, 62, 255)
+    col_stem_dark = (158, 134, 86, 255)
+    col_stem_mid = (208, 184, 124, 255)
+    col_grass_olive = (154, 152, 88, 255)
+    col_grass_lit = (204, 196, 118, 255)
+    col_ear_deep = (198, 166, 98, 255)
+    col_ear_mid = (238, 212, 144, 255)
+    col_ear_lit = (255, 246, 198, 255)
 
     base_y = float(h - 1)
+    # Prevailing gentle golden-hour breeze leaning slightly eastward (+X) with natural variance
+    wind_bias = 4.5 + (variant_idx % 2) * 2.5
 
-    # Lush low grass/straw skirt filling the bottom third so ZERO bald soil peeks between clusters!
-    for gx in range(4, w - 4):
-        edge_env = math.sin(((gx - 4) / (w - 8)) * math.pi)
-        skirt_h = (18.0 + 24.0 * (edge_env ** 0.55)) + rng.uniform(-4.0, 6.0)
-        glean = rng.uniform(-6.0, 6.0)
-        for k in range(int(skirt_h)):
-            t = k / max(1.0, skirt_h)
-            px = gx + glean * (t ** 1.5)
-            py = base_y - k
-            col = col_stem_dark if t < 0.45 else col_leaf
-            c.set(px, py, col)
-
-    # 16-20 lush overlapping curved wheat stalks with heavy golden grain heads
-    stalk_count = rng.randint(16, 20)
-    for si in range(stalk_count):
-        bx = 6.0 + (si / max(1, stalk_count - 1)) * 52.0 + rng.uniform(-2.5, 2.5)
+    # Pass 1: Dense tangled lower meadow grass & dry roadside sedge blades (bottom 45% - organic, never blocky!)
+    for gi in range(44):
+        bx = 6.0 + (gi / 43.0) * (w - 12.0) + rng.uniform(-2.5, 2.5)
         edge_env = math.sin(max(0.05, min(0.95, (bx - 4.0) / (w - 8.0))) * math.pi)
-        sh = rng.uniform(50.0, 86.0) * (0.68 + 0.32 * edge_env)
-        lean = rng.uniform(-10.0, 11.0) + (2.5 if bx > 32.0 else -2.5)
-        droop = rng.uniform(4.0, 9.0) * (1.0 if lean >= 0 else -1.0)
+        bh = rng.uniform(20.0, 56.0) * (0.45 + 0.55 * (edge_env ** 0.55))
+        lean = rng.uniform(-16.0, 18.0) + wind_bias * 0.45
+        steps = max(8, int(bh * 1.4))
+        use_olive = (gi % 3 == 0)
+        for k in range(steps + 1):
+            t = k / float(steps)
+            px = bx + lean * (t ** 1.55)
+            py = base_y - bh * t + abs(lean) * 0.16 * (t ** 2.6)
+            if t < 0.35:
+                col = col_root_deep
+            elif t < 0.72:
+                col = col_grass_olive if use_olive else col_stem_dark
+            else:
+                col = col_grass_lit if use_olive else col_stem_mid
+            c.set(px, py, col)
+            if t < 0.30:
+                c.set(px + 1.0, py, col_root_deep)
 
-        steps = int(sh * 1.4)
+    # Pass 2: 28-34 slender, graceful overlapping tall wheat stalks & wild grass spires at varied heights
+    stalk_count = rng.randint(28, 34)
+    for si in range(stalk_count):
+        bx = 7.0 + (si / max(1, stalk_count - 1)) * (w - 14.0) + rng.uniform(-3.0, 3.0)
+        edge_env = math.sin(max(0.06, min(0.94, (bx - 4.0) / (w - 8.0))) * math.pi)
+        # Wide organic height staggering (tall hero stalks mixed with medium & low slender blades!)
+        tier = si % 4
+        if tier == 0:
+            sh = rng.uniform(90.0, 121.0) * (0.76 + 0.24 * edge_env)
+        elif tier == 1:
+            sh = rng.uniform(66.0, 96.0) * (0.72 + 0.28 * edge_env)
+        elif tier == 2:
+            sh = rng.uniform(46.0, 76.0) * (0.68 + 0.32 * edge_env)
+        else:
+            sh = rng.uniform(74.0, 108.0) * (0.74 + 0.26 * edge_env)
+
+        lean = rng.uniform(-11.0, 14.0) + wind_bias * rng.uniform(0.35, 1.15)
+        droop = rng.uniform(4.5, 11.5) * (1.0 if lean >= -2.0 else -1.0)
+
+        steps = max(14, int(sh * 1.45))
         tip_x, tip_y = bx, base_y - sh
         for k in range(steps + 1):
-            t = k / max(1, steps)
-            px = bx + lean * (t ** 1.35) + droop * (t ** 2.5)
-            py = base_y - sh * t + abs(droop) * 0.24 * (t ** 3.1)
-            col = col_stem_dark if t < 0.32 else col_stem_mid
+            t = k / float(steps)
+            px = bx + lean * (t ** 1.38) + droop * (t ** 2.65)
+            py = base_y - sh * t + abs(droop) * 0.28 * (t ** 3.2)
+            col = col_root_deep if t < 0.22 else (col_stem_dark if t < 0.54 else col_stem_mid)
             c.set(px, py, col)
-            if t < 0.55:
-                c.set(px + 1.0, py, col_stem_dark if t < 0.25 else col_stem_mid)
+            # Keep stems slender (1px upper stalk, 2px only at very bottom root!)
+            if t < 0.24:
+                c.set(px + 1.0, py, col_root_deep)
             if k == steps:
                 tip_x, tip_y = px, py
 
-        # 2 arching straw leaves partway up each stalk
-        for _ in range(2):
-            lt = rng.uniform(0.18, 0.58)
-            lx0 = bx + lean * (lt ** 1.35)
+        # 1-2 wispy arching slender grass/straw leaves off lower/mid stalk
+        leaf_n = 2 if tier in (0, 3) else 1
+        for _ in range(leaf_n):
+            lt = rng.uniform(0.20, 0.56)
+            lx0 = bx + lean * (lt ** 1.38)
             ly0 = base_y - sh * lt
-            ldir = -1.0 if rng.random() < 0.5 else 1.0
-            llen = rng.uniform(9.0, 16.0)
-            for lk in range(11):
-                ft = lk / 10.0
+            ldir = -1.0 if rng.random() < 0.45 else 1.0
+            llen = rng.uniform(10.0, 20.0)
+            for lk in range(14):
+                ft = lk / 13.0
                 px = lx0 + ldir * llen * ft
-                py = ly0 - 4.5 * ft + 7.2 * (ft ** 2)
-                c.set(px, py, col_leaf)
-                if ft < 0.55:
-                    c.set(px, py + 1.0, col_stem_dark)
+                py = ly0 - 5.2 * ft + 9.4 * (ft ** 2.0)
+                c.set(px, py, col_stem_dark if ft < 0.45 else col_grass_lit)
 
-        # Heavy plump golden wheat ear + bright sunlit whiskers
+        # Slender, feathery wheat ear or airy wild-oat seed panicle (never clunky blobs!)
+        is_wild_oat = (si % 5 == 2)
         ear_dir = 1.0 if (lean + droop) >= 0 else -1.0
-        ear_len = rng.uniform(12.0, 18.0)
-        for ek in range(0, int(ear_len), 2):
-            et = ek / max(1.0, ear_len)
-            ex = tip_x - ear_dir * (ek * 0.34)
-            ey = tip_y + ek * 0.90
-            rad_x = 1.8 if 0.14 < et < 0.86 else 1.2
-            c.ellipse(ex, ey + 0.6, rad_x, 1.5, col_ear_deep)
-            c.ellipse(ex, ey, rad_x * 0.88, 1.3, col_ear_mid)
-            c.set(ex + 0.6, ey - 0.6, col_ear_lit)
-            if ek % 4 == 0:
-                c.line(ex, ey, ex + ear_dir * rng.uniform(1.8, 4.4), ey - rng.uniform(3.2, 6.5), col_ear_lit, 1.0)
+        if is_wild_oat:
+            # Airy nodding wild-oat grass seed spray
+            for oi in range(5):
+                oy = tip_y + oi * 3.2
+                ox = tip_x - ear_dir * oi * 0.9
+                sd = ear_dir if (oi % 2 == 0) else -ear_dir
+                c.line(ox, oy, ox + sd * rng.uniform(3.0, 5.5), oy + rng.uniform(1.5, 3.5), col_ear_mid, 1.0)
+                c.set(ox + sd * 4.0, oy + 2.5, col_ear_lit)
+        else:
+            # Tapered slender feathery wheat spike with alternating angled spikelets & crisp fine awns
+            ear_len = rng.uniform(14.0, 22.0) if tier in (0, 3) else rng.uniform(10.0, 15.0)
+            for ek in range(0, int(ear_len), 2):
+                et = ek / max(1.0, ear_len)
+                ex = tip_x - ear_dir * (ek * 0.36)
+                ey = tip_y + ek * 0.92
+                w_sp = 1.35 if 0.16 < et < 0.82 else 0.85
+                c.line(ex - w_sp, ey + 0.5, ex + w_sp, ey - 0.5, col_ear_deep, 1.0)
+                c.set(ex, ey, col_ear_mid)
+                c.set(ex + ear_dir * 0.8, ey - 0.6, col_ear_lit)
+                # Fine backlit golden whiskers (awns) fanning delicately upward
+                if ek % 4 == 0:
+                    awn_dx = ear_dir * rng.uniform(2.2, 5.2)
+                    awn_dy = -rng.uniform(4.0, 7.8)
+                    c.line(ex, ey, ex + awn_dx, ey + awn_dy, col_ear_lit, 1.0)
 
     return c
 
 
 def make_wheat_field_row(variant_idx: int) -> Canvas:
     """
-    128x80 ultra-lush continuous golden wheat-sea ribbon card for midground & far
-    MultiMesh waves — dense warm golden straw body crowned with sunlit drooping grain heads.
+    160x96 dense, windswept, ragged-silhouette golden wheat & tall-grass meadow ribbon
+    for midground & hillside MultiMesh waves. Rich dark-root-to-sunlit-tip blade texture
+    so hills feel lush, wild, and painterly (ZERO uniform solid wall slabs!).
     """
-    w, h = 128, 80
+    w, h = 160, 96
     c = Canvas(w, h)
-    rng = random.Random(12900 + variant_idx * 173)
+    rng = random.Random(22900 + variant_idx * 173)
 
-    col_base = (176, 156, 112, 255)
-    col_mid = (220, 198, 146, 255)
-    col_ear = (246, 224, 164, 255)
-    col_tip = (255, 246, 206, 255)
+    col_root = (114, 92, 58, 255)
+    col_base = (156, 132, 84, 255)
+    col_olive = (146, 144, 82, 255)
+    col_mid = (212, 188, 126, 255)
+    col_ear = (242, 218, 152, 255)
+    col_tip = (255, 246, 202, 255)
 
-    # Full continuous dense golden body so rolling wheat fields show ZERO bald patches
-    for x in range(2, w - 2):
-        edge_env = math.sin(((x - 2) / (w - 4)) * math.pi)
-        max_h = (34.0 + 30.0 * (edge_env ** 0.38)) + rng.uniform(-4.0, 6.0)
-        lean = rng.uniform(-3.0, 7.0)
-        steps = int(max_h)
+    base_y = float(h - 1)
+    # Pass 1: Continuous organic low/mid meadow grass & stalk body (varied heights, tapered ends)
+    for x in range(3, w - 3):
+        u = (x - 3.0) / float(w - 6.0)
+        edge_env = math.sin(u * math.pi)
+        # Organic multi-wave meadow crest undulation
+        wave = 0.78 + 0.22 * math.sin(u * math.tau * 2.5 + variant_idx * 1.4)
+        max_h = (28.0 + 38.0 * (edge_env ** 0.42) * wave) + rng.uniform(-7.0, 9.0)
+        lean = rng.uniform(-4.0, 10.5)
+        steps = max(8, int(max_h))
+        use_olive = (x % 5 == 0)
         for k in range(steps):
-            t = k / max(1, steps)
+            t = k / float(steps)
             px = x + lean * (t ** 1.55)
-            py = (h - 1) - k
-            if t < 0.30:
-                c.set(px, py, col_base)
-            elif t < 0.72:
+            py = base_y - k
+            if t < 0.26:
+                c.set(px, py, col_root)
+            elif t < 0.56:
+                c.set(px, py, col_olive if use_olive else col_base)
+            elif t < 0.84:
                 c.set(px, py, col_mid)
             else:
                 c.set(px, py, col_ear)
 
-    # Prominent golden wheat heads across the entire crest of the wave
-    for _ in range(72):
+    # Pass 2: 115 slender tall windswept stalks & feathery drooping golden wheat heads piercing the crest!
+    for si in range(115):
         bx = rng.uniform(6.0, w - 6.0)
-        edge_env = math.sin(((bx - 4.0) / (w - 8.0)) * math.pi)
-        sh = rng.uniform(46.0, 74.0) * (0.60 + 0.40 * edge_env)
-        lean = rng.uniform(-5.0, 9.5)
-        tx = bx + lean
-        ty = (h - 1) - sh
-        c.line(bx, h - 1, tx, ty, col_mid, 1.3)
-        for ek in range(0, 11, 2):
-            c.ellipse(tx - ek * 0.22, ty + ek * 0.85, 1.7, 1.4, col_ear)
-            c.set(tx - ek * 0.22 + 0.6, ty + ek * 0.85 - 0.5, col_tip)
-        c.line(tx, ty, tx + rng.uniform(-2.0, 3.8), ty - rng.uniform(3.5, 6.8), col_tip, 1.0)
+        u = (bx - 4.0) / float(w - 8.0)
+        edge_env = math.sin(max(0.05, min(0.95, u)) * math.pi)
+        sh = rng.uniform(48.0, 89.0) * (0.58 + 0.42 * (edge_env ** 0.5))
+        lean = rng.uniform(-4.5, 13.5)
+        droop = rng.uniform(2.5, 7.0)
+        steps = max(12, int(sh * 1.25))
+        tx, ty = bx, base_y - sh
+        for k in range(steps + 1):
+            t = k / float(steps)
+            px = bx + lean * (t ** 1.4) + droop * (t ** 2.6)
+            py = base_y - sh * t + droop * 0.25 * (t ** 3.0)
+            col = col_root if t < 0.24 else (col_base if t < 0.52 else col_mid)
+            c.set(px, py, col)
+            if k == steps:
+                tx, ty = px, py
+
+        # Slender feathery golden seed-head & sunlit whiskers
+        ear_l = rng.uniform(9.0, 15.0)
+        for ek in range(0, int(ear_l), 2):
+            ex = tx - ek * 0.30
+            ey = ty + ek * 0.88
+            c.set(ex - 1.0, ey, col_base)
+            c.set(ex, ey, col_ear)
+            c.set(ex + 1.0, ey - 0.5, col_tip)
+        c.line(tx, ty, tx + rng.uniform(0.5, 4.8), ty - rng.uniform(3.5, 7.2), col_tip, 1.0)
 
     return c
 
 
 def make_wildflower_cluster(variant_idx: int) -> Canvas:
     """
-    64x48 lush sunlit golden-green meadow grass, clover & wildflower card
-    (warm buttercups, cream daisies & soft sunset poppies) for roadside verges,
-    Barn clearing & Cypress Ridge transitions.
+    80x64 overgrown roadside weeds, tall slender meadow grass, golden clover,
+    sunlit buttercups, cream yarrow umbels & sunset poppies.
     """
-    w, h = 64, 48
+    w, h = 80, 64
     c = Canvas(w, h)
-    rng = random.Random(16100 + variant_idx * 89)
+    rng = random.Random(26100 + variant_idx * 89)
 
-    grass_dk = (118, 134, 72, 255)
-    grass_mid = (164, 178, 96, 255)
-    grass_lit = (212, 214, 126, 255)
-    buttercup = (255, 224, 92, 255)
+    grass_deep = (86, 98, 52, 255)
+    grass_dk = (118, 132, 68, 255)
+    grass_mid = (164, 174, 92, 255)
+    grass_lit = (218, 214, 124, 255)
+    dry_weed = (184, 154, 92, 255)
+    buttercup = (255, 224, 88, 255)
     daisy = (255, 248, 224, 255)
-    poppy = (242, 122, 86, 255)
-    flower_center = (196, 122, 42, 255)
+    poppy = (238, 118, 78, 255)
+    flower_center = (188, 112, 36, 255)
 
     base_y = float(h - 1)
-    # Dense fanning grass & clover blades
-    for bi in range(34):
-        bx = 6.0 + (bi / 33.0) * 52.0 + rng.uniform(-2.0, 2.0)
-        edge_env = math.sin(max(0.06, min(0.94, (bx - 4.0) / (w - 8.0))) * math.pi)
-        bh = rng.uniform(16.0, 36.0) * (0.55 + 0.45 * edge_env)
-        lean = rng.uniform(-11.0, 11.0) + (3.0 if bx > 32.0 else -3.0)
-        steps = int(bh * 1.3)
+    # 52 slender fanning wild-grass & roadside weed blades of staggered heights
+    for bi in range(52):
+        bx = 5.0 + (bi / 51.0) * (w - 10.0) + rng.uniform(-2.2, 2.2)
+        edge_env = math.sin(max(0.05, min(0.95, (bx - 4.0) / (w - 8.0))) * math.pi)
+        bh = rng.uniform(16.0, 52.0) * (0.50 + 0.50 * (edge_env ** 0.6))
+        lean = rng.uniform(-14.0, 16.0) + (3.5 if bx > w * 0.5 else -2.5)
+        steps = max(8, int(bh * 1.35))
+        is_dry = (bi % 4 == 1)
         for k in range(steps + 1):
-            t = k / max(1, steps)
-            px = bx + lean * (t ** 1.45)
-            py = base_y - bh * t
-            col = grass_dk if t < 0.35 else (grass_mid if t < 0.78 else grass_lit)
+            t = k / float(steps)
+            px = bx + lean * (t ** 1.48)
+            py = base_y - bh * t + abs(lean) * 0.14 * (t ** 2.5)
+            if t < 0.28:
+                col = grass_deep
+            elif t < 0.62:
+                col = dry_weed if is_dry else grass_dk
+            elif t < 0.85:
+                col = grass_mid
+            else:
+                col = grass_lit
             c.set(px, py, col)
-            if t < 0.45:
-                c.set(px + 1.0, py, grass_dk)
 
-    # Clover clusters near bottom
-    for _ in range(10):
-        cx = rng.uniform(12.0, w - 12.0)
-        cy = rng.uniform(h - 18.0, h - 6.0)
-        c.ellipse(cx - 1.5, cy, 2.0, 1.5, grass_mid)
-        c.ellipse(cx + 1.5, cy, 2.0, 1.5, grass_mid)
-        c.ellipse(cx, cy - 1.6, 1.8, 1.5, grass_lit)
+    # Dense golden-olive clover carpet along the bottom verge
+    for _ in range(18):
+        cx = rng.uniform(10.0, w - 10.0)
+        cy = rng.uniform(h - 20.0, h - 5.0)
+        c.ellipse(cx - 1.6, cy, 2.0, 1.4, grass_dk)
+        c.ellipse(cx + 1.6, cy, 2.0, 1.4, grass_mid)
+        c.ellipse(cx, cy - 1.5, 1.8, 1.4, grass_lit)
 
-    # Sunlit wildflower blossoms rising above the grass
-    flower_cols = [buttercup, daisy, buttercup, poppy]
-    for fi in range(7 + variant_idx):
+    # Organic wildflower blossoms & delicate yarrow umbels rising above the weeds
+    flower_cols = [buttercup, daisy, buttercup, poppy, daisy]
+    for fi in range(9 + variant_idx):
         fx = rng.uniform(10.0, w - 10.0)
-        fy = rng.uniform(10.0, 28.0)
-        stem_x = fx + rng.uniform(-4.0, 4.0)
-        c.line(stem_x, base_y, fx, fy, grass_mid, 1.1)
+        fy = rng.uniform(10.0, 34.0)
+        stem_x = fx + rng.uniform(-5.0, 5.0)
+        c.line(stem_x, base_y, fx, fy, grass_dk, 1.0)
         fcol = flower_cols[(fi + variant_idx) % len(flower_cols)]
-        # Organic 4-petal cross blossom (not round blobs)
-        c.set(fx - 2.0, fy, fcol)
-        c.set(fx + 2.0, fy, fcol)
-        c.set(fx, fy - 2.0, fcol)
-        c.set(fx, fy + 2.0, fcol)
-        c.set(fx - 1.0, fy - 1.0, fcol)
-        c.set(fx + 1.0, fy - 1.0, fcol)
-        c.set(fx - 1.0, fy + 1.0, fcol)
-        c.set(fx + 1.0, fy + 1.0, fcol)
-        c.set(fx, fy, flower_center)
+        if fi % 3 == 1:
+            # Flat-topped wild yarrow / Queen Anne's lace cluster
+            for dx in (-3, -1, 1, 3):
+                c.set(fx + dx, fy + (abs(dx) // 2), fcol)
+                c.set(fx + dx, fy - 1 + (abs(dx) // 2), daisy)
+        else:
+            c.set(fx - 2.0, fy, fcol)
+            c.set(fx + 2.0, fy, fcol)
+            c.set(fx, fy - 2.0, fcol)
+            c.set(fx, fy + 2.0, fcol)
+            c.set(fx - 1.0, fy - 1.0, fcol)
+            c.set(fx + 1.0, fy - 1.0, fcol)
+            c.set(fx - 1.0, fy + 1.0, fcol)
+            c.set(fx + 1.0, fy + 1.0, fcol)
+            c.set(fx, fy, flower_center)
+
+    return c
+
+
+def make_meadow_shrub(variant_idx: int) -> Canvas:
+    """
+    96x64 painterly dry wild shrub & overgrown hedgerow bramble card:
+    gnarled woody twigs + ragged olive-umber/golden-lit foliage sprays grounded cleanly at y=h-1.
+    """
+    w, h = 96, 64
+    c = Canvas(w, h)
+    rng = random.Random(27400 + variant_idx * 131)
+
+    twig_dk = (66, 48, 32, 255)
+    leaf_deep = (74, 80, 44, 255)
+    leaf_mid = (116, 122, 64, 255)
+    leaf_warm = (168, 152, 80, 255)
+    leaf_rim = (224, 198, 114, 255)
+
+    cx = w * 0.5
+    base_y = float(h - 1)
+
+    # Woody radiating stems anchored strictly to the bottom edge
+    for bi in range(9):
+        ang = -math.pi * 0.14 - (bi / 8.0) * math.pi * 0.72 + rng.uniform(-0.08, 0.08)
+        blen = rng.uniform(26.0, 46.0)
+        bx0 = cx + rng.uniform(-12.0, 12.0)
+        bx1 = bx0 + math.cos(ang) * blen
+        by1 = base_y + math.sin(ang) * blen
+        c.line(bx0, base_y, bx1, by1, twig_dk, 2.0)
+
+    # Layered jagged ragged leaf sprays (ZERO circular balloon blobs!)
+    clusters = [
+        (cx - 24, base_y - 14, 22.0, 14.0),
+        (cx + 24, base_y - 13, 22.0, 13.0),
+        (cx - 10, base_y - 26, 24.0, 16.0),
+        (cx + 12, base_y - 24, 24.0, 15.0),
+        (cx, base_y - 34, 22.0, 14.0),
+        (cx, base_y - 10, 32.0, 11.0),
+    ]
+    for scx, scy, rx, ry in clusters:
+        for _ in range(75):
+            ang = rng.uniform(0.0, math.tau)
+            rad = math.pow(rng.random(), 0.52)
+            px = scx + math.cos(ang) * rx * rad
+            py = min(base_y, scy + math.sin(ang) * ry * rad)
+            if py > base_y - 14.0:
+                col = leaf_deep
+            elif py > base_y - 28.0:
+                col = leaf_mid if rng.random() < 0.7 else leaf_deep
+            else:
+                col = leaf_warm if rng.random() < 0.65 else leaf_mid
+            dx = rng.uniform(1.4, 3.4)
+            dy = rng.uniform(-2.0, 1.5)
+            c.line(px - dx, py - dy, px + dx, py + dy, col, rng.uniform(1.4, 2.2))
+
+    # Golden backlit upper twigs & sunlit foliage rim tips
+    for scx, scy, rx, ry in clusters[2:5]:
+        for _ in range(36):
+            px = scx + rng.uniform(-rx * 0.75, rx * 0.85)
+            py = scy - rng.uniform(0.0, ry * 0.90)
+            c.line(px - 1.5, py, px + 2.0, py - 1.2, leaf_rim, 1.3)
+
+    # Wispy dry weed shoots poking out around base & crown
+    for _ in range(18):
+        wx = cx + rng.uniform(-34.0, 34.0)
+        wh = rng.uniform(18.0, 48.0)
+        c.line(wx, base_y, wx + rng.uniform(-9.0, 11.0), base_y - wh, leaf_warm, 1.0)
+
+    return c
+
+
+def make_chainlink_fence_tex() -> Canvas:
+    """
+    96x96 crisp alpha-cutout weathered rusted chain-link wire mesh with
+    climbing dry golden weeds & olive vines along the bottom and rail.
+    """
+    w, h = 96, 96
+    c = Canvas(w, h)
+    rng = random.Random(28800)
+
+    wire_dk = (74, 64, 56, 235)
+    wire_rust = (128, 78, 48, 240)
+    wire_lit = (158, 134, 108, 225)
+    vine_dk = (78, 86, 46, 255)
+    vine_mid = (126, 132, 68, 255)
+    vine_gold = (198, 174, 96, 255)
+
+    # Diagonal diamond chain-link wire weave (pitch = 12px)
+    pitch = 12
+    for y in range(h):
+        for x in range(w):
+            d1 = (x + y) % pitch
+            d2 = (x - y) % pitch
+            if d1 == 0 or d2 == 0:
+                # Rust patches & weathered breaks near top edge
+                rust_n = math.sin(x * 0.14 + y * 0.09) + math.cos(x * 0.07 - y * 0.17)
+                if y < 10 and (x % 29) < 7:
+                    continue
+                if rust_n > 0.35:
+                    col = wire_rust
+                elif (x + y) % 3 == 0:
+                    col = wire_lit
+                else:
+                    col = wire_dk
+                c.set(x, y, col)
+
+    # Climbing overgrown golden weeds & bramble vines creeping up the lower half of the wire mesh
+    for vi in range(10):
+        vx = 6.0 + vi * 9.5 + rng.uniform(-3.0, 3.0)
+        vh = rng.uniform(28.0, 68.0)
+        steps = int(vh)
+        for k in range(steps):
+            t = k / max(1.0, vh)
+            px = vx + math.sin(t * 7.5 + vi) * 4.2
+            py = (h - 1) - k
+            c.set(px, py, vine_dk if t < 0.45 else vine_mid)
+            if k % 5 == 0:
+                ld = 1.0 if ((k + vi) % 2 == 0) else -1.0
+                c.line(px, py, px + ld * rng.uniform(2.5, 5.5), py - rng.uniform(1.0, 3.0), vine_gold if t > 0.55 else vine_mid, 1.4)
 
     return c
 
@@ -857,6 +1055,16 @@ def main() -> int:
         pw = OUT_DIR / f"wildflower_cluster_{i}.png"
         wf.save_png(pw)
         print(f"Generated {pw.relative_to(ROOT_DIR)} ({wf.w}x{wf.h})")
+
+        sh = make_meadow_shrub(i)
+        psh = OUT_DIR / f"meadow_shrub_{i}.png"
+        sh.save_png(psh)
+        print(f"Generated {psh.relative_to(ROOT_DIR)} ({sh.w}x{sh.h})")
+
+    cl = make_chainlink_fence_tex()
+    pcl = OUT_DIR / "chainlink_fence.png"
+    cl.save_png(pcl)
+    print(f"Generated {pcl.relative_to(ROOT_DIR)} ({cl.w}x{cl.h})")
 
     birds = make_field_bird_sheet()
     pb = OUT_DIR / "field_bird_sheet.png"

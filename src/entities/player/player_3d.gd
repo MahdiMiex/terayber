@@ -1179,6 +1179,8 @@ func _update_run_cycle_footsteps() -> void:
 	if _is_in_outskirts_farmland(global_position):
 		var fast_run := horiz_speed > 5.0
 		_spawn_farmland_chaff_puff(global_position, 4 if fast_run else 3, 8 if fast_run else 5, fast_run)
+		if global_position.x < -38.0 and am != null and am.has_method("notify_wheat_footstep_brush"):
+			am.call("notify_wheat_footstep_brush", horiz_speed)
 
 
 func _on_player_died() -> void:

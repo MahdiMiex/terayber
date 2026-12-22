@@ -365,7 +365,7 @@ func _build_depth_corridor_and_road() -> void:
 	var out_mat := PixelArtFactory.get_outskirts_ground_material()
 	_create_solid_block("OutskirtsGroundFront", Vector3(154.0, 1.0, 9.2), Vector3(-105.0, -0.5, 4.35), out_mat)
 	_create_solid_block("OutskirtsGroundBack", Vector3(154.0, 1.0, 2.95), Vector3(-105.0, -0.5, -1.725), out_mat)
-	var out_north := _create_visual_box("OutskirtsTerrainNorth", Vector3(198.0, 0.5, 62.0), Vector3(-126.0, -0.25, -33.2), out_mat, _backdrop_root)
+	var out_north := _create_visual_box("OutskirtsTerrainNorth", Vector3(204.0, 0.5, 66.0), Vector3(-128.0, -0.29, -36.1), out_mat, _backdrop_root)
 	out_north.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var out_south := _create_visual_box("OutskirtsTerrainSouth", Vector3(198.0, 0.5, 10.0), Vector3(-126.0, -0.25, 11.2), out_mat, _backdrop_root)
 	out_south.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -717,7 +717,7 @@ func _spawn_pine_tree_3d(prefix: String, pos: Vector3, tree_h: float, mat_pool: 
 	card.name = prefix
 	card.mesh = qm
 	card.material_override = mat_pool[posmod(variant_idx, mat_pool.size())]
-	card.position = pos + Vector3(0.0, tree_h * 0.48, 0.0)
+	card.position = pos + Vector3(0.0, tree_h * 0.50, 0.0)
 	card.rotation_degrees = Vector3(0.0, float(((variant_idx * 11) % 16) - 8), tilt_deg)
 	if flip_x:
 		card.scale.x = -1.0
@@ -998,43 +998,151 @@ func trigger_wheat_wake_boost(boost: float = 1.2) -> void:
 	_wheat_wake_boost = clampf(maxf(_wheat_wake_boost, boost), 0.0, 2.0)
 
 
-func _outskirts_hill_height(wx: float, wz: float) -> float:
-	## Multi-octave deterministic FBM terrain elevation for rolling golden hills (Layers 2-4, Z < -4.5)
-	## Smoothly flattens along the road corridor (Z >= -5.2), Homestead Barn pad, and Golden Creek bed!
-	if wz >= -4.8:
+func get_outskirts_ground_y(wx: float, wz: float) -> float:
+	## Exact analytical terrain/hill height for Western Outskirts (X = -196 .. -32, Z = +10 .. -85).
+	## Smoothly blends down to Y = 0.0 at Z = -2.5 so ZERO gap or floating foliage exists between road & hills!
+	if wz >= -2.5:
 		return 0.0
-	var depth_t := clampf((-wz - 4.8) / 38.0, 0.0, 1.0)
-	var base_rise := pow(depth_t, 1.25) * 4.6
-	var oct1 := sin(wx * 0.052 + wz * 0.044) * 1.45
-	var oct2 := cos(wx * 0.115 - wz * 0.088 + 1.1) * 0.68
-	var oct3 := sin(wx * 0.21 + wz * 0.17 + 0.5) * 0.24
-	var undul := (oct1 + oct2 + oct3) * clampf((-wz - 4.8) / 14.0, 0.0, 1.0)
-	var h := maxf(0.0, base_rise + undul)
+	var z_clamped := clampf(wz, -64.0, -2.5)
+	var edge_blend := clampf((-z_clamped - 2.5) / 3.8, 0.0, 1.0)
+	edge_blend = edge_blend * edge_blend * (3.0 - 2.0 * edge_blend)
 
-	# Gently carve low hollow around Mara's Homestead Barn & Silo (X=-92..-86, Z=-5..-12)
+	var depth_t := clampf((-z_clamped - 2.5) / 48.0, 0.0, 1.0)
+	var base_rise := pow(depth_t, 1.28) * 5.4
+	var oct1 := sin(wx * 0.052 + z_clamped * 0.044) * 1.45
+	var oct2 := cos(wx * 0.115 - z_clamped * 0.088 + 1.1) * 0.68
+	var oct3 := sin(wx * 0.21 + z_clamped * 0.17 + 0.5) * 0.24
+	var undul := (oct1 + oct2 + oct3) * clampf((-z_clamped - 3.5) / 14.0, 0.0, 1.0)
+	var h := maxf(0.0, (base_rise + undul) * edge_blend)
+
+	# Smoothly flatten pad around Vance's Camper (X=-61..-52, Z=-2.5..-6.2)
+	var camp_dx := (wx + 56.8) / 6.2
+	var camp_dz := (z_clamped + 4.0) / 3.0
+	var camp_mask := clampf(1.0 - exp(-(camp_dx * camp_dx + camp_dz * camp_dz)), 0.0, 1.0)
+	h *= lerpf(0.04, 1.0, camp_mask)
+
+	# Gently carve low hollow around Mara's Homestead Barn & Silo (X=-99..-83, Z=-2.5..-12)
 	var barn_dx := (wx + 91.5) / 12.5
-	var barn_dz := (wz + 7.2) / 5.5
+	var barn_dz := (z_clamped + 7.2) / 5.5
 	var barn_mask := clampf(1.0 - exp(-(barn_dx * barn_dx + barn_dz * barn_dz)), 0.0, 1.0)
-	h *= lerpf(0.18, 1.0, barn_mask)
+	h *= lerpf(0.10, 1.0, barn_mask)
 
-	# Gently carve shallow valley dip along Golden Creek (X ~ -114.5 + (wz+2)*0.24)
-	var creek_cx := -114.5 + (wz + 2.0) * 0.24
+	# Gently flatten pad around Exile Caravan (X=-108..-102, Z=-2.5..-6.5)
+	var car_dx := (wx + 105.0) / 5.2
+	var car_dz := (z_clamped + 4.3) / 2.8
+	var car_mask := clampf(1.0 - exp(-(car_dx * car_dx + car_dz * car_dz)), 0.0, 1.0)
+	h *= lerpf(0.06, 1.0, car_mask)
+
+	# Gently carve shallow valley dip along curving Golden Creek
+	var creek_cx := _get_golden_creek_center_x(z_clamped)
 	var creek_d := absf(wx - creek_cx)
-	if creek_d < 7.5:
-		var ct := clampf((creek_d - 2.0) / 5.5, 0.0, 1.0)
+	if creek_d < 7.8:
+		var ct := clampf((creek_d - 2.1) / 5.7, 0.0, 1.0)
 		h *= ct * ct * (3.0 - 2.0 * ct)
+
+	# Smoothly level threshold pad right around the Cloud-Gate Torii (X=-160..-149, Z=-2.5..-6.2)
+	var gate_dx := (wx + 154.6) / 6.5
+	var gate_dz := (z_clamped + 3.2) / 3.4
+	var gate_mask := clampf(1.0 - exp(-(gate_dx * gate_dx + gate_dz * gate_dz)), 0.0, 1.0)
+	h *= lerpf(0.04, 1.0, gate_mask)
 	return h
 
 
+func _get_golden_creek_center_x(wz: float) -> float:
+	return -114.5 + (wz + 2.0) * 0.24 + sin(wz * 0.16) * 0.85
+
+
+func _outskirts_hill_height(wx: float, wz: float) -> float:
+	return get_outskirts_ground_y(wx, wz)
+
+
+func _make_grounded_card_transform(
+	wx: float,
+	wz: float,
+	quad_size: Vector2,
+	sc_w: float,
+	sc_h: float,
+	ry_deg: float,
+	rz_deg: float,
+	flip_x: bool,
+	embed: float = 0.12
+) -> Transform3D:
+	var ground_y := get_outskirts_ground_y(wx, wz)
+	var b := Basis.from_euler(Vector3(0.0, deg_to_rad(ry_deg), deg_to_rad(rz_deg)))
+	b = b.scaled(Vector3(sc_w * (-1.0 if flip_x else 1.0), sc_h, 1.0))
+	var center_y := ground_y - embed + (0.5 * quad_size.y * sc_h)
+	return Transform3D(b, Vector3(wx, center_y, wz))
+
+
+func _spawn_weathered_chainlink_fence(f_name: String, x_start: float, x_end: float, z_pos: float, parent: Node) -> void:
+	## Weathered rusted chain-link fence segments with leaning galvanized posts,
+	## sagging top rails, alpha-cutout diamond wire mesh & climbing golden weeds.
+	var fence_root := Node3D.new()
+	fence_root.name = f_name
+	parent.add_child(fence_root)
+
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color("#574c42")
+	post_mat.roughness = 0.80
+	post_mat.metallic = 0.42
+	var wire_mat := PixelArtFactory.get_outskirts_chainlink_material()
+
+	var x0 := minf(x_start, x_end)
+	var x1 := maxf(x_start, x_end)
+	var step := 2.4
+	var x := x0
+	var idx := 0
+	var prev_top := Vector3.ZERO
+	var has_prev := false
+	while x <= x1 + 0.05:
+		var px := minf(x, x1)
+		var gy := get_outskirts_ground_y(px, z_pos)
+		var post_h := 1.48 + float(idx % 3) * 0.05
+		var lean_deg := float(((idx * 7) % 7) - 3) * 1.6
+		var post := _create_cylinder(
+			"%s_Post_%d" % [f_name, idx],
+			0.038,
+			post_h,
+			Vector3(px, gy - 0.12 + post_h * 0.5, z_pos),
+			Vector3(0.0, 0.0, lean_deg),
+			post_mat,
+			fence_root
+		)
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var top_pt := Vector3(px - sin(deg_to_rad(lean_deg)) * (post_h * 0.45), gy - 0.12 + post_h - 0.04, z_pos)
+		if has_prev:
+			var seg_w := px - prev_top.x
+			var mid_x := (px + prev_top.x) * 0.5
+			var mid_gy := get_outskirts_ground_y(mid_x, z_pos)
+			var panel_h := 1.42
+			var qm := QuadMesh.new()
+			qm.size = Vector2(maxf(0.4, seg_w + 0.04), panel_h)
+			var panel := MeshInstance3D.new()
+			panel.name = "%s_Wire_%d" % [f_name, idx]
+			panel.mesh = qm
+			panel.material_override = wire_mat
+			panel.position = Vector3(mid_x, mid_gy - 0.12 + panel_h * 0.5, z_pos)
+			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			fence_root.add_child(panel)
+			var rail := _spawn_brace_beam(prev_top, top_pt, 0.028, post_mat, fence_root)
+			rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		prev_top = top_pt
+		has_prev = true
+		if px >= x1 - 0.01:
+			break
+		x += step
+		idx += 1
+
+
 func _build_outskirts_rolling_hills(parent: Node) -> void:
-	## Sculpted low-poly/FBM undulating golden hills mesh (X=-188..-34, Z=-4.6..-50) with
-	## sunlit golden-ochre crests, deep twilight-umber hollows & slow drifting cloud shadows!
-	var nx := 54
-	var nz := 20
-	var x_min := -188.0
-	var x_max := -34.0
-	var z_near := -4.6
-	var z_far := -50.0
+	## Sculpted multi-octave FBM undulating golden hills mesh (X=-196..-32, Z=-2.5..-64)
+	## Smoothly meets the flat road at Z=-2.5 (Y=0.0) with TRUE upward (+Y) CW front-face winding!
+	var nx := 96
+	var nz := 32
+	var x_min := -196.0
+	var x_max := -32.0
+	var z_near := -2.5
+	var z_far := -64.0
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1047,7 +1155,7 @@ func _build_outskirts_rolling_hills(parent: Node) -> void:
 		for ix in range(nx + 1):
 			var tx := float(ix) / float(nx)
 			var wx := lerpf(x_min, x_max, tx)
-			var wy := _outskirts_hill_height(wx, wz) - 0.18
+			var wy := get_outskirts_ground_y(wx, wz)
 			row.append(Vector3(wx, wy, wz))
 		verts.append(row)
 
@@ -1057,13 +1165,13 @@ func _build_outskirts_rolling_hills(parent: Node) -> void:
 			var p10: Vector3 = verts[iz][ix + 1] as Vector3
 			var p01: Vector3 = verts[iz + 1][ix] as Vector3
 			var p11: Vector3 = verts[iz + 1][ix + 1] as Vector3
-			# Two triangles oriented with upward normals (+Y)
-			for tri_p in [p00, p10, p11, p00, p11, p01]:
+			# Godot CW front-face winding looking down from +Y -> TRUE upward (+Y) normals!
+			for tri_p in [p00, p01, p11, p00, p11, p10]:
 				var vp: Vector3 = tri_p as Vector3
-				var h_norm := clampf(vp.y / 5.2, 0.0, 1.0)
+				var h_norm := clampf(vp.y / 5.4, 0.0, 1.0)
 				var u := (vp.x - x_min) / (x_max - x_min)
 				var v := (vp.z - z_near) / (z_far - z_near)
-				var crest_col := Color("#544024").lerp(Color("#b58130"), h_norm)
+				var crest_col := Color("#4c3c1e").lerp(Color("#ba8532"), h_norm)
 				st.set_color(crest_col)
 				st.set_uv(Vector2(u, v))
 				st.add_vertex(vp)
@@ -1078,6 +1186,21 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley;
 
 varying vec3 v_wp;
 
+float hhash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float hnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hhash(i), hhash(i + vec2(1.0, 0.0)), u.x),
+		mix(hhash(i + vec2(0.0, 1.0)), hhash(i + vec2(1.0, 1.0)), u.x),
+		u.y
+	);
+}
+
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -1086,11 +1209,14 @@ void fragment() {
 	float ca = sin(v_wp.x * 0.048 - TIME * 0.18 + v_wp.z * 0.032);
 	float cb = cos(v_wp.x * 0.027 - TIME * 0.11 - v_wp.z * 0.044);
 	float cloud = smoothstep(-0.25, 0.72, ca * 0.62 + cb * 0.38);
-	float stripe = 0.92 + 0.08 * sin(v_wp.x * 0.42 + v_wp.z * 0.25);
-	vec3 shadow_tint = vec3(0.42, 0.38, 0.50);
-	vec3 lit_tint = vec3(1.12, 1.02, 0.88);
-	ALBEDO = COLOR.rgb * mix(shadow_tint, lit_tint, cloud) * stripe;
-	ROUGHNESS = 0.94;
+	float meadow_var = hnoise(v_wp.xz * 0.18);
+	float grain = 0.88 + 0.24 * hnoise(v_wp.xz * 1.45);
+	vec3 olive_patch = vec3(0.42, 0.44, 0.20);
+	vec3 base_meadow = mix(COLOR.rgb, olive_patch, smoothstep(0.55, 0.88, meadow_var) * 0.42);
+	vec3 shadow_tint = vec3(0.46, 0.40, 0.50);
+	vec3 lit_tint = vec3(1.16, 1.04, 0.86);
+	ALBEDO = base_meadow * mix(shadow_tint, lit_tint, cloud) * grain;
+	ROUGHNESS = 0.93;
 	METALLIC = 0.0;
 }
 """
@@ -1246,7 +1372,7 @@ func _spawn_field_pennant_line(p_name: String, p0: Vector3, p1: Vector3, count: 
 
 
 func _spawn_golden_creek_and_footbridge(center_pos: Vector3, world_parent: Node, backdrop_parent: Node) -> void:
-	## Vista 4 Hero Landmark: Winding Sunset-Reflecting Golden Creek & Walkable Rustic Timber Footbridge (X = -114.5)
+	## Vista 4 Hero Landmark: Shimmering Golden-Hour Winding Creek & Walkable Rustic Timber Footbridge (X = -114.5)
 	var wood_dk := StandardMaterial3D.new()
 	wood_dk.albedo_color = Color("#453020")
 	wood_dk.roughness = 0.90
@@ -1254,66 +1380,177 @@ func _spawn_golden_creek_and_footbridge(center_pos: Vector3, world_parent: Node,
 	wood_pl.albedo_color = Color("#63462d")
 	wood_pl.roughness = 0.86
 	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("#4d4843")
-	stone_mat.roughness = 0.88
+	stone_mat.albedo_color = Color("#4b463e")
+	stone_mat.roughness = 0.86
+	var moss_stone_mat := StandardMaterial3D.new()
+	moss_stone_mat.albedo_color = Color("#3f4e34")
+	moss_stone_mat.roughness = 0.90
 
-	# Animated shimmering sunset-reflecting Golden Creek water shader (organic soft-edged stream — ZERO hard slab!)
+	# Rich Fresnel golden-hour sunset-reflecting stream shader (liquid amber/rose sky reflection, current ripples, sun sparkle)
 	var water_shader := Shader.new()
 	water_shader.code = """
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+varying vec3 v_wp;
+
+float whash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float wnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(whash(i), whash(i + vec2(1.0, 0.0)), u.x),
+		mix(whash(i + vec2(0.0, 1.0)), whash(i + vec2(1.0, 1.0)), u.x),
+		u.y
+	);
+}
+
+void vertex() {
+	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
-	float edge = smoothstep(0.0, 0.24, UV.x) * (1.0 - smoothstep(0.76, 1.0, UV.x));
-	float rip1 = sin(UV.y * 54.0 - TIME * 2.8 + sin(UV.x * 16.0) * 1.4);
-	float rip2 = cos(UV.y * 92.0 - TIME * 4.1 + UV.x * 22.0);
-	float shimmer = smoothstep(0.35, 0.95, rip1 * 0.6 + rip2 * 0.4);
-	vec3 deep_indigo = vec3(0.14, 0.19, 0.29);
-	vec3 sunset_gold = vec3(0.95, 0.62, 0.25);
-	vec3 col = mix(deep_indigo, sunset_gold, 0.26 + 0.58 * shimmer);
+	// Organic wavy shoreline edge mask so stream banks blend softly into reeds & soil
+	float shore_wobble = (wnoise(vec2(UV.y * 12.0, 2.5)) - 0.5) * 0.14;
+	float ux = clamp(UV.x + shore_wobble, 0.0, 1.0);
+	float edge = smoothstep(0.02, 0.22, ux) * (1.0 - smoothstep(0.78, 0.98, ux));
+	float bank_foam = (smoothstep(0.04, 0.16, ux) * (1.0 - smoothstep(0.16, 0.28, ux)))
+		+ (smoothstep(0.72, 0.84, ux) * (1.0 - smoothstep(0.84, 0.96, ux)));
+
+	// Layered downstream flowing water ripples
+	float flow_a = wnoise(vec2(v_wp.x * 2.4 + sin(v_wp.z * 0.6) * 0.6, v_wp.z * 1.45 - TIME * 1.35));
+	float flow_b = wnoise(vec2(v_wp.x * 4.6 - TIME * 0.35, v_wp.z * 2.9 - TIME * 2.15));
+	float rip = flow_a * 0.58 + flow_b * 0.42;
+
+	// Grazing-angle Fresnel sunset sky mirror reflection (deep dark twilight-teal water -> rich rippling sunset gold streaks!)
+	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float fresnel = pow(1.0 - ndv, 1.8);
+	vec3 deep_water = vec3(0.05, 0.08, 0.12);
+	vec3 mid_water = vec3(0.16, 0.18, 0.22);
+	vec3 sky_amber = vec3(0.82, 0.44, 0.16);
+	vec3 sky_gold = vec3(1.00, 0.72, 0.28);
+	vec3 sky_glint = vec3(1.00, 0.94, 0.70);
+
+	// Crisp flowing horizontal wave ripples catching the low western sunset sun!
+	float wave_band = sin(v_wp.z * 7.8 - TIME * 2.4 + flow_a * 4.5) * 0.5 + 0.5;
+	float wave_fine = sin(v_wp.z * 16.5 - TIME * 3.8 + flow_b * 5.2 + v_wp.x * 2.1) * 0.5 + 0.5;
+	float ripple_crest = smoothstep(0.62, 0.94, wave_band * 0.62 + wave_fine * 0.38);
+	float sun_path = exp(-pow((ux - 0.50) / 0.26, 2.0));
+	float sparkle = smoothstep(0.76, 0.97, wave_fine * flow_a * 1.45) * sun_path;
+
+	vec3 base_col = mix(deep_water, mid_water, clamp(rip * 0.65 + fresnel * 0.35, 0.0, 1.0));
+	vec3 sky_ref = mix(sky_amber, sky_gold, clamp(ripple_crest * 0.75 + sun_path * 0.35, 0.0, 1.0));
+	vec3 col = mix(base_col, sky_ref, clamp(0.18 + ripple_crest * 0.58 + fresnel * 0.22, 0.0, 0.88));
+	col = mix(col, sky_glint, sparkle * 0.85);
+	col = mix(col, vec3(0.62, 0.52, 0.36), bank_foam * 0.26 * (0.4 + 0.6 * flow_b));
+
 	ALBEDO = col;
-	EMISSION = sunset_gold * (0.12 + 0.34 * shimmer) * edge;
-	ROUGHNESS = mix(0.28, 0.08, shimmer);
+	EMISSION = mix(sky_amber, sky_glint, sparkle) * (ripple_crest * 0.24 + sparkle * 0.55) * edge;
+	ROUGHNESS = mix(0.22, 0.05, clamp(ripple_crest + sparkle, 0.0, 1.0));
 	METALLIC = 0.22;
-	ALPHA = edge * 0.92;
+	SPECULAR = 0.88;
+	ALPHA = edge * 0.93;
 }
 """
 	var water_mat := ShaderMaterial.new()
 	water_mat.shader = water_shader
 
-	# Soft-edged organic stream segments behind & in front of the bridge (keeps road solid & smooth!)
-	var q_north := QuadMesh.new()
-	q_north.size = Vector2(3.1, 34.0)
-	var seg_north := MeshInstance3D.new()
-	seg_north.name = "GoldenCreekNorth"
-	seg_north.mesh = q_north
-	seg_north.material_override = water_mat
-	seg_north.position = Vector3(center_pos.x - 3.6, 0.022, -19.0)
-	seg_north.rotation_degrees = Vector3(-90.0, -13.5, 0.0)
-	seg_north.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	backdrop_parent.add_child(seg_north)
+	# Build a smooth, organically curving ribbons mesh for the Golden Creek following the valley floor!
+	var build_creek_ribbon := func(mesh_name: String, z_start: float, z_end: float, half_w_start: float, half_w_end: float, segs: int) -> void:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rows: Array[Array] = []
+		for i in range(segs + 1):
+			var t := float(i) / float(segs)
+			var wz := lerpf(z_start, z_end, t)
+			var cx := _get_golden_creek_center_x(wz)
+			var hw := lerpf(half_w_start, half_w_end, t) * (1.0 + 0.14 * sin(wz * 0.45))
+			var wy_l := get_outskirts_ground_y(cx - hw, wz) + 0.032
+			var wy_r := get_outskirts_ground_y(cx + hw, wz) + 0.032
+			var wy := minf(wy_l, wy_r)
+			rows.append([Vector3(cx - hw, wy, wz), Vector3(cx + hw, wy, wz), t])
+		for i in range(segs):
+			var r0: Array = rows[i]
+			var r1: Array = rows[i + 1]
+			var l0: Vector3 = r0[0] as Vector3
+			var rr0: Vector3 = r0[1] as Vector3
+			var l1: Vector3 = r1[0] as Vector3
+			var rr1: Vector3 = r1[1] as Vector3
+			var v0 := float(r0[2])
+			var v1 := float(r1[2])
+			# CW winding looking down from +Y (l0->l1->rr1, l0->rr1->rr0 when z decreases)
+			var tris := (
+				[[l0, Vector2(0.0, v0)], [l1, Vector2(0.0, v1)], [rr1, Vector2(1.0, v1)], [l0, Vector2(0.0, v0)], [rr1, Vector2(1.0, v1)], [rr0, Vector2(1.0, v0)]]
+				if z_end < z_start
+				else [[l0, Vector2(0.0, v0)], [rr1, Vector2(1.0, v1)], [l1, Vector2(0.0, v1)], [l0, Vector2(0.0, v0)], [rr0, Vector2(1.0, v0)], [rr1, Vector2(1.0, v1)]]
+			)
+			for pt in tris:
+				st.set_uv(pt[1] as Vector2)
+				st.add_vertex(pt[0] as Vector3)
+		st.generate_normals()
+		var inst := MeshInstance3D.new()
+		inst.name = mesh_name
+		inst.mesh = st.commit()
+		inst.material_override = water_mat
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		backdrop_parent.add_child(inst)
 
-	var q_south := QuadMesh.new()
-	q_south.size = Vector2(2.6, 9.2)
-	var seg_south := MeshInstance3D.new()
-	seg_south.name = "GoldenCreekSouth"
-	seg_south.mesh = q_south
-	seg_south.material_override = water_mat
-	seg_south.position = Vector3(center_pos.x + 0.9, 0.022, 6.0)
-	seg_south.rotation_degrees = Vector3(-90.0, -13.5, 0.0)
-	seg_south.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	backdrop_parent.add_child(seg_south)
+	# Continuous curving creek behind and under the bridge (Z = +1.4 .. -42.0) and foreground south channel (Z = +1.4 .. +10.5)
+	build_creek_ribbon.call("GoldenCreekNorth", 1.35, -44.0, 1.85, 2.55, 28)
+	build_creek_ribbon.call("GoldenCreekSouth", 1.35, 10.5, 1.85, 2.25, 10)
 
-	# Mossy creek-bank stones & swaying reeds framing both water edges organically
-	var bank_rocks := [
-		Vector3(center_pos.x - 2.25, 0.14, -2.75), Vector3(center_pos.x + 1.75, 0.12, -3.05),
-		Vector3(center_pos.x - 2.75, 0.18, -5.55), Vector3(center_pos.x + 1.15, 0.16, -6.10),
-		Vector3(center_pos.x - 0.85, 0.12, 2.25), Vector3(center_pos.x + 2.10, 0.14, 2.85),
-		Vector3(center_pos.x - 0.35, 0.11, 4.35), Vector3(center_pos.x + 2.45, 0.13, 4.90),
-	]
-	for bri in range(bank_rocks.size()):
-		var rk := _create_visual_box("CreekBankRock_%d" % bri, Vector3(0.62 + float(bri % 2) * 0.22, 0.28, 0.52), bank_rocks[bri] as Vector3, stone_mat, world_parent)
-		rk.rotation_degrees = Vector3(0.0, float(bri * 29), float((bri % 3) - 1) * 8.0)
+	# Mossy creek-bank stones & boulders grounded organically along both curving banks
+	var bank_zs := [-2.8, -4.8, -7.4, -10.4, -14.2, 2.3, 4.1, 6.2]
+	for bzi in range(bank_zs.size()):
+		var bz := float(bank_zs[bzi])
+		var bcx := _get_golden_creek_center_x(bz)
+		for side_v in [-1.0, 1.0]:
+			var side: float = float(side_v)
+			var rx := bcx + side * (2.15 + float((bzi * 3) % 3) * 0.28)
+			var rgy := get_outskirts_ground_y(rx, bz)
+			var rh := 0.22 + float((bzi + int(side > 0.0)) % 3) * 0.08
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.22 + float(bzi % 2) * 0.08
+			cm.bottom_radius = 0.42 + float(bzi % 2) * 0.12
+			cm.height = rh
+			cm.radial_segments = 7
+			var rk := MeshInstance3D.new()
+			rk.name = "CreekBankRock_%d_%d" % [bzi, int(side > 0.0)]
+			rk.mesh = cm
+			rk.material_override = moss_stone_mat if ((bzi + int(side > 0.0)) % 2 == 0) else stone_mat
+			rk.position = Vector3(rx, rgy - 0.06 + rh * 0.5, bz)
+			rk.scale = Vector3(1.25, 0.82, 0.92)
+			rk.rotation_degrees = Vector3(float((bzi % 3) - 1) * 5.0, float(bzi * 37 + int(side * 22)), float((bzi % 2) * 6 - 3))
+			rk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world_parent.add_child(rk)
+
+	# Lush swaying tall golden creek reeds & riverside shrubs lining both banks!
+	var reed_buckets: Array = [[], []]
+	var shrub_xf: Array[Transform3D] = []
+	for rzi in range(18):
+		var rz := -2.5 - float(rzi) * 1.45
+		var rcx := _get_golden_creek_center_x(rz)
+		for side_v in [-1.0, 1.0]:
+			var side: float = float(side_v)
+			var bx := rcx + side * (1.85 + float(rzi % 3) * 0.22)
+			var sc_h := 1.05 + float(rzi % 3) * 0.18
+			var sc_w := 0.95 + float((rzi + 1) % 3) * 0.18
+			var xf := _make_grounded_card_transform(bx, rz, Vector2(1.06, 1.24), sc_w, sc_h, side * 22.0, side * 6.0, side < 0.0, 0.12)
+			(reed_buckets[rzi % 2] as Array).append(xf)
+			if rzi % 3 == 0 and rz > -20.0:
+				var sxf := _make_grounded_card_transform(bx + side * 0.75, rz - 0.3, Vector2(1.55, 1.05), 1.0 + float(rzi % 2) * 0.25, 0.92 + float(rzi % 2) * 0.22, side * 18.0, 0.0, side < 0.0, 0.12)
+				shrub_xf.append(sxf)
+	for ri in range(2):
+		var typed_reeds: Array[Transform3D] = []
+		for t in reed_buckets[ri]:
+			typed_reeds.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch("CreekBankReeds_%d" % ri, Vector2(1.06, 1.24), PixelArtFactory.get_outskirts_wheat_material(ri, "mid"), typed_reeds, backdrop_parent)
+	if not shrub_xf.is_empty():
+		_spawn_wheat_multimesh_batch("CreekBankShrubs", Vector2(1.55, 1.05), PixelArtFactory.get_outskirts_shrub_material(0), shrub_xf, backdrop_parent)
 
 	# Flush Walkable Weathered Timber Footbridge Deck (X = -117.2 .. -111.8, Y = 0.025, ZERO trip-lip!)
 	var br := Node3D.new()
@@ -1322,7 +1559,7 @@ void fragment() {
 	world_parent.add_child(br)
 	for pli in range(11):
 		var px := -2.5 + float(pli) * 0.50
-		var pl := _create_visual_box("BridgePlank_%d" % pli, Vector3(0.44, 0.04, 3.55), Vector3(px, 0.022, -0.40), wood_pl if (pli % 2 == 0) else wood_dk, br)
+		var pl := _create_visual_box("BridgePlank_%d" % pli, Vector3(0.44, 0.04, 3.55), Vector3(px, 0.028, -0.40), wood_pl if (pli % 2 == 0) else wood_dk, br)
 		pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Side stringer curbs (outside player Z bounds) & rustic timber north railing posts
 	_create_visual_box("BridgeCurbN", Vector3(5.6, 0.14, 0.18), Vector3(0.0, 0.09, -2.14), wood_dk, br)
@@ -2056,20 +2293,27 @@ func _build_biome_1_outskirts() -> void:
 		var ps: Dictionary = pole_specs[pi]
 		var px := float(ps["x"])
 		var pz := float(ps["z"])
+		var pgy := get_outskirts_ground_y(px, pz)
 		var lean := float(ps["lean"])
-		var pole_n := _create_cylinder("OutskirtsPole_%d" % pi, 0.13, 7.2, Vector3(px, 3.55, pz), Vector3(0.0, 0.0, lean), pole_mat)
+		var pole_h := 7.2
+		var pole_n := _create_cylinder("OutskirtsPole_%d" % pi, 0.13, pole_h, Vector3(px, pgy - 0.12 + pole_h * 0.5, pz), Vector3(0.0, 0.0, lean), pole_mat)
 		pole_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var arm_n := _create_visual_box("OutskirtsCrossarm_%d" % pi, Vector3(0.14, 0.14, 1.48), Vector3(px - sin(deg_to_rad(lean)) * 3.1, 6.72, pz), pole_mat)
+		var arm_y := pgy - 0.12 + pole_h - 0.42
+		var arm_n := _create_visual_box("OutskirtsCrossarm_%d" % pi, Vector3(0.14, 0.14, 1.48), Vector3(px - sin(deg_to_rad(lean)) * 3.1, arm_y, pz), pole_mat)
 		arm_n.rotation_degrees.z = lean
 		if pi > 0:
 			var prev: Dictionary = pole_specs[pi - 1]
-			var ppx := float(prev["x"]) - sin(deg_to_rad(float(prev["lean"]))) * 3.1
-			var ppz := float(prev["z"])
+			var prev_x := float(prev["x"])
+			var prev_z := float(prev["z"])
+			var prev_gy := get_outskirts_ground_y(prev_x, prev_z)
+			var ppx := prev_x - sin(deg_to_rad(float(prev["lean"]))) * 3.1
+			var prev_cy := prev_gy - 0.12 + pole_h - 0.50
+			var cur_cy := pgy - 0.12 + pole_h - 0.50
 			var cpx := px - sin(deg_to_rad(lean)) * 3.1
-			_spawn_catenary_cable(Vector3(ppx, 6.64, ppz + 0.42), Vector3(cpx, 6.64, pz + 0.42), 0.68)
-			_spawn_catenary_cable(Vector3(ppx, 6.64, ppz - 0.42), Vector3(cpx, 6.64, pz - 0.42), 0.76)
+			_spawn_catenary_cable(Vector3(ppx, prev_cy, prev_z + 0.42), Vector3(cpx, cur_cy, pz + 0.42), 0.68)
+			_spawn_catenary_cable(Vector3(ppx, prev_cy, prev_z - 0.42), Vector3(cpx, cur_cy, pz - 0.42), 0.76)
 
-	# Secondary diagonal spur pole-line receding deep into the golden hills (X=-56..-138, Z=-8..-32)
+	# Secondary diagonal spur pole-line receding deep into the golden hills (X=-56..-144, Z=-8..-37)
 	var diag_poles := [
 		Vector3(-56.0, 0.0, -4.10),
 		Vector3(-69.0, 0.0, -10.8),
@@ -2080,26 +2324,32 @@ func _build_biome_1_outskirts() -> void:
 	]
 	for dpi in range(diag_poles.size()):
 		var dp_base: Vector3 = diag_poles[dpi] as Vector3
-		var dpy := _outskirts_hill_height(dp_base.x, dp_base.z)
+		var dpy := get_outskirts_ground_y(dp_base.x, dp_base.z)
 		var dlean := float(((dpi * 5) % 9) - 4) * 1.6
+		var dp_h := 6.9
 		if dpi > 0:
-			var dp_c := _create_cylinder("DiagValleyPole_%d" % dpi, 0.11, 6.9, Vector3(dp_base.x, dpy + 3.4, dp_base.z), Vector3(0.0, 0.0, dlean), pole_mat, _backdrop_root)
+			var dp_c := _create_cylinder("DiagValleyPole_%d" % dpi, 0.11, dp_h, Vector3(dp_base.x, dpy - 0.12 + dp_h * 0.5, dp_base.z), Vector3(0.0, 0.0, dlean), pole_mat, _backdrop_root)
 			dp_c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var dp_arm := _create_visual_box("DiagValleyCross_%d" % dpi, Vector3(0.12, 0.12, 1.25), Vector3(dp_base.x - sin(deg_to_rad(dlean)) * 2.9, dpy + 6.42, dp_base.z), pole_mat, _backdrop_root)
+			var dp_arm := _create_visual_box("DiagValleyCross_%d" % dpi, Vector3(0.12, 0.12, 1.25), Vector3(dp_base.x - sin(deg_to_rad(dlean)) * 2.9, dpy - 0.12 + dp_h - 0.40, dp_base.z), pole_mat, _backdrop_root)
 			dp_arm.rotation_degrees.z = dlean
 			dp_arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if dpi > 0:
 			var prev_b: Vector3 = diag_poles[dpi - 1] as Vector3
-			var prev_y := _outskirts_hill_height(prev_b.x, prev_b.z) + 6.35
-			var cur_y := dpy + 6.35
+			var prev_y := get_outskirts_ground_y(prev_b.x, prev_b.z) - 0.12 + dp_h - 0.48
+			var cur_y := dpy - 0.12 + dp_h - 0.48
 			_spawn_catenary_cable(Vector3(prev_b.x, prev_y, prev_b.z + 0.35), Vector3(dp_base.x, cur_y, dp_base.z + 0.35), 0.78, _backdrop_root)
 			_spawn_catenary_cable(Vector3(prev_b.x, prev_y, prev_b.z - 0.35), Vector3(dp_base.x, cur_y, dp_base.z - 0.35), 0.86, _backdrop_root)
 
 	for lx in [-42.2, -66.2]:
 		_spawn_industrial_streetlamp(Vector3(lx, 0.08, -2.28), Color("#ffb057"))
 
+	# Weathered rusted chain-link fence segments with climbing weeds (Sub-Zone A/B perimeter & midground pasture!)
+	_spawn_weathered_chainlink_fence("OutskirtsChainlinkBorder", -50.6, -40.8, -2.56, _world_root)
+	_spawn_weathered_chainlink_fence("OutskirtsChainlinkPasture", -67.8, -60.2, -2.48, _world_root)
+	_spawn_weathered_chainlink_fence("OutskirtsChainlinkMidHill", -71.5, -59.0, -8.4, _backdrop_root)
+
 	# Rustic wooden split-rail fencing along the north wheat verge (open at Homestead, Waystation & Golden Creek Bridge!)
-	var fence_spans := [[-76.5, -61.5], [-84.0, -77.5], [-102.0, -95.0], [-110.5, -106.5], [-123.5, -118.0]]
+	var fence_spans := [[-76.5, -72.2], [-84.0, -77.5], [-102.0, -95.0], [-110.5, -106.5], [-123.5, -118.0]]
 	for fi in range(fence_spans.size()):
 		var fx0 := float(fence_spans[fi][0])
 		var fx1 := float(fence_spans[fi][1])
@@ -2107,13 +2357,14 @@ func _build_biome_1_outskirts() -> void:
 		var seg_i := 0
 		while fpos_x <= fx1:
 			var post_h := 0.94 + float((seg_i * 3) % 3) * 0.08
-			var post := _create_visual_box("WheatFencePost_%d_%d" % [fi, seg_i], Vector3(0.11, post_h, 0.11), Vector3(fpos_x, post_h * 0.5, -2.36), wood_fence_mat)
+			var fgy := get_outskirts_ground_y(fpos_x, -2.36)
+			var post := _create_visual_box("WheatFencePost_%d_%d" % [fi, seg_i], Vector3(0.11, post_h, 0.11), Vector3(fpos_x, fgy - 0.12 + post_h * 0.5, -2.36), wood_fence_mat)
 			post.rotation_degrees.z = float(((seg_i * 7) % 7) - 3) * 1.4
 			if fpos_x + 2.6 <= fx1 + 0.1:
-				var rail_t := _create_visual_box("WheatFenceRailT_%d_%d" % [fi, seg_i], Vector3(2.65, 0.08, 0.06), Vector3(fpos_x + 1.3, 0.78, -2.34), wood_fence_mat)
+				var rail_t := _create_visual_box("WheatFenceRailT_%d_%d" % [fi, seg_i], Vector3(2.65, 0.08, 0.06), Vector3(fpos_x + 1.3, fgy + 0.68, -2.34), wood_fence_mat)
 				rail_t.rotation_degrees.z = float(((seg_i * 5) % 5) - 2) * 0.7
 				if seg_i % 4 != 2:
-					_create_visual_box("WheatFenceRailB_%d_%d" % [fi, seg_i], Vector3(2.65, 0.08, 0.06), Vector3(fpos_x + 1.3, 0.42, -2.34), wood_fence_mat)
+					_create_visual_box("WheatFenceRailB_%d_%d" % [fi, seg_i], Vector3(2.65, 0.08, 0.06), Vector3(fpos_x + 1.3, fgy + 0.34, -2.34), wood_fence_mat)
 			fpos_x += 2.6
 			seg_i += 1
 
@@ -2139,21 +2390,21 @@ func _build_biome_1_outskirts() -> void:
 	})
 
 	# Vista 2 Hero Landmark: Rusted Half-Buried Combine Harvester (X = -75.5, Z = -6.8) + Fluttering Red-and-Gold Field Pennants!
-	_spawn_rusted_combine_harvester(Vector3(-75.5, 0.0, -6.8), _world_root)
-	_spawn_field_pennant_line("FieldPennants_Harvester", Vector3(-72.6, 0.0, -2.65), Vector3(-78.8, 0.0, -3.25), 7, _world_root)
-	_spawn_field_pennant_line("FieldPennants_Homestead", Vector3(-83.0, 0.0, -2.85), Vector3(-87.2, 0.0, -2.55), 5, _world_root)
-	_spawn_field_pennant_line("FieldPennants_Creek", Vector3(-108.5, 0.0, -2.65), Vector3(-112.4, 0.0, -2.55), 5, _world_root)
+	_spawn_rusted_combine_harvester(Vector3(-75.5, get_outskirts_ground_y(-75.5, -6.8) - 0.12, -6.8), _world_root)
+	_spawn_field_pennant_line("FieldPennants_Harvester", Vector3(-72.6, get_outskirts_ground_y(-72.6, -2.65) - 0.10, -2.65), Vector3(-78.8, get_outskirts_ground_y(-78.8, -3.25) - 0.10, -3.25), 7, _world_root)
+	_spawn_field_pennant_line("FieldPennants_Homestead", Vector3(-83.0, get_outskirts_ground_y(-83.0, -2.85) - 0.10, -2.85), Vector3(-87.2, get_outskirts_ground_y(-87.2, -2.55) - 0.10, -2.55), 5, _world_root)
+	_spawn_field_pennant_line("FieldPennants_Creek", Vector3(-108.5, get_outskirts_ground_y(-108.5, -2.65) - 0.10, -2.65), Vector3(-112.4, get_outskirts_ground_y(-112.4, -2.55) - 0.10, -2.55), 5, _world_root)
 
 	# Vista 4 Hero Landmark: Winding Sunlit Golden Creek & Walkable Timber Footbridge (X = -114.5)
 	_spawn_golden_creek_and_footbridge(Vector3(-114.5, 0.0, 0.0), _world_root, _backdrop_root)
 
 	# Rustic Fluttering Scarecrow & Weathered Wooden Farm Cart + Stacked Hay Bales in the Heart of the Wheat!
-	_spawn_farmland_scarecrow(Vector3(-78.8, 0.0, -3.75), _world_root)
-	_spawn_wooden_farm_cart(Vector3(-83.4, 0.0, -3.35), _world_root)
-	_spawn_hay_bale("HayBaleMid1", Vector3(-72.8, 0.0, -3.95), true, -18.0, _world_root)
-	_spawn_hay_bale("HayBaleMid2", Vector3(-73.9, 0.0, -4.75), true, 12.0, _world_root)
-	_spawn_hay_bale("HayBaleMid3", Vector3(-109.5, 0.0, -3.55), true, 22.0, _world_root)
-	_spawn_hay_bale("HayBaleMid4", Vector3(-110.6, 0.0, -4.35), false, -8.0, _world_root)
+	_spawn_farmland_scarecrow(Vector3(-78.8, get_outskirts_ground_y(-78.8, -3.75) - 0.10, -3.75), _world_root)
+	_spawn_wooden_farm_cart(Vector3(-83.4, get_outskirts_ground_y(-83.4, -3.35) - 0.04, -3.35), _world_root)
+	_spawn_hay_bale("HayBaleMid1", Vector3(-72.8, get_outskirts_ground_y(-72.8, -3.95) - 0.06, -3.95), true, -18.0, _world_root)
+	_spawn_hay_bale("HayBaleMid2", Vector3(-73.9, get_outskirts_ground_y(-73.9, -4.75) - 0.06, -4.75), true, 12.0, _world_root)
+	_spawn_hay_bale("HayBaleMid3", Vector3(-109.5, get_outskirts_ground_y(-109.5, -3.55) - 0.06, -3.55), true, 22.0, _world_root)
+	_spawn_hay_bale("HayBaleMid4", Vector3(-110.6, get_outskirts_ground_y(-110.6, -4.35) - 0.06, -4.35), false, -8.0, _world_root)
 
 	# 3 Startled Field-Bird Flocks perched along fences & wheat crests (take flight across sunset sky when player runs within 10m!)
 	_spawn_field_bird_flock("FieldBirds_East", -61.5, [
@@ -2170,7 +2421,7 @@ func _build_biome_1_outskirts() -> void:
 	], -1.0, _world_root)
 
 	# Hero Rotating Tall Wooden Wind-Pump Windmill (framed clearly in sunset sky beside Barn!)
-	_spawn_wooden_windmill("HomesteadWindmillHero", Vector3(-80.2, 0.0, -7.2), 6.4, 28.0, _world_root)
+	_spawn_wooden_windmill("HomesteadWindmillHero", Vector3(-80.2, get_outskirts_ground_y(-80.2, -7.2) - 0.14, -7.2), 6.4, 28.0, _world_root)
 
 	# Outskirts Homestead Barn & Porch, Grain Silo, Laundry Line & Hay Bales (X = -86..-102)
 	_spawn_homestead_barn_and_silo(_world_root)
@@ -2201,184 +2452,198 @@ func _build_biome_1_outskirts() -> void:
 	_spawn_enforcer(Vector3(-115.5, 0.0, -0.3), "bat_brawler")
 
 	# =========================================================================
-	# SUB-ZONE C: SUNLIT CYPRESS RIDGE & ANCIENT SKY-GATE THRESHOLD (X = -122 .. -165)
+	# SUB-ZONE C: SUNLIT CYPRESS RIDGE & ICONIC ANCIENT CLOUD-GATE THRESHOLD (X = -122 .. -165)
 	# =========================================================================
 	var ruin_stone := ShaderMaterial.new()
 	ruin_stone.shader = preload("res://shaders/sanctuary_stone.gdshader")
-	ruin_stone.set_shader_parameter("limestone_color", Color("#e0d6be"))
-	ruin_stone.set_shader_parameter("weathered_color", Color("#877c68"))
-	ruin_stone.set_shader_parameter("moss_color", Color("#3a6b35"))
-	ruin_stone.set_shader_parameter("moss_amount", 0.52)
-	ruin_stone.set_shader_parameter("rune_intensity", 0.45)
+	ruin_stone.set_shader_parameter("limestone_color", Color("#6e6c64"))
+	ruin_stone.set_shader_parameter("weathered_color", Color("#3b3c3a"))
+	ruin_stone.set_shader_parameter("moss_color", Color("#315e32"))
+	ruin_stone.set_shader_parameter("moss_amount", 0.56)
+	ruin_stone.set_shader_parameter("rune_intensity", 0.35)
 	var lantern_core_mat := _make_emissive_mat(Color("#fff0b5"), Color("#ffc85e"), 1.85)
 
-	# Mossy stone ruins & low boundary walls guiding smoothly toward Cloudhaven Sky-Gate
+	# Tasteful weathered low mossy boundary walls along the approach (X = -126 .. -140, zero clutter near Torii!)
 	var ruin_blocks := [
-		{"pos": Vector3(-125.0, 0.48, -3.15), "sz": Vector3(2.8, 0.96, 0.55), "ry": 4.0},
-		{"pos": Vector3(-131.5, 1.15, -3.45), "sz": Vector3(0.72, 2.30, 0.72), "ry": -8.0},
-		{"pos": Vector3(-138.2, 0.54, -3.20), "sz": Vector3(3.2, 1.08, 0.58), "ry": -5.0},
-		{"pos": Vector3(-145.5, 1.35, -3.55), "sz": Vector3(0.78, 2.70, 0.78), "ry": 6.0},
+		{"x": -126.0, "z": -3.15, "sz": Vector3(2.8, 0.88, 0.52), "ry": 4.0},
+		{"x": -138.2, "z": -3.20, "sz": Vector3(3.1, 0.96, 0.54), "ry": -5.0},
 	]
 	for rbi in range(ruin_blocks.size()):
 		var rb: Dictionary = ruin_blocks[rbi]
-		var rm := _create_visual_box("CypressRuin_%d" % rbi, rb["sz"] as Vector3, rb["pos"] as Vector3, ruin_stone)
+		var rbx := float(rb["x"])
+		var rbz := float(rb["z"])
+		var rbsz: Vector3 = rb["sz"] as Vector3
+		var rbgy := get_outskirts_ground_y(rbx, rbz)
+		var rm := _create_visual_box("CypressRuin_%d" % rbi, rbsz, Vector3(rbx, rbgy - 0.12 + rbsz.y * 0.5, rbz), ruin_stone)
 		rm.rotation_degrees.y = float(rb["ry"])
 
-	# Warm stone lantern posts & fluttering prayer ribbons leading to the Sky-Gate
-	var ribbon_cols := [Color("#d95b43"), Color("#e8a848"), Color("#efe0b8")]
-	var lantern_xs := [-127.0, -135.0, -143.0, -150.5]
-	for li in range(lantern_xs.size()):
-		var lx := float(lantern_xs[li])
-		_create_visual_box("RidgeLanternBase_%d" % li, Vector3(0.42, 0.85, 0.42), Vector3(lx, 0.425, -2.55), ruin_stone)
-		_create_visual_box("RidgeLanternCore_%d" % li, Vector3(0.26, 0.34, 0.26), Vector3(lx, 1.02, -2.55), lantern_core_mat)
-		_create_visual_box("RidgeLanternCap_%d" % li, Vector3(0.56, 0.16, 0.56), Vector3(lx, 1.26, -2.55), ruin_stone)
+	# Two weathered wayfinder stone lanterns along Cypress Ridge approach (Torii has its own iconic Toro pair!)
+	var approach_lantern_xs := [-128.5, -141.5]
+	for li in range(approach_lantern_xs.size()):
+		var lx := float(approach_lantern_xs[li])
+		var lgy := get_outskirts_ground_y(lx, -2.55)
+		_create_visual_box("RidgeLanternBase_%d" % li, Vector3(0.42, 0.85, 0.42), Vector3(lx, lgy - 0.10 + 0.425, -2.55), ruin_stone)
+		_create_visual_box("RidgeLanternCore_%d" % li, Vector3(0.26, 0.34, 0.26), Vector3(lx, lgy - 0.10 + 1.02, -2.55), lantern_core_mat)
+		_create_visual_box("RidgeLanternCap_%d" % li, Vector3(0.58, 0.16, 0.58), Vector3(lx, lgy - 0.10 + 1.26, -2.55), ruin_stone)
 		var l_pt := OmniLight3D.new()
 		l_pt.light_color = Color("#ffcb70")
-		l_pt.light_energy = 1.25
-		l_pt.omni_range = 6.2
+		l_pt.light_energy = 1.20
+		l_pt.omni_range = 6.0
 		l_pt.light_volumetric_fog_energy = 0.0
 		l_pt.shadow_enabled = false
-		l_pt.position = Vector3(lx, 1.25, -1.95)
+		l_pt.position = Vector3(lx, lgy + 1.15, -1.95)
 		_world_root.add_child(l_pt)
 
-		# Prayer-ribbon timber stake beside each stone lantern
-		var stake_x := lx + 1.85
-		_create_cylinder("PrayerStake_%d" % li, 0.055, 2.15, Vector3(stake_x, 1.08, -2.75), Vector3(0.0, 0.0, -4.0), wood_fence_mat)
-		for rk in range(2):
-			var rmat := StandardMaterial3D.new()
-			rmat.albedo_color = ribbon_cols[(li + rk) % ribbon_cols.size()]
-			rmat.roughness = 0.82
-			rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			var rib := _create_visual_box("PrayerRibbon_%d_%d" % [li, rk], Vector3(0.52, 0.12, 0.02), Vector3(stake_x - 0.24, 1.85 - float(rk) * 0.24, -2.72), rmat)
-			rib.rotation_degrees.z = 14.0 + float(rk) * 9.0
-			rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Sculpted 3D Gnarled Sakura Blossom Trees bridging naturally into Cloudhaven Sanctuary (ZERO sphere blobs!)
+	# Sculpted 3D Gnarled Wild Sakura Trees organically framing Cypress Ridge & overhanging the Cloud-Gate Torii!
 	var sakura_mats := _make_outskirts_sakura_materials(Color("#fff2e6"))
 	var sakura_specs := [
-		Vector3(-129.0, 0.0, -4.4),
-		Vector3(-137.5, 0.0, -4.9),
-		Vector3(-146.2, 0.0, -4.3),
-		Vector3(-158.8, 0.0, -3.8),
-		Vector3(-163.2, 0.0, -5.4),
+		{"x": -129.0, "z": -4.4, "h": 4.2},
+		{"x": -137.5, "z": -4.9, "h": 4.6},
+		{"x": -148.8, "z": -4.2, "h": 5.2},
+		{"x": -159.4, "z": -3.9, "h": 5.5},
+		{"x": -162.8, "z": -6.2, "h": 5.8},
 	]
 	for ski in range(sakura_specs.size()):
-		var sh := 3.8 + float(ski % 3) * 0.65
-		_spawn_sculpted_sakura_tree("OutskirtsSakuraTree_%d" % ski, sakura_specs[ski] as Vector3, sh, sakura_mats, ski, _backdrop_root)
+		var ss: Dictionary = sakura_specs[ski]
+		var sx := float(ss["x"])
+		var sz := float(ss["z"])
+		var sgy := get_outskirts_ground_y(sx, sz)
+		_spawn_sculpted_sakura_tree("OutskirtsSakuraTree_%d" % ski, Vector3(sx, sgy - 0.14, sz), float(ss["h"]), sakura_mats, ski, _backdrop_root)
 
-	# Grand Cloudhaven Sky-Citadel Portal at X = -154.0!
+	# Iconic Weathered Ancient Mossy Stone Torii / Monolith Sky-Gate at X = -154.0!
 	_spawn_sanctuary_trailhead_archway()
 
-	# Natural Western Closure behind X = -154 (golden cliff formations + low sunlit clouds => ZERO cut-off world edge!)
+	# Continuous Rocky Golden-Lit Western Cliff Wall seamlessly closing the far-western horizon behind the Cloud-Gate!
+	var cliff_basalt_mat := StandardMaterial3D.new()
+	cliff_basalt_mat.albedo_color = Color("#4d382c")
+	cliff_basalt_mat.roughness = 0.94
 	var cliff_near_mat := StandardMaterial3D.new()
-	cliff_near_mat.albedo_color = Color("#6e4326")
-	cliff_near_mat.roughness = 0.94
+	cliff_near_mat.albedo_color = Color("#6e462a")
+	cliff_near_mat.roughness = 0.93
 	var cliff_far_mat := StandardMaterial3D.new()
-	cliff_far_mat.albedo_color = Color("#945a30")
+	cliff_far_mat.albedo_color = Color("#945b32")
 	cliff_far_mat.roughness = 0.96
 	var west_cliffs := [
-		{"pos": Vector3(-168.5, 4.2, -7.5), "r_top": 3.4, "r_bot": 7.8, "h": 11.5, "mat": cliff_near_mat},
-		{"pos": Vector3(-176.0, 6.2, -16.0), "r_top": 5.2, "r_bot": 12.5, "h": 16.5, "mat": cliff_near_mat},
-		{"pos": Vector3(-188.0, 8.5, -28.0), "r_top": 7.5, "r_bot": 18.0, "h": 22.0, "mat": cliff_far_mat},
-		{"pos": Vector3(-164.0, 2.2, 4.2), "r_top": 2.0, "r_bot": 5.2, "h": 5.8, "mat": cliff_near_mat},
+		{"x": -164.2, "z": 5.0, "r_top": 2.4, "r_bot": 5.8, "h": 6.8, "mat": cliff_basalt_mat},
+		{"x": -165.8, "z": -1.5, "r_top": 3.2, "r_bot": 7.2, "h": 9.8, "mat": cliff_basalt_mat},
+		{"x": -168.5, "z": -8.5, "r_top": 4.2, "r_bot": 9.2, "h": 13.5, "mat": cliff_near_mat},
+		{"x": -172.0, "z": -16.5, "r_top": 5.6, "r_bot": 12.8, "h": 17.5, "mat": cliff_near_mat},
+		{"x": -177.5, "z": -26.5, "r_top": 6.8, "r_bot": 15.5, "h": 21.0, "mat": cliff_near_mat},
+		{"x": -186.0, "z": -38.0, "r_top": 8.2, "r_bot": 19.5, "h": 25.0, "mat": cliff_far_mat},
+		{"x": -194.0, "z": -52.0, "r_top": 10.0, "r_bot": 24.0, "h": 29.0, "mat": cliff_far_mat},
+		{"x": -176.0, "z": 2.5, "r_top": 4.5, "r_bot": 10.2, "h": 12.5, "mat": cliff_near_mat},
 	]
 	for wci in range(west_cliffs.size()):
 		var wc: Dictionary = west_cliffs[wci]
+		var wcx := float(wc["x"])
+		var wcz := float(wc["z"])
+		var wch := float(wc["h"])
+		var wcgy := get_outskirts_ground_y(wcx, wcz)
 		var cm := CylinderMesh.new()
 		cm.top_radius = float(wc["r_top"])
 		cm.bottom_radius = float(wc["r_bot"])
-		cm.height = float(wc["h"])
+		cm.height = wch
 		cm.radial_segments = 7
 		var cinst := MeshInstance3D.new()
 		cinst.name = "WestClosureCliff_%d" % wci
 		cinst.mesh = cm
 		cinst.material_override = wc["mat"] as Material
-		cinst.position = wc["pos"] as Vector3
-		cinst.scale = Vector3(1.25, 1.0, 0.72)
+		cinst.position = Vector3(wcx, wcgy - 1.2 + wch * 0.5, wcz)
+		cinst.rotation_degrees = Vector3(0.0, float(wci * 23), 0.0)
+		cinst.scale = Vector3(1.30, 1.0, 0.88)
 		cinst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_backdrop_root.add_child(cinst)
 
 	# =========================================================================
-	# LAYERS 2-3: SCULPTED FBM ROLLING GOLDEN HILLS, ENCROACHING PATH WHEAT & VISTA DEPTH
+	# LAYERS 2-3: SCULPTED FBM ROLLING GOLDEN HILLS, LUSH OVERGROWN MEADOW & VISTA DEPTH
 	# =========================================================================
 	var wheat_root := Node3D.new()
 	wheat_root.name = "OutskirtsGoldenWheatFields"
 	_backdrop_root.add_child(wheat_root)
 
-	# True sculpted multi-octave undulating rolling hills terrain with drifting cloud shadows!
+	# True sculpted multi-octave undulating rolling hills terrain with UPWARD normals & drifting cloud shadows!
 	_build_outskirts_rolling_hills(wheat_root)
 	# Slanted golden volumetric sunset sunbeams angling across the 5 countryside vistas!
 	_spawn_outskirts_sunbeams(_backdrop_root)
 
-	# Deterministic seeded MultiMesh LUSH GOLDEN WHEAT SEA + ENCROACHING PATH-EDGE CLUSTERS + WILDFLOWERS
+	# Deterministic seeded MultiMesh LUSH OVERGROWN GOLDEN WHEAT SEA, WILDFLOWERS & DRY SHRUBS
+	# EVERY instance strictly grounded via _make_grounded_card_transform(..., embed=0.12..0.16)!
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1152026
 
+	var shoulder_quad := Vector2(1.06, 1.40)
+	var wildflower_quad := Vector2(1.08, 0.84)
+	var shrub_quad := Vector2(1.68, 1.12)
+	var mid_row_quad := Vector2(3.40, 1.86)
+	var far_row_quad := Vector2(4.90, 2.28)
+
 	var shoulder_buckets: Array = [[], [], [], []]
 	var wildflower_buckets: Array = [[], [], []]
-	var near_x := -158.0
+	var shrub_buckets: Array = [[], [], []]
+	var near_x := -160.0
 	while near_x <= -34.5:
-		# Leave tidy clearings only right in front of Homestead porch (-91.5..-86.5), Waystation (-72.0..-68.5), Vance (-58.0..-53.5), Creek Bridge (-117.2..-111.8)
-		var in_clearing := (near_x > -91.5 and near_x < -86.5) or (near_x > -72.0 and near_x < -68.5) or (near_x > -58.0 and near_x < -53.5) or (near_x > -117.2 and near_x < -111.8)
+		# Leave tidy clearings only right in front of Homestead porch (-91.5..-86.5), Waystation (-72.0..-68.5), Vance (-58.0..-53.5), Creek Bridge (-117.2..-111.8), Cloud-Gate steps (-156.5..-151.5)
+		var in_clearing := (near_x > -91.5 and near_x < -86.5) or (near_x > -72.0 and near_x < -68.5) or (near_x > -58.0 and near_x < -53.5) or (near_x > -117.2 and near_x < -111.8) or (near_x > -156.5 and near_x < -151.5)
 		var on_bridge := (near_x > -117.2 and near_x < -111.8)
 		var is_ridge := (near_x < -126.0)
 		var is_border := (near_x > -42.5)
 		if not in_clearing:
-			# 1. Deep golden wheat shoulder right behind the road (Z = -2.10 .. -5.80)
-			var stalk_n := 2 if (is_ridge or is_border) else 3
+			# 1. Deep overgrown slender golden wheat shoulder right behind the road (Z = -2.05 .. -6.20)
+			var stalk_n := 3 if (is_ridge or is_border) else 4
 			for sub in range(stalk_n):
 				var wx := near_x + rng.randf_range(-0.42, 0.42)
-				var wz := rng.randf_range(-2.10, -5.80)
-				var hy := _outskirts_hill_height(wx, wz)
-				var sc_w := rng.randf_range(0.98, 1.46)
-				var sc_h := rng.randf_range(0.92, 1.42) if not is_ridge else rng.randf_range(0.72, 1.12)
-				var ry_deg := rng.randf_range(-28.0, 28.0) if (sub == 0) else rng.randf_range(-56.0, 56.0)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(ry_deg), deg_to_rad(rng.randf_range(-6.0, 6.0))))
-				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
-				var xf := Transform3D(b, Vector3(wx, hy + sc_h * 0.46 - 0.05, wz))
+				var wz := rng.randf_range(-2.05, -6.20)
+				var sc_w := rng.randf_range(0.95, 1.42)
+				var sc_h := rng.randf_range(0.94, 1.46) if not is_ridge else rng.randf_range(0.76, 1.18)
+				var ry_deg := rng.randf_range(-28.0, 28.0) if (sub == 0) else rng.randf_range(-58.0, 58.0)
+				var xf := _make_grounded_card_transform(wx, wz, shoulder_quad, sc_w, sc_h, ry_deg, rng.randf_range(-5.5, 5.5), rng.randf() < 0.5, 0.12)
 				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(xf)
 
-		# 2. ENCROACHING PLAYABLE PATH-EDGE & FOOT-LEVEL TALL WHEAT CLUSTERS (Z = -2.02 .. -0.60)
-		#    so Vex's boots & legs physically wade and part right through golden sunlit stalks!
+		# 2. ENCROACHING PLAYABLE PATH-EDGE & BOOT-LEVEL TALL WHEAT CLUSTERS (Z = -2.02 .. -0.60)
 		if not on_bridge and near_x <= -38.0:
 			var edge_n := 1 if (in_clearing or is_border) else 2
 			for _ei in range(edge_n):
-				var ewx := near_x + rng.randf_range(-0.44, 0.44)
-				var ewz := rng.randf_range(-2.02, -0.62)
-				# Taper height softly as wheat creeps closer to center dirt track
-				var center_t := clampf((ewz + 2.02) / 1.40, 0.0, 1.0)
-				var eh := lerpf(1.24, 0.68, center_t) * rng.randf_range(0.86, 1.14)
-				var ew := rng.randf_range(0.82, 1.22)
-				var ery := rng.randf_range(-42.0, 42.0)
-				var eb := Basis.from_euler(Vector3(0.0, deg_to_rad(ery), deg_to_rad(rng.randf_range(-7.0, 7.0))))
-				eb = eb.scaled(Vector3(ew * (-1.0 if rng.randf() < 0.5 else 1.0), eh, 1.0))
-				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(Transform3D(eb, Vector3(ewx, eh * 0.44 - 0.04, ewz)))
+				var ewx := near_x + rng.randf_range(-0.40, 0.40)
+				var ewz := rng.randf_range(-2.02, -0.64)
+				var center_t := clampf((ewz + 2.02) / 1.38, 0.0, 1.0)
+				var sc_h := lerpf(1.06, 0.58, center_t) * rng.randf_range(0.86, 1.16)
+				var sc_w := rng.randf_range(0.82, 1.18)
+				var xf_e := _make_grounded_card_transform(ewx, ewz, shoulder_quad, sc_w, sc_h, rng.randf_range(-42.0, 42.0), rng.randf_range(-6.0, 6.0), rng.randf() < 0.5, 0.12)
+				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(xf_e)
 
-			# 3. Organic center-track median wild-oat & golden wheat tufts between the dirt wheel ruts (Z = -0.52 .. +0.44)
-			if not in_clearing and rng.randf() < (0.36 if not is_ridge else 0.28):
-				var mwx := near_x + rng.randf_range(-0.35, 0.35)
-				var mwz := rng.randf_range(-0.52, 0.42)
-				var mh := rng.randf_range(0.46, 0.72)
-				var mw := rng.randf_range(0.68, 1.02)
-				var mb := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-48.0, 48.0)), deg_to_rad(rng.randf_range(-8.0, 8.0))))
-				mb = mb.scaled(Vector3(mw * (-1.0 if rng.randf() < 0.5 else 1.0), mh, 1.0))
-				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(Transform3D(mb, Vector3(mwx, mh * 0.42 - 0.04, mwz)))
+			# 3. Organic center-track median wild-oat & golden wheat tufts between dirt wheel ruts (Z = -0.52 .. +0.40)
+			if not in_clearing and rng.randf() < (0.42 if not is_ridge else 0.30):
+				var mwx := near_x + rng.randf_range(-0.34, 0.34)
+				var mwz := rng.randf_range(-0.52, 0.40)
+				var mh := rng.randf_range(0.38, 0.58)
+				var mw := rng.randf_range(0.68, 1.00)
+				var xf_m := _make_grounded_card_transform(mwx, mwz, shoulder_quad, mw, mh, rng.randf_range(-48.0, 48.0), rng.randf_range(-6.0, 6.0), rng.randf() < 0.5, 0.12)
+				(shoulder_buckets[rng.randi_range(0, 3)] as Array).append(xf_m)
 
-		# Lush golden meadow grass & sunlit wildflowers carpeting the verge, barn border & Cypress Ridge!
-		var wf_prob := 0.92 if (is_ridge or in_clearing) else 0.65
-		if not on_bridge and rng.randf() < wf_prob:
-			var wf_n := 2 if is_ridge else 1
+		# 4. Continuous overgrown roadside weeds, golden clover & meadow wildflowers carpeting ALL verges (ZERO bald floor!)
+		if not on_bridge:
+			var wf_n := 2 if (is_ridge or not in_clearing) else 1
 			for _w in range(wf_n):
-				var fx := near_x + rng.randf_range(-0.55, 0.55)
-				var fz := rng.randf_range(-1.95, -4.60) if not in_clearing else rng.randf_range(-1.95, -2.45)
-				var fhy := _outskirts_hill_height(fx, fz)
-				var fw := rng.randf_range(0.85, 1.32)
-				var fh := rng.randf_range(0.56, 0.90)
-				var fb := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-24.0, 24.0)), 0.0))
-				fb = fb.scaled(Vector3(fw * (-1.0 if rng.randf() < 0.5 else 1.0), fh, 1.0))
-				var fxf := Transform3D(fb, Vector3(fx, fhy + fh * 0.44 - 0.04, fz))
+				var fx := near_x + rng.randf_range(-0.48, 0.48)
+				var fz := rng.randf_range(-1.85, -4.90) if not in_clearing else rng.randf_range(-1.95, -2.55)
+				var fw := rng.randf_range(0.88, 1.38)
+				var fh := rng.randf_range(0.72, 1.16)
+				var fxf := _make_grounded_card_transform(fx, fz, wildflower_quad, fw, fh, rng.randf_range(-34.0, 34.0), rng.randf_range(-4.0, 4.0), rng.randf() < 0.5, 0.12)
 				(wildflower_buckets[rng.randi_range(0, 2)] as Array).append(fxf)
-		near_x += 0.60
+
+		# 5. Dry wild shrubs & hedgerow brambles tucked organically along fence lines, camper/barn shoulders & hills!
+		if not in_clearing and not on_bridge and rng.randf() < 0.34:
+			var shx := near_x + rng.randf_range(-0.55, 0.55)
+			var shz := rng.randf_range(-2.65, -8.80)
+			var in_barn_pad := (shz > -10.5 and shx > -100.5 and shx < -83.5)
+			var in_creek_ch := (absf(shx - _get_golden_creek_center_x(shz)) < 2.2)
+			if not in_barn_pad and not in_creek_ch:
+				var shw := rng.randf_range(0.85, 1.38)
+				var shh := rng.randf_range(0.78, 1.26)
+				var sxf := _make_grounded_card_transform(shx, shz, shrub_quad, shw, shh, rng.randf_range(-28.0, 28.0), 0.0, rng.randf() < 0.5, 0.14)
+				(shrub_buckets[rng.randi_range(0, 2)] as Array).append(sxf)
+
+		near_x += 0.50
 
 	for vi in range(4):
 		var arr_typed: Array[Transform3D] = []
@@ -2386,7 +2651,7 @@ func _build_biome_1_outskirts() -> void:
 			arr_typed.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsShoulderWheat_%d" % vi,
-			Vector2(1.06, 1.18),
+			shoulder_quad,
 			PixelArtFactory.get_outskirts_wheat_material(vi, "mid"),
 			arr_typed,
 			wheat_root
@@ -2398,35 +2663,46 @@ func _build_biome_1_outskirts() -> void:
 			arr_wf.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsWildflowers_%d" % wfi,
-			Vector2(0.98, 0.78),
+			wildflower_quad,
 			PixelArtFactory.get_outskirts_wildflower_material(wfi, false),
 			arr_wf,
 			wheat_root
 		)
 
-	# Midground Organic Undulating Golden Wheat Swaths anchored to sculpted FBM Hills (Z = -5.5 .. -24.5)
-	# Uses sweeping curved contour jitter + vista clearings (Harvester, Barn, Creek) so ZERO repetitive flat rows!
+	# Midground Organic Undulating Golden Wheat Swaths + Hedgerow Shrubs anchored strictly to sculpted FBM Hills (Z = -4.6 .. -29.0)
 	var mid_row_buckets: Array = [[], [], []]
-	for patch_i in range(10):
-		var z_base := -5.8 - float(patch_i) * 1.85
-		var row_x := -162.0 + float(patch_i % 3) * 0.85
-		while row_x <= -36.5:
-			var wx := row_x + rng.randf_range(-1.15, 1.15)
-			var contour_z := sin(wx * 0.095 + float(patch_i) * 0.55) * 1.45
-			var wz := z_base + contour_z + rng.randf_range(-0.85, 0.85)
+	for patch_i in range(14):
+		var z_base := -4.6 - float(patch_i) * 1.75
+		var row_x := -166.0 + float(patch_i % 3) * 0.72
+		while row_x <= -35.0:
+			var wx := row_x + rng.randf_range(-0.95, 0.95)
+			var contour_z := sin(wx * 0.095 + float(patch_i) * 0.55) * 1.15
+			var wz := z_base + contour_z + rng.randf_range(-0.65, 0.65)
 			var behind_barn := (wz > -10.0 and wx > -100.8 and wx < -83.8)
-			var in_creek_bed := (absf(wx - (-114.5 + (wz + 2.0) * 0.24)) < 2.25)
-			# Natural organic windbreak gaps between fields break up monotonous horizontal lines
+			var in_creek_bed := (absf(wx - _get_golden_creek_center_x(wz)) < 2.25)
 			var field_break := sin(wx * 0.14 - wz * 0.12)
-			if not behind_barn and not in_creek_bed and field_break > -0.72 and (wx > -136.0 or rng.randf() < 0.64):
-				var hill_y := _outskirts_hill_height(wx, wz)
-				var sc_w := rng.randf_range(0.92, 1.48)
-				var sc_h := rng.randf_range(0.88, 1.46)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-24.0, 24.0)), deg_to_rad(rng.randf_range(-4.0, 4.0))))
-				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
-				var xf := Transform3D(b, Vector3(wx, hill_y + sc_h * 0.58 - 0.16, wz))
+			if not behind_barn and not in_creek_bed and field_break > -0.88 and (wx > -142.0 or rng.randf() < 0.76):
+				var sc_w := rng.randf_range(0.95, 1.48)
+				var sc_h := rng.randf_range(0.90, 1.46)
+				var xf := _make_grounded_card_transform(wx, wz, mid_row_quad, sc_w, sc_h, rng.randf_range(-24.0, 24.0), rng.randf_range(-3.5, 3.5), rng.randf() < 0.5, 0.14)
 				(mid_row_buckets[rng.randi_range(0, 2)] as Array).append(xf)
-			row_x += rng.randf_range(1.75, 2.55)
+				# Occasional hillside hedgerow shrub nestled into the wheat contours
+				if patch_i % 3 == 1 and rng.randf() < 0.18:
+					var sh_xf := _make_grounded_card_transform(wx + rng.randf_range(-0.8, 0.8), wz - 0.4, shrub_quad, rng.randf_range(1.15, 1.75), rng.randf_range(0.95, 1.45), rng.randf_range(-22.0, 22.0), 0.0, rng.randf() < 0.5, 0.14)
+					(shrub_buckets[rng.randi_range(0, 2)] as Array).append(sh_xf)
+			row_x += rng.randf_range(1.45, 2.05)
+
+	for shi in range(3):
+		var arr_sh: Array[Transform3D] = []
+		for t in shrub_buckets[shi]:
+			arr_sh.append(t as Transform3D)
+		_spawn_wheat_multimesh_batch(
+			"OutskirtsMeadowShrubs_%d" % shi,
+			shrub_quad,
+			PixelArtFactory.get_outskirts_shrub_material(shi),
+			arr_sh,
+			wheat_root
+		)
 
 	for ri in range(3):
 		var arr_mid: Array[Transform3D] = []
@@ -2434,29 +2710,26 @@ func _build_biome_1_outskirts() -> void:
 			arr_mid.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsMidWheatRow_%d" % ri,
-			Vector2(3.15, 1.66),
+			mid_row_quad,
 			PixelArtFactory.get_outskirts_wheat_material(ri, "row"),
 			arr_mid,
 			wheat_root
 		)
 
-	# Far Rolling Hillside Wheat Patches anchored cleanly to FBM hill crests (Z = -24.5 .. -45.5)
+	# Far Rolling Hillside Wheat Patches anchored cleanly to FBM hill crests (Z = -27.0 .. -56.0)
 	var far_row_buckets: Array = [[], [], []]
-	for frow in range(6):
-		var z_f := -25.0 - float(frow) * 3.4
-		var fx := -172.0 + float(frow % 2) * 2.1
-		while fx <= -39.0:
-			var wx := fx + rng.randf_range(-1.6, 1.6)
-			var wz := z_f + sin(wx * 0.06 + float(frow)) * 1.9 + rng.randf_range(-1.1, 1.1)
-			var hill_y := _outskirts_hill_height(wx, wz)
-			if sin(wx * 0.09 + wz * 0.07) > -0.65:
-				var sc_w := rng.randf_range(1.12, 1.62)
+	for frow in range(8):
+		var z_f := -27.5 - float(frow) * 3.6
+		var fx := -178.0 + float(frow % 2) * 2.1
+		while fx <= -36.5:
+			var wx := fx + rng.randf_range(-1.5, 1.5)
+			var wz := z_f + sin(wx * 0.06 + float(frow)) * 1.8 + rng.randf_range(-1.0, 1.0)
+			if sin(wx * 0.09 + wz * 0.07) > -0.78:
+				var sc_w := rng.randf_range(1.12, 1.65)
 				var sc_h := rng.randf_range(1.02, 1.54)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-18.0, 18.0)), 0.0))
-				b = b.scaled(Vector3(sc_w * (-1.0 if rng.randf() < 0.5 else 1.0), sc_h, 1.0))
-				var xf := Transform3D(b, Vector3(wx, hill_y + sc_h * 0.66 - 0.22, wz))
+				var xf := _make_grounded_card_transform(wx, wz, far_row_quad, sc_w, sc_h, rng.randf_range(-18.0, 18.0), 0.0, rng.randf() < 0.5, 0.16)
 				(far_row_buckets[rng.randi_range(0, 2)] as Array).append(xf)
-			fx += rng.randf_range(3.2, 4.6)
+			fx += rng.randf_range(2.9, 4.2)
 
 	for fri in range(3):
 		var arr_far: Array[Transform3D] = []
@@ -2464,49 +2737,58 @@ func _build_biome_1_outskirts() -> void:
 			arr_far.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"OutskirtsFarWheatRow_%d" % fri,
-			Vector2(4.65, 2.05),
+			far_row_quad,
 			PixelArtFactory.get_outskirts_wheat_material(fri, "far_row"),
 			arr_far,
 			wheat_root
 		)
 
-	# Distant Rural Landmarks perched naturally on the sculpted FBM Rolling Hills (Z = -19 .. -32)
-	_spawn_distant_barn("DistantBarnEast", Vector3(-64.0, _outskirts_hill_height(-64.0, -23.5) - 0.15, -23.5), 0.94, _backdrop_root)
-	_spawn_distant_barn("DistantBarnWest", Vector3(-128.0, _outskirts_hill_height(-128.0, -28.0) - 0.15, -28.0), 0.90, _backdrop_root)
-	_spawn_wooden_windmill("DistantWindmillEast", Vector3(-58.5, _outskirts_hill_height(-58.5, -20.5) - 0.15, -20.5), 11.4, 19.0, _backdrop_root)
-	_spawn_wooden_windmill("DistantWindmillWest", Vector3(-108.5, _outskirts_hill_height(-108.5, -25.0) - 0.15, -25.0), 12.2, -22.0, _backdrop_root)
+	# Distant Rural Landmarks perched strictly on the sculpted FBM Rolling Hills (Z = -20 .. -28)
+	_spawn_distant_barn("DistantBarnEast", Vector3(-64.0, get_outskirts_ground_y(-64.0, -23.5) - 0.14, -23.5), 0.94, _backdrop_root)
+	_spawn_distant_barn("DistantBarnWest", Vector3(-128.0, get_outskirts_ground_y(-128.0, -28.0) - 0.14, -28.0), 0.90, _backdrop_root)
+	_spawn_wooden_windmill("DistantWindmillEast", Vector3(-58.5, get_outskirts_ground_y(-58.5, -20.5) - 0.14, -20.5), 11.4, 19.0, _backdrop_root)
+	_spawn_wooden_windmill("DistantWindmillWest", Vector3(-108.5, get_outskirts_ground_y(-108.5, -25.0) - 0.14, -25.0), 12.2, -22.0, _backdrop_root)
 
-	# Darker Sculpted 3D Gnarled Cypress Windbreaks framing the 5 distinct countryside vistas (bold contrast against gold!)
-	var cypress_near_mats := _make_outskirts_cypress_materials(Color("#273822"))
-	var cypress_mid_mats := _make_outskirts_cypress_materials(Color("#36422c"))
+	# Denser Grounded Sculpted 3D Cypress Windbreaks & Hedgerow Tree-Lines framing all 5 countryside vistas!
+	var cypress_near_mats := _make_outskirts_cypress_materials(Color("#253620"))
+	var cypress_mid_mats := _make_outskirts_cypress_materials(Color("#34402a"))
 	var pine_near_mats := _make_outskirts_pine_materials(Color("#242228"))
 	var pine_far_mats := _make_outskirts_pine_materials(Color("#47363d"))
 
 	var cypress_spots := [
-		[-44.0, -12.5, 7.8], [-47.2, -13.8, 9.2], [-60.5, -14.5, 8.6], [-63.2, -15.6, 9.8],
-		[-78.5, -13.2, 9.4], [-81.2, -14.8, 10.6], [-102.5, -13.5, 8.8], [-105.0, -15.2, 10.2],
-		[-120.5, -10.2, 9.4], [-123.5, -12.8, 10.8], [-127.5, -14.0, 10.4], [-133.5, -9.8, 8.8],
-		[-141.0, -13.0, 10.8], [-148.5, -11.5, 9.8], [-156.5, -12.5, 11.2], [-164.0, -14.5, 11.8],
+		[-42.5, -11.8, 7.6], [-45.4, -13.2, 9.0], [-48.6, -14.8, 8.4],
+		[-54.8, -13.5, 8.6], [-59.5, -14.2, 9.2], [-62.8, -15.4, 10.0],
+		[-72.0, -14.8, 8.8], [-78.5, -13.2, 9.4], [-81.4, -15.0, 10.6],
+		[-96.2, -16.2, 9.6], [-102.5, -13.5, 8.8], [-105.4, -15.2, 10.2],
+		[-111.0, -13.8, 8.4], [-120.5, -10.2, 9.4], [-123.5, -12.8, 10.8],
+		[-127.5, -14.0, 10.4], [-133.5, -9.8, 8.8], [-139.0, -13.5, 10.4],
+		[-143.5, -11.2, 9.6], [-148.5, -10.5, 10.2], [-152.2, -12.4, 11.0],
+		[-157.8, -10.8, 11.4], [-161.5, -13.0, 11.8], [-165.0, -15.2, 12.2],
 	]
 	for cyi in range(cypress_spots.size()):
 		var cs: Array = cypress_spots[cyi]
 		var cx_c := float(cs[0])
 		var cz_c := float(cs[1])
 		var ch := float(cs[2])
-		var chy := _outskirts_hill_height(cx_c, cz_c) - 0.25
+		var chy := get_outskirts_ground_y(cx_c, cz_c) - 0.14
 		var mats_use := cypress_near_mats if cz_c > -13.5 else cypress_mid_mats
 		_spawn_sculpted_cypress_tree("OutskirtsCypress_%d" % cyi, Vector3(cx_c, chy, cz_c), ch, mats_use, cyi, _backdrop_root)
 
-	# Sparse Organic Pine Silhouettes on the far valley ridges (leaving golden fields wide open!)
+	# Grounded Pine Silhouettes along far & mid valley ridges (STRICTLY snapped to get_outskirts_ground_y - 0.14!)
 	var px_tree := -182.0
 	var p_idx := 0
-	while px_tree < -38.0:
-		var far_h := 9.5 + float((p_idx * 3) % 4) * 1.65
-		_spawn_pine_tree_3d("OutPineFar_%d" % p_idx, Vector3(px_tree, 0.25, -38.0 - float((p_idx * 5) % 4) * 3.4), far_h, pine_far_mats, p_idx + 1, 0.0, (p_idx % 2 == 0), _backdrop_root)
-		if px_tree < -126.0 or px_tree > -52.0:
-			var near_h := 6.4 + float((p_idx * 5) % 3) * 1.15
-			_spawn_pine_tree_3d("OutPineBorder_%d" % p_idx, Vector3(px_tree + 2.2, -0.15, -18.0 - float(p_idx % 3) * 2.5), near_h, pine_near_mats, p_idx, 0.0, (p_idx % 3 == 0), _backdrop_root)
-		px_tree += 8.5 + float(p_idx % 3) * 2.4
+	while px_tree < -36.0:
+		var far_z := -38.0 - float((p_idx * 5) % 4) * 3.8
+		var far_h := 9.8 + float((p_idx * 3) % 4) * 1.75
+		var far_gy := get_outskirts_ground_y(px_tree, far_z) - 0.14
+		_spawn_pine_tree_3d("OutPineFar_%d" % p_idx, Vector3(px_tree, far_gy, far_z), far_h, pine_far_mats, p_idx + 1, 0.0, (p_idx % 2 == 0), _backdrop_root)
+		if px_tree < -122.0 or px_tree > -58.0 or (p_idx % 2 == 0):
+			var bx := px_tree + 2.2
+			var near_z := -19.5 - float(p_idx % 3) * 3.2
+			var near_h := 6.6 + float((p_idx * 5) % 3) * 1.25
+			var near_gy := get_outskirts_ground_y(bx, near_z) - 0.14
+			_spawn_pine_tree_3d("OutPineBorder_%d" % p_idx, Vector3(bx, near_gy, near_z), near_h, pine_near_mats, p_idx, 0.0, (p_idx % 3 == 0), _backdrop_root)
+		px_tree += 7.4 + float(p_idx % 3) * 2.1
 		p_idx += 1
 
 	# =========================================================================
@@ -4053,54 +4335,50 @@ func _build_foreground_curb_silhouettes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1159901
 
+	var fg_quad := Vector2(1.0, 1.0)
 	var fg_buckets: Array = [[], [], [], []]
 	var fg_wf_buckets: Array = [[], [], []]
-	var fx := -160.5
+	var fx := -161.5
 	while fx <= -34.0:
-		var in_heartland := (fx >= -128.0 and fx <= -48.0)
-		var is_ridge := (fx < -128.0)
+		var in_heartland := (fx >= -130.0 and fx <= -44.0)
+		var is_ridge := (fx < -130.0)
 		var on_bridge := (fx >= -117.2 and fx <= -111.8)
-		# Encroaching front-verge & boot-level tall wheat (Z = +0.55 .. +2.38, right across the player's stride!)
+		# Encroaching front-verge & boot-level tall slender wheat (Z = +0.55 .. +2.38, right across player's stride!)
 		if not on_bridge:
-			var near_n := 5 if in_heartland else 3
+			var near_n := 5 if in_heartland else 4
 			for k in range(near_n):
-				var wx := fx + rng.randf_range(-0.48, 0.48)
+				var wx := fx + rng.randf_range(-0.44, 0.44)
 				var is_encroach := (k == 0 or (k == 1 and in_heartland)) and fx <= -38.0
-				var wz := rng.randf_range(0.55, 1.32) if is_encroach else rng.randf_range(1.28, 2.38)
-				var card_h := rng.randf_range(0.56, 0.84) if is_encroach else (rng.randf_range(0.72, 0.98) if in_heartland else rng.randf_range(0.58, 0.80))
-				var card_w := rng.randf_range(0.78, 1.12) if is_encroach else rng.randf_range(0.86, 1.22)
-				var ry := rng.randf_range(-34.0, 34.0) if (k % 2 == 0) else rng.randf_range(-52.0, 52.0)
-				var b := Basis.from_euler(Vector3(0.0, deg_to_rad(ry), deg_to_rad(rng.randf_range(-6.0, 6.0))))
-				b = b.scaled(Vector3(card_w * (-1.0 if rng.randf() < 0.5 else 1.0), card_h, 1.0))
-				var xf := Transform3D(b, Vector3(wx, card_h * 0.44 - 0.04, wz))
+				var wz := rng.randf_range(0.55, 1.32) if is_encroach else rng.randf_range(1.26, 2.40)
+				var card_h := rng.randf_range(0.58, 0.88) if is_encroach else (rng.randf_range(0.76, 1.04) if in_heartland else rng.randf_range(0.62, 0.86))
+				var card_w := rng.randf_range(0.80, 1.14) if is_encroach else rng.randf_range(0.90, 1.28)
+				var ry := rng.randf_range(-34.0, 34.0) if (k % 2 == 0) else rng.randf_range(-54.0, 54.0)
+				var xf := _make_grounded_card_transform(wx, wz, fg_quad, card_w, card_h, ry, rng.randf_range(-5.5, 5.5), rng.randf() < 0.5, 0.12)
 				(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf)
 
 		# Closer camera-side foreground wheat band (Z = +2.40 .. +7.10, skipping narrow creek water channel!)
-		var in_fg_creek := (absf(fx - (-114.5 + 4.5 * 0.22)) < 2.2)
+		var in_fg_creek := (absf(fx - _get_golden_creek_center_x(4.5)) < 2.2)
 		if not in_fg_creek:
 			var close_n := 7 if in_heartland else 5
 			for _c in range(close_n):
-				var wx2 := fx + rng.randf_range(-0.68, 0.68)
+				var wx2 := fx + rng.randf_range(-0.62, 0.62)
 				var wz2 := rng.randf_range(2.40, 7.10)
 				var far_fg := wz2 > 4.25
-				var card_h2 := rng.randf_range(0.68, 0.90) if far_fg else (rng.randf_range(0.80, 0.98) if in_heartland else rng.randf_range(0.66, 0.86))
-				var card_w2 := rng.randf_range(1.18, 1.65) if far_fg else rng.randf_range(0.98, 1.38)
-				var b2 := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-18.0, 18.0)), deg_to_rad(rng.randf_range(-6.0, 6.0))))
-				b2 = b2.scaled(Vector3(card_w2 * (-1.0 if rng.randf() < 0.5 else 1.0), card_h2, 1.0))
-				var xf2 := Transform3D(b2, Vector3(wx2, card_h2 * 0.42 - 0.06, wz2))
+				var card_h2 := rng.randf_range(0.72, 0.94) if far_fg else (rng.randf_range(0.84, 1.04) if in_heartland else rng.randf_range(0.68, 0.90))
+				var card_w2 := rng.randf_range(1.18, 1.65) if far_fg else rng.randf_range(0.98, 1.40)
+				var xf2 := _make_grounded_card_transform(wx2, wz2, fg_quad, card_w2, card_h2, rng.randf_range(-20.0, 20.0), rng.randf_range(-5.5, 5.5), rng.randf() < 0.5, 0.12)
 				(fg_buckets[rng.randi_range(0, 3)] as Array).append(xf2)
 
-		# Foreground wildflowers & clover tufts tucked along the front road verge & lower foreground
-		if not on_bridge and rng.randf() < (0.88 if is_ridge else 0.68):
+		# Continuous foreground roadside weeds, golden clover & wildflowers carpeting the lower verge
+		if not on_bridge and rng.randf() < (0.94 if is_ridge else 0.80):
 			for _wf_i in range(2):
-				var fwx := fx + rng.randf_range(-0.55, 0.55)
-				var fwz := rng.randf_range(0.75, 5.45)
-				var fwh := rng.randf_range(0.42, 0.68)
-				var fww := rng.randf_range(0.78, 1.20)
-				var fb := Basis.from_euler(Vector3(0.0, deg_to_rad(rng.randf_range(-20.0, 20.0)), 0.0))
-				fb = fb.scaled(Vector3(fww * (-1.0 if rng.randf() < 0.5 else 1.0), fwh, 1.0))
-				(fg_wf_buckets[rng.randi_range(0, 2)] as Array).append(Transform3D(fb, Vector3(fwx, fwh * 0.44 - 0.04, fwz)))
-		fx += 0.66 if in_heartland else 0.86
+				var fwx := fx + rng.randf_range(-0.50, 0.50)
+				var fwz := rng.randf_range(0.72, 5.45)
+				var fwh := rng.randf_range(0.46, 0.74)
+				var fww := rng.randf_range(0.82, 1.24)
+				var fxf := _make_grounded_card_transform(fwx, fwz, fg_quad, fww, fwh, rng.randf_range(-24.0, 24.0), 0.0, rng.randf() < 0.5, 0.12)
+				(fg_wf_buckets[rng.randi_range(0, 2)] as Array).append(fxf)
+		fx += 0.58 if in_heartland else 0.76
 
 	for vi in range(4):
 		var arr_fg: Array[Transform3D] = []
@@ -4108,7 +4386,7 @@ func _build_foreground_curb_silhouettes() -> void:
 			arr_fg.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"FG_GoldenWheat_%d" % vi,
-			Vector2(1.0, 1.0),
+			fg_quad,
 			PixelArtFactory.get_outskirts_wheat_material(vi, "fg"),
 			arr_fg,
 			fg_root
@@ -4120,19 +4398,19 @@ func _build_foreground_curb_silhouettes() -> void:
 			arr_fg_wf.append(t as Transform3D)
 		_spawn_wheat_multimesh_batch(
 			"FG_Wildflowers_%d" % wfi,
-			Vector2(1.0, 1.0),
+			fg_quad,
 			PixelArtFactory.get_outskirts_wildflower_material(wfi, true),
 			arr_fg_wf,
 			fg_root
 		)
 
-	# Weathered timber foreground fence posts passing in front of the track (Z = +2.45, height <= 0.84m)
+	# Weathered timber foreground fence posts passing in front of the track (Z = +2.45, grounded at -0.12!)
 	var fg_wood_mat := StandardMaterial3D.new()
 	fg_wood_mat.albedo_color = Color("#3e2b1c")
 	fg_wood_mat.roughness = 0.94
 	for fpx in [-42.0, -56.0, -72.0, -84.0, -98.0, -112.0, -126.0, -142.0]:
-		var ph := 0.74 + float(posmod(int(absf(fpx)), 3)) * 0.05
-		var post := _create_visual_box("FG_FencePost_%d" % int(absf(fpx)), Vector3(0.11, ph, 0.11), Vector3(fpx, ph * 0.5 - 0.04, 2.45), fg_wood_mat, fg_root)
+		var ph := 0.78 + float(posmod(int(absf(fpx)), 3)) * 0.05
+		var post := _create_visual_box("FG_FencePost_%d" % int(absf(fpx)), Vector3(0.11, ph, 0.11), Vector3(fpx, ph * 0.5 - 0.12, 2.45), fg_wood_mat, fg_root)
 		post.rotation_degrees.z = float(posmod(int(absf(fpx)), 5) - 2) * 1.8
 		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -6377,235 +6655,325 @@ func _get_metro_rumble_stream() -> AudioStreamWAV:
 
 
 func _spawn_sanctuary_trailhead_archway() -> void:
-	## Far-west Golden-Hour Outskirts gateway to Cloudhaven Sky-Citadel (scenes/eden_sanctuary.tscn) at X = -154.0.
+	## Far-west Iconic Weathered Ancient Mossy Stone Torii / Monolith Sky-Gate at X = -154.0.
+	## Bridges the Golden-Hour Outskirts farmland organically into Cloudhaven Sky-Citadel (eden_sanctuary.tscn).
+	var gate_x := -154.6
+	var gate_z := -2.85
+	var gate_gy := get_outskirts_ground_y(gate_x, gate_z)
 	var gate_root := Node3D.new()
 	gate_root.name = "SanctuaryTrailheadArchway"
-	gate_root.position = Vector3(-154.6, 0.0, -2.55)
-	gate_root.rotation_degrees = Vector3(0.0, 16.0, 0.0)
+	gate_root.position = Vector3(gate_x, gate_gy, gate_z)
+	gate_root.rotation_degrees = Vector3(0.0, 14.0, 0.0)
 	_world_root.add_child(gate_root)
 
-	var stone_mat := ShaderMaterial.new()
-	stone_mat.shader = preload("res://shaders/sanctuary_stone.gdshader")
-	stone_mat.set_shader_parameter("limestone_color", Color("#e6dfcc"))
-	stone_mat.set_shader_parameter("weathered_color", Color("#8a826f"))
-	stone_mat.set_shader_parameter("moss_color", Color("#2d6938"))
-	stone_mat.set_shader_parameter("moss_amount", 0.58)
-	stone_mat.set_shader_parameter("rune_intensity", 0.72)
+	# Chiseled weathered dark mossy basalt-stone shader (reuses sanctuary_stone.gdshader tuned to ancient dark basalt!)
+	var basalt_mat := ShaderMaterial.new()
+	basalt_mat.shader = preload("res://shaders/sanctuary_stone.gdshader")
+	basalt_mat.set_shader_parameter("limestone_color", Color("#595b5c"))
+	basalt_mat.set_shader_parameter("weathered_color", Color("#2c2f33"))
+	basalt_mat.set_shader_parameter("moss_color", Color("#325e32"))
+	basalt_mat.set_shader_parameter("moss_amount", 0.64)
+	basalt_mat.set_shader_parameter("rune_intensity", 0.42)
 
-	var vine_mat := ShaderMaterial.new()
-	vine_mat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
-	vine_mat.set_shader_parameter("base_color", Color("#1d5932"))
-	vine_mat.set_shader_parameter("tip_color", Color("#56d97e"))
-	vine_mat.set_shader_parameter("blossom_tint", Color("#ffe38f"))
-	vine_mat.set_shader_parameter("blossom_amount", 0.34)
-	vine_mat.set_shader_parameter("sway_amount", 0.065)
-	vine_mat.set_shader_parameter("warm_emissive", 0.14)
+	var basalt_cap_mat := ShaderMaterial.new()
+	basalt_cap_mat.shader = preload("res://shaders/sanctuary_stone.gdshader")
+	basalt_cap_mat.set_shader_parameter("limestone_color", Color("#474a4d"))
+	basalt_cap_mat.set_shader_parameter("weathered_color", Color("#222529"))
+	basalt_cap_mat.set_shader_parameter("moss_color", Color("#2f5c30"))
+	basalt_cap_mat.set_shader_parameter("moss_amount", 0.72)
+	basalt_cap_mat.set_shader_parameter("rune_intensity", 0.25)
 
-	var emerald_glow_mat := _make_emissive_mat(Color("#72ffad"), Color("#43f08c"), 1.35)
-	var lantern_mat := _make_emissive_mat(Color("#fff1bd"), Color("#ffd36e"), 1.65)
+	var rune_cyan_gold := _make_emissive_mat(Color("#76d4c4"), Color("#4bc2b0"), 0.72)
+	var rune_gold := _make_emissive_mat(Color("#e8c87a"), Color("#cf9b42"), 0.68)
+	var lantern_core_mat := _make_emissive_mat(Color("#fff3c2"), Color("#ffbe52"), 2.15)
 
-	# Carved stone plinth bases & flanking fluted limestone columns
+	# 1. Three Weathered Chiseled Basalt Stone Threshold Steps rising gently into the Torii opening
+	var step_specs := [
+		{"w": 5.8, "h": 0.10, "d": 1.15, "y": -0.02, "z": 1.55},
+		{"w": 5.3, "h": 0.14, "d": 1.05, "y": 0.05, "z": 0.72},
+		{"w": 4.9, "h": 0.18, "d": 1.35, "y": 0.12, "z": -0.10},
+	]
+	for si in range(step_specs.size()):
+		var ss: Dictionary = step_specs[si]
+		var sb := _create_visual_box(
+			"ToriiStep_%d" % si,
+			Vector3(float(ss["w"]), float(ss["h"]), float(ss["d"])),
+			Vector3(0.0, float(ss["y"]), float(ss["z"])),
+			basalt_mat,
+			gate_root
+		)
+		sb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2. Twin Sculpted Battered Chiseled Basalt Torii Monolith Pillars (Hashira) + Kamebara Plinth Bases
+	var pillar_x := 2.25
+	var pillar_h := 4.85
 	for side_v in [-1.0, 1.0]:
 		var side: float = float(side_v)
-		var px: float = side * 1.95
-		_create_visual_box("ArchPlinth_%d" % int(side), Vector3(1.18, 0.44, 1.18), Vector3(px, 0.22, 0.0), stone_mat, gate_root)
-		_create_visual_box("ArchPillar_%d" % int(side), Vector3(0.84, 3.35, 0.86), Vector3(px, 2.08, 0.0), stone_mat, gate_root)
-		_create_visual_box("ArchCapital_%d" % int(side), Vector3(1.12, 0.34, 1.08), Vector3(px, 3.88, 0.0), stone_mat, gate_root)
+		var px: float = side * pillar_x
+		# Heavy stone plinth base (Kamebara) grounded below step top
+		_create_visual_box("ToriiPlinthBot_%d" % int(side), Vector3(1.22, 0.34, 1.22), Vector3(px, 0.14, 0.0), basalt_cap_mat, gate_root)
+		_create_visual_box("ToriiPlinthTop_%d" % int(side), Vector3(0.96, 0.24, 0.96), Vector3(px, 0.42, 0.0), basalt_mat, gate_root)
+		# Monolithic slightly inward-battered carved basalt pillar
+		var pil := _create_visual_box("ToriiPillar_%d" % int(side), Vector3(0.68, pillar_h, 0.72), Vector3(px - side * 0.10, 0.42 + pillar_h * 0.5, 0.0), basalt_mat, gate_root)
+		pil.rotation_degrees.z = side * 2.2
+		# Upper collar stone (Daiwa) crowning each pillar
+		_create_visual_box("ToriiCollar_%d" % int(side), Vector3(0.86, 0.22, 0.86), Vector3(px - side * 0.20, 5.18, 0.0), basalt_cap_mat, gate_root)
 
-		# Flanking ancient stone lanterns with warm golden glow
-		var lx: float = side * 2.85
-		_create_visual_box("LanternBase_%d" % int(side), Vector3(0.46, 0.75, 0.46), Vector3(lx, 0.375, 0.42), stone_mat, gate_root)
-		_create_visual_box("LanternCore_%d" % int(side), Vector3(0.28, 0.34, 0.28), Vector3(lx, 0.94, 0.42), lantern_mat, gate_root)
-		_create_visual_box("LanternCap_%d" % int(side), Vector3(0.56, 0.18, 0.56), Vector3(lx, 1.18, 0.42), stone_mat, gate_root)
+		# Subtle faintly glowing cyan-gold carved runic inscriptions recessed cleanly along pillar faces
+		for ri in range(4):
+			var ry := 1.45 + float(ri) * 0.72
+			var rx := (px - side * 0.10) - side * 0.342 + side * (ry - 2.6) * 0.036
+			var rmat := rune_cyan_gold if (ri % 2 == 0) else rune_gold
+			var glyph := _create_visual_box("ToriiRune_%d_%d" % [int(side), ri], Vector3(0.02, 0.26, 0.06), Vector3(rx, ry, 0.10), rmat, gate_root)
+			glyph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# Delicate slender vertical + horizontal carved front-face runic inscription
+			var f_x := px - side * 0.10 + side * (ry - 2.6) * 0.036
+			var fglyph_v := _create_visual_box("ToriiFrontRuneV_%d_%d" % [int(side), ri], Vector3(0.035, 0.22, 0.02), Vector3(f_x, ry, 0.362), rmat, gate_root)
+			fglyph_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var fglyph_h := _create_visual_box("ToriiFrontRuneH_%d_%d" % [int(side), ri], Vector3(0.11, 0.028, 0.02), Vector3(f_x, ry + (0.04 if ri % 2 == 0 else -0.04), 0.362), rmat, gate_root)
+			fglyph_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-		# Entwined glowing emerald vines wrapping upward around both pillars (organic clusters, no big spheres)
-		for vi in range(7):
-			var vy: float = 0.55 + float(vi) * 0.50
-			var ang: float = float(vi) * 1.15 * side
-			var vpos := Vector3(px + cos(ang) * 0.44, vy, sin(ang) * 0.44)
-			var stalk := _create_cylinder("VineStalk_%d_%d" % [int(side), vi], 0.042, 0.58, vpos, Vector3(14.0, 0.0, side * 24.0), vine_mat, gate_root)
-			stalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var leaf_card := MeshInstance3D.new()
-			var lqm := QuadMesh.new()
-			lqm.size = Vector2(0.56, 0.42)
-			leaf_card.mesh = lqm
-			var lmat := ShaderMaterial.new()
-			lmat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
-			lmat.set_shader_parameter("use_texture", true)
-			lmat.set_shader_parameter("foliage_tex", PixelArtFactory.get_outskirts_grass_texture(vi % 4))
-			lmat.set_shader_parameter("base_color", Color("#1e6136"))
-			lmat.set_shader_parameter("tip_color", Color("#64e890"))
-			lmat.set_shader_parameter("blossom_tint", Color("#ffe48c"))
-			lmat.set_shader_parameter("blossom_amount", 0.35)
-			lmat.set_shader_parameter("warm_emissive", 0.14)
-			leaf_card.material_override = lmat
-			leaf_card.position = vpos + Vector3(0.0, 0.06, 0.14)
-			leaf_card.rotation_degrees = Vector3(0.0, float(vi * 25 - 30), side * 18.0)
-			leaf_card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			gate_root.add_child(leaf_card)
+		# Flanking Carved Stone Lanterns (Toro) on either side of the 3 stone steps!
+		var lx: float = side * 3.35
+		var lz: float = 1.05
+		var toro_y := -0.08
+		_create_visual_box("ToroBase_%d" % int(side), Vector3(0.68, 0.22, 0.68), Vector3(lx, toro_y + 0.11, lz), basalt_cap_mat, gate_root)
+		_create_cylinder("ToroShaft_%d" % int(side), 0.17, 0.86, Vector3(lx, toro_y + 0.64, lz), Vector3.ZERO, basalt_mat, gate_root)
+		_create_visual_box("ToroPlatform_%d" % int(side), Vector3(0.60, 0.16, 0.60), Vector3(lx, toro_y + 1.12, lz), basalt_mat, gate_root)
+		# Carved fire-box corner mullions + warm glowing core
+		_create_visual_box("ToroCore_%d" % int(side), Vector3(0.30, 0.36, 0.30), Vector3(lx, toro_y + 1.38, lz), lantern_core_mat, gate_root)
+		for mx in [-0.19, 0.19]:
+			for mz in [-0.19, 0.19]:
+				_create_visual_box("ToroBar_%d_%d_%d" % [int(side), int(mx * 10), int(mz * 10)], Vector3(0.06, 0.38, 0.06), Vector3(lx + mx, toro_y + 1.38, lz + mz), basalt_cap_mat, gate_root)
+		# Sweeping tiered stone umbrella roof cap (Kasa) + lotus finial (Hoju)
+		_create_visual_box("ToroRoofLow_%d" % int(side), Vector3(0.84, 0.12, 0.84), Vector3(lx, toro_y + 1.62, lz), basalt_cap_mat, gate_root)
+		_create_visual_box("ToroRoofMid_%d" % int(side), Vector3(0.56, 0.14, 0.56), Vector3(lx, toro_y + 1.74, lz), basalt_cap_mat, gate_root)
+		_create_visual_box("ToroFinial_%d" % int(side), Vector3(0.20, 0.18, 0.20), Vector3(lx, toro_y + 1.88, lz), basalt_mat, gate_root)
+		var toro_pt := OmniLight3D.new()
+		toro_pt.name = "ToroLight_%d" % int(side)
+		toro_pt.light_color = Color("#ffbd59")
+		toro_pt.light_energy = 1.65
+		toro_pt.omni_range = 6.8
+		toro_pt.light_volumetric_fog_energy = 0.08
+		toro_pt.shadow_enabled = false
+		toro_pt.position = Vector3(lx, toro_y + 1.42, lz + 0.32)
+		gate_root.add_child(toro_pt)
+		_fire_lights.append(toro_pt)
 
-			if vi % 2 == 0:
-				var bud := _create_visual_box("VineBud_%d_%d" % [int(side), vi], Vector3(0.09, 0.09, 0.09), vpos + Vector3(0.0, 0.08, 0.18), emerald_glow_mat, gate_root)
-				bud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Sculpted 9-voussoir semicircular stone arch spanning between the pillars
-	var arch_center_y := 3.88
-	var arch_radius := 1.95
-	for ai in range(9):
-		var t := float(ai) / 8.0
-		var theta := lerpf(PI, 0.0, t)
-		var ax := cos(theta) * arch_radius
-		var ay := arch_center_y + sin(theta) * (arch_radius * 0.78)
-		var vblock := _create_visual_box("ArchVoussoir_%d" % ai, Vector3(0.82, 0.58, 0.94), Vector3(ax, ay, 0.0), stone_mat, gate_root)
-		vblock.rotation_degrees.z = rad_to_deg(theta) - 90.0
-
-	# Organic swaying leaf & blossom tufts crowning the archway (textured alpha-cut foliage)
-	var crown_offsets := [
-		Vector3(-1.65, 5.05, 0.22), Vector3(-0.92, 5.52, 0.24), Vector3(0.0, 5.75, 0.20),
-		Vector3(0.92, 5.52, 0.24), Vector3(1.65, 5.05, 0.20)
-	]
-	for ci in range(crown_offsets.size()):
-		var cmat := ShaderMaterial.new()
-		cmat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
-		cmat.set_shader_parameter("use_texture", true)
-		cmat.set_shader_parameter("foliage_tex", PixelArtFactory.get_outskirts_grass_texture(ci % 4))
-		cmat.set_shader_parameter("base_color", Color("#1b5932"))
-		cmat.set_shader_parameter("tip_color", Color("#5ee085"))
-		cmat.set_shader_parameter("blossom_tint", Color("#ffdf8a"))
-		cmat.set_shader_parameter("blossom_amount", 0.42)
-		cmat.set_shader_parameter("warm_emissive", 0.12)
-		var cq := MeshInstance3D.new()
-		var cqm := QuadMesh.new()
-		cqm.size = Vector2(1.45, 1.05)
-		cq.mesh = cqm
-		cq.material_override = cmat
-		cq.position = crown_offsets[ci]
-		cq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gate_root.add_child(cq)
-
-	# Hanging vine garlands under the arch curve
-	for hx_v in [-1.15, -0.45, 0.45, 1.15]:
-		var hx: float = float(hx_v)
-		var glen := 0.72 + absf(hx) * 0.28
-		var gy := 5.05 - absf(hx) * 0.34 - glen * 0.5
-		_create_cylinder("ArchVineStrand_%d" % int(hx * 100), 0.045, glen, Vector3(hx, gy, 0.42), Vector3.ZERO, vine_mat, gate_root)
-
-	# Crisp carved stone header plaque ("VERDANT SANCTUARY") cleanly backed and unclipped
+	# 3. Secondary Piercing Tie-Beam (Nuki) + Carved Central Strut Tablet (Gakuzuka)
+	_create_visual_box("ToriiNukiBeam", Vector3(6.25, 0.36, 0.44), Vector3(0.0, 4.38, 0.0), basalt_mat, gate_root)
+	# Protruding carved wooden/stone wedges (Kusabi) at both pillar intersections
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		_create_visual_box("ToriiWedge_%d" % int(side), Vector3(0.26, 0.52, 0.56), Vector3(side * 2.08, 4.38, 0.0), basalt_cap_mat, gate_root)
+	# Central carved stone tablet between Nuki and Kasagi
+	_create_visual_box("ToriiGakuzuka", Vector3(1.55, 0.72, 0.46), Vector3(0.0, 4.86, 0.06), basalt_cap_mat, gate_root)
 	var plaque_bg := StandardMaterial3D.new()
-	plaque_bg.albedo_color = Color("#18211b")
-	plaque_bg.roughness = 0.55
-	_create_visual_box("ArchPlaqueFrame", Vector3(2.95, 0.52, 0.12), Vector3(0.0, 4.58, 0.52), stone_mat, gate_root)
-	_create_visual_box("ArchPlaquePlate", Vector3(2.74, 0.36, 0.06), Vector3(0.0, 4.58, 0.58), plaque_bg, gate_root)
+	plaque_bg.albedo_color = Color("#161b1e")
+	plaque_bg.roughness = 0.52
+	_create_visual_box("ToriiPlaquePlate", Vector3(1.38, 0.46, 0.06), Vector3(0.0, 4.86, 0.30), plaque_bg, gate_root)
 	var arch_lbl := Label3D.new()
 	arch_lbl.name = "SanctuaryArchLabel"
-	arch_lbl.text = "CLOUDHAVEN SKY-GATE"
-	arch_lbl.font_size = 32
-	arch_lbl.pixel_size = 0.0056
-	arch_lbl.modulate = Color("#fff0b5")
-	arch_lbl.outline_size = 6
-	arch_lbl.outline_modulate = Color(0.04, 0.08, 0.06, 0.98)
+	arch_lbl.text = "CLOUDHAVEN\nSKY-GATE"
+	arch_lbl.font_size = 24
+	arch_lbl.line_spacing = -4.0
+	arch_lbl.pixel_size = 0.0050
+	arch_lbl.modulate = Color("#ffeeb8")
+	arch_lbl.outline_size = 5
+	arch_lbl.outline_modulate = Color(0.04, 0.08, 0.09, 0.98)
 	arch_lbl.shaded = false
-	arch_lbl.position = Vector3(0.0, 4.58, 0.635)
+	arch_lbl.position = Vector3(0.0, 4.86, 0.345)
 	gate_root.add_child(arch_lbl)
 
-	# Subtle radiant sunbeam halo pouring through the archway opening (volumetric_beam.gdshader cone)
-	var halo_mat := ShaderMaterial.new()
-	halo_mat.shader = preload("res://shaders/volumetric_beam.gdshader")
-	halo_mat.set_shader_parameter("beam_color", Color("#ffe89e"))
-	halo_mat.set_shader_parameter("beam_opacity", 0.28)
-	halo_mat.set_shader_parameter("beam_intensity", 1.25)
-	halo_mat.set_shader_parameter("half_height", 2.4)
-	halo_mat.set_shader_parameter("fresnel_power", 1.65)
-	var halo_cone := MeshInstance3D.new()
-	var hcm := CylinderMesh.new()
-	hcm.top_radius = 0.78
-	hcm.bottom_radius = 1.68
-	hcm.height = 4.8
-	hcm.radial_segments = 16
-	hcm.cap_top = false
-	hcm.cap_bottom = false
-	halo_cone.mesh = hcm
-	halo_cone.material_override = halo_mat
-	halo_cone.position = Vector3(0.0, 2.38, -0.05)
-	halo_cone.rotation_degrees = Vector3(0.0, 0.0, -14.0)
-	halo_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	gate_root.add_child(halo_cone)
+	# 4. Sweeping Gracefully Upturned Top Crossbeam (Shimaki + Kasagi) draped in hanging moss!
+	_create_visual_box("ToriiShimaki", Vector3(5.95, 0.28, 0.68), Vector3(0.0, 5.26, 0.0), basalt_mat, gate_root)
+	_create_visual_box("ToriiKasagiCenter", Vector3(4.90, 0.34, 0.92), Vector3(0.0, 5.54, 0.0), basalt_cap_mat, gate_root)
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		var wing := _create_visual_box("ToriiKasagiWing_%d" % int(side), Vector3(1.85, 0.32, 0.88), Vector3(side * 3.10, 5.69, 0.0), basalt_cap_mat, gate_root)
+		wing.rotation_degrees.z = side * 11.5
+		var tip := _create_visual_box("ToriiKasagiTip_%d" % int(side), Vector3(0.65, 0.28, 0.82), Vector3(side * 4.08, 5.93, 0.0), basalt_cap_mat, gate_root)
+		tip.rotation_degrees.z = side * 20.0
 
-	# Soft warm-gold & emerald portal illumination (no harsh blowout)
+	# Draped hanging organic moss tufts & vine curtains along the sweeping Kasagi crossbeam (alpha-cut foliage, ZERO pale sticks!)
+	var moss_card_mat := ShaderMaterial.new()
+	moss_card_mat.shader = preload("res://shaders/outskirts_wheat_sway.gdshader")
+	moss_card_mat.set_shader_parameter("wheat_tex", PixelArtFactory.get_outskirts_grass_texture(1))
+	moss_card_mat.set_shader_parameter("base_color", Color("#17331a"))
+	moss_card_mat.set_shader_parameter("mid_color", Color("#2a5428"))
+	moss_card_mat.set_shader_parameter("tip_color", Color("#4e7a3b"))
+	moss_card_mat.set_shader_parameter("backlight_color", Color("#87a84a"))
+	moss_card_mat.set_shader_parameter("sway_amount", 0.07)
+	moss_card_mat.set_shader_parameter("wind_speed", 1.8)
+	moss_card_mat.set_shader_parameter("backlight_strength", 0.22)
+	moss_card_mat.set_shader_parameter("interact_strength", 0.0)
+	for mx_v in [-3.15, -2.15, -1.25, 1.15, 2.25, 3.20]:
+		var mx: float = float(mx_v)
+		var mlen := 0.56 + fmod(absf(mx) * 0.37, 0.44)
+		var base_beam_y := 5.42 if absf(mx) < 2.6 else 5.58
+		# Soft hanging moss curtain draped down from the Kasagi underside (rotated 180 deg so root stays pinned at top!)
+		var hang := MeshInstance3D.new()
+		hang.name = "ToriiMossHang_%d" % int(mx * 100)
+		var hqm := QuadMesh.new()
+		hqm.size = Vector2(0.76, mlen)
+		hang.mesh = hqm
+		hang.material_override = moss_card_mat
+		hang.position = Vector3(mx, base_beam_y - mlen * 0.42, 0.44)
+		hang.rotation_degrees = Vector3(0.0, float(int(mx * 17) % 24 - 12), 180.0)
+		hang.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gate_root.add_child(hang)
+		# Soft moss cushion resting atop the Kasagi beam
+		var top_moss := MeshInstance3D.new()
+		top_moss.name = "ToriiMossTop_%d" % int(mx * 100)
+		var tqm := QuadMesh.new()
+		tqm.size = Vector2(0.92, 0.42)
+		top_moss.mesh = tqm
+		top_moss.material_override = moss_card_mat
+		top_moss.position = Vector3(mx, (5.72 if absf(mx) < 2.6 else 5.88) + 0.06, 0.24)
+		top_moss.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gate_root.add_child(top_moss)
+
+	# 5. Fluttering Weathered Red-and-Gold Prayer Ribbons swaying in the sunset breeze along the Nuki tie-beam!
+	var white_img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	white_img.fill(Color.WHITE)
+	var white_tex := ImageTexture.create_from_image(white_img)
+	var ribbon_xs := [-2.75, -1.55, -1.05, 1.05, 1.58, 2.75]
+	var ribbon_palette := [Color("#b8372a"), Color("#e0a63b"), Color("#9e2c22"), Color("#e8bd54")]
+	for rbi in range(ribbon_xs.size()):
+		var rx := float(ribbon_xs[rbi])
+		var rcol: Color = ribbon_palette[rbi % ribbon_palette.size()] as Color
+		var rlen := 0.72 + float(rbi % 3) * 0.18
+		var rmat := ShaderMaterial.new()
+		rmat.shader = preload("res://shaders/outskirts_wheat_sway.gdshader")
+		rmat.set_shader_parameter("wheat_tex", white_tex)
+		rmat.set_shader_parameter("base_color", rcol.darkened(0.22))
+		rmat.set_shader_parameter("mid_color", rcol)
+		rmat.set_shader_parameter("tip_color", rcol.lightened(0.22))
+		rmat.set_shader_parameter("backlight_color", Color("#ffcf6e"))
+		rmat.set_shader_parameter("sway_amount", 0.22)
+		rmat.set_shader_parameter("wind_speed", 2.9)
+		rmat.set_shader_parameter("backlight_strength", 0.42)
+		rmat.set_shader_parameter("interact_strength", 0.0)
+		var rqm := QuadMesh.new()
+		rqm.size = Vector2(0.14, rlen)
+		var rib := MeshInstance3D.new()
+		rib.name = "ToriiPrayerRibbon_%d" % rbi
+		rib.mesh = rqm
+		rib.material_override = rmat
+		rib.position = Vector3(rx, 4.22 - rlen * 0.5, 0.26)
+		rib.rotation_degrees = Vector3(0.0, 0.0, 180.0)
+		rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gate_root.add_child(rib)
+
+	# 6. Soft Shimmering Translucent Golden-Azure Mist Veil inside the Torii Archway (signals Sky-City passage!)
+	var mist_shader := Shader.new()
+	mist_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+float mhash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float mnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(mhash(i), mhash(i + vec2(1.0, 0.0)), u.x),
+		mix(mhash(i + vec2(0.0, 1.0)), mhash(i + vec2(1.0, 1.0)), u.x),
+		u.y
+	);
+}
+
+void fragment() {
+	float edge_x = pow(smoothstep(0.04, 0.32, UV.x) * (1.0 - smoothstep(0.68, 0.96, UV.x)), 1.45);
+	float edge_y = smoothstep(0.03, 0.24, UV.y) * (1.0 - smoothstep(0.74, 0.98, UV.y));
+	float mask = edge_x * edge_y;
+
+	float wisp1 = mnoise(vec2(UV.x * 3.8 + sin(TIME * 0.45 + UV.y * 2.5) * 0.35, UV.y * 3.2 + TIME * 0.38));
+	float wisp2 = mnoise(vec2(UV.x * 7.2 - TIME * 0.22, UV.y * 5.8 + TIME * 0.62));
+	float wisp = clamp(wisp1 * 0.62 + wisp2 * 0.38, 0.0, 1.0);
+
+	// Warm sunset gold near base/outer rim blending upward into ethereal Cloudhaven sky-azure!
+	vec3 gold_col = vec3(1.00, 0.78, 0.38);
+	vec3 azure_col = vec3(0.46, 0.84, 1.00);
+	float height_t = clamp(1.0 - UV.y, 0.0, 1.0);
+	float core_t = smoothstep(0.16, 0.78, height_t) * smoothstep(0.18, 0.78, edge_x);
+	vec3 col = mix(gold_col, azure_col, core_t * 0.74 + wisp2 * 0.16);
+	float shimmer = 0.84 + 0.16 * sin(TIME * 1.4 + UV.y * 6.0);
+
+	ALBEDO = col * (0.98 + 0.22 * wisp);
+	ALPHA = mask * (0.14 + 0.28 * wisp) * shimmer;
+}
+"""
+	var mist_mat := ShaderMaterial.new()
+	mist_mat.shader = mist_shader
+	var mist_qm := QuadMesh.new()
+	mist_qm.size = Vector2(3.85, 4.10)
+	var mist_inst := MeshInstance3D.new()
+	mist_inst.name = "ToriiSkyMistVeil"
+	mist_inst.mesh = mist_qm
+	mist_inst.material_override = mist_mat
+	mist_inst.position = Vector3(0.0, 2.22, -0.04)
+	mist_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gate_root.add_child(mist_inst)
+
+	# Soft warm golden-azure portal illumination inside the Torii archway
 	var arch_light := OmniLight3D.new()
 	arch_light.name = "SanctuaryArchGlow"
-	arch_light.light_color = Color("#ffe59c")
-	arch_light.light_energy = 1.85
-	arch_light.omni_range = 9.0
-	arch_light.light_volumetric_fog_energy = 0.14
-	arch_light.position = Vector3(0.0, 2.65, 0.75)
+	arch_light.light_color = Color("#ffe3a8")
+	arch_light.light_energy = 1.95
+	arch_light.omni_range = 9.5
+	arch_light.light_volumetric_fog_energy = 0.16
+	arch_light.position = Vector3(0.0, 2.55, 0.65)
 	gate_root.add_child(arch_light)
 
-	# Lush sunlit emerald-gold swaying grass & shrub glimpse framed cleanly behind the arch (ZERO big balloon spheres!)
-	for bi in range(6):
-		var bx := -1.8 + float(bi) * 0.72
-		var bmat := ShaderMaterial.new()
-		bmat.shader = preload("res://shaders/sanctuary_foliage.gdshader")
-		bmat.set_shader_parameter("use_texture", true)
-		bmat.set_shader_parameter("foliage_tex", PixelArtFactory.get_outskirts_grass_texture(bi % 4))
-		bmat.set_shader_parameter("base_color", Color("#1b522e"))
-		bmat.set_shader_parameter("tip_color", Color("#58c973"))
-		bmat.set_shader_parameter("blossom_tint", Color("#ffdf8c"))
-		bmat.set_shader_parameter("blossom_amount", 0.32)
-		bmat.set_shader_parameter("warm_emissive", 0.10)
-		var bq := MeshInstance3D.new()
-		var bqm := QuadMesh.new()
-		bqm.size = Vector2(1.55, 1.35 + float(bi % 2) * 0.35)
-		bq.mesh = bqm
-		bq.material_override = bmat
-		bq.position = Vector3(bx, 0.68 + float(bi % 2) * 0.15, -1.65 - float(bi % 3) * 0.45)
-		bq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gate_root.add_child(bq)
+	var sky_hint_light := OmniLight3D.new()
+	sky_hint_light.name = "ToriiSkyMistLight"
+	sky_hint_light.light_color = Color("#88d8ff")
+	sky_hint_light.light_energy = 1.10
+	sky_hint_light.omni_range = 6.5
+	sky_hint_light.light_volumetric_fog_energy = 0.10
+	sky_hint_light.shadow_enabled = false
+	sky_hint_light.position = Vector3(0.0, 2.95, -0.45)
+	gate_root.add_child(sky_hint_light)
 
-	# Mossy limestone stepping stones leading from playable trail into the archway
-	for si in range(4):
-		var st := float(si) / 3.0
-		var sx := lerpf(-151.6, -154.4, st)
-		var sz := lerpf(-0.45, -1.95, st)
-		var sstep := _create_visual_box("ArchStepStone_%d" % si, Vector3(0.86 - st * 0.08, 0.06, 0.56), Vector3(sx, 0.025, sz), stone_mat)
-		sstep.rotation_degrees.y = float(si * 11 - 12)
-		sstep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Warm floating golden fireflies drifting around the stone archway
+	# Warm floating golden-azure motes drifting gently around the ancient Sky-Gate
 	if DisplayServer.get_name() != "headless":
 		var ff := GPUParticles3D.new()
 		ff.name = "SanctuaryArchFireflies"
-		ff.amount = 34
-		ff.lifetime = 3.2
+		ff.amount = 38
+		ff.lifetime = 3.4
 		ff.preprocess = 2.0
 		ff.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 7, 8))
 		var proc := ParticleProcessMaterial.new()
 		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		proc.emission_box_extents = Vector3(2.4, 2.2, 1.4)
-		proc.direction = Vector3(0.15, 0.55, 0.05)
-		proc.spread = 48.0
+		proc.emission_box_extents = Vector3(2.3, 2.2, 1.2)
+		proc.direction = Vector3(0.12, 0.62, 0.04)
+		proc.spread = 42.0
 		proc.gravity = Vector3(0.0, 0.08, 0.0)
 		proc.initial_velocity_min = 0.16
-		proc.initial_velocity_max = 0.42
+		proc.initial_velocity_max = 0.44
 		proc.scale_min = 0.65
 		proc.scale_max = 1.25
 		ff.process_material = proc
 		var fmesh := QuadMesh.new()
-		fmesh.size = Vector2(0.085, 0.085)
+		fmesh.size = Vector2(0.08, 0.08)
 		var fmat := StandardMaterial3D.new()
 		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		fmat.albedo_color = Color("#fff3b0")
+		fmat.albedo_color = Color("#fff2b8")
 		fmat.emission_enabled = true
-		fmat.emission = Color("#ffd86b")
-		fmat.emission_energy_multiplier = 2.2
+		fmat.emission = Color("#9ce2ff")
+		fmat.emission_energy_multiplier = 2.0
 		fmesh.material = fmat
 		ff.draw_pass_1 = fmesh
-		ff.position = Vector3(0.0, 2.2, 0.6)
+		ff.position = Vector3(0.0, 2.2, 0.45)
 		gate_root.add_child(ff)
 
-	# Interactive trigger wired cleanly through ZoneManager + SaveManager
+	# Interactive trigger wired cleanly through ZoneManager + SaveManager (EXACT X = -154.0 preserved!)
 	_spawn_prop(InteractableProp.PropKind.SANCTUARY_PORTAL, Vector3(-154.0, 0.0, -0.55), {
 		"title": "ENTER CLOUDHAVEN SKY-CITADEL",
 		"target_zone_id": "eden_sanctuary"

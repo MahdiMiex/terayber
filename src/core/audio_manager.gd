@@ -117,6 +117,7 @@ var _footstep_player: AudioStreamPlayer = null
 var _wheat_rustle_player: AudioStreamPlayer = null
 var _wheat_rustle_level: float = 0.0
 var _wheat_rustle_burst: float = 0.0
+var _wheat_stride_pulse: float = 0.0
 var _wheat_rustle_vol_db: float = SILENCE_DB
 var _wheat_rustle_pitch: float = 1.0
 var _footstep_cooldown_timer: float = 0.0
@@ -812,6 +813,12 @@ func trigger_wheat_rustle_burst(strength: float = 0.70) -> void:
 	_wheat_rustle_burst = clampf(maxf(_wheat_rustle_burst, strength), 0.0, 1.0)
 
 
+func notify_wheat_footstep_brush(horiz_speed: float = 4.0) -> void:
+	## Ties subtle dry-grass brush swells directly to Vex's footstep cadence!
+	var cadence_t := clampf((horiz_speed - 0.8) / 6.2, 0.25, 1.0)
+	_wheat_stride_pulse = clampf(maxf(_wheat_stride_pulse, 0.52 + 0.48 * cadence_t), 0.0, 1.0)
+
+
 func get_wheat_rustle_level() -> float:
 	return _wheat_rustle_level
 
@@ -825,12 +832,14 @@ func get_wheat_rustle_pitch() -> float:
 
 
 func is_wheat_rustle_audible() -> bool:
-	return _wheat_rustle_level > 0.02 and _wheat_rustle_vol_db > (SILENCE_DB + 1.0)
+	return _wheat_rustle_level > 0.02 and _wheat_rustle_vol_db > -59.0
 
 
 func _update_wheat_rustle(delta: float) -> void:
 	if _wheat_rustle_burst > 0.0:
-		_wheat_rustle_burst = maxf(0.0, _wheat_rustle_burst - delta * 2.8)
+		_wheat_rustle_burst = maxf(0.0, _wheat_rustle_burst - delta * 6.5)
+	if _wheat_stride_pulse > 0.0:
+		_wheat_stride_pulse = maxf(0.0, _wheat_stride_pulse - delta * 5.2)
 
 	var in_wheat := false
 	var horiz_speed := 0.0
@@ -852,29 +861,35 @@ func _update_wheat_rustle(delta: float) -> void:
 	if in_wheat:
 		var motion_t := 0.0
 		if horiz_speed >= 0.25:
-			motion_t = clampf((horiz_speed - 0.15) / 6.2, 0.0, 1.0)
-		target_level = clampf(motion_t + _wheat_rustle_burst * 0.72, 0.0, 1.35)
+			motion_t = clampf((horiz_speed - 0.15) / 6.8, 0.0, 1.0)
+			# Subtle rhythmic brush contour modulated by actual footstep cadence pulses
+			var cadence_mod := 0.62 + 0.38 * _wheat_stride_pulse
+			target_level = clampf(motion_t * cadence_mod + _wheat_rustle_burst * 0.45, 0.0, 1.0)
+		elif _wheat_rustle_burst > 0.02:
+			target_level = clampf(_wheat_rustle_burst * 0.55, 0.0, 0.85)
 	else:
 		_wheat_rustle_burst = 0.0
+		_wheat_stride_pulse = 0.0
 
-	var rate := 9.5 if target_level > _wheat_rustle_level else 7.2
+	# Fast clean fade-out to silent (-60 dB) within <= 0.15s of stopping!
+	var rate := 12.0 if target_level > _wheat_rustle_level else 34.0
 	_wheat_rustle_level = lerpf(_wheat_rustle_level, target_level, 1.0 - exp(-rate * delta))
-	if _wheat_rustle_level < 0.008 and target_level <= 0.0:
+	if _wheat_rustle_level < 0.012 and target_level <= 0.0:
 		_wheat_rustle_level = 0.0
 
 	if _wheat_rustle_level <= 0.015:
-		_wheat_rustle_vol_db = SILENCE_DB
-		_wheat_rustle_pitch = 0.92
+		_wheat_rustle_vol_db = -60.0
+		_wheat_rustle_pitch = 0.96
 		if _wheat_rustle_player != null:
 			_wheat_rustle_player.volume_db = SILENCE_DB
 			if _wheat_rustle_player.playing:
 				_wheat_rustle_player.stop()
 		return
 
-	var norm := clampf(_wheat_rustle_level, 0.0, 1.35)
-	var base_t := clampf(norm, 0.0, 1.0)
-	_wheat_rustle_vol_db = lerpf(-23.5, -9.2, pow(base_t, 0.75)) + maxf(0.0, norm - 1.0) * 6.0
-	_wheat_rustle_pitch = lerpf(0.86, 1.18, clampf(norm / 1.25, 0.0, 1.0))
+	# Subtle, realistic dry-grass swish mix: -16.5 dB walking up to -11.0 dB MAX sprinting so music breathes cleanly!
+	var base_t := clampf(_wheat_rustle_level, 0.0, 1.0)
+	_wheat_rustle_vol_db = clampf(lerpf(-20.0, -11.0, pow(base_t, 0.80)), -60.0, -11.0)
+	_wheat_rustle_pitch = lerpf(0.94, 1.12, base_t)
 
 	if _wheat_rustle_player != null:
 		_wheat_rustle_player.volume_db = _wheat_rustle_vol_db

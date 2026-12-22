@@ -119,27 +119,28 @@ void fragment() {
 		discard;
 	}
 
-	// Moody shaded trough -> warm honey mid -> glowing backlit golden-amber tips
-	vec3 grad_low = mix(base_color.rgb, mid_color.rgb, smoothstep(0.0, 0.52, v_height_t));
-	vec3 grad_col = mix(grad_low, tip_color.rgb, smoothstep(0.38, 0.96, v_height_t));
+	// Deep warm umber-shadowed stalk bases -> rich golden-amber mid -> luminous backlit golden-cream tips
+	float root_ao = mix(0.46, 1.0, smoothstep(0.0, 0.44, v_height_t));
+	vec3 grad_low = mix(base_color.rgb, mid_color.rgb, smoothstep(0.04, 0.56, v_height_t));
+	vec3 grad_col = mix(grad_low, tip_color.rgb, smoothstep(0.42, 0.96, v_height_t));
 	// Stronger wave trough/crest contrast so wind waves visibly roll across the valley
-	float wave_boost = mix(0.78, 1.22, v_gust_wave * smoothstep(0.22, 1.0, v_height_t));
+	float wave_boost = mix(0.76, 1.24, v_gust_wave * smoothstep(0.20, 1.0, v_height_t));
 	// Drifting cloud-shadow modulation (deepens shadowed swaths into twilight warmth)
-	float cloud_mult = mix(1.0 - cloud_shadow_strength, 1.08, v_cloud_shadow);
+	float cloud_mult = mix(1.0 - cloud_shadow_strength, 1.10, v_cloud_shadow);
 	// Sunlit highlight glint as stalks part around boots
-	float part_glint = 1.0 + v_part_factor * 0.16;
+	float part_glint = 1.0 + v_part_factor * 0.18;
 
-	vec3 tinted = tex.rgb * grad_col;
-	vec3 natural = tex.rgb * mix(vec3(0.72, 0.68, 0.64), vec3(1.16, 1.06, 0.84), v_height_t);
+	vec3 tinted = tex.rgb * grad_col * root_ao;
+	vec3 natural = tex.rgb * mix(vec3(0.44, 0.39, 0.34), vec3(1.18, 1.08, 0.84), smoothstep(0.0, 0.92, v_height_t));
 	vec3 final_col = mix(tinted, natural, preserve_tex_color) * wave_boost * cloud_mult * part_glint * dark_foreground_factor;
 
 	ALBEDO = final_col;
-	ROUGHNESS = 0.84;
+	ROUGHNESS = mix(0.92, 0.74, smoothstep(0.35, 0.95, v_height_t));
 	METALLIC = 0.0;
-	SPECULAR = 0.26;
-	// Warm backlit translucency along stalk tips, dimmed naturally under drifting cloud shadows
-	float tip_mask = smoothstep(0.30, 0.96, v_height_t);
-	float cloud_sun = mix(0.45, 1.12, v_cloud_shadow);
+	SPECULAR = 0.28;
+	// Luminous backlit golden-amber translucency concentrated along upper stalks & feathery seed tips
+	float tip_mask = smoothstep(0.34, 0.96, v_height_t);
+	float cloud_sun = mix(0.42, 1.16, v_cloud_shadow);
 	BACKLIGHT = backlight_color.rgb * (backlight_strength * tip_mask * cloud_sun * dark_foreground_factor);
 	NORMAL = normalize(vec3(0.0, 0.78, 0.62));
 }
