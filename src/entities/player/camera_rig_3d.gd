@@ -460,7 +460,8 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 		desired_y = 1.95
 
 	var desired_fov := DEFAULT_FOV
-	# Dynamic High-Altitude Panoramic Harbor Camera — STRICTLY isolated to Port Sector 07 (district_07.tscn)!
+	# Elevated-Diorama Coastal Framing & High-Altitude Panoramic Crane Camera —
+	# STRICTLY isolated to Port Sector 07 (district_07.tscn)! Zero changes to Sector 04, Spire, or Cloudhaven.
 	if _is_district_07_scene() and not in_interior and not in_dialogue:
 		var target_alt := _compute_target_harbor_altitude_blend()
 		var swinging_now := target.has_method("is_swinging") and bool(target.call("is_swinging"))
@@ -473,14 +474,24 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 			_harbor_altitude_blend = lerpf(_harbor_altitude_blend, target_alt, 1.0 - exp(-alt_rate * delta))
 			_harbor_swing_blend = lerpf(_harbor_swing_blend, target_swing, 1.0 - exp(-3.4 * delta))
 
+		var high_blend := maxf(_harbor_altitude_blend, _harbor_swing_blend)
+		var street_diorama_blend := clampf(1.0 - high_blend, 0.0, 1.0)
+		# Street-level elevated HD-2D diorama framing (+1.50m height, -7.2 deg downward pitch, +1.2m Z)
+		# so the broad sunlit pier deck, front quay drop-off wall, open turquoise basin, receding piers & arch bridge read as ONE 3D space!
+		if street_diorama_blend > 0.004:
+			desired_y += 1.50 * street_diorama_blend
+			desired_z += 1.20 * street_diorama_blend
+			desired_pitch = lerpf(desired_pitch, -7.2, street_diorama_blend)
+			desired_fov = lerpf(desired_fov, 41.0, street_diorama_blend)
+
 		if _harbor_altitude_blend > 0.004 or _harbor_swing_blend > 0.004:
-			# Pull back +4.5m..+7.4m smoothly so player sees sweeping crane skyline, overhead hooks, ships & sunrise bay!
+			# Pull back +4.5m..+7.4m smoothly so player sees sweeping crane skyline, overhead hooks, ships & diagonal arch bridge!
 			var extra_z := lerpf(0.0, 6.1, _harbor_altitude_blend) + 1.35 * _harbor_swing_blend
 			var extra_y := lerpf(0.0, 1.25, _harbor_altitude_blend) + 0.65 * _harbor_swing_blend
 			desired_z += extra_z
 			desired_y += extra_y
 			desired_pitch = lerpf(desired_pitch, -6.5, maxf(_harbor_altitude_blend, _harbor_swing_blend * 0.85))
-			desired_fov = lerpf(DEFAULT_FOV, 41.5, maxf(_harbor_altitude_blend, _harbor_swing_blend * 0.90))
+			desired_fov = lerpf(desired_fov, 41.8, maxf(_harbor_altitude_blend, _harbor_swing_blend * 0.90))
 	else:
 		_harbor_altitude_blend = 0.0
 		_harbor_swing_blend = 0.0

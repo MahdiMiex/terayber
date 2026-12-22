@@ -1,18 +1,18 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Port Sector 07 — Organic Multi-Directional Coastal Sunrise Ocean Shader (ZERO Square/Waffle Tiling!).
+// Port Sector 07 — Radiant Sunny Coastal Morning Turquoise Harbor Ocean Shader (ZERO Square/Waffle Tiling!).
 // Combines 7 non-orthogonal directional wave octaves at irrational angles (14, 51, 87, 129, 163, 211, 253 deg)
 // with smooth organic domain warping, analytical derivatives, and isotropic triangular 2D Simplex micro-ripples.
-// Renders deep marine slate-teal troughs at steep angles, soft rose-peach sunrise Fresnel reflections at grazing
-// angles, broken sparkling golden sun-path glitter, irregular shoreline/quay surf foam & smooth horizon mist!
+// Renders vibrant sunlit coastal turquoise-cerulean water (#1e6a8f deep -> #4da6c2 mid-water) with crisp
+// shimmering white-silver morning sunlight sparkle path, bright coastal sky Fresnel & clean shoreline surf foam!
 
-uniform vec4 deep_water_color : source_color = vec4(0.042, 0.145, 0.225, 1.0);
-uniform vec4 mid_teal_color : source_color = vec4(0.092, 0.265, 0.340, 1.0);
-uniform vec4 sky_reflect_color : source_color = vec4(0.58, 0.45, 0.56, 1.0);
-uniform vec4 horizon_amber_glint : source_color = vec4(0.98, 0.72, 0.42, 1.0);
-uniform vec4 foam_color : source_color = vec4(0.95, 0.93, 0.90, 1.0);
-uniform vec3 sun_dir = vec3(0.381, 0.241, -0.893);
+uniform vec4 deep_water_color : source_color = vec4(0.118, 0.416, 0.561, 1.0);
+uniform vec4 mid_teal_color : source_color = vec4(0.302, 0.651, 0.761, 1.0);
+uniform vec4 sky_reflect_color : source_color = vec4(0.56, 0.81, 0.95, 1.0);
+uniform vec4 horizon_amber_glint : source_color = vec4(0.98, 0.99, 1.0, 1.0);
+uniform vec4 foam_color : source_color = vec4(0.96, 0.98, 1.0, 1.0);
+uniform vec3 sun_dir = vec3(-0.08, 0.42, -0.90);
 
 uniform float quay_wall_z = -5.8;
 uniform float wave_height : hint_range(0.0, 0.5) = 0.14;
@@ -135,54 +135,53 @@ void fragment() {
 	vec3 wave_nrm_tan = normalize(vec3(-slope_x * n_scale * 2.1, -slope_z * n_scale * 2.1, 1.0));
 	vec3 world_wave_n = normalize(vec3(-slope_x * n_scale * 1.9, 1.0, -slope_z * n_scale * 1.9));
 
-	// Deep marine slate-teal troughs transitioning with depth & crest light scatter
-	float depth_t = smoothstep(0.0, 36.0, dist_from_quay);
-	float crest_scatter = smoothstep(-0.08, 0.24, w.x) * (1.0 - depth_t * 0.55);
-	vec3 water_col = mix(mid_teal_color.rgb, deep_water_color.rgb, depth_t);
-	water_col = mix(water_col, vec3(0.14, 0.38, 0.44), crest_scatter * 0.34);
+	// Rich sunlit coastal turquoise-cerulean water (matching reference #1e6a8f -> #4da6c2 without pale washout!)
+	float depth_t = smoothstep(0.0, 62.0, dist_from_quay);
+	float crest_scatter = smoothstep(-0.08, 0.24, w.x) * (1.0 - depth_t * 0.30);
+	vec3 water_col = mix(mid_teal_color.rgb, deep_water_color.rgb, depth_t * 0.56);
+	water_col = mix(water_col, vec3(0.24, 0.66, 0.78), crest_scatter * 0.36);
 
-	// Realistic Fresnel sky reflection using perturbed world wave normal!
+	// Balanced coastal cerulean sky Fresnel reflection (keeps turquoise water rich & readable!)
 	vec3 view_w = normalize(cam_wpos - v_world_pos);
 	float ndv = clamp(dot(world_wave_n, view_w), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndv, 3.05);
-	float far_horizon_t = smoothstep(28.0, 235.0, dist_from_quay);
-	// Soft rose-lavender mid-sky fading to warm golden-peach sunrise reflection toward horizon
-	vec3 refl_tint = mix(sky_reflect_color.rgb, horizon_amber_glint.rgb * 0.90, clamp(far_horizon_t * 0.82, 0.0, 0.88));
-	water_col = mix(water_col, refl_tint, clamp(fresnel * 0.86, 0.04, 0.88));
+	float fresnel = pow(1.0 - ndv, 3.8);
+	float far_horizon_t = smoothstep(55.0, 250.0, dist_from_quay);
+	vec3 refl_tint = mix(sky_reflect_color.rgb, vec3(0.56, 0.80, 0.94), clamp(far_horizon_t * 0.55, 0.0, 0.65));
+	water_col = mix(water_col, refl_tint, clamp(fresnel * 0.42, 0.02, 0.48));
 
-	// Broken, Organic Sparkling Golden Sun-Path Glitter aligned with low morning sun
+	// Razor-crisp shimmering white-silver morning sunlight sparkle path across the turquoise basin!
 	vec3 sdir = normalize(sun_dir);
 	vec3 half_v = normalize(sdir + view_w);
 	float ndh = max(dot(world_wave_n, half_v), 0.0);
-	float spec_spark = pow(ndh, 130.0);
-	float spec_sheen = pow(ndh, 22.0);
-	float organic_breakup = smoothstep(-0.15, 0.65, m0 * 0.7 + w.x * 1.8);
-	float sun_glitter = (spec_spark * 2.25 + spec_sheen * 0.34 * organic_breakup) * smoothstep(2.5, 24.0, dist_from_quay);
+	float spec_spark = pow(ndh, 138.0);
+	float spec_sheen = pow(ndh, 24.0);
+	float organic_breakup = smoothstep(-0.10, 0.52, m0 * 0.78 + w.x * 2.1);
+	float sun_glitter = (spec_spark * 3.40 + spec_sheen * 0.34 * organic_breakup) * smoothstep(2.0, 14.0, dist_from_quay);
 
-	// Seamless misty rose-amber coastal horizon blend at far water (Z = -215..-340)
-	float mist_horizon = smoothstep(215.0, 338.0, dist_from_quay);
-	vec3 horizon_mist_col = vec3(0.76, 0.55, 0.49);
-	water_col = mix(water_col, horizon_mist_col, mist_horizon * 0.76);
+	// Clean airy sky-blue coastal horizon blend at far water (Z = -225..-345 — ZERO brown/rose mud!)
+	float mist_horizon = smoothstep(225.0, 342.0, dist_from_quay);
+	vec3 horizon_mist_col = vec3(0.66, 0.85, 0.96);
+	water_col = mix(water_col, horizon_mist_col, mist_horizon * 0.72);
 
-	// Soft Irregular Organic Shoreline & Quay Surf Foam (along Z = -5.8 .. -8.8)
-	float foam_warp = snoise(vec2(wp.x * 0.22 + t * 0.15, wp.y * 0.35 - t * 0.22)) * 0.78
-					+ snoise(vec2(wp.x * 0.62 - t * 0.32, wp.y * 0.85)) * 0.32;
+	// Clean Crisp Organic Shoreline & Quay Surf Foam (along Z = -5.8 .. -8.8)
+	float foam_warp = snoise(vec2(wp.x * 0.22 + t * 0.15, wp.y * 0.35 - t * 0.22)) * 0.72
+					+ snoise(vec2(wp.x * 0.62 - t * 0.32, wp.y * 0.85)) * 0.28;
 	float shore_d = dist_from_quay + foam_warp;
-	float quay_foam_core = 1.0 - smoothstep(0.0, 1.35, shore_d);
+	float quay_foam_core = (1.0 - smoothstep(0.0, 1.25, shore_d)) * step(v_world_pos.z, quay_wall_z + 0.4);
 	float lace_noise = simplex_fbm(wp * 0.55 + vec2(t * 0.18, -t * 0.14));
-	float quay_foam_lace = (1.0 - smoothstep(0.25, 3.4, shore_d)) * smoothstep(0.08, 0.58, lace_noise);
-	// Subtle organic wind-driven whitecap flecks on higher wave crests (ZERO regular grids!)
-	float wind_caps = smoothstep(0.18, 0.36, w.x + m0 * 0.14) * smoothstep(14.0, 48.0, dist_from_quay) * (1.0 - mist_horizon) * 0.24;
-	float foam_mask = clamp(quay_foam_core * 0.86 + quay_foam_lace * 0.68 + wind_caps, 0.0, 0.90);
+	float quay_foam_lace = (1.0 - smoothstep(0.25, 3.1, shore_d)) * smoothstep(0.10, 0.58, lace_noise) * step(v_world_pos.z, quay_wall_z + 0.4);
+	// Crisp wind-driven coastal whitecap flecks on higher wave crests
+	float wind_caps = smoothstep(0.19, 0.36, w.x + m0 * 0.14) * smoothstep(10.0, 40.0, dist_from_quay) * (1.0 - mist_horizon) * 0.28;
+	float foam_mask = clamp(quay_foam_core * 0.88 + quay_foam_lace * 0.64 + wind_caps, 0.0, 0.92);
 
 	vec3 final_col = mix(water_col, foam_color.rgb, foam_mask);
 
 	ALBEDO = final_col;
-	ROUGHNESS = mix(0.055, 0.58, clamp(foam_mask + mist_horizon * 0.45, 0.0, 1.0));
-	METALLIC = mix(0.14, 0.0, clamp(foam_mask + mist_horizon, 0.0, 1.0));
-	SPECULAR = 0.90;
-	EMISSION = horizon_amber_glint.rgb * sun_glitter * (1.0 - foam_mask * 0.75) * 0.38
-			 + vec3(0.84, 0.58, 0.42) * mist_horizon * 0.08;
+	ROUGHNESS = mix(0.06, 0.56, clamp(foam_mask + mist_horizon * 0.42, 0.0, 1.0));
+	METALLIC = mix(0.12, 0.0, clamp(foam_mask + mist_horizon, 0.0, 1.0));
+	SPECULAR = 0.92;
+	EMISSION = horizon_amber_glint.rgb * sun_glitter * (1.0 - foam_mask * 0.72) * 0.55
+			 + vec3(0.68, 0.86, 0.98) * mist_horizon * 0.06;
 	NORMAL_MAP = wave_nrm_tan * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = mix(1.0, 0.16, mist_horizon);
+	NORMAL_MAP_DEPTH = mix(1.0, 0.18, mist_horizon);
 }

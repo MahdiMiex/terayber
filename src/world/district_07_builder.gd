@@ -161,36 +161,36 @@ func build_district() -> Vector3:
 
 
 func _init_harbor_pbr_materials() -> void:
-	# 1. pier_concrete (Concrete034_1K-JPG) — gritty wet-vs-dry puddle contrast (matte dry concrete vs mirror puddles!)
-	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#86909a"), 0.56, true, 0.34)
-	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#7a848e"), 0.48, true, 0.34)
-	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#707a84"), 0.22, false, 0.26)
+	# 1. pier_concrete (Concrete034_1K-JPG) — crisp sunlit coastal morning concrete slabs with subtle sea-spray texture!
+	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#c4c0b6"), 0.16, true, 0.34)
+	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#b8b4aa"), 0.14, true, 0.34)
+	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#a6a298"), 0.10, false, 0.28)
 
 	# 2. catwalk_grate (DiamondPlate001_1K-JPG)
-	_mat_catwalk_grate = District07Dressing.make_harbor_catwalk_mat(Color("#cfdbe6"), 0.85)
+	_mat_catwalk_grate = District07Dressing.make_harbor_catwalk_mat(Color("#d4e0ea"), 0.85)
 
-	# 3. crane_painted_yellow (PaintedMetal001_1K-JPG)
-	_mat_crane_yellow = District07Dressing.make_harbor_crane_metal_mat(Color("#ebb028"), 0.0, 1.1)
-	_mat_crane_hazard = District07Dressing.make_harbor_crane_metal_mat(Color("#e6a620"), 0.92, 0.55)
-	_mat_dark_steel = District07Dressing.make_harbor_crane_metal_mat(Color("#404d5a"), 0.0, 1.1)
+	# 3. crane_painted_yellow (PaintedMetal001_1K-JPG) — bold sunlit safety yellow gantry steel!
+	_mat_crane_yellow = District07Dressing.make_harbor_crane_metal_mat(Color("#f4be2a"), 0.0, 1.1)
+	_mat_crane_hazard = District07Dressing.make_harbor_crane_metal_mat(Color("#f2b824"), 0.92, 0.55)
+	_mat_dark_steel = District07Dressing.make_harbor_crane_metal_mat(Color("#4c5864"), 0.0, 1.1)
 
 	# 4. ship_hull_metal (PaintedMetal004_1K-JPG + dedicated d07_ship_hull.gdshader)
-	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#8d2c2a"), 0.44, 0.22, 0.0, 0.22)
-	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#213850"), 0.40, 0.22, 0.0, 0.22)
-	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#bcc4cc"), 0.34, 0.24, 2.0, 0.24)
+	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#a8302c"), 0.36, 0.22, 0.0, 0.16)
+	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#1f2c3c"), 0.34, 0.22, 0.0, 0.16)
+	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#dce2e8"), 0.26, 0.24, 2.0, 0.18)
 
 	# 5 & 6. container_corrugated (CorrugatedSteel009) & container_rust (CorrugatedSteel008C)
-	# Rich authentic weathered maritime palettes (ZERO lime-yellow or moldy bright tints!)
+	# Crisp vibrant maritime palettes matching the sunny coastal HD-2D reference!
 	_container_mats.clear()
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#7d2326"), false, true, 0.26)) # Oxidized Dark Crimson
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1f565e"), false, true, 0.28)) # Muted Industrial Teal
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1e3854"), false, true, 0.24)) # Deep Ocean Navy
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#994022"), true,  true, 0.36)) # Rust-Terracotta
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#8c5e24"), true,  true, 0.34)) # Weathered Maritime Ochre
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#adb4bc"), false, true, 0.28)) # Weathered Charcoal-White
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#3f4b56"), false, true, 0.30)) # Harbor Industrial Slate
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#b82b2e"), false, true, 0.18)) # Vivid Maritime Red
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#277e86"), false, true, 0.20)) # Oxidized Maritime Teal
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#245892"), false, true, 0.18)) # Royal Harbor Blue
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#d89e28"), true,  true, 0.22)) # Mustard Maritime Yellow
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#c0522c"), true,  true, 0.24)) # Maritime Terracotta
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#266c56"), false, true, 0.20)) # Maritime Forest Green
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#36506c"), false, true, 0.22)) # Harbor Navy Slate
 
-	# Sunrise Ocean shader material
+	# Radiant Sunny Turquoise Ocean shader material
 	_mat_ocean = District07Dressing.make_harbor_ocean_mat()
 
 
@@ -545,19 +545,23 @@ func _get_player_pos() -> Vector3:
 # ==============================================================================
 
 func _build_concrete_quay_and_bounds() -> void:
-	# Main walkable wet-concrete container pier (Concrete034 PBR reflecting sunrise sky!)
-	_create_solid_block("D07CrackedConcreteRoad", Vector3(414.0, 0.8, 7.6), Vector3(187.0, -0.4, 0.4), _mat_pier_road)
-	# Rear Quay Apron (top surface Y = SIDEWALK_Y = 0.14, Z = -1.95 .. -5.90) right to the lapping harbor water!
+	# Broad Sunlit Concrete Container Quay Deck (Z = -2.05 .. +3.35, Y = 0.0) with bold front yellow-black hazard coping!
+	_create_solid_block("D07CrackedConcreteRoad", Vector3(414.0, 0.8, 5.40), Vector3(187.0, -0.4, 0.65), _mat_pier_road)
+	# Rear Quay Apron (top surface Y = SIDEWALK_Y = 0.14, Z = -1.95 .. -5.90) right to the harbor basin water!
 	_create_visual_box("D07RearSidewalk", Vector3(416.0, 0.20, 4.05), Vector3(187.0, 0.04, -3.95), _mat_pier_apron)
 	_create_visual_box("D07CurbLip", Vector3(416.0, 0.15, 0.24), Vector3(187.0, 0.075, -1.96), _mat_quay_wall)
 
-	# Heavy Concrete Quay Sea Wall dropping into harbor waves & shoreline surf (Z = -5.75)
+	# Heavy Concrete Rear Quay Sea Wall dropping into harbor basin waves & shoreline surf (Z = -5.75)
 	_create_visual_box("D07QuaySeaWall", Vector3(424.0, 4.2, 0.85), Vector3(187.0, -1.95, -5.75), _mat_quay_wall)
 	_create_visual_box("D07QuayCopingBeam", Vector3(424.0, 0.26, 0.44), Vector3(187.0, 0.18, -5.92), _mat_crane_hazard)
 
-	# Foreground pier edge concrete slab supporting Layer -1 bollards/fenders (Z = +2.4..+4.2)
-	_create_visual_box("D07FrontApron", Vector3(424.0, 0.8, 4.6), Vector3(187.0, -0.40, 4.6), _mat_pier_apron, _backdrop_root)
-	_create_visual_box("D07FrontSeaBeam", Vector3(424.0, 1.5, 0.52), Vector3(187.0, -0.82, 4.18), _mat_dark_steel, _backdrop_root)
+	# VISIBLE DROP-OFF CONCRETE FRONT QUAY WALL (Z = +2.8..+3.52, Y = 0.0 down to -3.8) — iconic foreground craft!
+	# Cantilevered concrete coping ledge casts a crisp undercut shadow onto the weathered vertical quay wall below!
+	var front_coping := _create_visual_box("D07FrontQuayCoping", Vector3(424.0, 0.24, 0.42), Vector3(187.0, -0.12, 3.31), _mat_quay_wall, _backdrop_root)
+	front_coping.add_to_group("d07_front_quay_wall")
+	var front_wall := _create_visual_box("D07FrontQuayWall", Vector3(424.0, 3.65, 0.68), Vector3(187.0, -2.04, 3.06), _mat_quay_wall, _backdrop_root)
+	front_wall.add_to_group("d07_front_quay_wall")
+	_create_visual_box("D07FrontQuayShadowLip", Vector3(424.0, 0.12, 0.20), Vector3(187.0, -0.28, 3.40), District07Dressing.make_matte_mat(Color("#3a3c3a"), 0.92, 0.04), _backdrop_root)
 
 	# Embedded Recessed Steel Gantry Crane Rails (Z = -2.35 & -5.55) + Drainage Grates (Z = +1.72)
 	District07Dressing.spawn_recessed_crane_rails_and_drains(_world_root, -12.0, 380.0)
@@ -867,17 +871,18 @@ func _build_berth_02_03_container_canyon_and_market() -> void:
 		{"x": 66.5,  "y": 1.32, "z": -4.25, "sz": Vector3(6.4, 2.64, 2.35), "ci": 0},
 		{"x": 66.8,  "y": 3.96, "z": -4.35, "sz": Vector3(6.0, 2.60, 2.30), "ci": 5},
 		{"x": 73.8,  "y": 1.32, "z": -4.20, "sz": Vector3(6.2, 2.64, 2.35), "ci": 1},
-		# Open sunrise ocean window at X = 77..87 (Yellow Forklift #2 working on apron!)
-		# Upper container stack behind Nyx's Smuggler Booth (X = 92..102)
+		# Open harbor basin window at X = 77..87 (Yellow Forklift #2 working on apron!)
+		# Upper container stack behind Nyx's Smuggler Booth (X = 87..96)
+		{"x": 86.2,  "y": 1.32, "z": -4.25, "sz": Vector3(6.2, 2.64, 2.35), "ci": 3},
+		{"x": 86.5,  "y": 3.96, "z": -4.32, "sz": Vector3(5.8, 2.60, 2.30), "ci": 2},
 		{"x": 92.2,  "y": 3.96, "z": -4.35, "sz": Vector3(6.2, 2.60, 2.30), "ci": 4},
-		{"x": 100.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.4, 2.64, 2.35), "ci": 3},
-		{"x": 100.8, "y": 3.96, "z": -4.32, "sz": Vector3(6.0, 2.60, 2.30), "ci": 2},
-		# Open ocean window at X = 104..114 (revealing luxury cruise liner & sailboat!)
-		# Berth 03 Towering 3-High Container Canyon (X = 117..144)
-		{"x": 117.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.5, 2.64, 2.35), "ci": 0},
-		{"x": 117.8, "y": 3.96, "z": -4.35, "sz": Vector3(6.2, 2.60, 2.30), "ci": 1},
-		{"x": 118.0, "y": 6.56, "z": -4.40, "sz": Vector3(5.8, 2.55, 2.25), "ci": 5},
+		# WIDE-OPEN HERO HARBOR BASIN PROMENADE WINDOW at X = 97..116 (unobstructed view of angled Finger Pier 2,
+		# 3/4 moored Container Ship, sparkling turquoise water, Red-and-White Lighthouse & Diagonal Arch Bridge!)
+		# Single crisp dark-blue container framing the right edge at X = 117.5 (matching reference composition!),
+		# stepping up into Berth 03 Towering 3-High Container Canyon at X = 125..144!
+		{"x": 117.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.2, 2.64, 2.35), "ci": 2},
 		{"x": 125.0, "y": 1.32, "z": -4.20, "sz": Vector3(6.2, 2.64, 2.35), "ci": 6},
+		{"x": 125.2, "y": 3.96, "z": -4.30, "sz": Vector3(5.8, 2.60, 2.30), "ci": 1},
 		{"x": 132.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.4, 2.64, 2.35), "ci": 3},
 		{"x": 132.8, "y": 3.96, "z": -4.35, "sz": Vector3(6.0, 2.60, 2.30), "ci": 2},
 		{"x": 141.5, "y": 1.32, "z": -4.22, "sz": Vector3(6.2, 2.64, 2.35), "ci": 4},
@@ -898,24 +903,23 @@ func _build_berth_02_03_container_canyon_and_market() -> void:
 			false
 		)
 
-	# Purposeful Walkable Container-Top Climbing Path (Y = CONT_DECK_Y = 2.68m, X = 73..141, Z = -1.25):
-	# Built from authentic grounded heavy cargo platforms & container-roof bridges — ZERO floating stairs!
-	# Grounded crate/pallet step-up at West end (X = 68.5 -> 71.0 -> 73.0) & East end (X = 143.5 -> 141.0)
+	# Purposeful Walkable Container-Top Climbing Path (Y = CONT_DECK_Y = 2.68m, West X = 73..97.6 & East X = 115.6..141.2):
+	# Leaves X = 97.6 .. 115.6 completely open to the turquoise harbor basin, 3/4 ship & sweeping diagonal Arch Bridge!
 	_create_solid_block("ContStepW_1", Vector3(2.2, 1.30, 1.85), Vector3(70.2, 0.65, -1.25), PixelArtFactory.get_crate_material())
 	_create_solid_block("ContStepE_1", Vector3(2.2, 1.30, 1.85), Vector3(143.8, 0.65, -1.25), PixelArtFactory.get_crate_material())
-	# Solid walkable container roof bridges bridging Berth 02-03 container stacks (Y = 2.68m)
-	# Mounted with exterior back-edge ladder (rails at Z = -1.74, strictly behind deck Z = -1.36!)
-	var cont_deck_w := _create_solid_block("ContainerDeckW", Vector3(32.0, 0.28, 1.56), Vector3(89.0, CONT_DECK_Y - 0.14, -0.58), _mat_catwalk_grate)
+	# West Container Roof Bridge (X = 73.0 .. 97.6, supporting Lore Terminal X=78, Raider X=92, Loot Crate X=96!)
+	var cont_deck_w := _create_solid_block("ContainerDeckW", Vector3(24.6, 0.28, 1.56), Vector3(85.3, CONT_DECK_Y - 0.14, -0.58), _mat_catwalk_grate)
 	cont_deck_w.add_to_group("d07_crane_deck_slabs")
-	var mid_cont_landing := _create_pass_through_slab("ContainerDeckLadderLanding", Vector3(2.2, 0.28, 1.82), Vector3(106.1, CONT_DECK_Y - 0.14, -0.71), _mat_catwalk_grate)
+	# East Container Roof Bridge (X = 115.5 .. 141.2, supporting Security Relay X=118, Raider X=124, Loot Crate X=134!)
+	var mid_cont_landing := _create_pass_through_slab("ContainerDeckLadderLanding", Vector3(2.2, 0.28, 1.82), Vector3(116.5, CONT_DECK_Y - 0.14, -0.71), _mat_catwalk_grate)
 	mid_cont_landing.add_to_group("d07_crane_deck_slabs")
-	var cont_deck_e := _create_solid_block("ContainerDeckE", Vector3(34.0, 0.28, 1.56), Vector3(124.2, CONT_DECK_Y - 0.14, -0.58), _mat_catwalk_grate)
+	var cont_deck_e := _create_solid_block("ContainerDeckE", Vector3(23.6, 0.28, 1.56), Vector3(129.4, CONT_DECK_Y - 0.14, -0.58), _mat_catwalk_grate)
 	cont_deck_e.add_to_group("d07_crane_deck_slabs")
 	# Heavy structural steel container-stack brackets tying container roof decks cleanly into rear container stacks!
-	for sx in [74.0, 86.0, 98.0, 114.0, 126.0, 138.0]:
+	for sx in [74.0, 85.0, 96.5, 118.0, 129.0, 139.5]:
 		_create_visual_box("ContBridgeSupport_%d" % int(sx), Vector3(0.30, CONT_DECK_Y - 0.16, 0.30), Vector3(sx, (CONT_DECK_Y - 0.16) * 0.5, -2.02), _mat_dark_steel)
-	# Exterior back-edge container maintenance ladder at X = 106.1 up to Y = 2.68m (ZERO floor piercing!)
-	var cont_lad := _spawn_ladder(106.1, 0.0, CONT_DECK_Y, -1.48, {
+	# Exterior back-edge container maintenance ladder at X = 116.5 up to Y = 2.68m (ZERO floor piercing!)
+	var cont_lad := _spawn_ladder(116.5, 0.0, CONT_DECK_Y, -1.48, {
 		"style": Ladder3D.LadderStyle.WALL_LADDER,
 		"title": "CONTAINER DECK",
 		"visual_z_offset": -0.26,
@@ -926,6 +930,16 @@ func _build_berth_02_03_container_canyon_and_market() -> void:
 	cont_lad.add_to_group("d07_crane_ladders")
 	cont_lad.set_meta("rail_world_z", -1.74)
 	cont_lad.set_meta("deck_y", CONT_DECK_Y)
+
+	# Hero Promenade Quay Craft along X = 98..115 (matching ref/Gemini_Generated_Image (1).jpeg — ZERO occlusion!):
+	# Wooden crates & orange cones, grey steel railings, crisp red-and-white life-ring buoy, yellow-baseplate bollards & yellow forklift!
+	District07Dressing.spawn_traffic_cones_and_barricade(_world_root, "HeroQuayCones_W", Vector3(99.2, SIDEWALK_Y, -2.28), false, 6.0)
+	District07Dressing.spawn_wrapped_cargo_pallet_stack(_world_root, "HeroQuayCrates_W", Vector3(101.2, SIDEWALK_Y, -2.55), -5.0, Color("#b69262"))
+	District07Dressing.spawn_quay_safety_railing(_world_root, "HeroQuayRail_L", Vector3(104.2, SIDEWALK_Y, -2.24), 3.0, false)
+	District07Dressing.spawn_mooring_bollard(_world_root, "HeroQuayBollard_C", Vector3(106.5, SIDEWALK_Y, -2.30), false)
+	District07Dressing.spawn_quay_safety_railing(_world_root, "HeroQuayRail_Buoy", Vector3(109.2, SIDEWALK_Y, -2.24), 3.0, true)
+	District07Dressing.spawn_harbor_forklift(_world_root, "HeroQuayForklift", Vector3(112.4, SIDEWALK_Y, -2.58), 180.0, false)
+	District07Dressing.spawn_traffic_cones_and_barricade(_world_root, "HeroQuayCones_E", Vector3(114.6, SIDEWALK_Y, -2.28), false, -8.0)
 
 	# Yellow Harbor Forklift #2 at X = 80.5, Straddle Carrier at X = 152.0, Flatbed Semi-Truck #2 at X = 166.5!
 	District07Dressing.spawn_harbor_forklift(_world_root, "Berth02Forklift", Vector3(80.5, SIDEWALK_Y, -3.35), 18.0, true)
@@ -947,7 +961,6 @@ func _build_berth_02_03_container_canyon_and_market() -> void:
 
 	District07Dressing.spawn_vending_machine(_world_root, "DockVend_72", Vector3(72.0, SIDEWALK_Y, -3.18), Color("#ffae52"), "HARBOR-FUEL")
 	District07Dressing.spawn_curb_clutter_cluster(_world_root, "DockClutter_85", Vector3(85.5, SIDEWALK_Y, -2.80), 0)
-	District07Dressing.spawn_curb_clutter_cluster(_world_root, "DockClutter_104", Vector3(104.0, SIDEWALK_Y, -2.82), 1)
 	District07Dressing.spawn_curb_clutter_cluster(_world_root, "DockClutter_126", Vector3(126.5, SIDEWALK_Y, -2.78), 2)
 	District07Dressing.spawn_curb_clutter_cluster(_world_root, "DockClutter_146", Vector3(146.0, SIDEWALK_Y, -2.80), 1)
 
@@ -1233,8 +1246,8 @@ func _build_towering_crane_skyline_and_swing_anchors() -> void:
 		"title": "Crane 02 High-Boom Cache", "scrap": 28, "credits": 80, "chips": 1
 	})
 
-	# Swing Anchor #2 bridging Crane 02 East (X=100) -> Crane 03 West (X=118) (18m sky gap!)
-	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Berth02_03", Vector3(109.0, 23.0, -0.85), _mat_crane_yellow, _beacon_mats)
+	# Swing Anchor #2 bridging Crane 02 East (X=100) -> Crane 03 West (X=118) via sleek overhead suspension cable!
+	District07Dressing.spawn_crane_swing_anchor(_props_root, "SwingAnchor_Berth02_03", Vector3(109.0, 23.0, -0.85), _mat_crane_yellow, _beacon_mats, 18.6)
 
 	# 3. CRANE 03 (Berth 03 Market/Straddle Yard, X = 118..142, Boom Y = +16.8m, Apex Y = +25.4m!)
 	District07Dressing.spawn_climbable_port_gantry_crane(_world_root, "PortGantryCrane_03", 130.0, 24.0, 16.8, 25.4, mats, handles, false)
@@ -1318,8 +1331,7 @@ func _populate_bustling_pier_corridor_vignettes() -> void:
 		{"x": 76.5,  "kind": "pallet",    "yaw": 11.0, "col": Color("#42583c")},
 		{"x": 83.2,  "kind": "cones",     "yaw": 5.0},
 		{"x": 96.5,  "kind": "fish",      "yaw": -10.0},
-		{"x": 108.5, "kind": "cart",      "yaw": -15.0},
-		{"x": 114.8, "kind": "tripod",    "yaw": 14.0},
+		{"x": 120.2, "kind": "cart",      "yaw": -15.0},
 		{"x": 122.4, "kind": "gas",       "yaw": -6.0},
 		{"x": 130.0, "kind": "pallet",    "yaw": 7.0,  "col": Color("#6a4628")},
 		{"x": 138.2, "kind": "cones",     "yaw": -12.0},
@@ -1369,24 +1381,31 @@ func _populate_bustling_pier_corridor_vignettes() -> void:
 			"fenders":
 				District07Dressing.spawn_stacked_pier_fenders(vig_root, "RearPierFenders_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.72), vyaw)
 
-	# 4. Low-Profile Foreground Curb Edge Accents (Z = +1.96 .. +2.48, STRICTLY Y <= 0.74m — ZERO camera occlusion!)
+	# Crisp grey steel quay safety railings with red-and-white life-ring buoys along open harbor stretches!
+	for rx: float in [28.0, 60.5, 81.0, 160.0, 224.0, 280.0, 332.0]:
+		District07Dressing.spawn_quay_safety_railing(vig_root, "OpenQuayRail_%d" % int(rx), Vector3(rx, SIDEWALK_Y, -2.24), 3.4, (int(rx) % 2 == 0))
+
+	# 4. Low-Profile Foreground Curb Edge Accents (strictly Y <= 0.70m, keeping Hero Shot 1 X=98..116 crisp & uncluttered!)
 	var fg_idx := 0
-	for fgx in range(8, 368, 18):
+	for fgx in range(8, 368, 22):
+		if fgx >= 96 and fgx <= 118:
+			fg_idx += 1
+			continue
 		var fx := float(fgx)
 		match fg_idx % 3:
 			0:
-				District07Dressing.spawn_traffic_cones_and_barricade(vig_root, "FrontCones_%d" % fgx, Vector3(fx, 0.0, 2.08), (fg_idx % 6 == 0), 8.0)
+				District07Dressing.spawn_traffic_cones_and_barricade(vig_root, "FrontCones_%d" % fgx, Vector3(fx, 0.0, 1.98), (fg_idx % 6 == 0), 8.0)
 			1:
-				District07Dressing.spawn_stacked_pier_fenders(vig_root, "FrontFenders_%d" % fgx, Vector3(fx, 0.0, 2.38), -6.0)
+				District07Dressing.spawn_stacked_pier_fenders(vig_root, "FrontFenders_%d" % fgx, Vector3(fx, 0.0, 2.08), -6.0)
 			_:
-				District07Dressing.spawn_maritime_fish_crates_and_nets(vig_root, "FrontFishCrates_%d" % fgx, Vector3(fx, 0.0, 2.26), 12.0)
+				District07Dressing.spawn_maritime_fish_crates_and_nets(vig_root, "FrontFishCrates_%d" % fgx, Vector3(fx, 0.0, 2.04), 12.0)
 		fg_idx += 1
 
 	# 5. Fluttering Fabric Windsocks & Weathered Maritime Warning Flags on Pier Poles & High Crane Booms!
 	var flag_specs := [
 		{"pos": Vector3(11.5,  SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.8, "ph": 0.2},
 		{"pos": Vector3(59.0,  SIDEWALK_Y, -5.20), "sock": false, "col": Color("#e0981c"), "h": 4.6, "ph": 1.1},
-		{"pos": Vector3(112.0, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.9, "ph": 2.3},
+		{"pos": Vector3(121.5, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.9, "ph": 2.3},
 		{"pos": Vector3(174.0, SIDEWALK_Y, -5.20), "sock": false, "col": Color("#c83228"), "h": 4.7, "ph": 3.5},
 		{"pos": Vector3(238.0, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 4.9, "ph": 4.4},
 		{"pos": Vector3(316.0, SIDEWALK_Y, -5.20), "sock": true,  "col": Color("#ef501e"), "h": 5.0, "ph": 5.2},
@@ -1584,8 +1603,8 @@ func _build_illuminated_spire_lift_a3_terminal() -> void:
 # ==============================================================================
 
 func _build_harbor_lights_and_power_grid() -> void:
-	# High-mast harbor sodium floodlight towers still glowing softly as dawn breaks
-	for tx in [20.0, 62.0, 114.0, 156.0, 200.0, 245.0, 308.0, 366.0]:
+	# High-mast harbor sodium floodlight towers
+	for tx in [20.0, 62.0, 120.0, 156.0, 200.0, 245.0, 308.0, 366.0]:
 		District07Dressing.spawn_harbor_floodlight_tower(_world_root, "HarborFloodTower_%d" % int(tx), Vector3(tx, SIDEWALK_Y, -4.95), _mat_crane_hazard, _beacon_mats)
 
 	var fault_specs := [
@@ -1625,13 +1644,11 @@ func _build_harbor_sunrise_atmosphere() -> void:
 	for sx in [12.0, 62.0, 106.0, 156.0, 198.0, 248.0, 298.0, 354.0]:
 		_spawn_steam_vent(Vector3(sx, SIDEWALK_Y, -2.48))
 
-	# Warm golden-rose coastal morning sea-mist drift bands hovering softly along the quay water edge (Z = -6.8)
-	var mist_col := Color("#e8b698")
-	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S1", Vector3(24.0, 1.5, -6.8), 64.0, mist_col)
-	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S2", Vector3(108.0, 1.6, -6.8), 86.0, mist_col)
-	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S3", Vector3(198.0, 1.6, -6.8), 84.0, mist_col)
-	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S4", Vector3(280.0, 1.7, -6.8), 72.0, mist_col)
-	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S5", Vector3(348.0, 1.7, -6.8), 68.0, mist_col)
+	# Clean airy coastal morning sea-spray mist wisps hovering softly along the quay water edge (Z = -6.8)
+	var mist_col := Color("#cce8f8")
+	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S1", Vector3(24.0, 1.4, -6.8), 58.0, mist_col)
+	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S3", Vector3(198.0, 1.5, -6.8), 76.0, mist_col)
+	District07Dressing.spawn_drifting_mist_band(_world_root, "HarborSeaMist_S5", Vector3(348.0, 1.6, -6.8), 64.0, mist_col)
 
 	# Layer -1 Immediate Foreground Harbor Edge (Z = +2.6..+4.1, strictly Y <= 1.02m — ZERO camera occlusion!)
 	District07Dressing.build_foreground_parallax_framing(_backdrop_root)

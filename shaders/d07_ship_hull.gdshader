@@ -13,9 +13,9 @@ uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_e
 uniform sampler2D metal_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 
 uniform vec4 hull_tint : source_color = vec4(0.18, 0.28, 0.38, 1.0);
-uniform vec4 upper_tint : source_color = vec4(0.84, 0.86, 0.88, 1.0);
-uniform vec4 glass_tint : source_color = vec4(0.07, 0.14, 0.21, 1.0);
-uniform vec4 haze_color : source_color = vec4(0.78, 0.61, 0.56, 1.0);
+uniform vec4 upper_tint : source_color = vec4(0.88, 0.90, 0.92, 1.0);
+uniform vec4 glass_tint : source_color = vec4(0.08, 0.16, 0.24, 1.0);
+uniform vec4 haze_color : source_color = vec4(0.68, 0.85, 0.96, 1.0);
 
 uniform float hull_mode : hint_range(0.0, 2.0) = 0.0; // 0 = cargo/tug steel, 1 = cruise liner decks, 2 = cargo superstructure
 uniform float tex_scale : hint_range(0.05, 1.5) = 0.22;
@@ -157,9 +157,9 @@ void fragment() {
 		}
 	}
 
-	// Coastal sunrise atmospheric haze fade by distance (-Z) so distant ships blend gracefully into morning mist!
+	// Clean coastal morning sky-blue atmospheric haze fade by distance (-Z)
 	float dist_z = max(0.0, -v_world_pos.z);
-	float mist_f = smoothstep(55.0, 195.0, dist_z) * mist_strength;
+	float mist_f = smoothstep(85.0, 235.0, dist_z) * mist_strength;
 	col = mix(col, haze_color.rgb, mist_f);
 	emit *= (1.0 - mist_f * 0.55);
 

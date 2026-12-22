@@ -47,8 +47,8 @@ static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: Stri
 
 
 static func make_harbor_pier_concrete_mat(
-	tint: Color = Color("#74808c"),
-	wetness: float = 0.56,
+	tint: Color = Color("#bcb8ae"),
+	wetness: float = 0.16,
 	enable_stripes: bool = true,
 	slab_scale: float = 0.34
 ) -> ShaderMaterial:
@@ -56,12 +56,12 @@ static func make_harbor_pier_concrete_mat(
 	sm.shader = HARBOR_CONCRETE_SHADER
 	_bind_ambientcg_pbr(sm, "pier_concrete", "Concrete034", false, false)
 	sm.set_shader_parameter("concrete_tint", tint)
-	sm.set_shader_parameter("puddle_tint", Color("#192836"))
-	sm.set_shader_parameter("hazard_yellow", Color("#e0a224"))
+	sm.set_shader_parameter("puddle_tint", Color("#347292"))
+	sm.set_shader_parameter("hazard_yellow", Color("#f6c428"))
 	sm.set_shader_parameter("slab_scale", slab_scale)
 	sm.set_shader_parameter("wetness", wetness)
 	sm.set_shader_parameter("enable_quay_stripes", 1.0 if enable_stripes else 0.0)
-	sm.set_shader_parameter("normal_depth", 1.44)
+	sm.set_shader_parameter("normal_depth", 1.32)
 	return sm
 
 
@@ -119,7 +119,7 @@ static func make_harbor_ship_hull_mat(
 	sm.set_shader_parameter("hull_tint", hull_tint)
 	sm.set_shader_parameter("upper_tint", upper_tint)
 	sm.set_shader_parameter("glass_tint", Color("#102230"))
-	sm.set_shader_parameter("haze_color", Color("#c89d90"))
+	sm.set_shader_parameter("haze_color", Color("#a6d4ee"))
 	sm.set_shader_parameter("hull_mode", hull_mode)
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("waterline_y", -2.60)
@@ -131,24 +131,24 @@ static func make_harbor_ship_hull_mat(
 
 
 static func make_skyline_city_mat(
-	facade_col: Color = Color("#4d596e"),
-	lit_density: float = 0.28,
+	facade_col: Color = Color("#8aa2b8"),
+	lit_density: float = 0.14,
 	floor_h: float = 3.2,
 	bay_w: float = 2.3
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_SKYLINE_CITY_SHADER
 	sm.set_shader_parameter("facade_base_col", facade_col)
-	sm.set_shader_parameter("glass_cool_col", Color("#324966"))
-	sm.set_shader_parameter("glass_sky_col", Color("#b88e88"))
-	sm.set_shader_parameter("office_warm_col", Color("#ffd488"))
-	sm.set_shader_parameter("mist_low_col", Color("#d89e86"))
-	sm.set_shader_parameter("mist_high_col", Color("#8e8aad"))
+	sm.set_shader_parameter("glass_cool_col", Color("#5e84a4"))
+	sm.set_shader_parameter("glass_sky_col", Color("#b4daf4"))
+	sm.set_shader_parameter("office_warm_col", Color("#f2f8ff"))
+	sm.set_shader_parameter("mist_low_col", Color("#b2d8f0"))
+	sm.set_shader_parameter("mist_high_col", Color("#9ecae8"))
 	sm.set_shader_parameter("floor_height", floor_h)
 	sm.set_shader_parameter("bay_width", bay_w)
 	sm.set_shader_parameter("lit_density", lit_density)
-	sm.set_shader_parameter("mist_start_z", 165.0)
-	sm.set_shader_parameter("mist_end_z", 285.0)
+	sm.set_shader_parameter("mist_start_z", 155.0)
+	sm.set_shader_parameter("mist_end_z", 275.0)
 	sm.set_shader_parameter("water_y", -2.60)
 	return sm
 
@@ -169,16 +169,16 @@ static func make_harbor_catwalk_mat(
 static func make_harbor_ocean_mat() -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("deep_water_color", Color("#0b2538"))
-	sm.set_shader_parameter("mid_teal_color", Color("#184556"))
-	sm.set_shader_parameter("sky_reflect_color", Color("#94748e"))
-	sm.set_shader_parameter("horizon_amber_glint", Color("#fab868"))
-	sm.set_shader_parameter("foam_color", Color("#f2ede8"))
-	sm.set_shader_parameter("sun_dir", Vector3(0.381, 0.241, -0.893).normalized())
+	sm.set_shader_parameter("deep_water_color", Color("#135274"))
+	sm.set_shader_parameter("mid_teal_color", Color("#287f9f"))
+	sm.set_shader_parameter("sky_reflect_color", Color("#6cb9e2"))
+	sm.set_shader_parameter("horizon_amber_glint", Color("#ffffff"))
+	sm.set_shader_parameter("foam_color", Color("#f5fbff"))
+	sm.set_shader_parameter("sun_dir", Vector3(-0.06, 0.36, -0.93).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.14)
+	sm.set_shader_parameter("wave_height", 0.13)
 	sm.set_shader_parameter("wave_speed", 0.88)
-	sm.set_shader_parameter("normal_strength", 0.52)
+	sm.set_shader_parameter("normal_strength", 0.54)
 	return sm
 
 
@@ -1148,104 +1148,167 @@ static func create_hv_arc_sparks(parent: Node, pos: Vector3) -> GPUParticles3D:
 # PART 3: FOREGROUND PARALLAX SILHOUETTES & ATMOSPHERIC MOTION
 # ==============================================================================
 
+static func spawn_quay_safety_railing(
+	parent: Node,
+	rail_name: String,
+	pos: Vector3,
+	width: float = 3.2,
+	with_lifering: bool = false
+) -> Node3D:
+	## Crisp grey tubular steel harbor safety railing with optional red-and-white marine life-ring buoy!
+	var root := Node3D.new()
+	root.name = rail_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var steel_mat := make_matte_mat(Color("#76828c"), 0.52, 0.55)
+	var base_mat := make_matte_mat(Color("#444e56"), 0.60, 0.62)
+	var red_buoy := make_matte_mat(Color("#dc3c28"), 0.40, 0.08)
+	var white_band := make_matte_mat(Color("#f4f7fa"), 0.44, 0.06)
+
+	var h := 0.94
+	var hw := width * 0.5
+	add_box(root, "RailTop", Vector3(width + 0.08, 0.075, 0.075), Vector3(0.0, h, 0.0), steel_mat, true)
+	add_box(root, "RailMid", Vector3(width + 0.04, 0.06, 0.06), Vector3(0.0, h * 0.54, 0.0), steel_mat, true)
+	var post_count := maxi(3, int(round(width / 1.15)) + 1)
+	for pi in range(post_count):
+		var px := lerpf(-hw, hw, float(pi) / float(post_count - 1))
+		add_box(root, "RailPost_%d" % pi, Vector3(0.07, h, 0.07), Vector3(px, h * 0.5, 0.0), steel_mat, true)
+		add_box(root, "RailBase_%d" % pi, Vector3(0.18, 0.05, 0.18), Vector3(px, 0.025, 0.0), base_mat, false)
+
+	if with_lifering:
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.20
+		torus.outer_radius = 0.34
+		torus.rings = 16
+		torus.ring_segments = 10
+		var buoy := MeshInstance3D.new()
+		buoy.name = "LifeRingBuoy"
+		buoy.mesh = torus
+		buoy.material_override = red_buoy
+		buoy.position = Vector3(0.0, h * 0.62, 0.11)
+		buoy.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		buoy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(buoy)
+		for wi in range(4):
+			var ang := deg_to_rad(float(wi) * 90.0)
+			var band := add_box(root, "LifeRingWhite_%d" % wi, Vector3(0.14, 0.14, 0.15), Vector3(cos(ang) * 0.27, h * 0.62 + sin(ang) * 0.27, 0.11), white_band, false)
+			band.rotation_degrees.z = float(wi) * 90.0
+	return root
+
+
+static func spawn_front_quay_water_ladder(
+	parent: Node,
+	ladder_name: String,
+	x_pos: float,
+	wall_z: float = 3.50
+) -> Node3D:
+	## Iconic bright-yellow recessed steel maritime water-access ladder descending down the front concrete quay wall!
+	var root := Node3D.new()
+	root.name = ladder_name
+	root.position = Vector3(x_pos, 0.0, wall_z)
+	root.add_to_group("d07_front_quay_ladders")
+	parent.add_child(root)
+
+	var yellow_steel := make_matte_mat(Color("#f2be26"), 0.42, 0.36)
+	var dark_bracket := make_matte_mat(Color("#2a323a"), 0.56, 0.65)
+	var rail_w := 0.56
+	var top_y := 0.30
+	var bot_y := -3.30
+	var rail_h := top_y - bot_y
+
+	# Twin vertical steel side rails + curved top grab loops gripping the coping
+	for side: float in [-1.0, 1.0]:
+		var rx := side * rail_w * 0.5
+		add_box(root, "LadderRail_%d" % int(side), Vector3(0.075, rail_h, 0.075), Vector3(rx, (top_y + bot_y) * 0.5, 0.0), yellow_steel, true)
+		add_box(root, "LadderGrabTop_%d" % int(side), Vector3(0.075, 0.075, 0.34), Vector3(rx, top_y, -0.15), yellow_steel, true)
+		add_box(root, "LadderGrabDrop_%d" % int(side), Vector3(0.075, 0.32, 0.075), Vector3(rx, top_y - 0.15, -0.30), yellow_steel, false)
+		# Steel wall anchor brackets
+		for by: float in [-0.45, -1.65, -2.85]:
+			add_box(root, "LadderBrk_%d_%d" % [int(side), int(by * 10)], Vector3(0.11, 0.09, 0.22), Vector3(rx, by, -0.10), dark_bracket, false)
+	# Crisp horizontal steel rungs every 0.36m
+	var ry := -0.16
+	var r_idx := 0
+	while ry >= bot_y + 0.16:
+		add_box(root, "LadderRung_%d" % r_idx, Vector3(rail_w, 0.055, 0.055), Vector3(0.0, ry, 0.0), yellow_steel, true)
+		ry -= 0.36
+		r_idx += 1
+	return root
+
+
 static func build_foreground_parallax_framing(parent: Node) -> void:
-	## Layer -1 Immediate Foreground Dock Edge (Z = +2.6 .. +4.1, STRICTLY Y <= 1.02m!):
-	## Rich 2.5D maritime parallax storytelling with ZERO camera occlusion:
-	## - Weathered heavy timber & rubber pier bumper fenders
-	## - Cast-iron mooring bollards with thick slack coiled hawser ropes
-	## - Orange-and-white life-ring buoys mounted on low steel posts (top Y <= 0.94m)
-	## - Low safety stanchions & sagging caution chains (top Y <= 0.78m)
-	## - Low foreground dockside piping, cable runs & wooden crate corners (top Y <= 0.82m)
+	## Layer -1 Sunlit Foreground Quay Edge & Front Drop-Off Wall (Z = +2.35 .. +3.58, STRICTLY Y <= 0.88m!):
+	## Matches the crisp HD-2D maritime foreground craft with ZERO camera occlusion:
+	## - Structural concrete quay pilasters/buttresses & dark waterline bands under front coping overhang
+	## - Bright-yellow vertical steel water-access ladders bolted down the front quay wall
+	## - Cast-iron T-head mooring bollards on vivid yellow bolted steel baseplates
+	## - Recessed rectangular cast-iron storm drainage grates embedded flush in the sunlit pier deck
+	## - Crisp low grey steel safety railing sections along select front curb bays
 	var root := Node3D.new()
 	root.name = "LayerMinus1_ForegroundDockEdge"
 	root.add_to_group("d07_foreground_layer_m1")
 	parent.add_child(root)
 
-	var timber_mat := make_matte_mat(Color("#5c4430"), 0.88, 0.04)
-	var rubber_mat := make_matte_mat(Color("#191d22"), 0.82, 0.10)
-	var iron_mat := make_matte_mat(Color("#2a323b"), 0.56, 0.70)
-	var yellow_mat := make_matte_mat(Color("#dea026"), 0.52, 0.25)
-	var rope_mat := make_matte_mat(Color("#9e825a"), 0.90, 0.04)
-	var orange_buoy := make_matte_mat(Color("#e85824"), 0.44, 0.08)
-	var white_band := make_matte_mat(Color("#eef2f5"), 0.46, 0.06)
-	var pipe_mat := make_matte_mat(Color("#44525e"), 0.52, 0.65)
-	var crate_mat := PixelArtFactory.get_crate_material()
+	var pilaster_conc := make_matte_mat(Color("#76756f"), 0.86, 0.06)
+	var shadow_conc := make_matte_mat(Color("#545652"), 0.90, 0.05)
+	var iron_mat := make_matte_mat(Color("#252d36"), 0.54, 0.68)
+	var grate_mat := make_matte_mat(Color("#3a4046"), 0.68, 0.55)
+	var yellow_mat := make_matte_mat(Color("#f4be24"), 0.44, 0.28)
+	var rope_mat := make_matte_mat(Color("#a88b62"), 0.90, 0.04)
 
-	# Continuous weathered timber rubbing strake & low cable conduit along foreground dock edge (Z = +3.95, Y <= 0.26m)
-	add_box(root, "FG_TimberCoping", Vector3(410.0, 0.24, 0.34), Vector3(186.0, 0.10, 3.92), timber_mat, false)
-	add_cyl(root, "FG_DockConduitA", 0.055, 396.0, Vector3(186.0, 0.06, 2.72), Vector3(0.0, 0.0, 90.0), pipe_mat, 6, false)
-	add_cyl(root, "FG_DockConduitB", 0.042, 396.0, Vector3(186.0, 0.05, 2.86), Vector3(0.0, 0.0, 90.0), yellow_mat, 6, false)
+	# 1. Structural Concrete Front Quay Pilasters & Recessed Shadow Niches underneath the coping ledge (Z = +3.36)
+	for px_i in range(-12, 384, 6):
+		var px := float(px_i)
+		add_box(root, "FG_QuayPilaster_%d" % px_i, Vector3(0.88, 3.65, 0.36), Vector3(px, -2.02, 3.36), pilaster_conc, false)
+		add_box(root, "FG_QuayNicheTop_%d" % px_i, Vector3(5.10, 0.22, 0.14), Vector3(px + 3.0, -0.34, 3.40), shadow_conc, false)
 
-	var idx := 0
-	for fx_i in range(-8, 382, 10):
+	# 2. Iconic Bright-Yellow Front Quay Water-Access Ladders descending down the concrete face!
+	for lx: float in [24.5, 52.0, 82.0, 110.2, 138.0, 174.0, 212.0, 256.0, 296.0, 336.0, 362.0]:
+		spawn_front_quay_water_ladder(root, "FrontQuayLadder_%d" % int(lx), lx, 3.52)
+
+	# 3. Recessed Cast-Iron Rectangular Drainage Grates flush in the sunlit concrete deck (Y = 0.01)
+	for gx_i in range(-6, 378, 12):
+		var gx := float(gx_i) + 3.0
+		var gz := 1.56 if (gx_i % 24 == 0) else -0.82
+		add_box(root, "DeckDrainFrame_%d" % gx_i, Vector3(1.18, 0.025, 0.72), Vector3(gx, 0.010, gz), iron_mat, false)
+		for gi in range(5):
+			var bar_x := gx - 0.44 + float(gi) * 0.22
+			add_box(root, "DeckDrainBar_%d_%d" % [gx_i, gi], Vector3(0.06, 0.032, 0.64), Vector3(bar_x, 0.012, gz), grate_mat, false)
+
+	# 4. Crisp Foreground Yellow-Baseplate Cast-Iron Mooring Bollards every 10m (strictly Y <= 0.66m!)
+	var b_idx := 0
+	for fx_i in range(-6, 382, 10):
 		var fx := float(fx_i)
-		# Heavy rubber pier bumper fenders mounted on outer foreground dock lip (Z = +4.12, Y <= 0.24m)
-		add_cyl(root, "FG_RubberFender_%d" % idx, 0.22, 1.05, Vector3(fx + 2.6, -0.28, 4.12), Vector3.ZERO, rubber_mat, 8, false)
-		add_box(root, "FG_FenderBracket_%d" % idx, Vector3(0.46, 0.09, 0.28), Vector3(fx + 2.6, 0.18, 4.02), iron_mat, false)
-		# Cast-iron steel dock cleat bolted along foreground coping every 10m (Y <= 0.26m)
-		add_box(root, "FG_CleatBase_%d" % idx, Vector3(0.36, 0.06, 0.16), Vector3(fx + 5.2, 0.15, 3.74), iron_mat, false)
-		add_cyl(root, "FG_CleatHorn_%d" % idx, 0.042, 0.48, Vector3(fx + 5.2, 0.22, 3.74), Vector3(0.0, 0.0, 90.0), iron_mat, 6, false)
-
-		match idx % 4:
-			0:
-				# Cast-iron foreground mooring bollard + coiled thick hemp hawser rope (max Y = 0.68m!)
-				var bpos := Vector3(fx, 0.0, 3.12)
-				add_box(root, "FG_BolPad_%d" % idx, Vector3(0.84, 0.10, 0.62), bpos + Vector3(0.0, 0.05, 0.0), yellow_mat, false)
-				add_cyl(root, "FG_BolPost_%d" % idx, 0.16, 0.48, bpos + Vector3(0.0, 0.34, 0.0), Vector3.ZERO, iron_mat, 10, false)
-				add_cyl(root, "FG_BolCap_%d" % idx, 0.22, 0.08, bpos + Vector3(0.0, 0.60, 0.0), Vector3.ZERO, yellow_mat, 10, false)
-				add_cyl(root, "FG_BolHorn_%d" % idx, 0.065, 0.56, bpos + Vector3(0.0, 0.44, 0.0), Vector3(0.0, 0.0, 90.0), iron_mat, 8, false)
+		# Avoid overlapping front quay ladders
+		var near_lad := false
+		for lx: float in [24.5, 52.0, 82.0, 110.2, 138.0, 174.0, 212.0, 256.0, 296.0, 336.0, 362.0]:
+			if absf(fx - lx) < 2.2:
+				near_lad = true
+				break
+		if not near_lad:
+			var bpos := Vector3(fx, 0.0, 2.48)
+			add_box(root, "FG_BolPlate_%d" % b_idx, Vector3(0.96, 0.075, 0.74), bpos + Vector3(0.0, 0.038, 0.0), yellow_mat, true)
+			for bx_c: float in [-0.36, 0.36]:
+				for bz_c: float in [-0.24, 0.24]:
+					add_box(root, "FG_BolBolt_%d_%d_%d" % [b_idx, int(bx_c * 10), int(bz_c * 10)], Vector3(0.08, 0.04, 0.08), bpos + Vector3(bx_c, 0.09, bz_c), iron_mat, false)
+			add_box(root, "FG_BolShaft_%d" % b_idx, Vector3(0.36, 0.44, 0.34), bpos + Vector3(0.0, 0.29, 0.0), iron_mat, true)
+			add_box(root, "FG_BolCap_%d" % b_idx, Vector3(0.48, 0.11, 0.42), bpos + Vector3(0.0, 0.54, 0.0), yellow_mat, true)
+			if b_idx % 3 == 0:
 				for ci in range(3):
-					add_cyl(root, "FG_RopeCoil_%d_%d" % [idx, ci], 0.34 - float(ci) * 0.05, 0.075, bpos + Vector3(0.68, 0.04 + float(ci) * 0.072, 0.14), Vector3.ZERO, rope_mat, 10, false)
-				# Slack hawser rope tail draping toward outer edge
-				var rope_tail := add_cyl(root, "FG_RopeTail_%d" % idx, 0.04, 1.15, bpos + Vector3(-0.38, 0.18, 0.48), Vector3(68.0, 22.0, 0.0), rope_mat, 6, false)
-				rope_tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			1:
-				# Orange-and-white marine life-ring buoy mounted on low steel post (max Y = 0.94m!)
-				var lpos := Vector3(fx, 0.0, 3.22)
-				add_box(root, "FG_LifeBase_%d" % idx, Vector3(0.32, 0.08, 0.32), lpos + Vector3(0.0, 0.04, 0.0), iron_mat, false)
-				add_cyl(root, "FG_LifePost_%d" % idx, 0.042, 0.88, lpos + Vector3(0.0, 0.44, 0.0), Vector3.ZERO, iron_mat, 8, false)
-				var torus := TorusMesh.new()
-				torus.inner_radius = 0.17
-				torus.outer_radius = 0.29
-				torus.rings = 14
-				torus.ring_segments = 8
-				var buoy := MeshInstance3D.new()
-				buoy.name = "FG_LifeRing_%d" % idx
-				buoy.mesh = torus
-				buoy.material_override = orange_buoy
-				buoy.position = lpos + Vector3(0.0, 0.62, 0.08)
-				buoy.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-				buoy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				root.add_child(buoy)
-				for wi in range(4):
-					var ang := deg_to_rad(float(wi) * 90.0 + 45.0)
-					var band := add_box(root, "FG_LifeBand_%d_%d" % [idx, wi], Vector3(0.11, 0.11, 0.13), lpos + Vector3(cos(ang) * 0.23, 0.62 + sin(ang) * 0.23, 0.08), white_band, false)
-					band.rotation_degrees.z = float(wi) * 90.0 + 45.0
-			2:
-				# Low caution chain stanchions (2 yellow-black steel posts + sagging chain, max Y = 0.76m!)
-				var sp_a := Vector3(fx - 1.5, 0.0, 2.96)
-				var sp_b := Vector3(fx + 1.5, 0.0, 2.96)
-				for si in range(2):
-					var sp := sp_a if si == 0 else sp_b
-					add_box(root, "FG_StanBase_%d_%d" % [idx, si], Vector3(0.28, 0.06, 0.28), sp + Vector3(0.0, 0.03, 0.0), iron_mat, false)
-					add_cyl(root, "FG_StanPost_%d_%d" % [idx, si], 0.04, 0.68, sp + Vector3(0.0, 0.36, 0.0), Vector3.ZERO, yellow_mat, 8, false)
-					add_cyl(root, "FG_StanCap_%d_%d" % [idx, si], 0.052, 0.08, sp + Vector3(0.0, 0.72, 0.0), Vector3.ZERO, iron_mat, 8, false)
-				for ci in range(5):
-					var t0 := float(ci) / 5.0
-					var t1 := float(ci + 1) / 5.0
-					var p0 := sp_a.lerp(sp_b, t0) + Vector3(0.0, 0.64 - sin(t0 * PI) * 0.24, 0.0)
-					var p1 := sp_a.lerp(sp_b, t1) + Vector3(0.0, 0.64 - sin(t1 * PI) * 0.24, 0.0)
-					var dv := p1 - p0
-					var cseg := add_box(root, "FG_Chain_%d_%d" % [idx, ci], Vector3(0.028, 0.028, dv.length() + 0.02), (p0 + p1) * 0.5, iron_mat, false)
-					cseg.basis = Basis.looking_at(dv.normalized(), Vector3.UP)
-			_:
-				# Low wooden shipping crate corner + stacked pallet + coiled hose (max Y = 0.78m!)
-				var cpos := Vector3(fx, 0.0, 3.38)
-				add_box(root, "FG_Pallet_%d" % idx, Vector3(1.15, 0.12, 0.85), cpos + Vector3(0.0, 0.06, 0.0), timber_mat, false)
-				var cr := add_box(root, "FG_LowCrate_%d" % idx, Vector3(0.76, 0.60, 0.62), cpos + Vector3(-0.12, 0.42, 0.04), crate_mat, false)
-				cr.rotation_degrees.y = 14.0
-				add_cyl(root, "FG_HoseReel_%d" % idx, 0.24, 0.16, cpos + Vector3(0.68, 0.24, -0.18), Vector3(90.0, 15.0, 0.0), orange_buoy, 10, false)
-		idx += 1
+					add_cyl(root, "FG_RopeCoil_%d_%d" % [b_idx, ci], 0.30 - float(ci) * 0.045, 0.068, bpos + Vector3(0.76, 0.036 + float(ci) * 0.065, 0.08), Vector3.ZERO, rope_mat, 10, false)
+
+		# Select low grey steel front safety railing bays (Y <= 0.78m — ZERO camera occlusion!)
+		if b_idx % 4 == 2:
+			var r_x := fx + 4.8
+			var r_w := 3.4
+			var rail_steel := make_matte_mat(Color("#76828c"), 0.52, 0.55)
+			add_box(root, "FG_RailTop_%d" % b_idx, Vector3(r_w, 0.068, 0.068), Vector3(r_x, 0.76, 2.82), rail_steel, true)
+			add_box(root, "FG_RailMid_%d" % b_idx, Vector3(r_w, 0.052, 0.052), Vector3(r_x, 0.42, 2.82), rail_steel, true)
+			for rpi in range(4):
+				var rpx := lerpf(r_x - r_w * 0.5, r_x + r_w * 0.5, float(rpi) / 3.0)
+				add_box(root, "FG_RailPost_%d_%d" % [b_idx, rpi], Vector3(0.065, 0.76, 0.065), Vector3(rpx, 0.38, 2.82), rail_steel, true)
+		b_idx += 1
 
 
 static func spawn_drifting_mist_band(parent: Node, mist_name: String, pos: Vector3, span_x: float, tint: Color) -> GPUParticles3D:
@@ -2083,7 +2146,7 @@ static func spawn_shipping_container(
 
 
 static func spawn_mooring_bollard(parent: Node, bollard_name: String, pos: Vector3, with_hawser_coil: bool = true) -> Node3D:
-	## Heavy cast-iron harbor mooring bollard with yellow-black dock apron pad & coiled hemp hawser rope.
+	## Heavy cast-iron harbor T-head mooring bollard mounted on a vivid bolted yellow steel baseplate.
 	var root := Node3D.new()
 	root.name = bollard_name
 	root.position = pos
@@ -2091,20 +2154,22 @@ static func spawn_mooring_bollard(parent: Node, bollard_name: String, pos: Vecto
 	root.add_to_group("d07_mooring_bollards")
 	parent.add_child(root)
 
-	var iron_mat := make_matte_mat(Color("#1f262e"), 0.58, 0.68)
-	var yellow_mat := make_matte_mat(Color("#d49622"), 0.55, 0.25)
-	var rope_mat := make_matte_mat(Color("#8c7452"), 0.90, 0.04)
+	var iron_mat := make_matte_mat(Color("#242c34"), 0.54, 0.68)
+	var yellow_mat := make_matte_mat(Color("#f4be24"), 0.44, 0.28)
+	var rope_mat := make_matte_mat(Color("#9e845c"), 0.90, 0.04)
 
-	add_box(root, "BollardPlinth", Vector3(0.92, 0.14, 0.68), Vector3(0.0, 0.07, 0.0), iron_mat, false)
-	add_box(root, "BollardYellowRim", Vector3(0.96, 0.06, 0.72), Vector3(0.0, 0.04, 0.0), yellow_mat, false)
-	add_cyl(root, "BollardPost", 0.19, 0.54, Vector3(0.0, 0.38, 0.0), Vector3.ZERO, iron_mat, 10, true)
-	add_cyl(root, "BollardCap", 0.25, 0.10, Vector3(0.0, 0.66, 0.0), Vector3.ZERO, yellow_mat, 10, false)
-	add_cyl(root, "BollardHorn", 0.075, 0.64, Vector3(0.0, 0.48, 0.0), Vector3(0.0, 0.0, 90.0), iron_mat, 8, false)
+	add_box(root, "BollardYellowRim", Vector3(0.96, 0.08, 0.74), Vector3(0.0, 0.04, 0.0), yellow_mat, true)
+	for bx_c: float in [-0.36, 0.36]:
+		for bz_c: float in [-0.24, 0.24]:
+			add_box(root, "BollardBolt_%d_%d" % [int(bx_c * 10), int(bz_c * 10)], Vector3(0.08, 0.04, 0.08), Vector3(bx_c, 0.095, bz_c), iron_mat, false)
+	add_box(root, "BollardPlinth", Vector3(0.42, 0.48, 0.38), Vector3(0.0, 0.30, 0.0), iron_mat, true)
+	add_box(root, "BollardCap", Vector3(0.52, 0.12, 0.44), Vector3(0.0, 0.58, 0.0), yellow_mat, true)
+	add_cyl(root, "BollardHorn", 0.072, 0.62, Vector3(0.0, 0.44, 0.0), Vector3(0.0, 0.0, 90.0), iron_mat, 8, false)
 
 	if with_hawser_coil:
 		# Coiled thick dockside mooring hawser beside the bollard
 		for ci in range(3):
-			add_cyl(root, "HawserCoil_%d" % ci, 0.36 - float(ci) * 0.05, 0.08, Vector3(0.72, 0.04 + float(ci) * 0.075, 0.08), Vector3.ZERO, rope_mat, 12, false)
+			add_cyl(root, "HawserCoil_%d" % ci, 0.34 - float(ci) * 0.05, 0.075, Vector3(0.76, 0.04 + float(ci) * 0.072, 0.08), Vector3.ZERO, rope_mat, 12, false)
 	return root
 
 
@@ -2167,7 +2232,8 @@ static func spawn_crane_swing_anchor(
 	anchor_name: String,
 	world_pos: Vector3,
 	crane_mat: Material,
-	beacon_mats: Array[StandardMaterial3D]
+	beacon_mats: Array[StandardMaterial3D],
+	overhead_span_x: float = 0.0
 ) -> Marker3D:
 	## Sleek Industrial High-Altitude Crane Swing Anchor Rig (Y = +22m..+25m)!
 	## Marker3D in group "crane_swing_anchor" positioned cleanly at world_pos (Z = -0.85) with
@@ -2188,20 +2254,25 @@ static func spawn_crane_swing_anchor(
 	var pilot_amber := make_emissive_mat(Color("#f2be68"), Color("#e89a38"), 1.25)
 	beacon_mats.append(pilot_amber)
 
-	# Tall open-lattice cantilever jib support mast behind quay (Z = -5.45 -> local z = -4.60)
-	var mast_h := world_pos.y + 3.6
-	var mz := -4.60
-	for mx_off: float in [-0.35, 0.35]:
-		add_box(marker, "SwingMastLeg_%d" % int(mx_off * 100), Vector3(0.20, mast_h, 0.20), Vector3(mx_off, -world_pos.y + mast_h * 0.5, mz), crane_mat, true)
-	var rungs := int(floor(mast_h / 3.4))
-	for ri in range(rungs):
-		var ry := -world_pos.y + 1.6 + float(ri) * 3.4
-		add_box(marker, "SwingMastTie_%d" % ri, Vector3(0.74, 0.12, 0.16), Vector3(0.0, ry, mz), crane_mat, false)
-	# Overhead cantilever jib truss reaching from Z=-5.45 out to Z=-0.85 at +3.1m above grapple hook
-	add_box(marker, "SwingJibTop", Vector3(0.46, 0.28, 5.2), Vector3(0.0, 3.15, mz * 0.48), crane_mat, false)
-	add_box(marker, "SwingJibLow", Vector3(0.38, 0.20, 5.0), Vector3(0.0, 2.58, mz * 0.48), dark_steel, false)
-	var diag := add_box(marker, "SwingJibBrace", Vector3(0.16, 0.16, 4.4), Vector3(0.0, 1.55, mz * 0.62), dark_steel, false)
-	diag.rotation_degrees.x = 34.0
+	if overhead_span_x > 1.0:
+		# Sleek high-altitude crane-to-crane overhead steel suspension cable (ZERO ground mast blocking the open harbor basin!)
+		add_cyl(marker, "OverheadSpanCableA", 0.055, overhead_span_x, Vector3(0.0, 2.55, -0.22), Vector3(0.0, 0.0, 90.0), cable_steel, 8, false)
+		add_cyl(marker, "OverheadSpanCableB", 0.055, overhead_span_x, Vector3(0.0, 2.55, 0.22), Vector3(0.0, 0.0, 90.0), cable_steel, 8, false)
+	else:
+		# Tall open-lattice cantilever jib support mast behind quay (Z = -5.45 -> local z = -4.60)
+		var mast_h := world_pos.y + 3.6
+		var mz := -4.60
+		for mx_off: float in [-0.35, 0.35]:
+			add_box(marker, "SwingMastLeg_%d" % int(mx_off * 100), Vector3(0.20, mast_h, 0.20), Vector3(mx_off, -world_pos.y + mast_h * 0.5, mz), crane_mat, true)
+		var rungs := int(floor(mast_h / 3.4))
+		for ri in range(rungs):
+			var ry := -world_pos.y + 1.6 + float(ri) * 3.4
+			add_box(marker, "SwingMastTie_%d" % ri, Vector3(0.74, 0.12, 0.16), Vector3(0.0, ry, mz), crane_mat, false)
+		# Overhead cantilever jib truss reaching from Z=-5.45 out to Z=-0.85 at +3.1m above grapple hook
+		add_box(marker, "SwingJibTop", Vector3(0.46, 0.28, 5.2), Vector3(0.0, 3.15, mz * 0.48), crane_mat, false)
+		add_box(marker, "SwingJibLow", Vector3(0.38, 0.20, 5.0), Vector3(0.0, 2.58, mz * 0.48), dark_steel, false)
+		var diag := add_box(marker, "SwingJibBrace", Vector3(0.16, 0.16, 4.4), Vector3(0.0, 1.55, mz * 0.62), dark_steel, false)
+		diag.rotation_degrees.x = 34.0
 
 	# Sleek Industrial Dark-Steel Trolley Carriage with twin flanged steel wheels & vertical wire ropes
 	add_box(marker, "TrolleyCarriage", Vector3(1.10, 0.30, 0.72), Vector3(0.0, 2.40, 0.0), dark_steel, false)

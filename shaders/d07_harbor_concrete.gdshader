@@ -11,11 +11,11 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 
-uniform vec4 concrete_tint : source_color = vec4(0.80, 0.82, 0.85, 1.0);
-uniform vec4 puddle_tint : source_color = vec4(0.24, 0.30, 0.38, 1.0);
-uniform vec4 hazard_yellow : source_color = vec4(0.90, 0.66, 0.16, 1.0);
+uniform vec4 concrete_tint : source_color = vec4(0.92, 0.90, 0.85, 1.0);
+uniform vec4 puddle_tint : source_color = vec4(0.32, 0.52, 0.66, 1.0);
+uniform vec4 hazard_yellow : source_color = vec4(0.96, 0.76, 0.16, 1.0);
 uniform float slab_scale : hint_range(0.08, 2.0) = 0.34;
-uniform float wetness : hint_range(0.0, 1.0) = 0.58;
+uniform float wetness : hint_range(0.0, 1.0) = 0.18;
 uniform float enable_quay_stripes : hint_range(0.0, 1.0) = 1.0;
 uniform float normal_depth : hint_range(0.0, 2.5) = 1.42;
 
@@ -139,38 +139,46 @@ void fragment() {
 		col = mix(col, vec3(0.15, 0.24, 0.17), algae_band * 0.46);
 	}
 
-	// 5. Faded Painted Yellow-White Harbor Safety Lane Stripes, Quay Hazard Coping & Pedestrian Zebra Crosswalks!
+	// 5. Crisp Yellow-Black Front Quay Coping Hazard Striping, Rear Curb Stripes & Harbor Markings!
 	if (is_top && enable_quay_stripes > 0.05) {
-		float rear_band = 1.0 - smoothstep(0.10, 0.15, abs(v_world_pos.z + 1.88));
-		float front_band = 1.0 - smoothstep(0.08, 0.13, abs(v_world_pos.z - 1.48));
+		float rear_band = 1.0 - smoothstep(0.11, 0.16, abs(v_world_pos.z + 1.88));
+		float front_haz_band = 1.0 - smoothstep(0.26, 0.32, abs(v_world_pos.z - 2.94));
 		float sea_band = 1.0 - smoothstep(0.19, 0.25, abs(v_world_pos.z + 5.60));
 		float center_dash = (1.0 - smoothstep(0.055, 0.09, abs(v_world_pos.z + 0.24))) * step(0.42, fract(v_world_pos.x * 0.14));
 
-		// Pedestrian Zebra Crosswalks repeating cleanly every 48m across the walking lane (Z = -1.72 .. +1.30)
-		float x_mod = mod(v_world_pos.x - 9.5, 48.0);
-		float in_cross_x = step(0.0, x_mod) * (1.0 - step(3.2, x_mod));
-		float in_cross_z = step(-1.68, v_world_pos.z) * step(v_world_pos.z, 1.24);
-		float zebra_bar = step(0.44, fract((v_world_pos.z + 1.68) * 1.95));
+		// Subtle pedestrian Zebra Crosswalks repeating every 56m across walking lane
+		float x_mod = mod(v_world_pos.x - 14.0, 56.0);
+		float in_cross_x = step(0.0, x_mod) * (1.0 - step(3.0, x_mod));
+		float in_cross_z = step(-1.62, v_world_pos.z) * step(v_world_pos.z, 1.18);
+		float zebra_bar = step(0.46, fract((v_world_pos.z + 1.62) * 1.95));
 		float zebra_mask = in_cross_x * in_cross_z * zebra_bar;
 
-		// Authentic chipped & tire-worn paint mask
+		// Authentic crisp weathered paint mask (front coping stays bold & readable!)
 		float chip_n = fbm2(wp * 1.85 + vec2(3.3, 6.7));
-		float wear = smoothstep(0.24, 0.62, chip_n) * (1.0 - tire_wear * 0.48);
+		float wear = smoothstep(0.18, 0.52, chip_n) * (1.0 - tire_wear * 0.42);
+		float coping_wear = mix(0.78, 1.0, smoothstep(0.15, 0.55, chip_n));
 
-		float diag = step(0.48, fract((v_world_pos.x + v_world_pos.z) * 1.35));
-		vec3 haz_col = mix(vec3(0.10, 0.11, 0.13), hazard_yellow.rgb, diag);
-		float haz_w = clamp(max(rear_band * 0.88, sea_band), 0.0, 1.0) * wear * enable_quay_stripes;
-		col = mix(col, haz_col * (0.78 + 0.30 * tex_albedo.g), haz_w * 0.88);
+		// Bold Diagonal Yellow-and-Black Hazard Chevron Coping along Front Quay Edge (Z = +2.66..+3.22)!
+		float diag_front = step(0.46, fract((v_world_pos.x * 0.62 - v_world_pos.z * 0.72)));
+		vec3 front_haz_col = mix(vec3(0.22, 0.22, 0.22), hazard_yellow.rgb, diag_front);
+		float front_haz_w = front_haz_band * coping_wear * enable_quay_stripes;
+		col = mix(col, front_haz_col * (0.86 + 0.22 * tex_albedo.g), front_haz_w * 0.94);
 
-		// White-painted harbor edge safety line + faded pedestrian zebra crosswalks
-		float white_w = clamp(max(front_band * 0.82, zebra_mask * 0.78), 0.0, 1.0) * wear * enable_quay_stripes;
-		col = mix(col, vec3(0.86, 0.85, 0.80), white_w * 0.84);
+		// Rear curb & sea-wall diagonal hazard stripes
+		float diag = step(0.48, fract((v_world_pos.x + v_world_pos.z) * 1.25));
+		vec3 haz_col = mix(vec3(0.14, 0.15, 0.17), hazard_yellow.rgb, diag);
+		float haz_w = clamp(max(rear_band * 0.85, sea_band), 0.0, 1.0) * wear * enable_quay_stripes;
+		col = mix(col, haz_col * (0.82 + 0.26 * tex_albedo.g), haz_w * 0.86);
 
-		// Yellow-amber freight truck center dashed guide line
-		float dash_w = center_dash * wear * 0.78 * enable_quay_stripes;
-		col = mix(col, vec3(0.92, 0.72, 0.24), dash_w);
+		// Crisp painted zebra crosswalks
+		float white_w = clamp(zebra_mask * 0.68, 0.0, 1.0) * wear * enable_quay_stripes;
+		col = mix(col, vec3(0.90, 0.90, 0.86), white_w * 0.76);
 
-		paint_mask = clamp(haz_w + white_w + dash_w, 0.0, 1.0);
+		// Subtle yellow-amber dashed lane line
+		float dash_w = center_dash * wear * 0.58 * enable_quay_stripes;
+		col = mix(col, vec3(0.95, 0.78, 0.24), dash_w);
+
+		paint_mask = clamp(front_haz_w + haz_w + white_w + dash_w, 0.0, 1.0);
 	}
 
 	// 6. Crisp Irregular Wet-vs-Dry Puddle Mask (distinct matte gritty dry concrete vs mirror rain puddles!)

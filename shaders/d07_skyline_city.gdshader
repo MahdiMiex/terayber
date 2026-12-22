@@ -6,12 +6,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // micro-window grids, warm morning lit office windows, sky-reflecting glass panes, horizontal floor-slab
 // spandrel bands, vertical mullions, rooftop darkening, and depth-stratified sunrise mist fade!
 
-uniform vec4 facade_base_col : source_color = vec4(0.32, 0.37, 0.46, 1.0);
-uniform vec4 glass_cool_col : source_color = vec4(0.22, 0.33, 0.48, 1.0);
-uniform vec4 glass_sky_col : source_color = vec4(0.76, 0.58, 0.54, 1.0);
-uniform vec4 office_warm_col : source_color = vec4(1.0, 0.78, 0.46, 1.0);
-uniform vec4 mist_low_col : source_color = vec4(0.84, 0.62, 0.52, 1.0);
-uniform vec4 mist_high_col : source_color = vec4(0.54, 0.52, 0.68, 1.0);
+uniform vec4 facade_base_col : source_color = vec4(0.62, 0.71, 0.80, 1.0);
+uniform vec4 glass_cool_col : source_color = vec4(0.42, 0.62, 0.78, 1.0);
+uniform vec4 glass_sky_col : source_color = vec4(0.72, 0.86, 0.96, 1.0);
+uniform vec4 office_warm_col : source_color = vec4(0.96, 0.98, 1.0, 1.0);
+uniform vec4 mist_low_col : source_color = vec4(0.70, 0.86, 0.96, 1.0);
+uniform vec4 mist_high_col : source_color = vec4(0.62, 0.82, 0.95, 1.0);
 
 uniform float floor_height : hint_range(2.0, 6.0) = 3.2;
 uniform float bay_width : hint_range(1.4, 4.5) = 2.3;
@@ -70,20 +70,20 @@ void fragment() {
 		float w_rand = hash21(win_id + bldg_id * 17.3);
 		float cluster_rand = hash21(vec2(floor(win_id.x * 0.35), win_id.y) + bldg_id * 7.1);
 
-		// Vertical sky reflection gradient across glass curtain walls
+		// Crisp sunlit glass curtain-wall reflection in bright coastal morning sky!
 		float height_t = clamp(vert_coord / 74.0, 0.0, 1.0);
-		vec3 glass_refl = mix(glass_sky_col.rgb * 0.72, glass_cool_col.rgb * 0.86, clamp(height_t * 0.72 + 0.18, 0.0, 1.0));
-		// Sunlit east/southeast-facing sunrise rim catch
-		float sun_catch = clamp(dot(normalize(v_world_normal), normalize(vec3(0.55, 0.26, 0.78))), 0.0, 1.0);
-		glass_refl = mix(glass_refl, vec3(0.88, 0.64, 0.48), sun_catch * 0.36 * (0.35 + 0.65 * height_t));
+		vec3 glass_refl = mix(glass_cool_col.rgb * 0.94, glass_sky_col.rgb * 0.96, clamp(height_t * 0.68 + 0.20, 0.0, 1.0));
+		// Sunlit east/southeast-facing crisp morning sunlight rim catch
+		float sun_catch = clamp(dot(normalize(v_world_normal), normalize(vec3(0.48, 0.56, 0.68))), 0.0, 1.0);
+		glass_refl = mix(glass_refl, vec3(0.92, 0.96, 1.0), sun_catch * 0.32 * (0.40 + 0.60 * height_t));
 
-		// Tasteful early-morning office lighting (most windows dark/reflective in coastal sunrise, subtle warm pockets!)
-		float is_lit = step(1.0 - lit_density * 0.58, w_rand * 0.64 + cluster_rand * 0.36) * window_mask;
-		vec3 lit_col = mix(office_warm_col.rgb, vec3(0.76, 0.88, 1.0), step(0.84, w_rand) * 0.45);
+		// Subtle bright sunlit window glints (NEVER muddy orange bricks!)
+		float is_lit = step(1.0 - lit_density * 0.45, w_rand * 0.64 + cluster_rand * 0.36) * window_mask;
+		vec3 lit_col = mix(office_warm_col.rgb, vec3(0.82, 0.92, 1.0), 0.55);
 
-		col = mix(bldg_tint * (1.0 - mech_floor * 0.32), glass_refl, window_mask * 0.82);
-		col = mix(col, lit_col, is_lit * 0.52);
-		emit = lit_col * is_lit * (0.22 + 0.20 * w_rand);
+		col = mix(bldg_tint * (1.0 - mech_floor * 0.24), glass_refl, window_mask * 0.80);
+		col = mix(col, lit_col, is_lit * 0.36);
+		emit = lit_col * is_lit * (0.08 + 0.08 * w_rand);
 
 		rough = mix(0.76, 0.16, window_mask);
 		metal = mix(0.22, 0.62, window_mask);
