@@ -161,36 +161,35 @@ func build_district() -> Vector3:
 
 
 func _init_harbor_pbr_materials() -> void:
-	# 1. pier_concrete (Concrete034_1K-JPG) — crisp sunlit coastal morning concrete slabs with subtle sea-spray texture!
-	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#c4c0b6"), 0.16, true, 0.34)
-	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#b8b4aa"), 0.14, true, 0.34)
-	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#a6a298"), 0.10, false, 0.28)
+	# 1. pier_concrete (Concrete034_1K-JPG) — gritty normal-mapped slabs with high-contrast SSR rain puddles!
+	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#bab6ac"), 0.42, true, 0.40)
+	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#aea99f"), 0.34, true, 0.40)
+	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#9a958c"), 0.24, false, 0.32)
 
-	# 2. catwalk_grate (DiamondPlate001_1K-JPG)
-	_mat_catwalk_grate = District07Dressing.make_harbor_catwalk_mat(Color("#d4e0ea"), 0.85)
+	# 2. catwalk_grate (DiamondPlate001_1K-JPG) — gleaming industrial metallic diamond-plate catwalks!
+	_mat_catwalk_grate = District07Dressing.make_harbor_catwalk_mat(Color("#aebbc8"), 0.92)
 
-	# 3. crane_painted_yellow (PaintedMetal001_1K-JPG) — bold sunlit safety yellow gantry steel!
-	_mat_crane_yellow = District07Dressing.make_harbor_crane_metal_mat(Color("#f4be2a"), 0.0, 1.1)
-	_mat_crane_hazard = District07Dressing.make_harbor_crane_metal_mat(Color("#f2b824"), 0.92, 0.55)
-	_mat_dark_steel = District07Dressing.make_harbor_crane_metal_mat(Color("#4c5864"), 0.0, 1.1)
+	# 3. crane_painted_yellow (PaintedMetal001_1K-JPG) — realistic weathered golden-ochre crane steel (#c99422)!
+	_mat_crane_yellow = District07Dressing.make_harbor_crane_metal_mat(Color("#c99422"), 0.0, 1.1)
+	_mat_crane_hazard = District07Dressing.make_harbor_crane_metal_mat(Color("#c48e1e"), 0.94, 0.55)
+	_mat_dark_steel = District07Dressing.make_harbor_crane_metal_mat(Color("#3a4450"), 0.0, 1.1)
 
 	# 4. ship_hull_metal (PaintedMetal004_1K-JPG + dedicated d07_ship_hull.gdshader)
-	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#a8302c"), 0.36, 0.22, 0.0, 0.16)
-	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#1f2c3c"), 0.34, 0.22, 0.0, 0.16)
-	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#dce2e8"), 0.26, 0.24, 2.0, 0.18)
+	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#8e2422"), 0.52, 0.28, 0.0, 0.12)
+	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#182432"), 0.50, 0.28, 0.0, 0.12)
+	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#cbd2da"), 0.42, 0.30, 2.0, 0.14)
 
-	# 5 & 6. container_corrugated (CorrugatedSteel009) & container_rust (CorrugatedSteel008C)
-	# Crisp vibrant maritime palettes matching the sunny coastal HD-2D reference!
+	# 5 & 6. container_corrugated (CorrugatedSteel009) + container_rust (CorrugatedSteel008C) blended!
 	_container_mats.clear()
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#b82b2e"), false, true, 0.18)) # Vivid Maritime Red
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#277e86"), false, true, 0.20)) # Oxidized Maritime Teal
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#245892"), false, true, 0.18)) # Royal Harbor Blue
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#d89e28"), true,  true, 0.22)) # Mustard Maritime Yellow
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#c0522c"), true,  true, 0.24)) # Maritime Terracotta
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#266c56"), false, true, 0.20)) # Maritime Forest Green
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#36506c"), false, true, 0.22)) # Harbor Navy Slate
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#9e2426"), false, true, 0.34)) # Weathered Maritime Crimson
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1e6a72"), false, true, 0.38)) # Oxidized Maritime Teal
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1c487c"), false, true, 0.34)) # Deep Cargo Cobalt
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#b8821e"), true,  true, 0.42)) # Industrial Ochre Steel
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#a64222"), true,  true, 0.46)) # Rusted Cargo Terracotta
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1f5846"), false, true, 0.36)) # Deep Maritime Green
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#2c425a"), false, true, 0.38)) # Harbor Navy Slate
 
-	# Radiant Sunny Turquoise Ocean shader material
+	# Deep Reflective Coastal Ocean shader material
 	_mat_ocean = District07Dressing.make_harbor_ocean_mat()
 
 

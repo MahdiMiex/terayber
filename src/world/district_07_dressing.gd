@@ -23,6 +23,7 @@ const HARBOR_SKYLINE_CITY_SHADER := preload("res://shaders/d07_skyline_city.gdsh
 const HARBOR_CATWALK_SHADER := preload("res://shaders/d07_harbor_catwalk.gdshader")
 const HARBOR_OCEAN_SHADER := preload("res://shaders/d07_harbor_ocean.gdshader")
 const HARBOR_WIND_CLOTH_SHADER := preload("res://shaders/d07_wind_cloth.gdshader")
+const HARBOR_BRIDGE_STEEL_SHADER := preload("res://shaders/d07_bridge_steel.gdshader")
 
 
 static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: String, has_metal: bool = true, has_ao: bool = false) -> void:
@@ -47,21 +48,21 @@ static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: Stri
 
 
 static func make_harbor_pier_concrete_mat(
-	tint: Color = Color("#bcb8ae"),
-	wetness: float = 0.16,
+	tint: Color = Color("#beb9ae"),
+	wetness: float = 0.40,
 	enable_stripes: bool = true,
-	slab_scale: float = 0.34
+	slab_scale: float = 0.40
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_CONCRETE_SHADER
 	_bind_ambientcg_pbr(sm, "pier_concrete", "Concrete034", false, false)
 	sm.set_shader_parameter("concrete_tint", tint)
-	sm.set_shader_parameter("puddle_tint", Color("#347292"))
-	sm.set_shader_parameter("hazard_yellow", Color("#f6c428"))
+	sm.set_shader_parameter("puddle_tint", Color("#1e364c"))
+	sm.set_shader_parameter("hazard_yellow", Color("#d69a20"))
 	sm.set_shader_parameter("slab_scale", slab_scale)
 	sm.set_shader_parameter("wetness", wetness)
 	sm.set_shader_parameter("enable_quay_stripes", 1.0 if enable_stripes else 0.0)
-	sm.set_shader_parameter("normal_depth", 1.32)
+	sm.set_shader_parameter("normal_depth", 1.80)
 	return sm
 
 
@@ -69,7 +70,7 @@ static func make_harbor_container_mat(
 	tint: Color = Color("#8c2428"),
 	use_rust_pack: bool = false,
 	enable_stencil: bool = true,
-	rust_grime: float = 0.28
+	rust_grime: float = 0.36
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_CONTAINER_SHADER
@@ -77,18 +78,29 @@ static func make_harbor_container_mat(
 		_bind_ambientcg_pbr(sm, "container_rust", "CorrugatedSteel008C", true, true)
 	else:
 		_bind_ambientcg_pbr(sm, "container_corrugated", "CorrugatedSteel009", true, true)
+	# Always bind CorrugatedSteel008C rust pack into secondary samplers for world-space rust patch blending!
+	var r_base := HARBOR_PBR_DIR + "container_rust/CorrugatedSteel008C_1K-JPG_"
+	var r_alb := PixelArtFactory.load_pbr_texture(r_base + "Color.jpg")
+	var r_nrm := PixelArtFactory.load_pbr_texture(r_base + "NormalGL.jpg")
+	var r_rgh := PixelArtFactory.load_pbr_texture(r_base + "Roughness.jpg")
+	if r_alb != null:
+		sm.set_shader_parameter("rust_albedo_tex", r_alb)
+	if r_nrm != null:
+		sm.set_shader_parameter("rust_normal_tex", r_nrm)
+	if r_rgh != null:
+		sm.set_shader_parameter("rust_rough_tex", r_rgh)
 	sm.set_shader_parameter("container_tint", tint)
-	sm.set_shader_parameter("stripe_color", Color("#e2dfd4"))
-	sm.set_shader_parameter("tex_scale", 0.52)
+	sm.set_shader_parameter("stripe_color", Color("#dcd8cc"))
+	sm.set_shader_parameter("tex_scale", 0.62)
 	sm.set_shader_parameter("rotate_uv_90", 0.0 if use_rust_pack else 1.0)
-	sm.set_shader_parameter("rust_grime", rust_grime)
-	sm.set_shader_parameter("enable_stencil_band", 0.80 if enable_stencil else 0.0)
-	sm.set_shader_parameter("normal_depth", 1.38)
+	sm.set_shader_parameter("rust_grime", maxf(rust_grime, 0.32))
+	sm.set_shader_parameter("enable_stencil_band", 0.85 if enable_stencil else 0.0)
+	sm.set_shader_parameter("normal_depth", 2.00)
 	return sm
 
 
 static func make_harbor_crane_metal_mat(
-	paint_tint: Color = Color("#e0a422"),
+	paint_tint: Color = Color("#c99422"),
 	hazard_strength: float = 0.0,
 	hazard_y: float = 1.15
 ) -> ShaderMaterial:
@@ -96,21 +108,41 @@ static func make_harbor_crane_metal_mat(
 	sm.shader = HARBOR_CRANE_SHADER
 	_bind_ambientcg_pbr(sm, "crane_painted_yellow", "PaintedMetal001", true, false)
 	sm.set_shader_parameter("crane_paint_tint", paint_tint)
-	sm.set_shader_parameter("tex_scale", 0.48)
+	sm.set_shader_parameter("tex_scale", 0.56)
 	sm.set_shader_parameter("hazard_band_strength", hazard_strength)
 	sm.set_shader_parameter("hazard_band_y", hazard_y)
 	sm.set_shader_parameter("hazard_band_half_h", 0.65)
-	sm.set_shader_parameter("normal_depth", 1.18)
+	sm.set_shader_parameter("normal_depth", 1.60)
+	return sm
+
+
+static func make_harbor_bridge_steel_mat(
+	steel_col: Color = Color("#5a6672"),
+	mist_strength: float = 0.16,
+	rust_intensity: float = 0.42,
+	tex_scale: float = 0.32
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_BRIDGE_STEEL_SHADER
+	_bind_ambientcg_pbr(sm, "crane_painted_yellow", "PaintedMetal001", true, false)
+	sm.set_shader_parameter("steel_col", steel_col)
+	sm.set_shader_parameter("rust_col", Color("#4a2212"))
+	sm.set_shader_parameter("mist_low", Color("#a4cce6"))
+	sm.set_shader_parameter("mist_high", Color("#8abce0"))
+	sm.set_shader_parameter("tex_scale", tex_scale)
+	sm.set_shader_parameter("mist_strength", mist_strength)
+	sm.set_shader_parameter("normal_depth", 1.40)
+	sm.set_shader_parameter("rust_intensity", rust_intensity)
 	return sm
 
 
 static func make_harbor_ship_hull_mat(
-	hull_tint: Color = Color("#1b2c3d"),
-	salt_weathering: float = 0.45,
-	tex_scale: float = 0.22,
+	hull_tint: Color = Color("#182636"),
+	salt_weathering: float = 0.52,
+	tex_scale: float = 0.28,
 	hull_mode: float = 0.0,
-	mist_strength: float = 0.32,
-	upper_tint: Color = Color("#d0d5da"),
+	mist_strength: float = 0.14,
+	upper_tint: Color = Color("#cbd2da"),
 	deck_spacing: float = 1.65
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
@@ -118,67 +150,68 @@ static func make_harbor_ship_hull_mat(
 	_bind_ambientcg_pbr(sm, "ship_hull_metal", "PaintedMetal004", true, false)
 	sm.set_shader_parameter("hull_tint", hull_tint)
 	sm.set_shader_parameter("upper_tint", upper_tint)
-	sm.set_shader_parameter("glass_tint", Color("#102230"))
-	sm.set_shader_parameter("haze_color", Color("#a6d4ee"))
+	sm.set_shader_parameter("glass_tint", Color("#0a1826"))
+	sm.set_shader_parameter("haze_color", Color("#9ec8e4"))
 	sm.set_shader_parameter("hull_mode", hull_mode)
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("waterline_y", -2.60)
-	sm.set_shader_parameter("salt_weathering", salt_weathering)
-	sm.set_shader_parameter("mist_strength", mist_strength)
-	sm.set_shader_parameter("normal_depth", 1.12)
+	sm.set_shader_parameter("salt_weathering", maxf(salt_weathering, 0.40))
+	sm.set_shader_parameter("mist_strength", minf(mist_strength, 0.18))
+	sm.set_shader_parameter("normal_depth", 1.55)
 	sm.set_shader_parameter("deck_spacing", deck_spacing)
 	return sm
 
 
 static func make_skyline_city_mat(
-	facade_col: Color = Color("#8aa2b8"),
-	lit_density: float = 0.14,
+	facade_col: Color = Color("#5a6876"),
+	lit_density: float = 0.22,
 	floor_h: float = 3.2,
 	bay_w: float = 2.3
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_SKYLINE_CITY_SHADER
 	sm.set_shader_parameter("facade_base_col", facade_col)
-	sm.set_shader_parameter("glass_cool_col", Color("#5e84a4"))
-	sm.set_shader_parameter("glass_sky_col", Color("#b4daf4"))
-	sm.set_shader_parameter("office_warm_col", Color("#f2f8ff"))
-	sm.set_shader_parameter("mist_low_col", Color("#b2d8f0"))
-	sm.set_shader_parameter("mist_high_col", Color("#9ecae8"))
+	sm.set_shader_parameter("glass_cool_col", Color("#0f2136"))
+	sm.set_shader_parameter("glass_sky_col", Color("#528ec4"))
+	sm.set_shader_parameter("office_warm_col", Color("#ffe8bc"))
+	sm.set_shader_parameter("mist_low_col", Color("#9ec4de"))
+	sm.set_shader_parameter("mist_high_col", Color("#80b2dc"))
+	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("floor_height", floor_h)
 	sm.set_shader_parameter("bay_width", bay_w)
 	sm.set_shader_parameter("lit_density", lit_density)
-	sm.set_shader_parameter("mist_start_z", 155.0)
-	sm.set_shader_parameter("mist_end_z", 275.0)
+	sm.set_shader_parameter("mist_start_z", 165.0)
+	sm.set_shader_parameter("mist_end_z", 305.0)
 	sm.set_shader_parameter("water_y", -2.60)
 	return sm
 
 
 static func make_harbor_catwalk_mat(
-	tint: Color = Color("#c8d6e2"),
-	grate_scale: float = 0.82
+	tint: Color = Color("#aebbc8"),
+	grate_scale: float = 0.92
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_CATWALK_SHADER
 	_bind_ambientcg_pbr(sm, "catwalk_grate", "DiamondPlate001", true, false)
 	sm.set_shader_parameter("grate_tint", tint)
 	sm.set_shader_parameter("grate_scale", grate_scale)
-	sm.set_shader_parameter("normal_depth", 1.38)
+	sm.set_shader_parameter("normal_depth", 1.75)
 	return sm
 
 
 static func make_harbor_ocean_mat() -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("deep_water_color", Color("#135274"))
-	sm.set_shader_parameter("mid_teal_color", Color("#287f9f"))
-	sm.set_shader_parameter("sky_reflect_color", Color("#6cb9e2"))
-	sm.set_shader_parameter("horizon_amber_glint", Color("#ffffff"))
-	sm.set_shader_parameter("foam_color", Color("#f5fbff"))
-	sm.set_shader_parameter("sun_dir", Vector3(-0.06, 0.36, -0.93).normalized())
+	sm.set_shader_parameter("deep_water_color", Color("#082942"))
+	sm.set_shader_parameter("mid_teal_color", Color("#1a6585"))
+	sm.set_shader_parameter("sky_reflect_color", Color("#448ec8"))
+	sm.set_shader_parameter("horizon_amber_glint", Color("#fff0cc"))
+	sm.set_shader_parameter("foam_color", Color("#f2f8ff"))
+	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.13)
-	sm.set_shader_parameter("wave_speed", 0.88)
-	sm.set_shader_parameter("normal_strength", 0.54)
+	sm.set_shader_parameter("wave_height", 0.14)
+	sm.set_shader_parameter("wave_speed", 0.90)
+	sm.set_shader_parameter("normal_strength", 0.68)
 	return sm
 
 
@@ -2154,9 +2187,9 @@ static func spawn_mooring_bollard(parent: Node, bollard_name: String, pos: Vecto
 	root.add_to_group("d07_mooring_bollards")
 	parent.add_child(root)
 
-	var iron_mat := make_matte_mat(Color("#242c34"), 0.54, 0.68)
-	var yellow_mat := make_matte_mat(Color("#f4be24"), 0.44, 0.28)
-	var rope_mat := make_matte_mat(Color("#9e845c"), 0.90, 0.04)
+	var iron_mat := make_matte_mat(Color("#222a32"), 0.44, 0.78)
+	var yellow_mat := make_matte_mat(Color("#c99422"), 0.42, 0.42)
+	var rope_mat := make_matte_mat(Color("#8c724c"), 0.90, 0.04)
 
 	add_box(root, "BollardYellowRim", Vector3(0.96, 0.08, 0.74), Vector3(0.0, 0.04, 0.0), yellow_mat, true)
 	for bx_c: float in [-0.36, 0.36]:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_07_builder.gd" id="1_d07"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="8_wardrobe"]
 [ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="9_metro"]
 [ext_resource type="Script" path="res://src/ui/pause_menu_ui.gd" id="11_pause"]
+[ext_resource type="Shader" path="res://shaders/d07_harbor_sky.gdshader" id="12_sky_shader"]
 
 [sub_resource type="GDScript" id="GDScript_d07"]
 script/source = "extends Node3D
@@ -119,58 +120,68 @@ func _on_return_main_menu() -> void:
 	get_tree().change_scene_to_file(\"res://scenes/main.tscn\")
 "
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_d07"]
-sky_top_color = Color(0.11, 0.36, 0.74, 1)
-sky_horizon_color = Color(0.46, 0.74, 0.94, 1)
-sky_curve = 0.3
-sky_energy_multiplier = 0.88
-ground_bottom_color = Color(0.117647, 0.415686, 0.560784, 1)
-ground_horizon_color = Color(0.46, 0.74, 0.94, 1)
-ground_curve = 0.18
-sun_angle_max = 7.0
-sun_curve = 0.045
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_d07_sky"]
+shader = ExtResource("12_sky_shader")
+shader_parameter/zenith_color = Color(0.062, 0.245, 0.52, 1)
+shader_parameter/mid_sky_color = Color(0.215, 0.495, 0.775, 1)
+shader_parameter/horizon_color = Color(0.785, 0.878, 0.945, 1)
+shader_parameter/ocean_bounce_color = Color(0.032, 0.145, 0.25, 1)
+shader_parameter/sun_disc_color = Color(1, 0.93, 0.78, 1)
+shader_parameter/cloud_lit_color = Color(1, 0.975, 0.93, 1)
+shader_parameter/cloud_shade_color = Color(0.46, 0.56, 0.72, 1)
+shader_parameter/cloud_coverage = 0.5
+shader_parameter/cloud_speed = 0.01
+shader_parameter/cirrus_strength = 0.4
+shader_parameter/sky_exposure = 1.12
 
 [sub_resource type="Sky" id="Sky_d07"]
-sky_material = SubResource("ProceduralSkyMaterial_d07")
+sky_material = SubResource("ShaderMaterial_d07_sky")
+radiance_size = 4
 
 [sub_resource type="Environment" id="Environment_d07"]
 background_mode = 2
 sky = SubResource("Sky_d07")
 ambient_light_source = 3
-ambient_light_color = Color(0.62, 0.79, 0.94, 1)
-ambient_light_sky_contribution = 0.48
-ambient_light_energy = 0.52
+ambient_light_color = Color(0.24, 0.38, 0.56, 1)
+ambient_light_sky_contribution = 0.65
+ambient_light_energy = 0.32
+reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 0.92
+tonemap_exposure = 1.0
+tonemap_white = 6.0
 ssr_enabled = true
 ssr_max_steps = 64
 ssr_fade_in = 0.12
-ssr_fade_out = 2.0
-ssr_depth_tolerance = 0.35
+ssr_fade_out = 1.6
+ssr_depth_tolerance = 0.25
 ssao_enabled = true
-ssao_radius = 0.95
-ssao_intensity = 1.05
+ssao_radius = 1.4
+ssao_intensity = 2.2
+ssao_power = 1.6
+ssao_detail = 0.5
 ssil_enabled = true
-ssil_radius = 3.5
-ssil_intensity = 0.25
+ssil_radius = 4.0
+ssil_intensity = 0.65
 glow_enabled = true
-glow_intensity = 0.14
-glow_bloom = 0.015
-glow_hdr_threshold = 1.6
+glow_intensity = 0.45
+glow_bloom = 0.14
+glow_blend_mode = 1
+glow_hdr_threshold = 1.15
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.56, 0.78, 0.94, 1)
-fog_light_energy = 0.86
-fog_sun_scatter = 0.08
-fog_density = 0.00055
-fog_sky_affect = 0.02
-fog_height = 28.0
-fog_height_density = 0.0018
+fog_light_color = Color(0.58, 0.76, 0.9, 1)
+fog_light_energy = 0.85
+fog_sun_scatter = 0.25
+fog_density = 0.00095
+fog_aerial_perspective = 0.45
+fog_sky_affect = 0.0
+fog_height = 18.0
+fog_height_density = 0.0
 volumetric_fog_enabled = false
 adjustment_enabled = true
-adjustment_brightness = 1.02
-adjustment_contrast = 1.06
-adjustment_saturation = 1.14
+adjustment_brightness = 1.0
+adjustment_contrast = 1.08
+adjustment_saturation = 1.08
 
 [node name="District07" type="Node3D"]
 script = SubResource("GDScript_d07")
@@ -179,22 +190,21 @@ script = SubResource("GDScript_d07")
 environment = SubResource("Environment_d07")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.8317, -0.3109, 0.46, 0, 0.8286, 0.56, -0.5552, -0.4658, 0.689, 40, 38, 30)
-light_color = Color(1, 0.964706, 0.894118, 1)
-light_energy = 1.24
+transform = Transform3D(0.5442, -0.3945, 0.7404, 0, 0.8825, 0.4703, -0.8389, -0.256, 0.4803, 40, 38, 30)
+light_color = Color(1, 0.901961, 0.760784, 1)
+light_energy = 2.4
 light_volumetric_fog_energy = 0.0
 shadow_enabled = true
-shadow_bias = 0.028
-shadow_opacity = 0.72
-shadow_blur = 0.95
-directional_shadow_max_distance = 175.0
-
-[node name="SunriseSkyBounceLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.951057, 0.139173, -0.276285, 0, 0.893371, 0.449319, 0.309017, -0.428328, 0.849647, -20, 24, 30)
-light_color = Color(0.662745, 0.819608, 0.960784, 1)
-light_energy = 0.36
-light_volumetric_fog_energy = 0.0
-shadow_enabled = false
+shadow_bias = 0.03
+shadow_normal_bias = 1.2
+shadow_opacity = 0.85
+shadow_blur = 1.0
+directional_shadow_mode = 2
+directional_shadow_split_1 = 0.08
+directional_shadow_split_2 = 0.22
+directional_shadow_split_3 = 0.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 220.0
 
 [node name="District07Builder" type="Node3D" parent="."]
 script = ExtResource("1_d07")
