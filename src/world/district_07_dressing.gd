@@ -13,6 +13,138 @@ const D07_CRACKED_CONCRETE_SHADER := preload("res://shaders/d07_cracked_concrete
 const D07_INDUSTRIAL_GRATE_SHADER := preload("res://shaders/d07_industrial_grate.gdshader")
 const D07_TEX_DIR: String = "res://assets/textures/district_07/"
 
+# Port Sector 07 — 6 Real ambientCG 1K PBR Texture Packs & Harbor Shaders
+const HARBOR_PBR_DIR: String = "res://assets/textures/harbor_pbr/"
+const HARBOR_CONCRETE_SHADER := preload("res://shaders/d07_harbor_concrete.gdshader")
+const HARBOR_CONTAINER_SHADER := preload("res://shaders/d07_harbor_container.gdshader")
+const HARBOR_CRANE_SHADER := preload("res://shaders/d07_harbor_crane_metal.gdshader")
+const HARBOR_SHIP_HULL_SHADER := preload("res://shaders/d07_harbor_ship_hull.gdshader")
+const HARBOR_CATWALK_SHADER := preload("res://shaders/d07_harbor_catwalk.gdshader")
+const HARBOR_OCEAN_SHADER := preload("res://shaders/d07_harbor_ocean.gdshader")
+
+
+static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: String, has_metal: bool = true, has_ao: bool = false) -> void:
+	var base := HARBOR_PBR_DIR + subdir + "/" + prefix + "_1K-JPG_"
+	var alb := PixelArtFactory.load_pbr_texture(base + "Color.jpg")
+	var nrm := PixelArtFactory.load_pbr_texture(base + "NormalGL.jpg")
+	var rgh := PixelArtFactory.load_pbr_texture(base + "Roughness.jpg")
+	if alb != null:
+		sm.set_shader_parameter("albedo_tex", alb)
+	if nrm != null:
+		sm.set_shader_parameter("normal_tex", nrm)
+	if rgh != null:
+		sm.set_shader_parameter("rough_tex", rgh)
+	if has_metal:
+		var met := PixelArtFactory.load_pbr_texture(base + "Metalness.jpg")
+		if met != null:
+			sm.set_shader_parameter("metal_tex", met)
+	if has_ao:
+		var ao := PixelArtFactory.load_pbr_texture(base + "AmbientOcclusion.jpg")
+		if ao != null:
+			sm.set_shader_parameter("ao_tex", ao)
+
+
+static func make_harbor_pier_concrete_mat(
+	tint: Color = Color("#74808c"),
+	wetness: float = 0.65,
+	enable_stripes: bool = true,
+	slab_scale: float = 0.28
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_CONCRETE_SHADER
+	_bind_ambientcg_pbr(sm, "pier_concrete", "Concrete034", false, false)
+	sm.set_shader_parameter("concrete_tint", tint)
+	sm.set_shader_parameter("puddle_tint", Color("#192836"))
+	sm.set_shader_parameter("hazard_yellow", Color("#e0a224"))
+	sm.set_shader_parameter("slab_scale", slab_scale)
+	sm.set_shader_parameter("wetness", wetness)
+	sm.set_shader_parameter("enable_quay_stripes", 1.0 if enable_stripes else 0.0)
+	sm.set_shader_parameter("normal_depth", 1.18)
+	return sm
+
+
+static func make_harbor_container_mat(
+	tint: Color = Color("#8c2428"),
+	use_rust_pack: bool = false,
+	enable_stencil: bool = true,
+	rust_grime: float = 0.28
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_CONTAINER_SHADER
+	if use_rust_pack:
+		_bind_ambientcg_pbr(sm, "container_rust", "CorrugatedSteel008C", true, true)
+	else:
+		_bind_ambientcg_pbr(sm, "container_corrugated", "CorrugatedSteel009", true, true)
+	sm.set_shader_parameter("container_tint", tint)
+	sm.set_shader_parameter("stripe_color", Color("#e2dfd4"))
+	sm.set_shader_parameter("tex_scale", 0.52)
+	sm.set_shader_parameter("rotate_uv_90", 0.0 if use_rust_pack else 1.0)
+	sm.set_shader_parameter("rust_grime", rust_grime)
+	sm.set_shader_parameter("enable_stencil_band", 0.80 if enable_stencil else 0.0)
+	sm.set_shader_parameter("normal_depth", 1.38)
+	return sm
+
+
+static func make_harbor_crane_metal_mat(
+	paint_tint: Color = Color("#e0a422"),
+	hazard_strength: float = 0.0,
+	hazard_y: float = 1.15
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_CRANE_SHADER
+	_bind_ambientcg_pbr(sm, "crane_painted_yellow", "PaintedMetal001", true, false)
+	sm.set_shader_parameter("crane_paint_tint", paint_tint)
+	sm.set_shader_parameter("tex_scale", 0.48)
+	sm.set_shader_parameter("hazard_band_strength", hazard_strength)
+	sm.set_shader_parameter("hazard_band_y", hazard_y)
+	sm.set_shader_parameter("hazard_band_half_h", 0.65)
+	sm.set_shader_parameter("normal_depth", 1.18)
+	return sm
+
+
+static func make_harbor_ship_hull_mat(
+	hull_tint: Color = Color("#1b2c3d"),
+	salt_weathering: float = 0.45,
+	tex_scale: float = 0.22
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_SHIP_HULL_SHADER
+	_bind_ambientcg_pbr(sm, "ship_hull_metal", "PaintedMetal004", true, false)
+	sm.set_shader_parameter("hull_tint", hull_tint)
+	sm.set_shader_parameter("tex_scale", tex_scale)
+	sm.set_shader_parameter("waterline_y", -2.60)
+	sm.set_shader_parameter("salt_weathering", salt_weathering)
+	sm.set_shader_parameter("normal_depth", 1.05)
+	return sm
+
+
+static func make_harbor_catwalk_mat(
+	tint: Color = Color("#c8d6e2"),
+	grate_scale: float = 0.82
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_CATWALK_SHADER
+	_bind_ambientcg_pbr(sm, "catwalk_grate", "DiamondPlate001", true, false)
+	sm.set_shader_parameter("grate_tint", tint)
+	sm.set_shader_parameter("grate_scale", grate_scale)
+	sm.set_shader_parameter("normal_depth", 1.38)
+	return sm
+
+
+static func make_harbor_ocean_mat() -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_OCEAN_SHADER
+	sm.set_shader_parameter("deep_water_color", Color("#061624"))
+	sm.set_shader_parameter("mid_teal_color", Color("#0f2f3f"))
+	sm.set_shader_parameter("sky_reflect_color", Color("#224461"))
+	sm.set_shader_parameter("horizon_amber_glint", Color("#eb9446"))
+	sm.set_shader_parameter("foam_color", Color("#d2e6f0"))
+	sm.set_shader_parameter("quay_wall_z", -6.0)
+	sm.set_shader_parameter("wave_height", 0.14)
+	sm.set_shader_parameter("wave_speed", 0.85)
+	sm.set_shader_parameter("normal_strength", 0.44)
+	return sm
+
 
 static func _bind_d07_pbr_set(sm: ShaderMaterial, stem: String) -> void:
 	var alb := PixelArtFactory.load_pbr_texture(D07_TEX_DIR + stem + "_albedo.png")
@@ -1764,3 +1896,355 @@ static func build_industrial_skyline_5_layers(
 			add_cyl(l5_root, "L5Ant_%d" % hi_idx, 0.45, 16.0, Vector3(hx + bw * 0.15, bh + bh * 0.24, bz), Vector3.ZERO, sil_l5, 6, false)
 		hx += bw + 3.2
 		hi_idx += 1
+
+
+# ==============================================================================
+# PART 6: PORT SECTOR 07 — SHIPPING CONTAINERS, QUAY PROPS, CLIMBABLE PORT
+# GANTRY CRANES & PHASE-2 SWING ANCHOR RIGS
+# ==============================================================================
+
+static func spawn_shipping_container(
+	parent: Node,
+	cont_name: String,
+	center_pos: Vector3,
+	size: Vector3,
+	cont_mat: Material,
+	solid_collider: bool = false
+) -> Node3D:
+	## Authentic real-PBR corrugated steel shipping container with heavy structural corner castings,
+	## top/bottom rail frames, vertical door locking bars, and optional 1:1 StaticBody3D collision.
+	var root: Node3D
+	if solid_collider:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size
+		cs.shape = bs
+		sb.add_child(cs)
+		root = sb
+	else:
+		root = Node3D.new()
+	root.name = cont_name
+	root.position = center_pos
+	root.add_to_group("d07_shipping_containers")
+	parent.add_child(root)
+
+	var frame_mat := make_matte_mat(Color("#1a222b"), 0.54, 0.65)
+	var lock_mat := make_matte_mat(Color("#768492"), 0.36, 0.82)
+
+	# Corrugated steel main body
+	add_box(root, "CorrugatedBody", size, Vector3.ZERO, cont_mat, true)
+
+	# Heavy structural corner castings & horizontal frame rails framing the container silhouette
+	var hw := size.x * 0.5
+	var hh := size.y * 0.5
+	var hd := size.z * 0.5
+	for sx: float in [-hw + 0.08, hw - 0.08]:
+		for sz: float in [-hd + 0.08, hd - 0.08]:
+			add_box(root, "CornerPost_%d_%d" % [int(sx * 10), int(sz * 10)], Vector3(0.20, size.y + 0.04, 0.20), Vector3(sx, 0.0, sz), frame_mat, false)
+	for sy: float in [-hh + 0.07, hh - 0.07]:
+		add_box(root, "RailF_%d" % int(sy * 10), Vector3(size.x + 0.04, 0.14, 0.12), Vector3(0.0, sy, hd - 0.02), frame_mat, false)
+		add_box(root, "RailB_%d" % int(sy * 10), Vector3(size.x + 0.04, 0.14, 0.12), Vector3(0.0, sy, -hd + 0.02), frame_mat, false)
+	# Steel cargo door locking rods on east end
+	for dz: float in [-0.36, 0.36]:
+		add_cyl(root, "DoorRod_%d" % int(dz * 100), 0.024, size.y - 0.28, Vector3(hw + 0.02, 0.0, dz), Vector3.ZERO, lock_mat, 6, false)
+	return root
+
+
+static func spawn_mooring_bollard(parent: Node, bollard_name: String, pos: Vector3, with_hawser_coil: bool = true) -> Node3D:
+	## Heavy cast-iron harbor mooring bollard with yellow-black dock apron pad & coiled hemp hawser rope.
+	var root := Node3D.new()
+	root.name = bollard_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	root.add_to_group("d07_mooring_bollards")
+	parent.add_child(root)
+
+	var iron_mat := make_matte_mat(Color("#1f262e"), 0.58, 0.68)
+	var yellow_mat := make_matte_mat(Color("#d49622"), 0.55, 0.25)
+	var rope_mat := make_matte_mat(Color("#8c7452"), 0.90, 0.04)
+
+	add_box(root, "BollardPlinth", Vector3(0.92, 0.14, 0.68), Vector3(0.0, 0.07, 0.0), iron_mat, false)
+	add_box(root, "BollardYellowRim", Vector3(0.96, 0.06, 0.72), Vector3(0.0, 0.04, 0.0), yellow_mat, false)
+	add_cyl(root, "BollardPost", 0.19, 0.54, Vector3(0.0, 0.38, 0.0), Vector3.ZERO, iron_mat, 10, true)
+	add_cyl(root, "BollardCap", 0.25, 0.10, Vector3(0.0, 0.66, 0.0), Vector3.ZERO, yellow_mat, 10, false)
+	add_cyl(root, "BollardHorn", 0.075, 0.64, Vector3(0.0, 0.48, 0.0), Vector3(0.0, 0.0, 90.0), iron_mat, 8, false)
+
+	if with_hawser_coil:
+		# Coiled thick dockside mooring hawser beside the bollard
+		for ci in range(3):
+			add_cyl(root, "HawserCoil_%d" % ci, 0.36 - float(ci) * 0.05, 0.08, Vector3(0.72, 0.04 + float(ci) * 0.075, 0.08), Vector3.ZERO, rope_mat, 12, false)
+	return root
+
+
+static func spawn_quay_rubber_fender(parent: Node, fender_name: String, pos: Vector3) -> Node3D:
+	## Heavy cylindrical rubber marine ship fender mounted vertically on the concrete quay sea wall.
+	var root := Node3D.new()
+	root.name = fender_name
+	root.position = pos
+	parent.add_child(root)
+	var rubber_mat := make_matte_mat(Color("#121519"), 0.84, 0.08)
+	var chain_mat := make_matte_mat(Color("#39424c"), 0.62, 0.72)
+	add_cyl(root, "RubberBumper", 0.34, 1.95, Vector3(0.0, -1.05, 0.0), Vector3.ZERO, rubber_mat, 10, false)
+	add_box(root, "MountStrapT", Vector3(0.18, 0.10, 0.45), Vector3(0.0, -0.15, 0.12), chain_mat, false)
+	add_box(root, "MountStrapB", Vector3(0.18, 0.10, 0.45), Vector3(0.0, -1.85, 0.12), chain_mat, false)
+	return root
+
+
+static func spawn_harbor_floodlight_tower(
+	parent: Node,
+	tower_name: String,
+	pos: Vector3,
+	crane_mat: Material,
+	beacon_mats: Array[StandardMaterial3D]
+) -> Node3D:
+	## High-mast maritime harbor sodium floodlight tower casting dramatic amber pools across the wet pier.
+	var root := Node3D.new()
+	root.name = tower_name
+	root.position = pos
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var steel_mat := make_matte_mat(Color("#36424d"), 0.56, 0.68)
+	var lamp_mat := make_emissive_mat(Color("#ffe2a0"), Color("#ff9c34"), 3.6)
+	var red_mat := make_emissive_mat(Color("#ff584a"), Color("#ff2a20"), 2.8)
+	beacon_mats.append(red_mat)
+
+	add_box(root, "MastPlinth", Vector3(0.85, 0.65, 0.85), Vector3(0.0, 0.32, 0.0), crane_mat, true)
+	add_cyl(root, "MastPole", 0.14, 10.8, Vector3(0.0, 5.4, 0.0), Vector3.ZERO, steel_mat, 8, true)
+	add_box(root, "LampCrossbar", Vector3(2.4, 0.20, 0.32), Vector3(0.0, 10.7, 0.20), steel_mat, false)
+	for lx: float in [-0.85, -0.28, 0.28, 0.85]:
+		add_box(root, "FloodHead_%d" % int(lx * 100), Vector3(0.42, 0.26, 0.24), Vector3(lx, 10.65, 0.36), steel_mat, false)
+		add_box(root, "FloodLens_%d" % int(lx * 100), Vector3(0.36, 0.18, 0.06), Vector3(lx, 10.62, 0.48), lamp_mat, false)
+	add_box(root, "AviationTop", Vector3(0.24, 0.24, 0.24), Vector3(0.0, 11.15, 0.0), red_mat, false)
+
+	var spot := SpotLight3D.new()
+	spot.light_color = Color("#ffa648")
+	spot.light_energy = 7.2
+	spot.spot_range = 24.0
+	spot.spot_angle = 52.0
+	spot.light_volumetric_fog_energy = 0.42
+	spot.shadow_enabled = false
+	spot.position = Vector3(0.0, 10.45, 0.55)
+	spot.rotation_degrees = Vector3(-68.0, 0.0, 0.0)
+	root.add_child(spot)
+	return root
+
+
+static func spawn_crane_swing_anchor(
+	parent: Node,
+	anchor_name: String,
+	world_pos: Vector3,
+	crane_mat: Material,
+	beacon_mats: Array[StandardMaterial3D]
+) -> Marker3D:
+	## Phase 2 Pre-Wired Overhead Swing Anchor Rig!
+	## Marker3D in group "crane_swing_anchor" positioned cleanly at world_pos (Z = -0.85) with
+	## an overhead yellow steel trolley jib arm extending from Z = -4.8 (ZERO camera occlusion!),
+	## dual steel cables, glowing amber-cyan magnetic grapple ring, and heavy crane hook!
+	var marker := Marker3D.new()
+	marker.name = anchor_name
+	marker.position = world_pos
+	marker.add_to_group("crane_swing_anchor")
+	marker.set_meta("swing_radius", 6.2)
+	parent.add_child(marker)
+
+	var dark_steel := make_matte_mat(Color("#1f2730"), 0.52, 0.72)
+	var ring_cyan := make_emissive_mat(Color("#9cf8ff"), Color("#38e4ff"), 3.2)
+	var ring_amber := make_emissive_mat(Color("#ffd878"), Color("#ffa228"), 2.6)
+	beacon_mats.append(ring_amber)
+
+	# High cantilever support mast behind quay (Z = -4.4) + overhead jib arm reaching Z = -0.85 at Y = +2.85m above hook
+	var mast_h := world_pos.y + 3.2
+	add_box(marker, "SwingSupportMast", Vector3(0.55, mast_h, 0.55), Vector3(0.0, -world_pos.y + mast_h * 0.5, -3.55), crane_mat, true)
+	add_box(marker, "SwingJibArm", Vector3(0.50, 0.50, 4.4), Vector3(0.0, 2.85, -1.75), crane_mat, false)
+	var diag := add_box(marker, "SwingJibBrace", Vector3(0.24, 0.24, 3.6), Vector3(0.0, 1.85, -2.25), crane_mat, false)
+	diag.rotation_degrees.x = 34.0
+	# Trolley carriage & hanging dual steel cables down to grapple hook at Marker3D origin (0,0,0)
+	add_box(marker, "TrolleyCarriage", Vector3(1.15, 0.42, 0.95), Vector3(0.0, 2.55, 0.0), dark_steel, false)
+	add_cyl(marker, "CableL", 0.028, 2.25, Vector3(-0.22, 1.38, 0.0), Vector3.ZERO, dark_steel, 6, false)
+	add_cyl(marker, "CableR", 0.028, 2.25, Vector3(0.22, 1.38, 0.0), Vector3.ZERO, dark_steel, 6, false)
+
+	# Heavy Sheave Block + Glowing Amber-Cyan Magnetic Grapple Ring & Curved Crane Hook
+	add_box(marker, "SheaveBlock", Vector3(0.76, 0.56, 0.38), Vector3(0.0, 0.38, 0.0), crane_mat, false)
+	add_box(marker, "GrappleBeaconTop", Vector3(0.62, 0.12, 0.42), Vector3(0.0, 0.68, 0.0), ring_amber, false)
+	# Octagonal glowing cyan magnetic grapple ring framing the hook center (Marker3D origin!)
+	for ri in range(4):
+		var ang := float(ri) * 45.0
+		var seg := add_box(marker, "MagRing_%d" % ri, Vector3(0.78, 0.11, 0.11), Vector3(0.0, -0.05, 0.0), ring_cyan, false)
+		seg.rotation_degrees.z = ang
+	add_box(marker, "HookShank", Vector3(0.14, 0.36, 0.14), Vector3(0.0, -0.22, 0.0), dark_steel, false)
+	add_box(marker, "HookBottomJ", Vector3(0.42, 0.14, 0.16), Vector3(0.12, -0.44, 0.0), dark_steel, false)
+
+	var gl := OmniLight3D.new()
+	gl.light_color = Color("#58ecff")
+	gl.light_energy = 1.95
+	gl.omni_range = 7.2
+	gl.light_volumetric_fog_energy = 0.24
+	gl.shadow_enabled = false
+	gl.position = Vector3(0.0, -0.05, 0.45)
+	marker.add_child(gl)
+	return marker
+
+
+static func spawn_climbable_port_gantry_crane(
+	parent: Node,
+	crane_name: String,
+	center_x: float,
+	span_x: float,
+	boom_y: float,
+	apex_y: float,
+	mats: Dictionary,
+	anim_handles: Dictionary
+) -> Node3D:
+	## Monumental yellow steel Port Gantry Crane (PaintedMetal001 + DiamondPlate001):
+	## - Portal A-frame steel legs strictly at Z = -2.95 & Z = -5.75 (ZERO camera occlusion!)
+	## - Diagonal X-bracing trusses, crane rail bogies & yellow-black hazard foot guards
+	## - Glass-walled Operator Cabin with glowing warm interior light overlooking the pier
+	## - Towering Apex Headblock with flashing red maritime aviation beacons & steel stay cables
+	## - Long seaside cantilever boom projecting out over the ocean (Z = -6.0 .. -18.5) with
+	##   suspended yellow Container Spreader & gently swinging cargo rigging
+	## - Overhead warm amber-sodium SpotLight3D floodlights + volumetric cones illuminating the pier!
+	var root := Node3D.new()
+	root.name = crane_name
+	root.position = Vector3(center_x, 0.0, 0.0)
+	root.add_to_group("d07_port_gantry_cranes")
+	parent.add_child(root)
+
+	var yellow_mat := mats["crane_yellow"] as Material
+	var yellow_haz := mats["crane_hazard"] as Material
+	var dark_steel := make_matte_mat(Color("#1d252e"), 0.54, 0.72)
+	var conc_cw := mats["pier_concrete"] as Material
+	var red_beacon := make_emissive_mat(Color("#ff5248"), Color("#ff221c"), 3.2)
+	var cab_warm := make_emissive_mat(Color("#e8b868"), Color("#d4862c"), 0.88)
+	var flood_lens := make_emissive_mat(Color("#ffe2a0"), Color("#ff9a34"), 2.4)
+	anim_handles["beacon_mats"].append(red_beacon)
+
+	var half_span := span_x * 0.5
+	var leg_xs := [-half_span + 1.8, half_span - 1.8]
+	var z_front := -2.95
+	var z_back := -5.75
+	var tower_top_y := boom_y + 3.4
+
+	# 1. Twin Portal A-Frame Gantry Towers + Rail Bogies + Diagonal Cross-Bracing
+	for li in range(leg_xs.size()):
+		var lx: float = float(leg_xs[li])
+		# Heavy steel sill rail beam & bogie wheel boxes running along Z at quay deck
+		add_box(root, "SillBeam_%d" % li, Vector3(1.15, 0.72, 3.8), Vector3(lx, 0.42, -4.35), yellow_haz, true)
+		add_box(root, "FrontLeg_%d" % li, Vector3(0.76, tower_top_y, 0.76), Vector3(lx, tower_top_y * 0.5, z_front), yellow_mat, true)
+		add_box(root, "BackLeg_%d" % li, Vector3(0.76, apex_y, 0.76), Vector3(lx, apex_y * 0.5, z_back), yellow_mat, true)
+		# Horizontal portal tie-beams between front & back legs
+		for ty in [boom_y - 0.35, tower_top_y - 0.35]:
+			add_box(root, "PortalTie_%d_%d" % [li, int(ty)], Vector3(0.58, 0.52, 3.2), Vector3(lx, ty, -4.35), yellow_mat, false)
+		# Diagonal side X-brace between front & back legs
+		var br_len := Vector2(2.8, boom_y - 1.0).length()
+		var br_ang := rad_to_deg(atan2(boom_y - 1.0, 2.8))
+		var xb1 := add_box(root, "SideBraceA_%d" % li, Vector3(0.24, 0.24, br_len), Vector3(lx, boom_y * 0.5, -4.35), yellow_mat, false)
+		xb1.rotation_degrees.x = br_ang
+		var xb2 := add_box(root, "SideBraceB_%d" % li, Vector3(0.24, 0.24, br_len), Vector3(lx, boom_y * 0.5, -4.35), yellow_mat, false)
+		xb2.rotation_degrees.x = -br_ang
+		# Slanted A-frame upper tower leg rising from front column up to apex headblock
+		var rise_y := apex_y - tower_top_y
+		var a_len := Vector2(2.8, rise_y).length()
+		var a_ang := rad_to_deg(atan2(rise_y, 2.8))
+		var aleg := add_box(root, "ApexLeg_%d" % li, Vector3(0.56, 0.56, a_len), Vector3(lx, tower_top_y + rise_y * 0.5, -4.35), yellow_mat, true)
+		aleg.rotation_degrees.x = a_ang
+
+	# 2. Main Longitudinal Gantry Girder Box-Truss + Apex Cross-Headblock + Aviation Red Beacons
+	# Place upper truss chord & diagonal web at Z = z_back (-5.75) so standing on the boom catwalk has wide-open ocean & ship views!
+	add_box(root, "MainGirderFront", Vector3(span_x + 2.4, 0.82, 0.76), Vector3(0.0, boom_y - 0.58, z_front), yellow_mat, true)
+	add_box(root, "MainGirderBack", Vector3(span_x + 2.4, 0.82, 0.76), Vector3(0.0, boom_y - 0.58, z_back), yellow_mat, true)
+	add_box(root, "UpperTrussChord", Vector3(span_x + 1.6, 0.52, 0.60), Vector3(0.0, tower_top_y + 0.65, z_back), yellow_mat, false)
+	add_box(root, "ApexCrownBeam", Vector3(span_x - 2.6, 0.90, 1.02), Vector3(0.0, apex_y, z_back), yellow_mat, true)
+	# Diagonal truss web struts along the upper rear gantry span (keeps ocean vista clear from boom walkway!)
+	var web_segs := maxi(4, int(floor(span_x / 5.6)))
+	var web_step := (span_x - 4.0) / float(web_segs)
+	for wi in range(web_segs):
+		var wx := -half_span + 2.0 + (float(wi) + 0.5) * web_step
+		var diag_l := Vector2(web_step, 3.6).length()
+		var diag_a := rad_to_deg(atan2(3.6, web_step)) * (1.0 if wi % 2 == 0 else -1.0)
+		var strut := add_box(root, "WebStrut_%d" % wi, Vector3(diag_l, 0.22, 0.22), Vector3(wx, boom_y + 1.85, z_back), yellow_mat, false)
+		strut.rotation_degrees.z = diag_a
+
+	# Flashing Red Maritime Aviation Beacons atop both Apex corners
+	for lx in leg_xs:
+		add_cyl(root, "BeaconPole_%d" % int(lx), 0.05, 0.9, Vector3(lx, apex_y + 0.75, z_back), Vector3.ZERO, dark_steel, 6, false)
+		add_box(root, "AviationBeacon_%d" % int(lx), Vector3(0.38, 0.38, 0.38), Vector3(lx, apex_y + 1.28, z_back), red_beacon, false)
+
+	# 3. Cantilever Walkable Boom Support Arms reaching Z = -0.85 (underneath DiamondPlate001 deck!)
+	var bracket_count := maxi(3, int(floor(span_x / 6.5)) + 1)
+	for bi in range(bracket_count):
+		var bx := lerpf(-half_span + 1.8, half_span - 1.8, float(bi) / float(maxi(1, bracket_count - 1)))
+		add_box(root, "BoomSupportArm_%d" % bi, Vector3(0.42, 0.36, 2.95), Vector3(bx, boom_y - 0.34, -1.65), yellow_mat, false)
+		var knee := add_box(root, "BoomKneeBrace_%d" % bi, Vector3(0.24, 0.24, 2.4), Vector3(bx, boom_y - 1.15, -2.05), yellow_mat, false)
+		knee.rotation_degrees.x = -38.0
+
+	# 4. Seaside Cantilever Port Boom projecting out over the ocean (Z = -5.75 .. -19.2) + Suspended Container Spreader!
+	var sea_boom_y := boom_y + 3.2
+	add_box(root, "SeasideBoomL", Vector3(0.65, 0.92, 16.5), Vector3(-2.4, sea_boom_y, -11.4), yellow_mat, false)
+	add_box(root, "SeasideBoomR", Vector3(0.65, 0.92, 16.5), Vector3(2.4, sea_boom_y, -11.4), yellow_mat, false)
+	for sz_tie in [-8.5, -12.5, -16.5, -19.2]:
+		add_box(root, "SeaBoomTie_%d" % int(-sz_tie), Vector3(5.4, 0.48, 0.48), Vector3(0.0, sea_boom_y, sz_tie), yellow_mat, false)
+	# Heavy Counterweight Block on landward rear of crane & tension Forestay Steel Cables from Apex to Sea Boom Tip!
+	add_box(root, "CounterweightHouse", Vector3(5.8, 2.35, 3.2), Vector3(0.0, sea_boom_y + 0.65, -4.6), yellow_mat, true)
+	add_box(root, "CounterweightConcrete", Vector3(5.2, 1.4, 1.1), Vector3(0.0, sea_boom_y + 0.2, -3.1), conc_cw, false)
+	for sx_stay: float in [-2.4, 2.4]:
+		var p_apex := Vector3(sx_stay, apex_y + 0.2, z_back)
+		var p_tip := Vector3(sx_stay, sea_boom_y + 0.35, -18.8)
+		var d_stay := p_tip - p_apex
+		var stay := add_box(root, "Forestay_%d" % int(sx_stay * 10), Vector3(0.11, 0.11, d_stay.length()), (p_apex + p_tip) * 0.5, dark_steel, false)
+		stay.basis = Basis.looking_at(d_stay.normalized(), Vector3.UP)
+
+	# Gently Swinging Suspended Container Spreader hanging over the docked ships!
+	var sp_piv := Node3D.new()
+	sp_piv.name = "SeasideSpreaderPivot"
+	sp_piv.position = Vector3(0.0, sea_boom_y - 0.5, -13.6)
+	root.add_child(sp_piv)
+	for cx_c: float in [-2.1, 2.1]:
+		for cz_c: float in [-0.75, 0.75]:
+			add_cyl(sp_piv, "SpreaderCable_%d_%d" % [int(cx_c * 10), int(cz_c * 10)], 0.032, 4.4, Vector3(cx_c, -2.2, cz_c), Vector3.ZERO, dark_steel, 6, false)
+	add_box(sp_piv, "ContainerSpreaderBeam", Vector3(5.2, 0.62, 2.1), Vector3(0.0, -4.55, 0.0), yellow_haz, false)
+	anim_handles["swinging_hooks"].append({
+		"pivot": sp_piv,
+		"amp_deg": 2.4,
+		"speed": 0.55 + fposmod(center_x * 0.013, 0.28),
+		"phase": center_x * 0.07,
+	})
+
+	# 5. Glass-Walled Operator Cabin with Warm Interior Glow & Dark Mullions (elevated cleanly on crane side!)
+	var cab_x := half_span - 4.2
+	var cab_y := boom_y + 2.65
+	var cab_z := -4.25
+	add_box(root, "OpCabFrame", Vector3(2.85, 2.25, 2.15), Vector3(cab_x, cab_y, cab_z), yellow_mat, false)
+	add_box(root, "OpCabGlassFront", Vector3(2.35, 1.18, 0.10), Vector3(cab_x, cab_y + 0.05, cab_z + 1.06), cab_warm, false)
+	add_box(root, "OpCabMullionV", Vector3(0.10, 1.24, 0.14), Vector3(cab_x, cab_y + 0.05, cab_z + 1.09), dark_steel, false)
+	add_box(root, "OpCabMullionH", Vector3(2.42, 0.09, 0.14), Vector3(cab_x, cab_y + 0.18, cab_z + 1.09), dark_steel, false)
+	add_box(root, "OpCabGlassSide", Vector3(0.10, 1.18, 1.70), Vector3(cab_x + 1.44, cab_y + 0.05, cab_z), cab_warm, false)
+	var cab_l := OmniLight3D.new()
+	cab_l.light_color = Color("#ffb652")
+	cab_l.light_energy = 1.35
+	cab_l.omni_range = 6.5
+	cab_l.light_volumetric_fog_energy = 0.12
+	cab_l.shadow_enabled = false
+	cab_l.position = Vector3(cab_x, cab_y, cab_z + 1.45)
+	root.add_child(cab_l)
+
+	# 6. Warm Amber-Sodium Floodlights Mounted Under Crane Boom (crisp drama without blowing out wet pier!)
+	var flood_xs := [-half_span * 0.45, half_span * 0.45]
+	for fi in range(flood_xs.size()):
+		var fx: float = float(flood_xs[fi])
+		add_box(root, "CraneFloodHousing_%d" % fi, Vector3(1.1, 0.30, 0.50), Vector3(fx, boom_y - 0.92, -2.50), dark_steel, false)
+		add_box(root, "CraneFloodLens_%d" % fi, Vector3(0.92, 0.10, 0.36), Vector3(fx, boom_y - 1.08, -2.50), flood_lens, false)
+		var sp := SpotLight3D.new()
+		sp.light_color = Color("#ffa848")
+		sp.light_energy = 7.4
+		sp.spot_range = 20.0
+		sp.spot_angle = 52.0
+		sp.light_volumetric_fog_energy = 0.44
+		sp.shadow_enabled = false
+		sp.position = Vector3(fx, boom_y - 1.15, -1.95)
+		sp.rotation_degrees = Vector3(-76.0, 0.0, 0.0)
+		root.add_child(sp)
+	return root

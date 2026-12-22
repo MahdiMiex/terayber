@@ -96,39 +96,39 @@ const DISTRICTS: Dictionary = {
 		"spawn": Vector3(131.0, -35.95, -0.3)
 	},
 	"act2_district07": {
-		"title": "DISTRICT 07 // THE BLACKOUT CORRIDOR",
-		"short": "District 07",
-		"subtitle": "Smog-Bathed Viaduct, Rust-Market, Power Corridor, Foundry & Substation",
+		"title": "PORT SECTOR 07 // CONTAINER HARBOR",
+		"short": "Port Sector 07",
+		"subtitle": "Industrial Container Piers, Gantry Cranes, Deep-Water Berths & Freight Terminal",
 		"spawn": Vector3(-3.0, 0.05, -0.3)
 	},
 	"d07_platform": {
-		"title": "DISTRICT 07 // METRO VIADUCT & CHECKPOINT",
-		"short": "D07 Metro Viaduct",
-		"subtitle": "Smog-Bathed Overpass Terminal & Scrap-Guild Checkpoint",
+		"title": "PORT SECTOR 07 // BERTH 01 & FOREMAN QUAY",
+		"short": "Berth 01 Quay",
+		"subtitle": "Metro Pier Terminal, Crane Foreman Rourke & Moored Container Berth",
 		"spawn": Vector3(-3.0, 0.05, -0.3)
 	},
 	"d07_slums": {
-		"title": "DISTRICT 07 // RUST-MARKET ARCADE & WELDER ALLEY",
-		"short": "D07 Rust-Market",
-		"subtitle": "Arc-Welding Bays, Scrap Stalls, Broker Nyx & Iron Catwalks",
+		"title": "PORT SECTOR 07 // CONTAINER YARD & DOCKSIDE MARKET",
+		"short": "Container Yard",
+		"subtitle": "Stacked Freight Containers, Dockside Broker Nyx & Elevated Crane Booms",
 		"spawn": Vector3(68.0, 0.05, -0.3)
 	},
 	"d07_highway": {
-		"title": "DISTRICT 07 // COLLAPSED HIGHWAY & POWER CORRIDOR",
-		"short": "D07 Power Corridor",
-		"subtitle": "Wrecked Convoy, Short-Circuiting Power Lines & Siphon Relay #1",
+		"title": "PORT SECTOR 07 // BERTH 03 FREIGHT CORRIDOR",
+		"short": "Berth 03 Freight",
+		"subtitle": "Ambush Cargo Convoy, High Gantry Cranes & Crane Power Substation #1",
 		"spawn": Vector3(162.0, 0.05, -0.3)
 	},
 	"d07_foundry": {
-		"title": "DISTRICT 07 // UNDERPASS FOUNDRY & SIPHON YARD",
-		"short": "D07 Underpass Foundry",
-		"subtitle": "Blast-Furnace Vents, Gantry Cranes & Siphon Relay #2",
+		"title": "PORT SECTOR 07 // BERTH 04-05 HEAVY LIFT YARD",
+		"short": "Heavy Lift Yard",
+		"subtitle": "Deep-Water Container Ship, Towering Gantry Cranes & Crane Power Substation #2",
 		"spawn": Vector3(252.0, 0.05, -0.3)
 	},
 	"d07_substation": {
-		"title": "DISTRICT 07 // LAZARUS SUBSTATION & SPIRE LIFT A3",
-		"short": "Lazarus Substation",
-		"subtitle": "440KV Transformers, Varken Arena & Spire Transit Lift A3",
+		"title": "PORT SECTOR 07 // DOCKYARD ARENA & SPIRE LIFT A3",
+		"short": "Dockyard Terminal",
+		"subtitle": "Harbor Power Substation, Varken Freight Arena & Executive Spire Lift A3",
 		"spawn": Vector3(320.0, 0.05, -0.3)
 	},
 	"act3_syndicate_spire": {
