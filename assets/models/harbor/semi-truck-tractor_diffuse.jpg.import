@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dck6xl2sw1w4v"
+path="res://.godot/imported/semi-truck-tractor_diffuse.jpg-5d5ca7aecb6538c68d361efb0195734a.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "02e6c4a414a4c52bb701bfca4142edad"
+}
+
+[deps]
+
+source_file="res://assets/models/harbor/semi-truck-tractor_diffuse.jpg"
+dest_files=["res://.godot/imported/semi-truck-tractor_diffuse.jpg-5d5ca7aecb6538c68d361efb0195734a.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

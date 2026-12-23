@@ -25,6 +25,16 @@ const HARBOR_OCEAN_SHADER := preload("res://shaders/d07_harbor_ocean.gdshader")
 const HARBOR_WATER_FOAM_SHADER := preload("res://shaders/d07_water_foam.gdshader")
 const HARBOR_WIND_CLOTH_SHADER := preload("res://shaders/d07_wind_cloth.gdshader")
 const HARBOR_BRIDGE_STEEL_SHADER := preload("res://shaders/d07_bridge_steel.gdshader")
+const HARBOR_SKYLINE_PARALLAX_SHADER := preload("res://shaders/d07_skyline_parallax.gdshader")
+const HARBOR_VEHICLE_PAINT_SHADER := preload("res://shaders/d07_vehicle_paint.gdshader")
+const HARBOR_SKYLINE_DIR: String = "res://assets/textures/harbor_skyline/"
+const HARBOR_MODELS_DIR: String = "res://assets/models/harbor/"
+const HARBOR_VEHICLES_DIR: String = "res://assets/models/harbor/vehicles/"
+
+static var _glb_scene_cache: Dictionary = {}
+static var _glb_aabb_cache: Dictionary = {}
+static var _ocean_normal_macro: NoiseTexture2D = null
+static var _ocean_normal_micro: NoiseTexture2D = null
 
 
 static func _bind_ambientcg_pbr(sm: ShaderMaterial, subdir: String, prefix: String, has_metal: bool = true, has_ao: bool = false) -> void:
@@ -91,12 +101,12 @@ static func make_harbor_container_mat(
 	if r_rgh != null:
 		sm.set_shader_parameter("rust_rough_tex", r_rgh)
 	sm.set_shader_parameter("container_tint", tint)
-	sm.set_shader_parameter("stripe_color", Color("#e2dfd4"))
-	sm.set_shader_parameter("tex_scale", 0.62)
+	sm.set_shader_parameter("stripe_color", Color("#eae8e0"))
+	sm.set_shader_parameter("tex_scale", 0.66)
 	sm.set_shader_parameter("rotate_uv_90", 0.0 if use_rust_pack else 1.0)
 	sm.set_shader_parameter("rust_grime", clampf(rust_grime, 0.0, 0.85))
-	sm.set_shader_parameter("enable_stencil_band", 0.85 if enable_stencil else 0.0)
-	sm.set_shader_parameter("normal_depth", 1.85)
+	sm.set_shader_parameter("enable_stencil_band", 0.90 if enable_stencil else 0.0)
+	sm.set_shader_parameter("normal_depth", 2.25)
 	return sm
 
 
@@ -118,31 +128,35 @@ static func make_harbor_crane_metal_mat(
 
 
 static func make_harbor_bridge_steel_mat(
-	steel_col: Color = Color("#c2ceda"),
+	steel_col: Color = Color("#edf2f6"),
 	mist_strength: float = 0.14,
-	rust_intensity: float = 0.14,
-	tex_scale: float = 0.30
+	rust_intensity: float = 0.06,
+	tex_scale: float = 0.24,
+	metal_override: float = 0.12,
+	rough_override: float = 0.44
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_BRIDGE_STEEL_SHADER
-	_bind_ambientcg_pbr(sm, "crane_painted_yellow", "PaintedMetal001", true, false)
+	_bind_ambientcg_pbr(sm, "pier_concrete", "Concrete034", false, false)
 	sm.set_shader_parameter("steel_col", steel_col)
-	sm.set_shader_parameter("shadow_sky_col", Color("#769ac4"))
-	sm.set_shader_parameter("rust_col", Color("#603824"))
-	sm.set_shader_parameter("mist_low", Color("#b2d6f2"))
-	sm.set_shader_parameter("mist_high", Color("#94c6f0"))
+	sm.set_shader_parameter("shadow_sky_col", Color("#7ca4cc"))
+	sm.set_shader_parameter("rust_col", Color("#6a7076"))
+	sm.set_shader_parameter("mist_low", Color("#add6f5"))
+	sm.set_shader_parameter("mist_high", Color("#92c6f0"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("mist_strength", mist_strength)
-	sm.set_shader_parameter("normal_depth", 1.25)
+	sm.set_shader_parameter("normal_depth", 0.85)
 	sm.set_shader_parameter("rust_intensity", rust_intensity)
+	sm.set_shader_parameter("metal_override", metal_override)
+	sm.set_shader_parameter("rough_override", rough_override)
 	return sm
 
 
 static func make_harbor_ship_hull_mat(
 	hull_tint: Color = Color("#1c232d"),
-	salt_weathering: float = 0.20,
-	tex_scale: float = 0.34,
+	salt_weathering: float = 0.26,
+	tex_scale: float = 0.38,
 	hull_mode: float = 0.0,
 	mist_strength: float = 0.12,
 	upper_tint: Color = Color("#d8e0e8"),
@@ -153,15 +167,58 @@ static func make_harbor_ship_hull_mat(
 	_bind_ambientcg_pbr(sm, "ship_hull_metal", "PaintedMetal004", true, false)
 	sm.set_shader_parameter("hull_tint", hull_tint)
 	sm.set_shader_parameter("upper_tint", upper_tint)
-	sm.set_shader_parameter("glass_tint", Color("#0c1e30"))
-	sm.set_shader_parameter("haze_color", Color("#b5daf2"))
+	sm.set_shader_parameter("glass_tint", Color("#0a192a"))
+	sm.set_shader_parameter("haze_color", Color("#b2d9f2"))
 	sm.set_shader_parameter("hull_mode", hull_mode)
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("waterline_y", -2.60)
-	sm.set_shader_parameter("salt_weathering", clampf(salt_weathering, 0.0, 0.45))
+	sm.set_shader_parameter("salt_weathering", clampf(salt_weathering, 0.0, 0.50))
 	sm.set_shader_parameter("mist_strength", minf(mist_strength, 0.22))
-	sm.set_shader_parameter("normal_depth", 0.85)
+	sm.set_shader_parameter("normal_depth", 1.35)
 	sm.set_shader_parameter("deck_spacing", deck_spacing)
+	return sm
+
+
+static func make_skyline_parallax_mat(
+	tex_filename: String,
+	haze_amount: float = 0.22,
+	haze_color: Color = Color(0.68, 0.84, 0.96),
+	flip_x: bool = false,
+	edge_fade_left: float = 0.06,
+	edge_fade_right: float = 0.06,
+	render_prio: int = -1,
+	brightness: float = 1.08,
+	layer_opacity: float = 1.0
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_SKYLINE_PARALLAX_SHADER
+	sm.render_priority = render_prio
+	var tex_path := HARBOR_SKYLINE_DIR + tex_filename
+	var tex := ResourceLoader.load(tex_path) as Texture2D
+	if tex != null:
+		sm.set_shader_parameter("skyline_tex", tex)
+	sm.set_shader_parameter("haze_amount", clampf(haze_amount, 0.0, 0.95))
+	sm.set_shader_parameter("haze_color", Vector3(haze_color.r, haze_color.g, haze_color.b))
+	sm.set_shader_parameter("sun_tint", Vector3(1.03, 1.01, 0.98))
+	sm.set_shader_parameter("brightness", brightness)
+	sm.set_shader_parameter("contrast", 1.06)
+	sm.set_shader_parameter("base_mist_strength", 0.14)
+	sm.set_shader_parameter("flip_x", 1.0 if flip_x else 0.0)
+	sm.set_shader_parameter("edge_fade_left", edge_fade_left)
+	sm.set_shader_parameter("edge_fade_right", edge_fade_right)
+	sm.set_shader_parameter("layer_opacity", layer_opacity)
+	sm.set_meta("skyline_texture_path", tex_path)
+	sm.set_meta("haze_amount", haze_amount)
+	return sm
+
+
+static func make_vehicle_paint_mat(paint_col: Color, mist_strength: float = 0.08) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_VEHICLE_PAINT_SHADER
+	sm.set_shader_parameter("paint_color", Vector3(paint_col.r, paint_col.g, paint_col.b))
+	sm.set_shader_parameter("trim_color", Vector3(0.14, 0.17, 0.21))
+	sm.set_shader_parameter("glass_color", Vector3(0.045, 0.105, 0.165))
+	sm.set_shader_parameter("mist_strength", mist_strength)
 	return sm
 
 
@@ -232,20 +289,66 @@ static func make_harbor_catwalk_mat(
 	return sm
 
 
+static func _ensure_ocean_normal_maps() -> void:
+	if _ocean_normal_macro == null:
+		var fn_macro := FastNoiseLite.new()
+		fn_macro.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fn_macro.seed = 4071
+		fn_macro.frequency = 0.018
+		fn_macro.fractal_type = FastNoiseLite.FRACTAL_FBM
+		fn_macro.fractal_octaves = 3
+		fn_macro.fractal_lacunarity = 2.0
+		fn_macro.fractal_gain = 0.48
+		var nt_macro := NoiseTexture2D.new()
+		nt_macro.width = 512
+		nt_macro.height = 512
+		nt_macro.seamless = true
+		nt_macro.seamless_blend_skirt = 0.18
+		nt_macro.as_normal_map = true
+		nt_macro.bump_strength = 3.6
+		nt_macro.noise = fn_macro
+		_ocean_normal_macro = nt_macro
+
+	if _ocean_normal_micro == null:
+		var fn_micro := FastNoiseLite.new()
+		fn_micro.noise_type = FastNoiseLite.TYPE_PERLIN
+		fn_micro.seed = 9083
+		fn_micro.frequency = 0.048
+		fn_micro.fractal_type = FastNoiseLite.FRACTAL_FBM
+		fn_micro.fractal_octaves = 4
+		fn_micro.fractal_lacunarity = 2.15
+		fn_micro.fractal_gain = 0.50
+		var nt_micro := NoiseTexture2D.new()
+		nt_micro.width = 512
+		nt_micro.height = 512
+		nt_micro.seamless = true
+		nt_micro.seamless_blend_skirt = 0.18
+		nt_micro.as_normal_map = true
+		nt_micro.bump_strength = 2.6
+		nt_micro.noise = fn_micro
+		_ocean_normal_micro = nt_micro
+
+
 static func make_harbor_ocean_mat() -> ShaderMaterial:
+	_ensure_ocean_normal_maps()
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("deep_teal_blue", Color("#145674"))
-	sm.set_shader_parameter("mid_cerulean", Color("#227c9c"))
-	sm.set_shader_parameter("grazing_sky_col", Color("#9bcceb"))
-	sm.set_shader_parameter("zenith_sky_col", Color("#3d8bd1"))
-	sm.set_shader_parameter("sun_sparkle_col", Color("#fcffff"))
+	sm.set_shader_parameter("normal_map_macro", _ocean_normal_macro)
+	sm.set_shader_parameter("normal_map_micro", _ocean_normal_micro)
+	sm.set_shader_parameter("inner_turquoise", Color("#1a7496"))
+	sm.set_shader_parameter("outer_cerulean", Color("#104d73"))
+	sm.set_shader_parameter("grazing_sky_col", Color("#a2d2f0"))
+	sm.set_shader_parameter("zenith_sky_col", Color("#3d8fd6"))
+	sm.set_shader_parameter("sun_sparkle_col", Color("#fbffff"))
 	sm.set_shader_parameter("foam_color", Color("#f2f9ff"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.042)
-	sm.set_shader_parameter("wave_speed", 0.68)
-	sm.set_shader_parameter("normal_strength", 0.34)
+	sm.set_shader_parameter("wave_height", 0.036)
+	sm.set_shader_parameter("wave_speed", 0.58)
+	sm.set_shader_parameter("macro_scale", 0.014)
+	sm.set_shader_parameter("micro_scale", 0.046)
+	sm.set_shader_parameter("normal_strength", 0.72)
+	sm.set_meta("dual_normal_map", true)
 	return sm
 
 
@@ -2762,124 +2865,235 @@ static func spawn_recessed_crane_rails_and_drains(parent: Node, x_min: float, x_
 				add_box(root, "DrainBar_%d_%d_%d" % [dx, int(gz * 10), bi], Vector3(0.08, 0.026, 0.40), Vector3(bx, gy + 0.010, gz), grate_bar, false)
 
 
+static func _load_glb_scene(glb_path: String) -> PackedScene:
+	if _glb_scene_cache.has(glb_path):
+		return _glb_scene_cache[glb_path] as PackedScene
+	var ps := ResourceLoader.load(glb_path) as PackedScene
+	_glb_scene_cache[glb_path] = ps
+	return ps
+
+
+static func _accumulate_local_aabb(node: Node, parent_xform: Transform3D, state: Dictionary) -> void:
+	var cur_xform := parent_xform
+	if node is Node3D:
+		cur_xform = parent_xform * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var ma := mi.mesh.get_aabb()
+			for i in range(8):
+				var corner := cur_xform * ma.get_endpoint(i)
+				if not bool(state["has"]):
+					state["min"] = corner
+					state["max"] = corner
+					state["has"] = true
+				else:
+					var mn: Vector3 = state["min"]
+					var mx: Vector3 = state["max"]
+					state["min"] = Vector3(minf(mn.x, corner.x), minf(mn.y, corner.y), minf(mn.z, corner.z))
+					state["max"] = Vector3(maxf(mx.x, corner.x), maxf(mx.y, corner.y), maxf(mx.z, corner.z))
+	for ch in node.get_children():
+		_accumulate_local_aabb(ch, cur_xform, state)
+
+
+static func _get_glb_local_aabb(glb_path: String, inst: Node3D) -> AABB:
+	if _glb_aabb_cache.has(glb_path):
+		return _glb_aabb_cache[glb_path] as AABB
+	var state := {"has": false, "min": Vector3.ZERO, "max": Vector3.ZERO}
+	for ch in inst.get_children():
+		_accumulate_local_aabb(ch, Transform3D.IDENTITY, state)
+	if not bool(state["has"]) and inst is MeshInstance3D:
+		_accumulate_local_aabb(inst, Transform3D.IDENTITY, state)
+	var aabb := AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
+	if bool(state["has"]):
+		var mn: Vector3 = state["min"]
+		var mx: Vector3 = state["max"]
+		aabb = AABB(mn, mx - mn)
+	_glb_aabb_cache[glb_path] = aabb
+	return aabb
+
+
+static func _override_glb_meshes_mat(node: Node, mat: Material, cast_shadows: bool = false) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in node.get_children():
+		_override_glb_meshes_mat(ch, mat, cast_shadows)
+
+
+static func _polish_harbor_glb_materials(node: Node, paint_tint: Color = Color(1, 1, 1), cast_shadows: bool = true) -> void:
+	## Tunes imported .glb StandardMaterial3D surfaces for 10:00 AM ACES Filmic lighting:
+	## matte rubber tires, dark glossy reflective cab windows, crisp satin/metallic industrial paint!
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var nlow := mi.name.to_lower()
+		var mesh := mi.mesh
+		if mesh != null:
+			var scount := mesh.get_surface_count()
+			for si in range(scount):
+				var src_mat := mi.get_active_material(si)
+				if src_mat == null:
+					src_mat = mesh.surface_get_material(si)
+				var mat_name := (src_mat.resource_name.to_lower() if src_mat != null else "")
+				var new_mat := (src_mat.duplicate() as StandardMaterial3D) if (src_mat is StandardMaterial3D) else StandardMaterial3D.new()
+				if "window" in nlow or "glass" in nlow or "window" in mat_name or "glass" in mat_name:
+					new_mat.albedo_color = Color("#0c1c2b")
+					new_mat.roughness = 0.08
+					new_mat.metallic = 0.25
+					new_mat.metallic_specular = 0.94
+					new_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+				elif "tire" in mat_name or ("wheel" in nlow and si == 0):
+					new_mat.roughness = 0.88
+					new_mat.metallic = 0.04
+					new_mat.albedo_color = new_mat.albedo_color.darkened(0.18)
+				elif "trim_white" in mat_name or "rim" in mat_name:
+					new_mat.roughness = 0.26
+					new_mat.metallic = 0.65
+				else:
+					# Industrial painted metal / fiberglass body tuned for crisp 10:00 AM sunlight (zero raw plastic sheen!)
+					new_mat.roughness = clampf(new_mat.roughness, 0.30, 0.56)
+					if new_mat.roughness > 0.75 or new_mat.roughness < 0.18:
+						new_mat.roughness = 0.38
+					new_mat.metallic = clampf(maxf(new_mat.metallic, 0.26), 0.22, 0.52)
+					if paint_tint != Color(1, 1, 1) and new_mat.albedo_texture == null:
+						new_mat.albedo_color = new_mat.albedo_color * paint_tint
+				mi.set_surface_override_material(si, new_mat)
+	for ch in node.get_children():
+		_polish_harbor_glb_materials(ch, paint_tint, cast_shadows)
+
+
+static func spawn_glb_vehicle(
+	parent: Node,
+	node_name: String,
+	glb_filename: String,
+	target_len: float,
+	paint_col: Color,
+	pos: Vector3,
+	yaw_deg: float,
+	mist_strength: float = 0.08,
+	cast_shadows: bool = false
+) -> Node3D:
+	## Instantiates a real Kenney Car Kit .glb from assets/models/harbor/vehicles/,
+	## normalizes scale to exact target_len (4.2m-5.4m), seats wheel bottoms strictly flush at Y=0,
+	## aligns forward +Z to yaw_deg, and applies polished automotive metallic paint + tinted glass shader!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_glb_vehicles")
+	parent.add_child(root)
+
+	var glb_path := HARBOR_VEHICLES_DIR + glb_filename
+	var ps := _load_glb_scene(glb_path)
+	if ps == null:
+		return root
+	var inst := ps.instantiate() as Node3D
+	if inst == null:
+		return root
+
+	var aabb := _get_glb_local_aabb(glb_path, inst)
+	var raw_len := maxf(aabb.size.z, 0.5)
+	var scl := target_len / raw_len
+	inst.scale = Vector3.ONE * scl
+	var center_xz := aabb.position + aabb.size * 0.5
+	# Seat wheel bottoms strictly flush at local Y = 0.0!
+	inst.position = Vector3(-center_xz.x * scl, -aabb.position.y * scl, -center_xz.z * scl)
+	_override_glb_meshes_mat(inst, make_vehicle_paint_mat(paint_col, mist_strength), cast_shadows)
+	root.add_child(inst)
+	root.set_meta("glb_source", glb_path)
+	root.set_meta("normalized_length", target_len)
+	root.set_meta("normalized_height", aabb.size.y * scl)
+	root.set_meta("wheel_bottom_y", 0.0)
+	return root
+
+
+static func spawn_glb_harbor_equipment(
+	parent: Node,
+	node_name: String,
+	glb_filename: String,
+	target_len: float,
+	pos: Vector3,
+	yaw_deg: float,
+	paint_tint: Color = Color(1, 1, 1),
+	cast_shadows: bool = true
+) -> Node3D:
+	## Instantiates a real .glb semi-truck, tractor, trailer, or forklift from assets/models/harbor/,
+	## auto-computes exact AABB so wheels sit 100% flush on concrete deck (local Y = 0.0), and
+	## tunes imported StandardMaterial3D roughness/metallic for 10:00 AM ACES Filmic lighting!
+	var root := Node3D.new()
+	root.name = node_name
+	root.position = pos
+	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_glb_harbor_equipment")
+	root.add_to_group("d07_vehicles")
+	root.add_to_group("d07_decorative_props")
+	parent.add_child(root)
+
+	var glb_path := HARBOR_MODELS_DIR + glb_filename
+	var ps := _load_glb_scene(glb_path)
+	if ps == null:
+		return root
+	var inst := ps.instantiate() as Node3D
+	if inst == null:
+		return root
+
+	var aabb := _get_glb_local_aabb(glb_path, inst)
+	var raw_len := maxf(aabb.size.z, 0.5)
+	var scl := target_len / raw_len
+	inst.scale = Vector3.ONE * scl
+	var center_xz := aabb.position + aabb.size * 0.5
+	inst.position = Vector3(-center_xz.x * scl, -aabb.position.y * scl, -center_xz.z * scl)
+	_polish_harbor_glb_materials(inst, paint_tint, cast_shadows)
+	root.add_child(inst)
+	root.set_meta("glb_source", glb_path)
+	root.set_meta("normalized_length", target_len)
+	root.set_meta("normalized_width", aabb.size.x * scl)
+	root.set_meta("normalized_height", aabb.size.y * scl)
+	root.set_meta("wheel_bottom_y", 0.0)
+	return root
+
+
 static func spawn_flatbed_container_truck(
 	parent: Node,
 	truck_name: String,
 	pos: Vector3,
 	facing_dir: float,
-	cab_col: Color,
-	container_mat: Material
+	_cab_col: Color,
+	_container_mat: Material,
+	glb_variant: String = "semi-truck.glb",
+	target_len: float = 11.4
 ) -> Node3D:
-	## Detailed 3D Flatbed Container Semi-Truck (cab, angled windshield, chrome grille,
-	## headlights, twin exhaust stacks, 6 rubber tires on axles, flatbed trailer + real-PBR container!).
-	var root := Node3D.new()
-	root.name = truck_name
-	root.position = pos
-	root.scale.x = 1.0 if facing_dir >= 0.0 else -1.0
-	root.add_to_group("d07_vehicles")
-	root.add_to_group("d07_decorative_props")
-	parent.add_child(root)
-
-	var cab_mat := make_matte_mat(cab_col, 0.36, 0.42)
-	var dark_chassis := make_matte_mat(Color("#1c222a"), 0.62, 0.64)
-	var chrome_mat := make_matte_mat(Color("#b6c2ce"), 0.18, 0.90)
-	var glass_mat := make_matte_mat(Color("#1b2e3d"), 0.08, 0.72)
-	var tire_mat := make_matte_mat(Color("#121417"), 0.88, 0.06)
-	var head_mat := make_emissive_mat(Color("#fff2c8"), Color("#ffd47c"), 1.65)
-	var tail_mat := make_emissive_mat(Color("#ff4c3c"), Color("#e8281c"), 1.25)
-
-	# Heavy steel flatbed trailer chassis (X = -5.6 .. +1.6)
-	add_box(root, "TrailerDeck", Vector3(7.4, 0.24, 2.38), Vector3(-2.0, 1.05, 0.0), dark_chassis, true)
-	add_box(root, "TrailerRails", Vector3(7.2, 0.32, 1.20), Vector3(-2.0, 0.78, 0.0), dark_chassis, false)
-	add_box(root, "TailBumper", Vector3(0.22, 0.36, 2.32), Vector3(-5.72, 0.82, 0.0), dark_chassis, false)
-	for tz: float in [-0.88, 0.88]:
-		add_box(root, "TailLight_%d" % int(tz * 100), Vector3(0.08, 0.14, 0.32), Vector3(-5.84, 0.88, tz), tail_mat, false)
-
-	# Loaded Real-PBR Corrugated Shipping Container locked onto trailer twist-locks!
-	spawn_shipping_container(root, "TruckCargoContainer", Vector3(-2.05, 2.48, 0.0), Vector3(6.4, 2.60, 2.32), container_mat, false)
-
-	# Semi-Truck Tractor Cab (X = +1.8 .. +4.7) with crisp side-facing architectural details!
-	var stripe_white := make_matte_mat(Color("#e8ecf0"), 0.42, 0.15)
-	var amber_marker := make_emissive_mat(Color("#ffd068"), Color("#ff9824"), 1.35)
-	add_box(root, "TractorFrame", Vector3(3.4, 0.36, 1.72), Vector3(2.9, 0.78, 0.0), dark_chassis, true)
-	add_box(root, "CabBody", Vector3(2.15, 2.05, 2.28), Vector3(2.65, 1.98, 0.0), cab_mat, true)
-	add_box(root, "EngineHood", Vector3(1.42, 1.22, 2.05), Vector3(4.25, 1.54, 0.0), cab_mat, true)
-	# Aerodynamic roof fairing deflector + amber roof clearance lights
-	var fairing := add_box(root, "RoofFairing", Vector3(1.65, 0.62, 2.10), Vector3(2.45, 3.22, 0.0), cab_mat, false)
-	fairing.rotation_degrees.z = -14.0
-	add_box(root, "RoofMarker", Vector3(0.18, 0.12, 1.80), Vector3(3.55, 3.04, 0.0), amber_marker, false)
-	# Sloped windshield + recessed side cab door window with dark frame, silver handle & fleet stripe!
-	var wind := add_box(root, "Windshield", Vector3(0.14, 0.78, 1.96), Vector3(3.72, 2.44, 0.0), glass_mat, false)
-	wind.rotation_degrees.z = 16.0
-	add_box(root, "SideWinFrame", Vector3(1.24, 0.78, 2.32), Vector3(2.92, 2.38, 0.0), dark_chassis, false)
-	add_box(root, "SideGlassF", Vector3(1.08, 0.64, 2.36), Vector3(2.92, 2.38, 0.0), glass_mat, false)
-	add_box(root, "FleetStripeCab", Vector3(3.20, 0.16, 2.32), Vector3(3.32, 1.62, 0.0), stripe_white, false)
-	add_box(root, "DoorHandle", Vector3(0.22, 0.07, 2.36), Vector3(2.58, 1.76, 0.0), chrome_mat, false)
-	add_box(root, "SideMirror", Vector3(0.16, 0.44, 2.58), Vector3(3.46, 2.28, 0.0), chrome_mat, false)
-	add_box(root, "CabStepBar", Vector3(1.10, 0.10, 2.38), Vector3(2.85, 0.94, 0.0), chrome_mat, false)
-	add_box(root, "HoodVent", Vector3(0.55, 0.34, 2.12), Vector3(4.25, 1.72, 0.0), dark_chassis, false)
-	# Wheel fenders over rear tractor tandem wheels & mudflaps
-	add_box(root, "RearFender", Vector3(2.25, 0.16, 2.42), Vector3(2.30, 1.12, 0.0), dark_chassis, false)
-	# Chrome radiator grille, bumper, twin vertical exhaust stacks & headlights
-	add_box(root, "ChromeGrille", Vector3(0.12, 0.88, 1.42), Vector3(4.98, 1.52, 0.0), chrome_mat, false)
-	add_box(root, "FrontBumper", Vector3(0.28, 0.38, 2.36), Vector3(5.02, 0.78, 0.0), chrome_mat, false)
-	for hz: float in [-0.84, 0.84]:
-		add_box(root, "Headlight_%d" % int(hz * 100), Vector3(0.10, 0.22, 0.32), Vector3(5.00, 1.24, hz), head_mat, false)
-		add_cyl(root, "ExhaustStack_%d" % int(hz * 100), 0.075, 2.65, Vector3(1.52, 2.45, hz * 1.15), Vector3.ZERO, chrome_mat, 8, false)
-		add_cyl(root, "FuelTank_%d" % int(hz * 100), 0.28, 1.25, Vector3(2.35, 0.76, hz * 1.20), Vector3(0.0, 0.0, 90.0), chrome_mat, 10, false)
-
-	# 5 Axles (10 Rubber Tires + Chrome Wheel Hubs)
-	for ax: float in [-4.75, -3.55, 1.75, 2.85, 4.35]:
-		add_cyl(root, "Axle_%d" % int(ax * 100), 0.08, 2.24, Vector3(ax, 0.50, 0.0), Vector3(90.0, 0.0, 0.0), dark_chassis, 6, false)
-		for wz: float in [-1.10, 1.10]:
-			add_cyl(root, "Tire_%d_%d" % [int(ax * 100), int(wz * 100)], 0.50, 0.34, Vector3(ax, 0.50, wz), Vector3(90.0, 0.0, 0.0), tire_mat, 12, false)
-			add_cyl(root, "Hub_%d_%d" % [int(ax * 100), int(wz * 100)], 0.24, 0.37, Vector3(ax, 0.50, wz), Vector3(90.0, 0.0, 0.0), chrome_mat, 10, false)
-	return root
+	## Real .glb Harbor Semi-Truck / Trailer / Tractor (replaces boxy procedural semi-truck!).
+	## Preserves exact +X / -X facing convention (forward +Z of GLB rotated +/-90 deg around Y)
+	## with zero negative-scale winding flips and wheels 100% flush on concrete deck!
+	var yaw := 90.0 if facing_dir >= 0.0 else -90.0
+	return spawn_glb_harbor_equipment(parent, truck_name, glb_variant, target_len, pos, yaw, Color(1, 1, 1), true)
 
 
 static func spawn_harbor_forklift(parent: Node, node_name: String, pos: Vector3, yaw_deg: float, with_pallet: bool = true) -> Node3D:
-	## Yellow industrial harbor forklift with roll-cage, counterweight, pneumatic tires,
-	## vertical hydraulic mast & forks lifting a wooden cargo pallet + strapped crates!
+	## Real .glb Harbor Forklift (assets/models/harbor/forklift.glb) with AABB wheel grounding
+	## and optional wooden cargo pallet seated cleanly on the front forks!
+	## Rotated +90 deg internally so local +X matches the legacy forks-forward convention for all callers!
 	var root := Node3D.new()
 	root.name = node_name
 	root.position = pos
 	root.rotation_degrees.y = yaw_deg
+	root.add_to_group("d07_glb_harbor_equipment")
 	root.add_to_group("d07_vehicles")
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var yellow_mat := make_matte_mat(Color("#e6a622"), 0.44, 0.32)
-	var dark_steel := make_matte_mat(Color("#1f262e"), 0.54, 0.68)
-	var tire_mat := make_matte_mat(Color("#121417"), 0.88, 0.06)
-	var wood_mat := PixelArtFactory.get_crate_material()
-	var beacon_mat := make_emissive_mat(Color("#ffbc48"), Color("#ff8c1e"), 1.65)
+	var eq := spawn_glb_harbor_equipment(root, "ForkliftGLB", "forklift.glb", 3.15, Vector3.ZERO, 90.0, Color(1, 1, 1), true)
+	root.set_meta("glb_source", eq.get_meta("glb_source", HARBOR_MODELS_DIR + "forklift.glb"))
+	root.set_meta("normalized_length", 3.15)
+	root.set_meta("wheel_bottom_y", 0.0)
 
-	# Body & rounded counterweight
-	add_box(root, "Body", Vector3(1.85, 0.72, 1.24), Vector3(-0.15, 0.68, 0.0), yellow_mat, true)
-	add_box(root, "Counterweight", Vector3(0.62, 0.92, 1.26), Vector3(-1.05, 0.78, 0.0), dark_steel, true)
-	add_box(root, "Seat", Vector3(0.46, 0.42, 0.48), Vector3(-0.32, 1.22, 0.0), dark_steel, false)
-	# Roll-cage posts + roof canopy + amber roof strobe
-	for px: float in [-0.88, 0.55]:
-		for pz: float in [-0.52, 0.52]:
-			add_box(root, "CagePost_%d_%d" % [int(px * 100), int(pz * 100)], Vector3(0.08, 1.28, 0.08), Vector3(px, 1.64, pz), dark_steel, false)
-	add_box(root, "CageRoof", Vector3(1.56, 0.09, 1.16), Vector3(-0.16, 2.28, 0.0), dark_steel, false)
-	add_cyl(root, "RoofBeacon", 0.075, 0.14, Vector3(-0.72, 2.40, 0.0), Vector3.ZERO, beacon_mat, 8, false)
-	# Vertical hydraulic mast & twin steel forks
-	for mz: float in [-0.36, 0.36]:
-		add_box(root, "MastRail_%d" % int(mz * 100), Vector3(0.14, 2.65, 0.12), Vector3(0.92, 1.48, mz), dark_steel, true)
-		add_box(root, "ForkTine_%d" % int(mz * 100), Vector3(1.22, 0.06, 0.14), Vector3(1.56, 0.62, mz), dark_steel, false)
-	add_box(root, "MastCross", Vector3(0.10, 0.16, 0.86), Vector3(0.92, 2.65, 0.0), yellow_mat, false)
-	add_box(root, "ForkCarriage", Vector3(0.12, 0.45, 0.96), Vector3(0.98, 0.82, 0.0), dark_steel, false)
-	# 4 Pneumatic Tires
-	for wx: float in [-0.72, 0.58]:
-		var rad := 0.30 if wx < 0.0 else 0.36
-		for wz: float in [-0.66, 0.66]:
-			add_cyl(root, "Wheel_%d_%d" % [int(wx * 100), int(wz * 100)], rad, 0.24, Vector3(wx, rad, wz), Vector3(90.0, 0.0, 0.0), tire_mat, 10, false)
-	# Lifted wooden cargo pallet + strapped crates
 	if with_pallet:
-		add_box(root, "LiftedPallet", Vector3(1.18, 0.14, 1.10), Vector3(1.62, 0.72, 0.0), wood_mat, false)
-		add_box(root, "CargoCrateA", Vector3(0.98, 0.72, 0.92), Vector3(1.62, 1.15, 0.0), wood_mat, true)
-		add_box(root, "CargoCrateB", Vector3(0.66, 0.46, 0.68), Vector3(1.58, 1.74, 0.05), make_matte_mat(Color("#2d4758"), 0.62, 0.35), false)
+		var wood_mat := PixelArtFactory.get_crate_material()
+		add_box(root, "LiftedPallet", Vector3(1.05, 0.12, 0.96), Vector3(1.48, 0.24, 0.0), wood_mat, false)
+		add_box(root, "CargoCrateA", Vector3(0.86, 0.64, 0.82), Vector3(1.48, 0.62, 0.0), wood_mat, true)
 	return root
 
 
@@ -3392,56 +3606,12 @@ static func spawn_pierhead_customs_checkpoint(parent: Node, cp_name: String, pos
 
 
 static func spawn_harbor_pickup_truck(parent: Node, truck_name: String, pos: Vector3, facing_dir: float, paint_col: Color) -> Node3D:
-	## Weathered Harbor Utility Pickup Truck properly scaled to Vex (~1.92m tall cab, 5.1m long)
-	## with recessed dark wheel wells, sloped windshield, side glass, flatbed cargo & amber roof beacon!
-	var root := Node3D.new()
-	root.name = truck_name
-	root.position = pos
-	root.scale.x = 1.0 if facing_dir >= 0.0 else -1.0
-	root.add_to_group("d07_vehicles")
-	root.add_to_group("d07_decorative_props")
-	parent.add_child(root)
-
-	var body_mat := make_harbor_ship_hull_mat(paint_col, 0.30, 0.42, 0.0, 0.05)
-	var chassis := make_matte_mat(Color("#191f26"), 0.68, 0.56)
-	var glass := make_matte_mat(Color("#162836"), 0.08, 0.72)
-	var chrome := make_matte_mat(Color("#aebac6"), 0.22, 0.86)
-	var tire := make_matte_mat(Color("#121417"), 0.88, 0.06)
-	var wood := PixelArtFactory.get_crate_material()
-	var beacon := make_emissive_mat(Color("#ffbe48"), Color("#ff8c1e"), 1.55)
-	var head := make_emissive_mat(Color("#fff2c8"), Color("#ffd47c"), 1.35)
-	var tail := make_emissive_mat(Color("#ff4c3c"), Color("#e8281c"), 1.15)
-
-	# Underbody chassis & dark recessed wheel well arches
-	add_box(root, "PickupChassis", Vector3(4.85, 0.28, 1.72), Vector3(0.0, 0.46, 0.0), chassis, true)
-	add_box(root, "WheelWellRear", Vector3(0.95, 0.48, 1.92), Vector3(-1.42, 0.54, 0.0), chassis, false)
-	add_box(root, "WheelWellFront", Vector3(0.95, 0.48, 1.92), Vector3(1.52, 0.54, 0.0), chassis, false)
-	# Flatbed cargo box (X = -2.42 .. +0.10) + cab & engine hood (X = +0.10 .. +2.52)
-	add_box(root, "BedFloor", Vector3(2.45, 0.56, 1.88), Vector3(-1.18, 0.86, 0.0), body_mat, true)
-	add_box(root, "CabLower", Vector3(1.48, 0.72, 1.86), Vector3(0.76, 0.94, 0.0), body_mat, true)
-	add_box(root, "CabUpper", Vector3(1.26, 0.66, 1.76), Vector3(0.68, 1.56, 0.0), body_mat, true)
-	add_box(root, "EngineHood", Vector3(1.12, 0.68, 1.80), Vector3(1.94, 0.92, 0.0), body_mat, true)
-	var wind := add_box(root, "Windshield", Vector3(0.10, 0.62, 1.62), Vector3(1.36, 1.52, 0.0), glass, false)
-	wind.rotation_degrees.z = 24.0
-	add_box(root, "SideCabGlass", Vector3(0.96, 0.48, 1.80), Vector3(0.74, 1.54, 0.0), glass, false)
-	add_box(root, "HeadacheRack", Vector3(0.10, 0.72, 1.78), Vector3(-0.02, 1.50, 0.0), chassis, false)
-	add_cyl(root, "AmberBeacon", 0.08, 0.14, Vector3(0.68, 1.96, 0.0), Vector3.ZERO, beacon, 8, false)
-	# Front chrome bumper, grille & lights
-	add_box(root, "FrontBumper", Vector3(0.20, 0.24, 1.92), Vector3(2.54, 0.56, 0.0), chrome, false)
-	add_box(root, "RearBumper", Vector3(0.18, 0.24, 1.92), Vector3(-2.46, 0.56, 0.0), chrome, false)
-	add_box(root, "Grille", Vector3(0.08, 0.44, 1.24), Vector3(2.50, 0.94, 0.0), chrome, false)
-	for lz: float in [-0.72, 0.72]:
-		add_box(root, "HeadLight_%d" % int(lz * 100), Vector3(0.08, 0.18, 0.26), Vector3(2.51, 0.96, lz), head, false)
-		add_box(root, "TailLight_%d" % int(lz * 100), Vector3(0.08, 0.22, 0.20), Vector3(-2.43, 0.92, lz), tail, false)
-	# Cargo crate & hose coil tucked inside pickup bed
-	add_box(root, "BedCrate", Vector3(0.92, 0.58, 0.88), Vector3(-1.05, 1.38, -0.22), wood, false)
-	add_cyl(root, "BedCoil", 0.34, 0.22, Vector3(-1.82, 1.26, 0.22), Vector3.ZERO, make_matte_mat(Color("#b85826"), 0.65, 0.15), 10, false)
-	# 4 Tires + Steel Wheel Hubs
-	for ax: float in [-1.42, 1.52]:
-		for wz: float in [-0.90, 0.90]:
-			add_cyl(root, "Tire_%d_%d" % [int(ax * 100), int(wz * 100)], 0.38, 0.26, Vector3(ax, 0.38, wz), Vector3(90.0, 0.0, 0.0), tire, 12, false)
-			add_cyl(root, "Hub_%d_%d" % [int(ax * 100), int(wz * 100)], 0.18, 0.29, Vector3(ax, 0.38, wz), Vector3(90.0, 0.0, 0.0), chrome, 10, false)
-	return root
+	## Real .glb Harbor Utility Pickup Truck (assets/models/harbor/vehicles/truck.glb) with metallic paint shader!
+	var yaw := 90.0 if facing_dir >= 0.0 else -90.0
+	var v := spawn_glb_vehicle(parent, truck_name, "truck.glb", 4.95, paint_col, pos, yaw, 0.02, true)
+	v.add_to_group("d07_vehicles")
+	v.add_to_group("d07_decorative_props")
+	return v
 
 
 # ==============================================================================

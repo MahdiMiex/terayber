@@ -174,20 +174,20 @@ func _init_harbor_pbr_materials() -> void:
 	_mat_crane_hazard = District07Dressing.make_harbor_crane_metal_mat(Color("#c48e1e"), 0.94, 0.55)
 	_mat_dark_steel = District07Dressing.make_harbor_crane_metal_mat(Color("#3a4450"), 0.0, 1.1)
 
-	# 4. ship_hull_metal (PaintedMetal004_1K-JPG + clean sunlit d07_ship_hull.gdshader)
-	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#8b2626"), 0.18, 0.34, 0.0, 0.12)
-	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#1c232d"), 0.18, 0.34, 0.0, 0.12)
-	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#dde4ec"), 0.14, 0.32, 2.0, 0.14)
+	# 4. ship_hull_metal (PaintedMetal004_1K-JPG + enriched sunlit d07_ship_hull.gdshader)
+	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#942828"), 0.28, 0.38, 0.0, 0.12)
+	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#1a2430"), 0.28, 0.38, 0.0, 0.12)
+	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#e2e8f0"), 0.16, 0.34, 2.0, 0.14)
 
-	# 5 & 6. container_corrugated (CorrugatedSteel009) + subtle maritime weathering (clean sunlit colors!)
+	# 5 & 6. container_corrugated (CorrugatedSteel009 + 008C) — richer sunlit maritime color saturation!
 	_container_mats.clear()
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#b42b2e"), false, true, 0.16)) # Sunlit Maritime Crimson
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#227c86"), false, true, 0.18)) # Sunlit Maritime Teal
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#225692"), false, true, 0.16)) # Crisp Cargo Cobalt
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#d49824"), false, true, 0.20)) # Sunlit Ochre Steel
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#c25228"), true,  true, 0.24)) # Maritime Terracotta
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#266e56"), false, true, 0.18)) # Maritime Emerald
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#385472"), false, true, 0.18)) # Harbor Steel Blue
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#c42b2e"), false, true, 0.18)) # Vivid Maritime Crimson
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1e8692"), false, true, 0.20)) # Crisp Maritime Teal
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1f5ba0"), false, true, 0.18)) # Rich Cargo Cobalt
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#dc9c1e"), false, true, 0.22)) # Sunlit Maritime Ochre
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#ce5426"), true,  true, 0.26)) # Warm Terracotta Oxide
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#22785c"), false, true, 0.20)) # Deep Maritime Emerald
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#32567a"), false, true, 0.20)) # Harbor Navy Slate
 
 	# Deep Reflective Coastal Ocean shader material
 	_mat_ocean = District07Dressing.make_harbor_ocean_mat()
@@ -448,6 +448,10 @@ func _process(delta: float) -> void:
 			tn.position.x = float(bt["min_x"])
 		elif tspd < 0.0 and tn.position.x < float(bt["min_x"]):
 			tn.position.x = float(bt["max_x"])
+		if bt.has("camber_peak_y"):
+			var c_half := float(bt["camber_half_span"])
+			var ct := clampf(absf(tn.position.x) / maxf(c_half, 1.0), 0.0, 1.0)
+			tn.position.y = lerpf(float(bt["camber_peak_y"]), float(bt["camber_end_y"]), ct * ct)
 
 	for dc in _drifting_clouds:
 		var cn := dc["node"] as Node3D

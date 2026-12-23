@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Port Sector 07 — Clean Sunlit Maritime Ship Hull PBR Shader (PaintedMetal004).
+// Port Sector 07 — Enriched Sunlit Maritime Ship Hull PBR Shader (PaintedMetal004).
 // Uses smooth triplanar-blended world-scale UVs (ZERO stretched vertical streaks on flared bows!),
-// crisp welded horizontal steel hull-plate seams, deep matte marine charcoal-navy upper hull (#1c232d)
-// & vibrant iron-oxide crimson lower hull (#8b2626), subtle salt-spray micro-wear, luminous cool
-// sky-blue shadow fill (NEVER crushes to pitch black!), and reflective marine bridge glass!
+// sharpened welded steel hull-plate lap & butt seams, realistic subtle salt-spray/waterline patina
+// along the crimson-to-navy boot-top stripe, crisp white draft numbers + Plimsoll & hull lettering
+// markings, luminous cool sky-blue shadow fill, and glossy dark-tinted reflective bridge glass!
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -14,15 +14,15 @@ uniform sampler2D metal_tex : hint_default_black, filter_linear_mipmap, repeat_e
 
 uniform vec4 hull_tint : source_color = vec4(0.11, 0.137, 0.176, 1.0); // Deep matte marine charcoal-navy (#1c232d)
 uniform vec4 upper_tint : source_color = vec4(0.84, 0.87, 0.90, 1.0);
-uniform vec4 glass_tint : source_color = vec4(0.06, 0.14, 0.24, 1.0);
-uniform vec4 haze_color : source_color = vec4(0.71, 0.855, 0.95, 1.0);
+uniform vec4 glass_tint : source_color = vec4(0.05, 0.12, 0.21, 1.0);
+uniform vec4 haze_color : source_color = vec4(0.70, 0.85, 0.95, 1.0);
 
-uniform float hull_mode : hint_range(0.0, 2.0) = 0.0; // 0 = cargo/tug steel hull, 1 = cruise liner, 2 = bridge superstructure
-uniform float tex_scale : hint_range(0.05, 1.5) = 0.34;
+uniform float hull_mode : hint_range(0.0, 2.0) = 0.0; // 0 = cargo steel hull, 1 = cruise liner, 2 = bridge superstructure
+uniform float tex_scale : hint_range(0.05, 1.5) = 0.38;
 uniform float waterline_y : hint_range(-5.0, 2.0) = -2.60;
-uniform float salt_weathering : hint_range(0.0, 1.0) = 0.22;
+uniform float salt_weathering : hint_range(0.0, 1.0) = 0.28;
 uniform float mist_strength : hint_range(0.0, 1.0) = 0.12;
-uniform float normal_depth : hint_range(0.0, 3.0) = 0.85;
+uniform float normal_depth : hint_range(0.0, 3.0) = 1.35;
 uniform float deck_spacing : hint_range(0.8, 4.0) = 1.65;
 
 varying vec3 v_world_pos;
@@ -104,22 +104,26 @@ void fragment() {
 				  + texture(metal_tex, uv_top   * tex_scale).r * w_tri.y;
 
 	float lum = dot(tex_alb, vec3(0.299, 0.587, 0.114));
-	float micro_wear = fbm2(tri_uv * 0.26 + vec2(2.7, 8.1));
+	float micro_wear = fbm2(tri_uv * 0.28 + vec2(2.7, 8.1));
 
-	// Crisp horizontal & subtle vertical welded steel hull-plate grid seams (3.6m x 1.35m naval strakes)
-	vec2 plate_coord = vec2(tri_uv.x * 0.28, tri_uv.y * 0.74);
-	float plate_v = 1.0 - smoothstep(0.008, 0.026, abs(fract(plate_coord.x) - 0.5));
-	float plate_h = 1.0 - smoothstep(0.012, 0.036, abs(fract(plate_coord.y) - 0.5));
-	float plate_seam = max(plate_v * 0.55, plate_h);
-	float plate_var = (hash21(floor(plate_coord)) - 0.5) * 0.08;
+	// Sharpened welded steel hull-plate strake seams (staggered naval plate grid with subtle oil-canning!)
+	float row_id = floor(tri_uv.y * 0.78);
+	float stagger_x = fract(row_id * 0.5) * 0.5;
+	vec2 plate_coord = vec2(tri_uv.x * 0.30 + stagger_x, tri_uv.y * 0.78);
+	float plate_v = 1.0 - smoothstep(0.006, 0.022, abs(fract(plate_coord.x) - 0.5));
+	float plate_h = 1.0 - smoothstep(0.010, 0.032, abs(fract(plate_coord.y) - 0.5));
+	// Highlight lip just above horizontal weld seam for tactile welded-plate relief
+	float weld_hl = (1.0 - smoothstep(0.018, 0.050, abs(fract(plate_coord.y) - 0.53))) * 0.10;
+	float plate_seam = max(plate_v * 0.65, plate_h);
+	float plate_var = (hash21(floor(plate_coord)) - 0.5) * 0.11;
 
-	// Clean rich painted marine steel (NO muddy brown smearing!)
-	vec3 col = hull_tint.rgb * (0.82 + 0.30 * lum + plate_var) * (0.94 + 0.12 * micro_wear);
-	col *= (1.0 - plate_seam * 0.18);
+	// Rich painted marine steel with welded strake plate variation
+	vec3 col = hull_tint.rgb * (0.80 + 0.34 * lum + plate_var) * (0.92 + 0.15 * micro_wear);
+	col = col * (1.0 - plate_seam * 0.28) + col * weld_hl;
 
-	float rough = clamp(tex_rgh * 0.34 + 0.44 + plate_var * 0.18, 0.38, 0.78);
-	float metal = clamp(mix(0.22, 0.46, tex_met), 0.18, 0.52);
-	float ao_val = 1.0 - plate_seam * 0.18;
+	float rough = clamp(tex_rgh * 0.36 + 0.40 + plate_var * 0.22, 0.34, 0.78);
+	float metal = clamp(mix(0.24, 0.50, tex_met), 0.20, 0.56);
+	float ao_val = 1.0 - plate_seam * 0.26;
 	vec3 emit = vec3(0.0);
 
 	if (hull_mode > 0.5 && hull_mode < 1.5) {
@@ -140,32 +144,51 @@ void fragment() {
 			col = mix(col, balc_col, glass_band * 0.90);
 			col = mix(col, upper_tint.rgb * 0.86, div_line * glass_band * 0.78);
 			col *= (1.0 - overhang_shadow * 0.28);
-			rough = mix(rough, 0.08, glass_band * 0.90);
-			metal = mix(metal, 0.30, glass_band * 0.80);
+			rough = mix(rough, 0.07, glass_band * 0.92);
+			metal = mix(metal, 0.30, glass_band * 0.82);
 			emit = vec3(1.0, 0.84, 0.58) * lit_cab * 0.22;
 		} else {
 			col *= vec3(0.82, 0.80, 0.76);
 		}
 	} else {
-		// MODE 0 (Cargo/Tug Steel Hull) & MODE 2 (Bridge Superstructure)
-		// Subtle, clean maritime salt-air micro-wear ONLY (ZERO smeared brown vertical streaks!)
-		float subtle_wear = smoothstep(0.64, 0.92, micro_wear) * salt_weathering * 0.22;
-		col = mix(col, col * vec3(1.08, 1.04, 0.98) + vec3(0.04, 0.03, 0.02), subtle_wear);
+		// MODE 0 (Cargo Steel Hull) & MODE 2 (Bridge Superstructure)
+		// Subtle maritime salt-air & scupper weathering
+		float subtle_wear = smoothstep(0.58, 0.90, micro_wear) * salt_weathering * 0.28;
+		col = mix(col, col * vec3(1.08, 1.04, 0.98) + vec3(0.04, 0.035, 0.028), subtle_wear);
 
-		// Crisp white painted naval draft marks along vertical waterline station lines on hull sides
+		// Crisp white painted naval draft marks, Plimsoll load-line circle & hull lettering on cargo hulls!
 		if (hull_mode < 0.5 && !is_top) {
-			float draft_station = 1.0 - smoothstep(0.012, 0.038, abs(fract(tri_uv.x * 0.075 + 0.22) - 0.5));
-			float draft_ticks = step(0.56, fract((v_world_pos.y - waterline_y) * 2.8));
-			float draft_band = smoothstep(waterline_y + 0.35, waterline_y + 0.65, v_world_pos.y)
-				* (1.0 - smoothstep(waterline_y + 2.8, waterline_y + 3.3, v_world_pos.y));
+			float h_above_water = v_world_pos.y - waterline_y;
+
+			// Vertical draft measurement ticks along forward, midship & aft stations
+			float draft_station = 1.0 - smoothstep(0.010, 0.032, abs(fract(tri_uv.x * 0.072 + 0.18) - 0.5));
+			float draft_ticks = step(0.54, fract(h_above_water * 3.1));
+			float draft_band = smoothstep(0.30, 0.55, h_above_water) * (1.0 - smoothstep(3.4, 3.8, h_above_water));
 			float draft_mark = draft_station * draft_ticks * draft_band;
-			col = mix(col, vec3(0.92, 0.94, 0.96), draft_mark * 0.75);
+
+			// Midships Plimsoll circle-and-line load mark near the crimson/navy boot-top transition
+			vec2 plim_d = vec2(v_local_pos.x * 0.9, h_above_water - 3.35);
+			float plim_r = length(plim_d);
+			float plim_ring = smoothstep(0.28, 0.34, plim_r) * (1.0 - smoothstep(0.42, 0.48, plim_r));
+			float plim_bar = (1.0 - smoothstep(0.05, 0.09, abs(plim_d.y))) * (1.0 - smoothstep(0.58, 0.66, abs(plim_d.x)));
+			float plimsoll = clamp(plim_ring + plim_bar, 0.0, 1.0);
+
+			// Bold white maritime fleet name stencil blocks along upper mid-hull freeboard (Y ~ +4.8..+5.7 above water)
+			float name_y = (1.0 - smoothstep(0.28, 0.40, abs(h_above_water - 5.15)));
+			float name_span = (1.0 - smoothstep(6.2, 7.6, abs(v_local_pos.x - 2.0)));
+			float letter_cells = step(0.26, fract(v_local_pos.x * 1.15)) * step(0.18, hash21(floor(vec2(v_local_pos.x * 1.15, 3.7))));
+			float hull_name = name_y * name_span * letter_cells;
+
+			float paint_chip = smoothstep(0.18, 0.52, value_noise(tri_uv * 2.4));
+			float all_marks = clamp((draft_mark * 0.85 + plimsoll * 0.92 + hull_name * 0.78) * paint_chip, 0.0, 0.92);
+			col = mix(col, vec3(0.93, 0.95, 0.97), all_marks);
+			rough = mix(rough, 0.56, all_marks * 0.6);
 		}
 
 		if (hull_mode >= 1.5 && !is_top) {
-			// Mode 2: Clean sunlit white maritime bridge superstructure with crisp deck seams & tinted portholes
-			float deck_band = 1.0 - smoothstep(0.018, 0.048, abs(fract(v_local_pos.y * 0.36) - 0.5));
-			col *= (1.0 - deck_band * 0.22);
+			// Mode 2: Clean sunlit white maritime bridge superstructure with crisp deck seams & glossy dark portholes
+			float deck_band = 1.0 - smoothstep(0.016, 0.044, abs(fract(v_local_pos.y * 0.36) - 0.5));
+			col *= (1.0 - deck_band * 0.24);
 			vec2 port_cell = fract(vec2(tri_uv.x * 0.52, v_local_pos.y * 0.36));
 			vec2 port_d = (port_cell - vec2(0.5, 0.56)) * vec2(1.0, 1.35);
 			float porthole = 1.0 - smoothstep(0.09, 0.125, length(port_d));
@@ -173,20 +196,25 @@ void fragment() {
 
 			vec2 port_id = floor(vec2(tri_uv.x * 0.52, v_local_pos.y * 0.36));
 			float warm_p = step(0.80, hash21(port_id)) * porthole;
-			col = mix(col, glass_tint.rgb, porthole * 0.94);
-			col = mix(col, vec3(0.24, 0.30, 0.36), port_rim * 0.85);
-			emit = vec3(1.0, 0.80, 0.50) * warm_p * 0.20;
-			rough = mix(rough, 0.08, porthole * 0.92);
-			metal = mix(metal, 0.26, porthole * 0.80);
+			col = mix(col, glass_tint.rgb, porthole * 0.96);
+			col = mix(col, vec3(0.22, 0.28, 0.35), port_rim * 0.88);
+			emit = vec3(1.0, 0.80, 0.50) * warm_p * 0.18;
+			rough = mix(rough, 0.06, porthole * 0.95);
+			metal = mix(metal, 0.30, porthole * 0.84);
 		}
 
-		// Clean subtle wet splash-zone sheen near ocean surface (preserves vibrant crimson lower hull!)
-		float wet_band = 1.0 - smoothstep(waterline_y, waterline_y + 1.25, v_world_pos.y);
-		col *= mix(1.0, 0.78, wet_band * 0.65);
-		float salt_rim = smoothstep(waterline_y + 0.35, waterline_y + 0.85, v_world_pos.y)
-			* (1.0 - smoothstep(waterline_y + 0.85, waterline_y + 1.45, v_world_pos.y));
-		col = mix(col, vec3(0.78, 0.84, 0.88), salt_rim * salt_weathering * 0.18);
-		rough = mix(rough, 0.14, wet_band * 0.75);
+		// Realistic salt-spray & wet-sheen patina along the waterline & crimson-to-navy boot-top!
+		float h_wl = v_world_pos.y - waterline_y;
+		float wet_band = 1.0 - smoothstep(0.0, 1.45, h_wl);
+		float splash_noise = fbm2(vec2(tri_uv.x * 0.55, h_wl * 1.4) + vec2(6.2, 1.9));
+		col *= mix(1.0, 0.74, wet_band * 0.70);
+
+		// Organic mineral salt-crust rim right above the waterline + subtle boot-top sea-spray patina
+		float salt_rim = smoothstep(0.28, 0.85, h_wl) * (1.0 - smoothstep(0.85, 1.85, h_wl)) * smoothstep(0.36, 0.76, splash_noise);
+		float boot_patina = smoothstep(2.15, 2.65, h_wl) * (1.0 - smoothstep(2.65, 3.35, h_wl)) * smoothstep(0.42, 0.80, splash_noise);
+		col = mix(col, vec3(0.80, 0.85, 0.89), (salt_rim * 0.30 + boot_patina * 0.18) * salt_weathering);
+		rough = mix(rough, 0.12, wet_band * 0.78);
+		rough = mix(rough, 0.74, salt_rim * salt_weathering * 0.45);
 
 		if (is_top) {
 			col *= 0.82;
@@ -205,11 +233,11 @@ void fragment() {
 	emit *= (1.0 - mist_f * 0.4);
 
 	ALBEDO = col;
-	AO = clamp(ao_val, 0.62, 1.0);
+	AO = clamp(ao_val, 0.56, 1.0);
 	EMISSION = emit;
-	ROUGHNESS = clamp(mix(rough, 0.84, mist_f * 0.6), 0.08, 0.92);
-	METALLIC = clamp(metal * (1.0 - mist_f * 0.55), 0.08, 0.56);
-	SPECULAR = mix(0.52, 0.84, clamp(1.0 - rough, 0.0, 1.0));
+	ROUGHNESS = clamp(mix(rough, 0.84, mist_f * 0.6), 0.06, 0.92);
+	METALLIC = clamp(metal * (1.0 - mist_f * 0.55), 0.08, 0.58);
+	SPECULAR = mix(0.54, 0.88, clamp(1.0 - rough, 0.0, 1.0));
 	NORMAL_MAP = tex_nrm;
-	NORMAL_MAP_DEPTH = normal_depth * (1.0 - mist_f * 0.55);
+	NORMAL_MAP_DEPTH = normal_depth * (1.0 - mist_f * 0.50);
 }
