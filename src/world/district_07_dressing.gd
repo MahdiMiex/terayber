@@ -90,12 +90,12 @@ static func make_harbor_container_mat(
 	if r_rgh != null:
 		sm.set_shader_parameter("rust_rough_tex", r_rgh)
 	sm.set_shader_parameter("container_tint", tint)
-	sm.set_shader_parameter("stripe_color", Color("#dcd8cc"))
+	sm.set_shader_parameter("stripe_color", Color("#e2dfd4"))
 	sm.set_shader_parameter("tex_scale", 0.62)
 	sm.set_shader_parameter("rotate_uv_90", 0.0 if use_rust_pack else 1.0)
-	sm.set_shader_parameter("rust_grime", maxf(rust_grime, 0.32))
+	sm.set_shader_parameter("rust_grime", clampf(rust_grime, 0.0, 0.85))
 	sm.set_shader_parameter("enable_stencil_band", 0.85 if enable_stencil else 0.0)
-	sm.set_shader_parameter("normal_depth", 2.00)
+	sm.set_shader_parameter("normal_depth", 1.85)
 	return sm
 
 
@@ -139,12 +139,12 @@ static func make_harbor_bridge_steel_mat(
 
 
 static func make_harbor_ship_hull_mat(
-	hull_tint: Color = Color("#182636"),
-	salt_weathering: float = 0.52,
-	tex_scale: float = 0.28,
+	hull_tint: Color = Color("#1c232d"),
+	salt_weathering: float = 0.20,
+	tex_scale: float = 0.34,
 	hull_mode: float = 0.0,
-	mist_strength: float = 0.14,
-	upper_tint: Color = Color("#cbd2da"),
+	mist_strength: float = 0.12,
+	upper_tint: Color = Color("#d8e0e8"),
 	deck_spacing: float = 1.65
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
@@ -152,26 +152,26 @@ static func make_harbor_ship_hull_mat(
 	_bind_ambientcg_pbr(sm, "ship_hull_metal", "PaintedMetal004", true, false)
 	sm.set_shader_parameter("hull_tint", hull_tint)
 	sm.set_shader_parameter("upper_tint", upper_tint)
-	sm.set_shader_parameter("glass_tint", Color("#0a1826"))
-	sm.set_shader_parameter("haze_color", Color("#9ec8e4"))
+	sm.set_shader_parameter("glass_tint", Color("#0c1e30"))
+	sm.set_shader_parameter("haze_color", Color("#b5daf2"))
 	sm.set_shader_parameter("hull_mode", hull_mode)
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("waterline_y", -2.60)
-	sm.set_shader_parameter("salt_weathering", maxf(salt_weathering, 0.40))
-	sm.set_shader_parameter("mist_strength", minf(mist_strength, 0.18))
-	sm.set_shader_parameter("normal_depth", 1.55)
+	sm.set_shader_parameter("salt_weathering", clampf(salt_weathering, 0.0, 0.45))
+	sm.set_shader_parameter("mist_strength", minf(mist_strength, 0.22))
+	sm.set_shader_parameter("normal_depth", 0.85)
 	sm.set_shader_parameter("deck_spacing", deck_spacing)
 	return sm
 
 
 static func make_skyline_facade_pbr_mat(
 	pack_id: String = "glass_reflective",
-	facade_col: Color = Color("#e8f2fa"),
-	uv_scale: Vector2 = Vector2(0.036, 0.036),
-	facade_lift: float = 1.62,
-	glass_refl: float = 0.78
+	facade_col: Color = Color("#eef6fc"),
+	uv_scale: Vector2 = Vector2(0.112, 0.120),
+	facade_lift: float = 1.66,
+	glass_refl: float = 0.72
 ) -> ShaderMaterial:
-	## Real scanned ambientCG 1K PBR City Facade Material:
+	## Real scanned ambientCG 1K PBR City Facade Material (micro-scale skyscraper window density!):
 	##  - "glass_reflective"  -> city_facades/glass_reflective/Facade005_1K-JPG_*
 	##  - "skyscraper_modern" -> city_facades/skyscraper_modern/Facade023A_1K-JPG_*
 	##  - "office_grid"       -> city_facades/office_grid/Facade022C_1K-JPG_*
@@ -191,30 +191,31 @@ static func make_skyline_facade_pbr_mat(
 			prefix = "Facade005"
 	_bind_ambientcg_pbr(sm, subdir, prefix, true, false)
 	sm.set_shader_parameter("facade_base_col", facade_col)
-	sm.set_shader_parameter("sky_refl_low", Color("#94ccf2"))
-	sm.set_shader_parameter("sky_refl_high", Color("#2e74c4"))
-	sm.set_shader_parameter("mist_low_col", Color("#b2d6ef"))
-	sm.set_shader_parameter("mist_high_col", Color("#84bbe8"))
+	sm.set_shader_parameter("sky_refl_low", Color("#92c8ef"))
+	sm.set_shader_parameter("sky_refl_high", Color("#387ec8"))
+	sm.set_shader_parameter("mist_low_col", Color("#b7dcf4"))
+	sm.set_shader_parameter("mist_high_col", Color("#9accf0"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("uv_scale", uv_scale)
 	sm.set_shader_parameter("facade_lift", facade_lift)
-	sm.set_shader_parameter("normal_depth", 1.15)
+	sm.set_shader_parameter("normal_depth", 1.05)
 	sm.set_shader_parameter("glass_refl_boost", glass_refl)
-	sm.set_shader_parameter("mist_start_z", 172.0)
-	sm.set_shader_parameter("mist_end_z", 335.0)
+	sm.set_shader_parameter("mist_start_z", 165.0)
+	sm.set_shader_parameter("mist_end_z", 375.0)
 	sm.set_shader_parameter("water_y", -2.60)
 	sm.set_meta("facade_pack_id", pack_id)
 	sm.set_meta("facade_prefix", prefix)
+	sm.set_meta("uv_scale", uv_scale)
 	return sm
 
 
 static func make_skyline_city_mat(
-	facade_col: Color = Color("#dce8f2"),
+	facade_col: Color = Color("#e8f2fa"),
 	_lit_density: float = 0.22,
 	_floor_h: float = 3.2,
 	_bay_w: float = 2.3
 ) -> ShaderMaterial:
-	return make_skyline_facade_pbr_mat("skyscraper_modern", facade_col, Vector2(0.036, 0.036), 1.68, 0.74)
+	return make_skyline_facade_pbr_mat("skyscraper_modern", facade_col, Vector2(0.118, 0.126), 1.68, 0.72)
 
 
 static func make_harbor_catwalk_mat(
@@ -233,17 +234,17 @@ static func make_harbor_catwalk_mat(
 static func make_harbor_ocean_mat() -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("shallow_turquoise", Color("#2a8ca8"))
-	sm.set_shader_parameter("deep_cerulean", Color("#114b73"))
-	sm.set_shader_parameter("sky_reflect_low", Color("#90ccf0"))
-	sm.set_shader_parameter("sky_reflect_high", Color("#2e76c8"))
-	sm.set_shader_parameter("sun_sparkle_col", Color("#f8fcff"))
-	sm.set_shader_parameter("foam_color", Color("#f2f8fc"))
+	sm.set_shader_parameter("shallow_turquoise", Color("#1d7699"))
+	sm.set_shader_parameter("deep_cerulean", Color("#165a82"))
+	sm.set_shader_parameter("sky_reflect_low", Color("#7ac2ea"))
+	sm.set_shader_parameter("sky_reflect_high", Color("#2870c2"))
+	sm.set_shader_parameter("sun_sparkle_col", Color("#fcffff"))
+	sm.set_shader_parameter("foam_color", Color("#f2f9ff"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.11)
-	sm.set_shader_parameter("wave_speed", 0.75)
-	sm.set_shader_parameter("normal_strength", 0.42)
+	sm.set_shader_parameter("wave_height", 0.10)
+	sm.set_shader_parameter("wave_speed", 0.78)
+	sm.set_shader_parameter("normal_strength", 0.44)
 	return sm
 
 
@@ -877,11 +878,11 @@ static func spawn_slum_food_stall(
 	root.add_to_group("d07_market_stalls")
 	parent.add_child(root)
 
-	var metal_mat := PixelArtFactory.get_metal_material()
-	var counter_mat := make_matte_mat(Color("#232c36"), 0.62, 0.32)
+	var metal_mat := make_matte_mat(Color("#7c8ea0"), 0.42, 0.56)
+	var counter_mat := make_matte_mat(Color("#c4d3e0"), 0.50, 0.24)
 	var wood_top := PixelArtFactory.get_crate_material()
-	var pot_mat := make_matte_mat(Color("#7a8592"), 0.32, 0.78)
-	var awning_mat := PixelArtFactory.get_striped_awning_material(accent_col.darkened(0.32), Color("#181f28"))
+	var pot_mat := make_matte_mat(Color("#9aa8b6"), 0.30, 0.72)
+	var awning_mat := PixelArtFactory.get_striped_awning_material(accent_col, Color("#eef4fa"))
 
 	var w := 2.45 if compact_catwalk else 2.85
 	var d := 0.68 if compact_catwalk else 0.78
@@ -2937,12 +2938,12 @@ static func spawn_nyx_smuggler_booth(parent: Node, node_name: String, pos: Vecto
 	root.add_to_group("d07_market_stalls")
 	parent.add_child(root)
 
-	var tarp_teal := make_matte_mat(Color("#1f5a64"), 0.82, 0.04)
-	var tarp_amber := make_matte_mat(Color("#b86426"), 0.80, 0.04)
-	var steel_mat := make_matte_mat(Color("#2b3540"), 0.56, 0.62)
+	var tarp_teal := make_matte_mat(Color("#2d7c8c"), 0.76, 0.04)
+	var tarp_amber := make_matte_mat(Color("#e0922e"), 0.74, 0.04)
+	var steel_mat := make_matte_mat(Color("#6a7d90"), 0.46, 0.54)
 	var wood_mat := PixelArtFactory.get_crate_material()
-	var gen_yellow := make_matte_mat(Color("#cf9024"), 0.52, 0.42)
-	var lantern_mat := make_emissive_mat(Color("#ffd686"), Color("#ff9c38"), 1.65)
+	var gen_yellow := make_matte_mat(Color("#dfa028"), 0.48, 0.38)
+	var lantern_mat := make_emissive_mat(Color("#ffe29a"), Color("#ffad44"), 1.65)
 
 	# Open-front converted shipping container backdrop + sloped heavy canvas tarp canopy
 	spawn_shipping_container(root, "NyxBoothContainer", Vector3(0.0, 1.32, -1.15), Vector3(6.4, 2.64, 2.30), container_mat, false)
@@ -3156,10 +3157,12 @@ static func spawn_port_warehouse_shed(
 	root.add_to_group("d07_port_buildings")
 	parent.add_child(root)
 
-	var wall_mat := make_harbor_container_mat(wall_tint, false, false, 0.30)
-	var roof_mat := make_harbor_container_mat(Color("#3a4652"), true, false, 0.40)
-	var trim_steel := make_matte_mat(Color("#202933"), 0.52, 0.72)
-	var hazard_mat := make_harbor_crane_metal_mat(Color("#dea024"), 0.85, 0.45)
+	# Clean sunlit modern maritime steel/white-blue-grey harbor office booth (replaces gloomy dark-brown shack!)
+	var clean_tint := wall_tint.lerp(Color("#d2e0ec"), 0.55)
+	var wall_mat := make_harbor_container_mat(clean_tint, false, false, 0.04)
+	var roof_mat := make_harbor_container_mat(Color("#7c93a8"), false, false, 0.05)
+	var trim_steel := make_matte_mat(Color("#4f6376"), 0.46, 0.60)
+	var hazard_mat := make_harbor_crane_metal_mat(Color("#e2a628"), 0.85, 0.45)
 
 	var front_z := depth * 0.5
 	# Concrete foundation plinth & corrugated main walls
@@ -3221,22 +3224,24 @@ static func spawn_harbor_substation_house(
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var body_mat := make_harbor_container_mat(Color("#364652"), false, false, 0.34)
-	var steel := make_matte_mat(Color("#222b34"), 0.50, 0.74)
-	var ceramic := make_matte_mat(Color("#5a4438"), 0.36, 0.18)
-	var copper := make_matte_mat(Color("#9e6438"), 0.38, 0.82)
+	# Clean sunlit coastal light steel-grey switchgear booth (NO muddy dark-brown shacks!)
+	var body_mat := make_harbor_container_mat(Color("#b6c8d8"), false, false, 0.05)
+	var steel := make_matte_mat(Color("#54687c"), 0.46, 0.64)
+	var ceramic := make_matte_mat(Color("#7c6252"), 0.36, 0.16)
+	var copper := make_matte_mat(Color("#b87a46"), 0.36, 0.80)
 	var warn_red := make_emissive_mat(Color("#ff6256"), Color("#ff3428"), 1.85)
 	arc_mats.append(warn_red)
 
-	add_box(root, "SubPad", Vector3(7.0, 0.42, 2.35), Vector3(0.0, 0.21, 0.0), concrete_mat, true)
-	add_box(root, "SwitchgearHouse", Vector3(4.6, 2.95, 1.75), Vector3(-0.6, 1.88, -0.05), body_mat, true)
-	add_box(root, "SwitchgearRoof", Vector3(5.0, 0.18, 2.10), Vector3(-0.6, 3.44, 0.04), steel, false)
-	# Recessed dark-steel louvered transformer vents + access panel door
+	add_box(root, "SubPad", Vector3(6.4, 0.36, 2.15), Vector3(0.0, 0.18, 0.0), concrete_mat, true)
+	add_box(root, "SwitchgearHouse", Vector3(4.0, 2.55, 1.55), Vector3(-0.6, 1.62, -0.05), body_mat, true)
+	add_box(root, "SwitchgearRoof", Vector3(4.4, 0.16, 1.90), Vector3(-0.6, 2.98, 0.04), steel, false)
+	# Recessed steel louvered vents, sunlit glass inspection window & access panel door
 	for vi in range(4):
-		add_box(root, "Louver_%d" % vi, Vector3(1.45, 0.09, 0.10), Vector3(-1.85, 1.35 + float(vi) * 0.22, 0.85), steel, false)
-	add_box(root, "AccessDoorFrame", Vector3(1.18, 2.15, 0.12), Vector3(0.45, 1.52, 0.84), steel, false)
-	add_box(root, "AccessDoorLeaf", Vector3(1.02, 2.00, 0.08), Vector3(0.45, 1.52, 0.88), make_matte_mat(Color("#2c3640"), 0.58, 0.62), false)
-	spawn_caged_bulkhead_lamp(root, "SubWarnLamp", Vector3(0.45, 2.86, 0.86), Color("#ff8842"), true)
+		add_box(root, "Louver_%d" % vi, Vector3(1.25, 0.08, 0.10), Vector3(-1.68, 1.18 + float(vi) * 0.20, 0.76), steel, false)
+	spawn_recessed_window(root, "SubViewWin", Vector3(-1.68, 2.26, 0.76), 1.25, 0.62, "lit_cyan", Color("#80d8ec"), pos.x)
+	add_box(root, "AccessDoorFrame", Vector3(1.08, 1.96, 0.12), Vector3(0.45, 1.34, 0.74), steel, false)
+	add_box(root, "AccessDoorLeaf", Vector3(0.94, 1.84, 0.08), Vector3(0.45, 1.34, 0.78), make_matte_mat(Color("#889eb2"), 0.48, 0.46), false)
+	spawn_caged_bulkhead_lamp(root, "SubWarnLamp", Vector3(0.45, 2.52, 0.76), Color("#ff9848"), true)
 	# Open HV transformer coil & steel busbar gantry on east flank of concrete pad
 	add_cyl(root, "HVTankA", 0.52, 1.95, Vector3(2.35, 1.40, -0.05), Vector3.ZERO, steel, 12, true)
 	add_box(root, "BusbarGantryL", Vector3(0.14, 3.8, 0.14), Vector3(1.75, 2.30, -0.05), crane_yellow, false)
@@ -3258,8 +3263,8 @@ static func spawn_marine_generator_skid(parent: Node, gen_name: String, pos: Vec
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var gen_body := make_harbor_container_mat(Color("#2a4a3f"), true, false, 0.36)
-	var steel := make_matte_mat(Color("#212932"), 0.54, 0.72)
+	var gen_body := make_harbor_container_mat(Color("#4c8290"), false, false, 0.08)
+	var steel := make_matte_mat(Color("#4a5c6e"), 0.48, 0.64)
 	var fuel_yel := make_matte_mat(Color("#d49622"), 0.50, 0.34)
 	var drum_red := make_matte_mat(Color("#7c2824"), 0.62, 0.42)
 	var led_grn := make_emissive_mat(Color("#6ef2a4"), Color("#3ae07c"), 1.65)
@@ -3327,18 +3332,19 @@ static func spawn_pierhead_customs_checkpoint(parent: Node, cp_name: String, pos
 	root.add_to_group("d07_decorative_props")
 	parent.add_child(root)
 
-	var booth_mat := make_harbor_container_mat(Color("#32475a"), false, false, 0.26)
-	var steel := make_matte_mat(Color("#202832"), 0.52, 0.72)
-	var yel := make_matte_mat(Color("#e0a224"), 0.48, 0.26)
-	var drum_teal := make_matte_mat(Color("#245258"), 0.64, 0.42)
+	# Clean sunlit white-blue-grey modern maritime customs guard booth with wide glass windows!
+	var booth_mat := make_harbor_container_mat(Color("#d2e0ec"), false, false, 0.03)
+	var steel := make_matte_mat(Color("#5c748a"), 0.44, 0.58)
+	var yel := make_matte_mat(Color("#e6a828"), 0.46, 0.24)
+	var drum_teal := make_matte_mat(Color("#2a6a76"), 0.56, 0.36)
 	var orange_buoy := make_matte_mat(Color("#e85824"), 0.44, 0.08)
 
-	add_box(root, "BoothPad", Vector3(3.4, 0.20, 2.0), Vector3(-0.9, 0.10, -0.05), concrete_mat, false)
-	add_box(root, "BoothWalls", Vector3(2.75, 2.45, 1.65), Vector3(-0.9, 1.42, -0.05), booth_mat, true)
-	var broof := add_box(root, "BoothRoof", Vector3(3.35, 0.16, 2.25), Vector3(-0.9, 2.74, 0.15), steel, false)
+	add_box(root, "BoothPad", Vector3(3.3, 0.20, 1.9), Vector3(-0.9, 0.10, -0.05), concrete_mat, false)
+	add_box(root, "BoothWalls", Vector3(2.65, 2.35, 1.55), Vector3(-0.9, 1.37, -0.05), booth_mat, true)
+	var broof := add_box(root, "BoothRoof", Vector3(3.25, 0.14, 2.15), Vector3(-0.9, 2.64, 0.15), steel, false)
 	broof.rotation_degrees.x = 7.0
-	spawn_recessed_window(root, "BoothWindow", Vector3(-0.9, 1.68, 0.78), 1.85, 0.96, "lit_amber", Color("#f2a84e"), pos.x)
-	spawn_caged_bulkhead_lamp(root, "BoothLamp", Vector3(-0.9, 2.42, 0.80), Color("#ffbc62"), true)
+	spawn_recessed_window(root, "BoothWindow", Vector3(-0.9, 1.66, 0.74), 2.10, 1.02, "lit_cyan", Color("#8adcf0"), pos.x)
+	spawn_caged_bulkhead_lamp(root, "BoothLamp", Vector3(-0.9, 2.34, 0.76), Color("#ffbc62"), true)
 	# Yellow-black customs checkpoint bollards
 	for bi in range(3):
 		var bx := 1.15 + float(bi) * 0.68
@@ -3667,6 +3673,7 @@ static func spawn_port_vessel_schedule_board(parent: Node, node_name: String, po
 		rmi.material_override = rmat
 		rmi.position = Vector3(0.0, 2.30 - float(ri) * 0.24, 0.142)
 		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rmi.add_to_group("d07_schedule_board_rows")
 		root.add_child(rmi)
 
 	add_box(root, "BoardBeaconL", Vector3(0.14, 0.14, 0.14), Vector3(-1.28, 2.98, 0.04), amber_led, false)

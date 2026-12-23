@@ -45,9 +45,9 @@ func _ready() -> void:
 	player.set_camera_rig(camera_rig)
 	camera_rig.target = player
 	camera_rig.snap_to_target()
-	# Expand far clip plane strictly inside Zone 2 so Layers 4-6 (Z = -115..-345) & distant mountains render completely!
+	# Expand far clip plane strictly inside Zone 2 so endless Band A-D skyline (Z = -175..-380, X = +40..+620) renders completely!
 	if camera_rig.camera != null:
-		camera_rig.camera.far = 620.0
+		camera_rig.camera.far = 880.0
 	hud.bind_player(player)
 
 	# Lightweight fade overlay for fast crane hoist transitions
@@ -142,12 +142,12 @@ radiance_size = 4
 background_mode = 2
 sky = SubResource("Sky_d07")
 ambient_light_source = 3
-ambient_light_color = Color(0.24, 0.38, 0.56, 1)
-ambient_light_sky_contribution = 0.65
-ambient_light_energy = 0.32
+ambient_light_color = Color(0.498, 0.698, 0.863, 1)
+ambient_light_sky_contribution = 0.72
+ambient_light_energy = 0.46
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 1.0
+tonemap_exposure = 1.02
 tonemap_white = 6.0
 ssr_enabled = true
 ssr_max_steps = 64
@@ -155,32 +155,32 @@ ssr_fade_in = 0.12
 ssr_fade_out = 1.6
 ssr_depth_tolerance = 0.25
 ssao_enabled = true
-ssao_radius = 1.4
-ssao_intensity = 2.2
-ssao_power = 1.6
+ssao_radius = 1.3
+ssao_intensity = 1.45
+ssao_power = 1.45
 ssao_detail = 0.5
 ssil_enabled = true
 ssil_radius = 4.0
-ssil_intensity = 0.65
+ssil_intensity = 0.68
 glow_enabled = true
-glow_intensity = 0.45
-glow_bloom = 0.14
+glow_intensity = 0.40
+glow_bloom = 0.12
 glow_blend_mode = 1
-glow_hdr_threshold = 1.15
+glow_hdr_threshold = 1.18
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.58, 0.76, 0.9, 1)
-fog_light_energy = 0.85
-fog_sun_scatter = 0.25
-fog_density = 0.00095
-fog_aerial_perspective = 0.45
+fog_light_color = Color(0.682, 0.843, 0.949, 1)
+fog_light_energy = 0.92
+fog_sun_scatter = 0.22
+fog_density = 0.00085
+fog_aerial_perspective = 0.48
 fog_sky_affect = 0.0
 fog_height = 18.0
 fog_height_density = 0.0
 volumetric_fog_enabled = false
 adjustment_enabled = true
-adjustment_brightness = 1.0
-adjustment_contrast = 1.08
+adjustment_brightness = 1.02
+adjustment_contrast = 1.05
 adjustment_saturation = 1.08
 
 [node name="District07" type="Node3D"]
@@ -197,7 +197,7 @@ light_volumetric_fog_energy = 0.0
 shadow_enabled = true
 shadow_bias = 0.03
 shadow_normal_bias = 1.2
-shadow_opacity = 0.85
+shadow_opacity = 0.72
 shadow_blur = 1.0
 directional_shadow_mode = 2
 directional_shadow_split_1 = 0.08

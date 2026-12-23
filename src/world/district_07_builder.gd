@@ -174,20 +174,20 @@ func _init_harbor_pbr_materials() -> void:
 	_mat_crane_hazard = District07Dressing.make_harbor_crane_metal_mat(Color("#c48e1e"), 0.94, 0.55)
 	_mat_dark_steel = District07Dressing.make_harbor_crane_metal_mat(Color("#3a4450"), 0.0, 1.1)
 
-	# 4. ship_hull_metal (PaintedMetal004_1K-JPG + dedicated d07_ship_hull.gdshader)
-	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#8e2422"), 0.52, 0.28, 0.0, 0.12)
-	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#182432"), 0.50, 0.28, 0.0, 0.12)
-	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#cbd2da"), 0.42, 0.30, 2.0, 0.14)
+	# 4. ship_hull_metal (PaintedMetal004_1K-JPG + clean sunlit d07_ship_hull.gdshader)
+	_mat_ship_hull_red = District07Dressing.make_harbor_ship_hull_mat(Color("#8b2626"), 0.18, 0.34, 0.0, 0.12)
+	_mat_ship_hull_navy = District07Dressing.make_harbor_ship_hull_mat(Color("#1c232d"), 0.18, 0.34, 0.0, 0.12)
+	_mat_ship_hull_white = District07Dressing.make_harbor_ship_hull_mat(Color("#dde4ec"), 0.14, 0.32, 2.0, 0.14)
 
-	# 5 & 6. container_corrugated (CorrugatedSteel009) + container_rust (CorrugatedSteel008C) blended!
+	# 5 & 6. container_corrugated (CorrugatedSteel009) + subtle maritime weathering (clean sunlit colors!)
 	_container_mats.clear()
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#9e2426"), false, true, 0.34)) # Weathered Maritime Crimson
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1e6a72"), false, true, 0.38)) # Oxidized Maritime Teal
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1c487c"), false, true, 0.34)) # Deep Cargo Cobalt
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#b8821e"), true,  true, 0.42)) # Industrial Ochre Steel
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#a64222"), true,  true, 0.46)) # Rusted Cargo Terracotta
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#1f5846"), false, true, 0.36)) # Deep Maritime Green
-	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#2c425a"), false, true, 0.38)) # Harbor Navy Slate
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#b42b2e"), false, true, 0.16)) # Sunlit Maritime Crimson
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#227c86"), false, true, 0.18)) # Sunlit Maritime Teal
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#225692"), false, true, 0.16)) # Crisp Cargo Cobalt
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#d49824"), false, true, 0.20)) # Sunlit Ochre Steel
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#c25228"), true,  true, 0.24)) # Maritime Terracotta
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#266e56"), false, true, 0.18)) # Maritime Emerald
+	_container_mats.append(District07Dressing.make_harbor_container_mat(Color("#385472"), false, true, 0.18)) # Harbor Steel Blue
 
 	# Deep Reflective Coastal Ocean shader material
 	_mat_ocean = District07Dressing.make_harbor_ocean_mat()
@@ -342,6 +342,17 @@ func _process(delta: float) -> void:
 	for lp in _lighthouse_pivots:
 		if is_instance_valid(lp):
 			lp.rotation.y += delta * 0.45
+
+	# Living digital harbor arrival boards: subtle active row update shimmer!
+	var tree_b := get_tree()
+	if tree_b != null:
+		var board_rows := tree_b.get_nodes_in_group("d07_schedule_board_rows")
+		for bri in range(board_rows.size()):
+			var brm := board_rows[bri] as MeshInstance3D
+			if is_instance_valid(brm) and brm.material_override is StandardMaterial3D:
+				var bmat := brm.material_override as StandardMaterial3D
+				var scan := 0.86 + 0.26 * maxf(0.0, sin(_fx_time * 1.85 + float(bri) * 1.15))
+				bmat.emission_energy_multiplier = scan
 
 	for i in range(_arc_filaments.size()):
 		var fil := _arc_filaments[i]
@@ -733,37 +744,37 @@ func _add_boom_railing_span(tag: String, x0: float, x1: float, deck_y: float, ra
 # ==============================================================================
 
 func _build_berth_01_arrival_and_customs() -> void:
-	# Authentic Corrugated Steel & Concrete Harbor Customs Office (X = -13..+9 so X > +10 opens right onto the sunrise bay!)
-	var customs_wall_mat := District07Dressing.make_harbor_container_mat(Color("#384958"), false, false, 0.26)
-	_create_visual_box("CustomsFoundation", Vector3(22.4, 0.56, 1.35), Vector3(-2.0, 0.28, -4.25), _mat_quay_wall)
-	_create_visual_box("CustomsBackWall", Vector3(22.0, 4.35, 1.05), Vector3(-2.0, 2.72, -4.25), customs_wall_mat)
-	for pil_x in [-12.8, -5.6, 1.6, 8.8]:
-		_create_visual_box("CustomsPilaster_%d" % int(pil_x * 10), Vector3(0.28, 4.85, 1.18), Vector3(pil_x, 2.42, -4.22), _mat_dark_steel)
-	District07Dressing.spawn_recessed_shutter_bay(_world_root, "CustomsCargoDoor", Vector3(-9.2, 0.56, -3.72), 2.8, 2.85)
-	for mwx in [-2.0, 4.8]:
+	# Clean Sunlit Maritime Steel & Glass Harbor Customs Office (compact X = -13..+5 so harbor bay opens immediately!)
+	var customs_wall_mat := District07Dressing.make_harbor_container_mat(Color("#b6c8d8"), false, false, 0.05)
+	_create_visual_box("CustomsFoundation", Vector3(18.4, 0.52, 1.30), Vector3(-4.0, 0.26, -4.25), _mat_quay_wall)
+	_create_visual_box("CustomsBackWall", Vector3(18.0, 4.10, 1.00), Vector3(-4.0, 2.58, -4.25), customs_wall_mat)
+	for pil_x in [-12.8, -6.6, -0.4, 4.8]:
+		_create_visual_box("CustomsPilaster_%d" % int(pil_x * 10), Vector3(0.26, 4.55, 1.12), Vector3(pil_x, 2.28, -4.22), _mat_dark_steel)
+	District07Dressing.spawn_recessed_shutter_bay(_world_root, "CustomsCargoDoor", Vector3(-9.6, 0.52, -3.74), 2.8, 2.75)
+	for mwx in [-3.4, 2.2]:
 		District07Dressing.spawn_recessed_window(
 			_world_root,
 			"CustomsPortWin_%d" % int(mwx),
-			Vector3(mwx, 2.85, -3.72),
-			2.4,
-			1.18,
-			"lit_amber" if mwx >= 0.0 else "lit_cyan",
-			Color("#f2a84e") if mwx >= 0.0 else Color("#5ac6d6"),
+			Vector3(mwx, 2.72, -3.74),
+			2.6,
+			1.24,
+			"lit_cyan",
+			Color("#82d8f0"),
 			mwx * 1.3 + 2.1
 		)
-	District07Dressing.spawn_wall_ac_unit(_world_root, "CustomsAC_E", Vector3(7.5, 1.72, -3.72), _spinning_fans)
-	District07Dressing.spawn_wall_junction_box(_world_root, "CustomsJBox_W", Vector3(-11.8, 1.80, -3.72), Color("#ffae52"))
-	District07Dressing.spawn_drainpipe(_world_root, "CustomsDrain_W", -12.6, SIDEWALK_Y, 4.6, -3.72)
-	District07Dressing.spawn_drainpipe(_world_root, "CustomsDrain_E", 8.6, SIDEWALK_Y, 4.6, -3.72)
-	District07Dressing.spawn_caged_bulkhead_lamp(_world_root, "CustomsLamp_W", Vector3(-5.6, 3.65, -3.68), Color("#ffba62"), true)
-	District07Dressing.spawn_caged_bulkhead_lamp(_world_root, "CustomsLamp_E", Vector3(1.6, 3.65, -3.68), Color("#ffba62"), false)
+	District07Dressing.spawn_wall_ac_unit(_world_root, "CustomsAC_E", Vector3(4.2, 1.68, -3.74), _spinning_fans)
+	District07Dressing.spawn_wall_junction_box(_world_root, "CustomsJBox_W", Vector3(-11.8, 1.80, -3.74), Color("#ffae52"))
+	District07Dressing.spawn_drainpipe(_world_root, "CustomsDrain_W", -12.6, SIDEWALK_Y, 4.4, -3.74)
+	District07Dressing.spawn_drainpipe(_world_root, "CustomsDrain_E", 4.7, SIDEWALK_Y, 4.4, -3.74)
+	District07Dressing.spawn_caged_bulkhead_lamp(_world_root, "CustomsLamp_W", Vector3(-6.4, 3.55, -3.68), Color("#ffba62"), true)
+	District07Dressing.spawn_caged_bulkhead_lamp(_world_root, "CustomsLamp_E", Vector3(-0.4, 3.55, -3.68), Color("#ffba62"), false)
 
-	# Corrugated Industrial Harbor Customs Canopy (strictly Z <= +0.45, ZERO camera occlusion!)
-	_create_visual_box("CustomsCanopyDeck", Vector3(24.0, 0.28, 4.6), Vector3(-2.0, 4.85, -1.95), _mat_dark_steel)
-	_create_visual_box("CustomsCanopyFascia", Vector3(24.2, 0.38, 0.22), Vector3(-2.0, 4.72, 0.35), _mat_crane_hazard)
-	for px in [-11.5, -5.0, 1.5, 8.0]:
-		_create_visual_box("CustomsCol_%d" % int(px), Vector3(0.36, 4.8, 0.36), Vector3(px, 2.4, -3.35), _mat_dark_steel)
-		_create_visual_box("CustomsColFoot_%d" % int(px), Vector3(0.68, 0.38, 0.68), Vector3(px, 0.19, -3.35), _mat_quay_wall)
+	# Sunlit Maritime Customs Canopy (compact X = -13..+5, strictly Z <= +0.45, ZERO camera occlusion!)
+	_create_visual_box("CustomsCanopyDeck", Vector3(20.0, 0.26, 4.4), Vector3(-4.0, 4.65, -1.95), District07Dressing.make_matte_mat(Color("#768da2"), 0.48, 0.46))
+	_create_visual_box("CustomsCanopyFascia", Vector3(20.2, 0.36, 0.22), Vector3(-4.0, 4.52, 0.25), _mat_crane_hazard)
+	for px in [-11.5, -5.8, -0.2, 4.4]:
+		_create_visual_box("CustomsCol_%d" % int(px), Vector3(0.34, 4.6, 0.34), Vector3(px, 2.3, -3.35), _mat_dark_steel)
+		_create_visual_box("CustomsColFoot_%d" % int(px), Vector3(0.64, 0.36, 0.64), Vector3(px, 0.18, -3.35), _mat_quay_wall)
 
 	# Dawn Work Lights under customs canopy
 	for li in range(3):
@@ -952,11 +963,11 @@ func _build_berth_02_03_container_canyon_and_market() -> void:
 		"flip_h": true
 	})
 
-	# Dockside Noodle & Marine Chandler Stalls tucked cleanly behind curb
-	District07Dressing.spawn_slum_food_stall(_world_root, "DockStall_Ramen66", Vector3(66.5, SIDEWALK_Y, -3.02), Color("#e88c38"), ["RAMEN_A", "RAMEN_B"], "PIER RAMEN", true, true, false)
+	# Bright Sunlit Coastal Kiosks tucked cleanly beside container stacks (leaving Hero Vista X = 95..122 WIDE OPEN!)
+	District07Dressing.spawn_slum_food_stall(_world_root, "DockStall_Ramen66", Vector3(66.5, SIDEWALK_Y, -3.02), Color("#2d88b8"), ["RAMEN_A", "RAMEN_B"], "PIER CAFE", true, true, false)
 	_spawn_bg_citizen(Vector3(66.5, SIDEWALK_Y, -3.32), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_ramen_chef"})
-	District07Dressing.spawn_slum_food_stall(_world_root, "DockStall_Parts117", Vector3(117.5, SIDEWALK_Y, -3.02), Color("#d96a38"), ["NOODLE_A", "NOODLE_B"], "SHIP CHANDLER", true, false, false)
-	_spawn_bg_citizen(Vector3(117.5, SIDEWALK_Y, -3.32), 3, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_sailor"})
+	District07Dressing.spawn_slum_food_stall(_world_root, "DockStall_Parts117", Vector3(128.5, SIDEWALK_Y, -3.02), Color("#e28628"), ["NOODLE_A", "NOODLE_B"], "SHIP CHANDLER", true, false, false)
+	_spawn_bg_citizen(Vector3(128.5, SIDEWALK_Y, -3.32), 3, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_sailor"})
 
 	District07Dressing.spawn_vending_machine(_world_root, "DockVend_72", Vector3(72.0, SIDEWALK_Y, -3.18), Color("#ffae52"), "HARBOR-FUEL")
 	District07Dressing.spawn_curb_clutter_cluster(_world_root, "DockClutter_85", Vector3(85.5, SIDEWALK_Y, -2.80), 0)
@@ -1036,16 +1047,15 @@ func _build_berth_04_heavy_lift_and_substations() -> void:
 	District07Dressing.spawn_tugboat_repair_slipway(_world_root, "Berth04TugboatSlipway", Vector3(216.0, SIDEWALK_Y, -4.25), _welder_bays)
 	_spawn_bg_citizen(Vector3(214.0, SIDEWALK_Y, -2.55), 0, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_crane_tech"})
 
-	# Detailed PBR Port Warehouse & Heavy Lift Crane Yard Shed (X = 254.0, CorrugatedSteel009 + Concrete034,
-	# pitched roof with exposed rafters, roll-up cargo bay doors, office window, AC unit, bulkhead lamps!)
-	District07Dressing.spawn_port_warehouse_shed(_world_root, "HeavyLiftCraneYardShed", Vector3(254.0, SIDEWALK_Y, -4.35), 13.0, 4.25, 2.45, Color("#3a4e5e"), _mat_quay_wall, _spinning_fans)
+	# Compact, Clean Sunlit Maritime Harbor Dispatch Booth at X = 256.0 (light white-blue-grey steel with glass windows!)
+	# Keeps X = 226..249 & X = 262..282 WIDE OPEN to the sparkling turquoise harbor, ships & skyline!
+	District07Dressing.spawn_port_warehouse_shed(_world_root, "HeavyLiftCraneYardShed", Vector3(256.0, SIDEWALK_Y, -4.35), 7.4, 3.05, 2.10, Color("#c8d8e6"), _mat_quay_wall, _spinning_fans)
 	_spawn_bg_citizen(Vector3(250.5, SIDEWALK_Y, -2.55), 1, false, {"axis": "x", "span": 2.2, "speed": 0.80, "phase": 1.4, "warm_lit": true, "archetype": "d07_npc_dockworker"})
 
-	# Heavy Lift Container Stacks, Harbor Pickup Truck, Cable Reels & Yellow Forklift #3 (X = 244.0)
+	# Heavy Lift Container Stacks (opened wide around X = 228..248 for airy sunlit bay vista!), Harbor Pickup, Cable Reels & Forklift #3
 	var berth4_conts := [
 		{"x": 201.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.2, 2.64, 2.35), "ci": 1},
-		{"x": 233.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.4, 2.64, 2.35), "ci": 0},
-		{"x": 233.8, "y": 3.96, "z": -4.35, "sz": Vector3(6.0, 2.60, 2.30), "ci": 4},
+		{"x": 223.0, "y": 1.32, "z": -4.30, "sz": Vector3(6.0, 2.60, 2.30), "ci": 0},
 		{"x": 270.0, "y": 1.32, "z": -4.25, "sz": Vector3(6.6, 2.64, 2.35), "ci": 3},
 		{"x": 270.4, "y": 3.96, "z": -4.35, "sz": Vector3(6.2, 2.60, 2.30), "ci": 1},
 		{"x": 298.5, "y": 1.32, "z": -4.25, "sz": Vector3(6.4, 2.64, 2.35), "ci": 0},
@@ -1061,7 +1071,12 @@ func _build_berth_04_heavy_lift_and_substations() -> void:
 			_container_mats[int(bc["ci"]) % _container_mats.size()],
 			false
 		)
-	District07Dressing.spawn_harbor_forklift(_world_root, "Berth04Forklift", Vector3(244.0, SIDEWALK_Y, -3.35), -16.0, true)
+	District07Dressing.spawn_harbor_forklift(_world_root, "Berth04Forklift", Vector3(244.0, SIDEWALK_Y, -3.15), -16.0, true)
+	# Open airy promenade railings + red-and-white life buoys + wooden crates flanking X = 230..248!
+	District07Dressing.spawn_quay_safety_railing(_world_root, "Berth04OpenRail_A", Vector3(231.5, SIDEWALK_Y, -2.24), 3.6, true)
+	District07Dressing.spawn_quay_safety_railing(_world_root, "Berth04OpenRail_B", Vector3(237.5, SIDEWALK_Y, -2.24), 3.6, false)
+	District07Dressing.spawn_quay_safety_railing(_world_root, "Berth04OpenRail_C", Vector3(247.5, SIDEWALK_Y, -2.24), 3.2, true)
+	District07Dressing.spawn_wrapped_cargo_pallet_stack(_world_root, "Berth04CratesOpen", Vector3(234.5, SIDEWALK_Y, -2.62), 6.0, Color("#b69262"))
 	District07Dressing.spawn_harbor_pickup_truck(_world_root, "Berth04PickupTruck", Vector3(208.5, SIDEWALK_Y, -3.32), -1.0, Color("#8a4428"))
 	District07Dressing.spawn_dock_cable_reel(_world_root, "HeavyLiftCableReel_W", Vector3(175.5, SIDEWALK_Y, -2.95), 0.72, 18.0)
 	District07Dressing.spawn_dock_cable_reel(_world_root, "HeavyLiftCableReel_E", Vector3(263.8, SIDEWALK_Y, -2.92), 0.76, -14.0)
@@ -1096,7 +1111,8 @@ func _build_berth_04_heavy_lift_and_substations() -> void:
 	# Berth 04 Signage
 	_spawn_weathered_sign("Sign_Siphon1Tag", "POWER SUBSTATION #1", Vector3(192.0, 4.95, -3.20), Vector2(5.2, 0.88), Color("#ff565e"), Color("#160e12"))
 	_spawn_weathered_sign("Sign_SlipwayTag", "BERTH 04 // TUG SLIPWAY", Vector3(216.0, 5.45, -3.25), Vector2(5.4, 0.88), Color("#ffba48"), Color("#0d1520"))
-	_spawn_weathered_sign("Sign_HeavyLift", "HEAVY LIFT CRANE YARD", Vector3(254.0, 5.42, -2.30), Vector2(5.6, 0.90), Color("#ffb248"), Color("#0d1520"))
+	# Clean sunlit coastal steel-grey crane yard sign position matching compact booth
+	_spawn_weathered_sign("Sign_HeavyLift", "HEAVY LIFT DISPATCH", Vector3(256.0, 4.35, -2.65), Vector2(4.6, 0.78), Color("#ffb248"), Color("#0d1520"))
 	_spawn_weathered_sign("Sign_Siphon2Tag", "POWER SUBSTATION #2", Vector3(288.0, 4.95, -3.20), Vector2(5.2, 0.88), Color("#ff565e"), Color("#160e12"))
 	_spawn_weathered_sign("Sign_ArenaAhead", "BERTH 05 // PIERHEAD", Vector3(306.0, 4.45, -3.20), Vector2(5.0, 0.88), Color("#58e6f5"), Color("#0d1622"))
 
@@ -1308,7 +1324,7 @@ func _populate_bustling_pier_corridor_vignettes() -> void:
 	_world_root.add_child(vig_root)
 
 	# 1. Glowing Digital Port Vessel Departure/Arrival Boards at Berth 01, Berth 03 & Berth 05 Pierhead
-	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth01", Vector3(20.6, SIDEWALK_Y, -2.95), "PORT SECTOR 07 // BERTH 01-03")
+	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth01", Vector3(8.2, SIDEWALK_Y, -3.05), "PORT SECTOR 07 // BERTH 01-03")
 	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth03", Vector3(158.0, SIDEWALK_Y, -3.10), "PORT HARBOR // VESSEL TRAFFIC")
 	District07Dressing.spawn_port_vessel_schedule_board(vig_root, "VesselBoard_Berth05", Vector3(329.5, SIDEWALK_Y, -3.10), "PIERHEAD 05 // ARRIVALS & LIFT")
 
@@ -1380,8 +1396,8 @@ func _populate_bustling_pier_corridor_vignettes() -> void:
 			"fenders":
 				District07Dressing.spawn_stacked_pier_fenders(vig_root, "RearPierFenders_%d" % vi, Vector3(vx, SIDEWALK_Y, -2.72), vyaw)
 
-	# Crisp grey steel quay safety railings with red-and-white life-ring buoys along open harbor stretches!
-	for rx: float in [28.0, 60.5, 81.0, 160.0, 224.0, 280.0, 332.0]:
+	# Crisp grey steel quay safety railings with red-and-white life-ring buoys along wide open harbor stretches!
+	for rx: float in [28.0, 34.0, 60.5, 79.0, 96.5, 160.0, 169.5, 226.0, 264.5, 280.0, 332.0, 341.0]:
 		District07Dressing.spawn_quay_safety_railing(vig_root, "OpenQuayRail_%d" % int(rx), Vector3(rx, SIDEWALK_Y, -2.24), 3.4, (int(rx) % 2 == 0))
 
 	# 4. Low-Profile Foreground Curb Edge Accents (strictly Y <= 0.70m, keeping Hero Shot 1 X=98..116 crisp & uncluttered!)
@@ -1449,13 +1465,25 @@ func _populate_bustling_pier_corridor_vignettes() -> void:
 			float(pi) * 1.15
 		)
 
-	# 7. Six Extra Grounded Ambient Harbor Workers (Dockworkers, Crane Spotters, Sailors by Trucks & Bollards!)
-	_spawn_bg_citizen(Vector3(18.6,  SIDEWALK_Y, -2.56), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_dockworker"})
-	_spawn_bg_citizen(Vector3(56.2,  SIDEWALK_Y, -2.58), 1, false, {"axis": "x", "span": 2.0, "speed": 0.78, "phase": 0.5, "warm_lit": true, "archetype": "d07_npc_crane_tech"})
+	# 7. Bustling Grounded Animated Harbor Crew (16 Dockworkers, Crane Signalmen, Tallymen & Sailors along the Pier!)
+	# All strictly non-blocking on rear apron Z = -2.48..-2.62, pixel-crisp HD-2D style matching Vex & Kairo!
+	_spawn_bg_citizen(Vector3(18.6,  SIDEWALK_Y, -2.54), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(28.5,  SIDEWALK_Y, -2.52), 1, false, {"axis": "x", "span": 3.0, "speed": 0.92, "phase": 0.2, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(34.2,  SIDEWALK_Y, -2.56), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_mechanic"})
+	_spawn_bg_citizen(Vector3(56.2,  SIDEWALK_Y, -2.58), 1, false, {"axis": "x", "span": 2.4, "speed": 0.84, "phase": 0.5, "warm_lit": true, "archetype": "d07_npc_crane_tech"})
+	_spawn_bg_citizen(Vector3(81.5,  SIDEWALK_Y, -2.54), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(103.5, SIDEWALK_Y, -2.52), 3, false, {"axis": "x", "span": 3.2, "speed": 0.96, "phase": 1.1, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(111.5, SIDEWALK_Y, -2.56), 1, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_crane_tech"})
 	_spawn_bg_citizen(Vector3(156.5, SIDEWALK_Y, -2.56), 2, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_sailor"})
-	_spawn_bg_citizen(Vector3(203.0, SIDEWALK_Y, -2.56), 3, false, {"axis": "x", "span": 2.2, "speed": 0.82, "phase": 2.1, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(163.5, SIDEWALK_Y, -2.52), 0, false, {"axis": "x", "span": 2.8, "speed": 0.88, "phase": 1.7, "warm_lit": true, "archetype": "d07_npc_customs_broker"})
+	_spawn_bg_citizen(Vector3(203.0, SIDEWALK_Y, -2.56), 3, false, {"axis": "x", "span": 2.6, "speed": 0.86, "phase": 2.1, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(232.0, SIDEWALK_Y, -2.52), 0, false, {"axis": "x", "span": 3.4, "speed": 0.94, "phase": 0.9, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(241.5, SIDEWALK_Y, -2.56), 1, false, {"axis": "idle", "flip_h": false, "warm_lit": true, "archetype": "d07_npc_crane_tech"})
+	_spawn_bg_citizen(Vector3(242.8, SIDEWALK_Y, -2.56), 2, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_sailor"})
 	_spawn_bg_citizen(Vector3(266.8, SIDEWALK_Y, -2.56), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_crane_tech"})
-	_spawn_bg_citizen(Vector3(330.8, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 2.4, "speed": 0.76, "phase": 3.4, "warm_lit": true, "archetype": "d07_npc_sailor"})
+	_spawn_bg_citizen(Vector3(282.5, SIDEWALK_Y, -2.52), 3, false, {"axis": "x", "span": 2.8, "speed": 0.84, "phase": 2.7, "warm_lit": true, "archetype": "d07_npc_dockworker"})
+	_spawn_bg_citizen(Vector3(330.8, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 2.6, "speed": 0.82, "phase": 3.4, "warm_lit": true, "archetype": "d07_npc_sailor"})
+	_spawn_bg_citizen(Vector3(339.5, SIDEWALK_Y, -2.54), 1, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_customs_broker"})
 
 	# 8. Subtle Translucent Steam Wisps rising gently ONLY from recessed storm grates + Floating Sunlit Sea-Mist Motes!
 	for gx in [24.0, 84.0, 174.0, 274.0, 358.0]:
