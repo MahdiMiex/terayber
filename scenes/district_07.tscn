@@ -45,9 +45,9 @@ func _ready() -> void:
 	player.set_camera_rig(camera_rig)
 	camera_rig.target = player
 	camera_rig.snap_to_target()
-	# Expand far clip plane strictly inside Zone 2 so endless Band A-D skyline (Z = -175..-380, X = +40..+620) renders completely!
+	# Expand far clip plane strictly inside Zone 2 so 14-layer diagonal skyline (Z = -175..-510, X = +40..+620) renders completely!
 	if camera_rig.camera != null:
-		camera_rig.camera.far = 880.0
+		camera_rig.camera.far = 1150.0
 	hud.bind_player(player)
 
 	# Lightweight fade overlay for fast crane hoist transitions
@@ -169,11 +169,11 @@ glow_blend_mode = 1
 glow_hdr_threshold = 1.18
 fog_enabled = true
 fog_mode = 0
-fog_light_color = Color(0.682, 0.843, 0.949, 1)
-fog_light_energy = 0.92
-fog_sun_scatter = 0.22
-fog_density = 0.00085
-fog_aerial_perspective = 0.48
+fog_light_color = Color(0.718, 0.863, 0.957, 1)
+fog_light_energy = 0.90
+fog_sun_scatter = 0.18
+fog_density = 0.00042
+fog_aerial_perspective = 0.36
 fog_sky_affect = 0.0
 fog_height = 18.0
 fog_height_density = 0.0

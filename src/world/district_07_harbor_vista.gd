@@ -96,65 +96,81 @@ static func _make_marine_glass(tint: Color = Color("#0c1c2c"), subtle_warm_emit:
 	return m
 
 
-static func _make_hull_foam_collar_mat(alpha: float = 0.52) -> ShaderMaterial:
-	## Soft organically feathered oval surf collar around ship waterlines (ZERO sharp polygon edges!)
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
-uniform vec4 foam_col : source_color = vec4(0.96, 0.94, 0.92, 0.52);
-void fragment() {
-	vec2 d = (UV - vec2(0.5)) * 2.0;
-	float r = length(d);
-	float ring = smoothstep(1.0, 0.72, r) * smoothstep(0.45, 0.80, r);
-	float wave = 0.65 + 0.35 * sin(UV.x * 38.0 + TIME * 2.6 + cos(UV.y * 24.0 - TIME * 1.9));
-	ALBEDO = foam_col.rgb;
-	ALPHA = foam_col.a * ring * wave;
-}
-"""
-	var sm := ShaderMaterial.new()
-	sm.shader = sh
-	sm.set_shader_parameter("foam_col", Color(0.96, 0.94, 0.92, alpha))
-	return sm
-
-
-static func _add_oval_foam_collar(parent: Node, node_name: String, len_x: float, width_z: float, alpha: float = 0.48) -> MeshInstance3D:
+static func _add_oval_foam_collar(
+	parent: Node,
+	node_name: String,
+	len_x: float,
+	width_z: float,
+	alpha: float = 0.84,
+	foam_mode: int = 1,
+	shadow_alpha: float = 0.56,
+	foam_scale: float = 1.0
+) -> MeshInstance3D:
+	## Animated lapping white surf-foam & underwater contact shadow collar powered by shaders/d07_water_foam.gdshader!
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(len_x, width_z)
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = pm
-	mi.material_override = _make_hull_foam_collar_mat(alpha)
-	mi.position = Vector3(0.0, 0.14, 0.0)
+	mi.material_override = District07Dressing.make_harbor_water_foam_mat(foam_mode, alpha, shadow_alpha, foam_scale, 1.42)
+	mi.position = Vector3(0.0, 0.055, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("d07_waterline_foam_skirts")
 	parent.add_child(mi)
 	return mi
 
 
-static func _make_water_contact_shadow_mat(alpha: float = 0.56) -> ShaderMaterial:
-	## Soft dark coastal water reflection & ambient-occlusion footprint beneath moored ship hulls,
-	## receding piers, breakwaters & bridge abutments so every structure seats heavily IN the water!
+static func _add_linear_water_foam_skirt(
+	parent: Node,
+	node_name: String,
+	wall_len: float,
+	skirt_depth: float,
+	pos: Vector3,
+	rot_y_deg: float = 0.0,
+	foam_intensity: float = 0.90,
+	shadow_intensity: float = 0.68,
+	foam_scale: float = 1.0
+) -> MeshInstance3D:
+	## Linear animated lapping white surf-foam + dark under-pier shadow skirt (foam_mode = 0).
+	## In PlaneMesh local space, UV.y = 0 sits tucked under the pier overhang (-Z), UV.y = 1 extends into open water (+Z).
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(wall_len, skirt_depth)
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = pm
+	mi.material_override = District07Dressing.make_harbor_water_foam_mat(0, foam_intensity, shadow_intensity, foam_scale, 1.50)
+	mi.position = pos
+	mi.rotation_degrees.y = rot_y_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("d07_waterline_foam_skirts")
+	parent.add_child(mi)
+	return mi
+
+
+static func _make_water_contact_shadow_mat(alpha: float = 0.62) -> ShaderMaterial:
+	## Deep dark coastal water reflection & ambient-occlusion footprint beneath moored ship hulls,
+	## overhanging receding piers, armored breakwaters & bridge abutments so every structure seats heavily IN the water!
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
-uniform vec4 shadow_col : source_color = vec4(0.025, 0.095, 0.155, 0.58);
+uniform vec4 shadow_col : source_color = vec4(0.018, 0.082, 0.136, 0.64);
 void fragment() {
 	vec2 d = (UV - vec2(0.5)) * 2.0;
 	float r = length(d);
-	float core = smoothstep(1.0, 0.32, r);
-	float ripple = 0.88 + 0.12 * sin(UV.x * 26.0 + TIME * 1.4 + UV.y * 18.0);
+	float core = smoothstep(1.0, 0.28, r);
+	float ripple = 0.88 + 0.12 * sin(UV.x * 32.0 + TIME * 1.45 + UV.y * 22.0);
 	ALBEDO = shadow_col.rgb;
 	ALPHA = shadow_col.a * core * core * ripple;
 }
 """
 	var sm := ShaderMaterial.new()
 	sm.shader = sh
-	sm.set_shader_parameter("shadow_col", Color(0.022, 0.088, 0.148, alpha))
+	sm.set_shader_parameter("shadow_col", Color(0.018, 0.082, 0.136, alpha))
 	return sm
 
 
-static func _add_water_contact_shadow(parent: Node, node_name: String, len_x: float, width_z: float, pos: Vector3, alpha: float = 0.58) -> MeshInstance3D:
+static func _add_water_contact_shadow(parent: Node, node_name: String, len_x: float, width_z: float, pos: Vector3, alpha: float = 0.62) -> MeshInstance3D:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(len_x, width_z)
 	var mi := MeshInstance3D.new()
@@ -165,6 +181,46 @@ static func _add_water_contact_shadow(parent: Node, node_name: String, len_x: fl
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
+
+
+static func _build_rounded_crown_mesh() -> ArrayMesh:
+	## Unit Hong Kong IFC-style architectural stepped octagonal crown (crisp flat top parapet with gentle
+	## beveled architectural shoulder — NEVER a pointy egg or bullet dome!) with clean outward PBR normals!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 8
+	var rings := [
+		{"y": -0.50, "r": 0.50},
+		{"y":  0.22, "r": 0.49},
+		{"y":  0.42, "r": 0.43},
+		{"y":  0.50, "r": 0.36},
+	]
+	for ri in range(rings.size() - 1):
+		var y0 := float(rings[ri]["y"])
+		var r0 := float(rings[ri]["r"])
+		var y1 := float(rings[ri + 1]["y"])
+		var r1 := float(rings[ri + 1]["r"])
+		for si in range(segs):
+			var a0 := (float(si) + 0.5) / float(segs) * TAU
+			var a1 := (float(si + 1) + 0.5) / float(segs) * TAU
+			var p0 := Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+			var p1 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+			var p2 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			var p3 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+			_add_quad(st, p0, p3, p2, p1, 1.0)
+	# Flat architectural roof cap closing the octagonal parapet cleanly
+	var top_center := Vector3(0.0, 0.50, 0.0)
+	for si in range(segs):
+		var a0 := (float(si) + 0.5) / float(segs) * TAU
+		var a1 := (float(si + 1) + 0.5) / float(segs) * TAU
+		var p0 := Vector3(cos(a0) * 0.36, 0.50, sin(a0) * 0.36)
+		var p1 := Vector3(cos(a1) * 0.36, 0.50, sin(a1) * 0.36)
+		st.set_uv(Vector2(0.5, 0.5)); st.add_vertex(top_center)
+		st.set_uv(Vector2(p0.x + 0.5, p0.z + 0.5)); st.add_vertex(p0)
+		st.set_uv(Vector2(p1.x + 0.5, p1.z + 0.5)); st.add_vertex(p1)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
 
 
 static func _build_chamfered_crown_mesh() -> ArrayMesh:
@@ -371,9 +427,10 @@ static func _spawn_finger_pier_gantry_crane(
 	pos: Vector3,
 	mats: Dictionary,
 	anim_handles: Dictionary,
-	hoist_color_idx: int = 0
+	hoist_color_idx: int = 0,
+	paint_override: Material = null
 ) -> Node3D:
-	## Detailed Bright-Yellow Lattice STS Portal Gantry Crane straddling an angled receding finger pier
+	## Detailed Lattice STS Portal Gantry Crane straddling an angled receding finger pier
 	## with cross-braced portal legs, triangular A-frame apex, cantilevered ship-to-shore boom &
 	## mid-air hoisted colorful shipping container hanging from steel spreader cables!
 	var root := Node3D.new()
@@ -382,7 +439,7 @@ static func _spawn_finger_pier_gantry_crane(
 	root.add_to_group("d07_finger_pier_cranes")
 	parent.add_child(root)
 
-	var yellow_mat := mats["crane_yellow"] as Material
+	var yellow_mat := (paint_override if paint_override != null else mats["crane_yellow"]) as Material
 	var dark_steel := _make_matte(Color("#2d3640"), 0.56, 0.62)
 	var cable_mat := _make_matte(Color("#1d232a"), 0.62, 0.72)
 	var cab_glass := _make_marine_glass(Color("#183244"), 0.05)
@@ -493,44 +550,51 @@ static func _build_west_flank_z_container_wharf(
 	var blue_crane_dark := District07Dressing.make_harbor_crane_metal_mat(Color("#1d3c58"), 0.0, 1.1)
 	var container_mats: Array = mats["containers"] as Array
 
-	# 1. Main West-Flank Concrete Wharf Deck & Vertical Seawall receding straight along Z (-5.8 .. -112.0, X = -98 .. -24)
-	_add_box(wharf, "WestWharfDeckMain", Vector3(74.0, 0.56, 106.2), Vector3(-61.0, -0.14, -58.9), conc_deck, true)
-	_add_box(wharf, "WestWharfSeaWallMain", Vector3(73.4, 3.6, 105.6), Vector3(-61.2, -2.15, -58.9), conc_wall, false)
+	# 1. Main West-Flank Concrete Wharf Overhanging Deck & Recessed Under-Deck Sea Wall (X = -98 .. -24, Z = -5.8 .. -112)
+	var under_shadow_mat := _make_matte(Color("#172028"), 0.94, 0.04)
+	_add_box(wharf, "WestWharfDeckMain", Vector3(74.0, 0.58, 106.2), Vector3(-61.0, -0.14, -58.9), conc_deck, true)
+	# Recessed concrete sea wall set back 1.6m from the east edge so pilings cast deep dark shadow pockets above the surf!
+	_add_box(wharf, "WestWharfSeaWallMain", Vector3(72.0, 3.6, 105.6), Vector3(-61.8, -2.15, -58.9), conc_wall, false)
+	_add_box(wharf, "WestWharfUnderApron", Vector3(1.9, 0.24, 105.6), Vector3(-24.95, -0.48, -58.9), under_shadow_mat, false)
 	# North-West Basin Return Wharf Apron (X = -26 .. +18, Z = -64 .. -112) catching the Arch Bridge viaduct columns!
-	_add_box(wharf, "WestWharfDeckNorth", Vector3(44.0, 0.56, 48.0), Vector3(-4.0, -0.14, -88.0), conc_deck, true)
-	_add_box(wharf, "WestWharfSeaWallNorth", Vector3(43.4, 3.6, 47.4), Vector3(-4.0, -2.15, -88.0), conc_wall, false)
+	_add_box(wharf, "WestWharfDeckNorth", Vector3(44.0, 0.58, 48.0), Vector3(-4.0, -0.14, -88.0), conc_deck, true)
+	_add_box(wharf, "WestWharfSeaWallNorth", Vector3(41.8, 3.6, 46.2), Vector3(-4.8, -2.15, -88.8), conc_wall, false)
 
-	# Yellow Quay Safety Coping, Pilings, Bollards & Safety Railings along East Quay Face (X = -24, Z = -8 .. -64)
-	_add_box(wharf, "WestQuayCoping", Vector3(0.42, 0.16, 58.0), Vector3(-24.22, 0.18, -35.0), yellow_curb, false)
-	_add_box(wharf, "NorthQuayCoping", Vector3(44.0, 0.16, 0.42), Vector3(-4.0, 0.18, -64.22), yellow_curb, false)
-	_add_box(wharf, "NorthEastQuayCoping", Vector3(0.42, 0.16, 48.0), Vector3(17.78, 0.18, -88.0), yellow_curb, false)
+	# Yellow Quay Safety Coping, Heavy Recessed Concrete Pilings, Fenders, Bollards & Safety Railings
+	_add_box(wharf, "WestQuayCoping", Vector3(0.44, 0.16, 58.0), Vector3(-24.22, 0.18, -35.0), yellow_curb, false)
+	_add_box(wharf, "NorthQuayCoping", Vector3(44.0, 0.16, 0.44), Vector3(-4.0, 0.18, -64.22), yellow_curb, false)
+	_add_box(wharf, "NorthEastQuayCoping", Vector3(0.44, 0.16, 48.0), Vector3(17.78, 0.18, -88.0), yellow_curb, false)
 
-	var wz := -10.0
+	var wz := -9.0
 	var wi := 0
-	while wz >= -62.0:
-		_add_box(wharf, "WestPiling_%d" % wi, Vector3(0.85, 3.4, 1.05), Vector3(-24.15, -2.1, wz), dark_piling, false)
-		_add_cyl(wharf, "WestFender_%d" % wi, 0.28, 0.28, 1.75, Vector3(-23.72, -1.1, wz + 2.5), Vector3.ZERO, dark_fender, 8, false)
+	while wz >= -62.5:
+		# Heavy exposed concrete pier pilings descending cleanly into the water under the overhanging deck!
+		_add_box(wharf, "WestPiling_%d" % wi, Vector3(0.92, 3.6, 0.96), Vector3(-24.45, -2.15, wz), dark_piling, true)
+		_add_box(wharf, "WestPilingCap_%d" % wi, Vector3(1.18, 0.36, 1.24), Vector3(-24.48, -0.58, wz), conc_wall, false)
+		_add_box(wharf, "WestFenderTimber_%d" % wi, Vector3(0.24, 2.35, 0.36), Vector3(-23.92, -1.35, wz), dark_fender, false)
 		if wi % 2 == 0:
 			_add_box(wharf, "WestBolBase_%d" % wi, Vector3(0.68, 0.08, 0.84), Vector3(-24.85, 0.18, wz), yellow_curb, false)
 			_add_box(wharf, "WestBolPost_%d" % wi, Vector3(0.32, 0.42, 0.34), Vector3(-24.85, 0.40, wz), dark_fender, false)
 			_add_box(wharf, "WestBolCap_%d" % wi, Vector3(0.38, 0.10, 0.40), Vector3(-24.85, 0.64, wz), yellow_curb, false)
-		if wi % 2 == 1:
-			_add_box(wharf, "WestRailTop_%d" % wi, Vector3(0.07, 0.07, 4.6), Vector3(-24.48, 1.02, wz), rail_steel, false)
-			_add_box(wharf, "WestRailMid_%d" % wi, Vector3(0.05, 0.05, 4.6), Vector3(-24.48, 0.58, wz), rail_steel, false)
-			for rpi in range(4):
-				_add_box(wharf, "WestRailPost_%d_%d" % [wi, rpi], Vector3(0.06, 0.90, 0.06), Vector3(-24.48, 0.58, wz - 2.3 + float(rpi) * 1.52), rail_steel, false)
-		wz -= 7.0
+		if wi % 3 == 1:
+			_add_box(wharf, "WestRailTop_%d" % wi, Vector3(0.07, 0.07, 3.8), Vector3(-24.48, 1.02, wz), rail_steel, false)
+			_add_box(wharf, "WestRailMid_%d" % wi, Vector3(0.05, 0.05, 3.8), Vector3(-24.48, 0.58, wz), rail_steel, false)
+			for rpi in range(3):
+				_add_box(wharf, "WestRailPost_%d_%d" % [wi, rpi], Vector3(0.06, 0.90, 0.06), Vector3(-24.48, 0.58, wz - 1.9 + float(rpi) * 1.9), rail_steel, false)
+		wz -= 4.2
 		wi += 1
 
 	# East Quay Face of North-West Return Wharf (X = +18, Z = -66 .. -110)
-	for nzi in range(6):
-		var nz := -68.0 - float(nzi) * 7.8
-		_add_box(wharf, "NWReturnPiling_%d" % nzi, Vector3(0.85, 3.4, 1.05), Vector3(17.85, -2.1, nz), dark_piling, false)
-		_add_cyl(wharf, "NWReturnFender_%d" % nzi, 0.28, 0.28, 1.75, Vector3(18.25, -1.1, nz - 2.0), Vector3.ZERO, dark_fender, 8, false)
+	for nzi in range(10):
+		var nz := -66.5 - float(nzi) * 4.6
+		_add_box(wharf, "NWReturnPiling_%d" % nzi, Vector3(0.92, 3.6, 0.96), Vector3(17.45, -2.15, nz), dark_piling, false)
+		_add_box(wharf, "NWReturnFender_%d" % nzi, Vector3(0.24, 2.35, 0.36), Vector3(17.98, -1.35, nz), dark_fender, false)
 
-	# Grounded Dark Water-Contact Shadow & White Surf Foam along the West-Flank Wharf waterlines!
-	_add_water_contact_shadow(wharf, "WestWharfShadow", 14.0, 110.0, Vector3(-21.5, WATER_Y + 0.05, -59.0), 0.54)
-	_add_water_contact_shadow(wharf, "NWWharfShadow", 48.0, 52.0, Vector3(-2.0, WATER_Y + 0.05, -88.0), 0.52)
+	# Grounded Dark Water-Contact Shadow & Animated Linear White Surf Foam Skirts along West-Flank Wharf waterlines!
+	_add_linear_water_foam_skirt(wharf, "WestWharfFoamSkirt", 58.0, 4.4, Vector3(-22.7, WATER_Y + 0.05, -35.0), 90.0, 0.90, 0.70, 0.95)
+	_add_linear_water_foam_skirt(wharf, "NWReturnFoamSkirt", 46.0, 4.2, Vector3(19.2, WATER_Y + 0.05, -88.0), 90.0, 0.86, 0.66, 0.95)
+	_add_water_contact_shadow(wharf, "WestWharfShadow", 14.0, 110.0, Vector3(-21.5, WATER_Y + 0.04, -59.0), 0.56)
+	_add_water_contact_shadow(wharf, "NWWharfShadow", 48.0, 52.0, Vector3(-2.0, WATER_Y + 0.04, -88.0), 0.54)
 
 	# 2. Dense Multi-Tier Colorful PBR Shipping Container Stacks receding along the entire West-Flank Wharf!
 	var cont_w := 2.45
@@ -656,51 +720,95 @@ static func _build_receding_finger_pier_and_berth(
 
 	var conc_deck := mats["pier_concrete"] as Material
 	var conc_wall := mats["pier_concrete"] as Material
-	var dark_piling := _make_matte(Color("#3e444a"), 0.88, 0.08)
+	var dark_piling := _make_matte(Color("#363d44"), 0.88, 0.08)
+	var wet_piling_base := _make_matte(Color("#1d262c"), 0.62, 0.10)
+	var under_deck_shadow := _make_matte(Color("#131a22"), 0.96, 0.02)
 	var yellow_curb := mats["crane_yellow"] as Material
-	var dark_fender := _make_matte(Color("#181d22"), 0.84, 0.08)
+	var stripe_black := _make_matte(Color("#1b2026"), 0.86, 0.08)
+	var barrier_red := _make_matte(Color("#c4342a"), 0.52, 0.08)
+	var barrier_white := _make_matte(Color("#e8edf2"), 0.54, 0.06)
+	var cone_orange := _make_matte(Color("#e85c20"), 0.48, 0.06)
+	var dark_fender := _make_matte(Color("#161b20"), 0.84, 0.08)
 	var rail_steel := _make_matte(Color("#5c6874"), 0.44, 0.68)
 	var container_mats: Array = mats["containers"] as Array
 
-	# 1. Solid Concrete Finger Pier Deck & Vertical Sea Wall (local_x = -pier_w .. 0.0, local_z = 0.0 .. -pier_len)
-	# East/camera-facing quay face sits cleanly at local_x = 0.0!
-	_add_box(pier, "FingerDeckSlab", Vector3(pier_w, 0.56, pier_len), Vector3(-pier_w * 0.5, -0.14, -pier_len * 0.5), conc_deck, true)
-	_add_box(pier, "FingerSeaWall", Vector3(pier_w - 0.4, 3.6, pier_len - 0.4), Vector3(-pier_w * 0.5 - 0.1, -2.15, -pier_len * 0.5), conc_wall, false)
-	# Crisp Yellow Quay Safety Coping Edge along the camera-facing east quay wall (local_x = -0.22)
-	_add_box(pier, "FingerYellowCoping", Vector3(0.42, 0.16, pier_len), Vector3(-0.22, 0.18, -pier_len * 0.5), yellow_curb, false)
-	_add_box(pier, "FingerShadowUnder", Vector3(0.28, 0.18, pier_len), Vector3(-0.10, -0.44, -pier_len * 0.5), dark_piling, false)
+	# 1. Authentic Architectural Overhanging Concrete Finger Pier Deck + Recessed Shadowed Under-Deck Apron!
+	# East/camera-facing quay edge sits cleanly at local_x = 0.0; sea wall is recessed 1.75m back so heavy concrete
+	# pier pilings stand prominently in the water creating deep shadowed under-pier pockets (matching reference image!)
+	_add_box(pier, "FingerDeckSlab", Vector3(pier_w, 0.62, pier_len), Vector3(-pier_w * 0.5, -0.14, -pier_len * 0.5), conc_deck, true)
+	# Crisp overhanging edge fascia beam & dark recessed soffit shadow apron underneath
+	_add_box(pier, "FingerEdgeFascia", Vector3(0.46, 0.72, pier_len), Vector3(-0.23, -0.22, -pier_len * 0.5), conc_wall, true)
+	_add_box(pier, "FingerUnderSoffitShadow", Vector3(2.10, 0.28, pier_len - 0.6), Vector3(-1.10, -0.56, -pier_len * 0.5), under_deck_shadow, false)
+	# Deep recessed interior sea-wall / shadow backdrop (-1.85m behind the outer piling line -> crisp recessed bays!)
+	_add_box(pier, "FingerRecessedSeaWall", Vector3(pier_w - 2.1, 3.65, pier_len - 2.0), Vector3(-pier_w * 0.5 - 0.95, -2.20, -pier_len * 0.5 - 0.5), under_deck_shadow, false)
 
-	# Concrete Structural Pilings, Rubber Fenders, Bollards & Yellow Water-Access Ladder along East Quay Face!
-	var pil_z := -5.0
+	# Weathered Yellow-and-Black Quay Hazard Coping Curb along camera-facing east deck edge (local_x = -0.22)
+	_add_box(pier, "FingerYellowCoping", Vector3(0.44, 0.16, pier_len), Vector3(-0.22, 0.19, -pier_len * 0.5), yellow_curb, false)
+	var st_z := -2.0
+	var st_i := 0
+	while st_z >= -pier_len + 2.0:
+		_add_box(pier, "FingerCurbStripe_%d" % st_i, Vector3(0.46, 0.17, 0.95), Vector3(-0.22, 0.195, st_z), stripe_black, false)
+		st_z -= 2.6
+		st_i += 1
+
+	# Rhythm of Heavy Architectural Concrete Pier Pilings Descending into the Water + Pile Caps + Timber/Rubber Fenders!
+	var pil_z := -3.4
 	var pil_i := 0
-	while pil_z >= -pier_len + 3.0:
-		_add_box(pier, "PierPiling_%d" % pil_i, Vector3(0.85, 3.4, 1.05), Vector3(-0.22, -2.1, pil_z), dark_piling, false)
-		_add_cyl(pier, "PierFender_%d" % pil_i, 0.28, 0.28, 1.75, Vector3(0.22, -1.1, pil_z + 2.5), Vector3.ZERO, dark_fender, 8, false)
+	while pil_z >= -pier_len + 2.2:
+		# Structural concrete support column + flared corbel cap under overhanging deck + dark wet tidal collar!
+		_add_box(pier, "PierPiling_%d" % pil_i, Vector3(0.92, 3.55, 0.98), Vector3(-0.56, -2.18, pil_z), dark_piling, true)
+		_add_box(pier, "PierPilingWetBase_%d" % pil_i, Vector3(0.96, 1.05, 1.02), Vector3(-0.56, -2.65, pil_z), wet_piling_base, false)
+		_add_box(pier, "PierPilingCap_%d" % pil_i, Vector3(1.24, 0.42, 1.32), Vector3(-0.62, -0.68, pil_z), conc_wall, false)
+		# Heavy vertical dark timber/rubber bumper fender bolted to outer face of piling
+		_add_box(pier, "PierFenderTimber_%d" % pil_i, Vector3(0.24, 2.55, 0.38), Vector3(0.02, -1.42, pil_z), dark_fender, false)
 		if pil_i % 2 == 0:
-			_add_box(pier, "PierBolBase_%d" % pil_i, Vector3(0.68, 0.08, 0.84), Vector3(-0.78, 0.18, pil_z), yellow_curb, false)
-			_add_box(pier, "PierBolPost_%d" % pil_i, Vector3(0.32, 0.42, 0.34), Vector3(-0.78, 0.40, pil_z), dark_fender, false)
-			_add_box(pier, "PierBolCap_%d" % pil_i, Vector3(0.38, 0.10, 0.40), Vector3(-0.78, 0.64, pil_z), yellow_curb, false)
-		pil_z -= 7.0
+			_add_cyl(pier, "PierFenderDrum_%d" % pil_i, 0.24, 0.24, 1.45, Vector3(0.14, -1.18, pil_z - 1.8), Vector3.ZERO, dark_fender, 8, false)
+			_add_box(pier, "PierBolBase_%d" % pil_i, Vector3(0.72, 0.08, 0.86), Vector3(-0.82, 0.19, pil_z), yellow_curb, false)
+			_add_box(pier, "PierBolPost_%d" % pil_i, Vector3(0.32, 0.42, 0.34), Vector3(-0.82, 0.41, pil_z), dark_fender, false)
+			_add_box(pier, "PierBolCap_%d" % pil_i, Vector3(0.38, 0.10, 0.40), Vector3(-0.82, 0.65, pil_z), yellow_curb, false)
+		pil_z -= 3.9
 		pil_i += 1
 
-	# Bright-yellow steel water-access ladder on near-east face of the receding finger pier!
-	var lad_z := -11.5
-	for ls: float in [-0.26, 0.26]:
-		_add_box(pier, "FingerLadRail_%d" % int(ls * 100), Vector3(0.07, 3.3, 0.07), Vector3(0.14, -1.35, lad_z + ls), yellow_curb, false)
-	for ri in range(8):
-		_add_box(pier, "FingerLadRung_%d" % ri, Vector3(0.06, 0.055, 0.56), Vector3(0.14, -0.25 - float(ri) * 0.38, lad_z), yellow_curb, false)
+	# Pierhead End Pilings wrapping the outer tip (-pier_len) so pierhead reads architectural from every angle!
+	for px_i in range(4):
+		var px_e := -1.2 - float(px_i) * ((pier_w - 2.4) / 3.0)
+		_add_box(pier, "PierEndPiling_%d" % px_i, Vector3(0.92, 3.55, 0.92), Vector3(px_e, -2.18, -pier_len + 0.55), dark_piling, false)
 
-	# Low grey steel safety railings along the near-apron edge
-	for rz: float in [-7.5, -16.5]:
-		_add_box(pier, "FingerRailTop_%d" % int(-rz), Vector3(0.07, 0.07, 4.4), Vector3(-0.45, 1.02, rz), rail_steel, false)
-		_add_box(pier, "FingerRailMid_%d" % int(-rz), Vector3(0.05, 0.05, 4.4), Vector3(-0.45, 0.58, rz), rail_steel, false)
+	# Bright-Yellow Steel Water-Access Ladders descending down the pier face right into the lapping surf!
+	for lad_z: float in [-10.8, -32.5]:
+		if absf(lad_z) >= pier_len - 4.0:
+			continue
+		var ltag := int(absf(lad_z))
+		for ls: float in [-0.26, 0.26]:
+			_add_box(pier, "FingerLadRail_%d_%d" % [ltag, int(ls * 100)], Vector3(0.075, 3.45, 0.075), Vector3(0.16, -1.25, lad_z + ls), yellow_curb, false)
+			# Curved grab-handle hoop rising above deck coping
+			_add_box(pier, "FingerLadGrab_%d_%d" % [ltag, int(ls * 100)], Vector3(0.36, 0.075, 0.075), Vector3(0.0, 0.46, lad_z + ls), yellow_curb, false)
+		for ri in range(9):
+			_add_box(pier, "FingerLadRung_%d_%d" % [ltag, ri], Vector3(0.06, 0.055, 0.56), Vector3(0.16, 0.05 - float(ri) * 0.34, lad_z), yellow_curb, false)
+
+	# Low grey steel safety railings + Red-and-White Striped Harbor Dock Barriers & Orange Safety Cones near pier neck!
+	for rz: float in [-6.8, -16.8]:
+		_add_box(pier, "FingerRailTop_%d" % int(-rz), Vector3(0.07, 0.07, 4.2), Vector3(-0.46, 1.04, rz), rail_steel, false)
+		_add_box(pier, "FingerRailMid_%d" % int(-rz), Vector3(0.05, 0.05, 4.2), Vector3(-0.46, 0.60, rz), rail_steel, false)
 		for rp_i in range(4):
-			_add_box(pier, "FingerRailPost_%d_%d" % [int(-rz), rp_i], Vector3(0.06, 0.90, 0.06), Vector3(-0.45, 0.58, rz - 2.2 + float(rp_i) * 1.46), rail_steel, false)
+			_add_box(pier, "FingerRailPost_%d_%d" % [int(-rz), rp_i], Vector3(0.06, 0.90, 0.06), Vector3(-0.46, 0.60, rz - 2.1 + float(rp_i) * 1.40), rail_steel, false)
 
-	# Crisp White Shoreline Surf Foam Strip & Dark Water-Contact Reflection Footprint hugging the receding finger pier!
-	var pier_foam := _add_oval_foam_collar(pier, "FingerPierFoam", pier_w + 4.5, pier_len + 4.5, 0.44)
-	pier_foam.position = Vector3(-pier_w * 0.5, WATER_Y + 0.14, -pier_len * 0.5)
-	_add_water_contact_shadow(pier, "FingerPierWaterShadow", pier_w + 8.5, pier_len + 8.5, Vector3(-pier_w * 0.5 + 1.2, WATER_Y + 0.05, -pier_len * 0.5), 0.56)
+	# Red-and-White Striped Dock Traffic Barrier + Orange Safety Cones (left yellow circle detail from reference!)
+	for b_idx_bar in range(2):
+		var bz_bar := -9.2 - float(b_idx_bar) * 12.2
+		_add_box(pier, "DockBarrierLegA_%d" % b_idx_bar, Vector3(0.10, 0.88, 0.10), Vector3(-2.6, 0.58, bz_bar - 1.1), rail_steel, false)
+		_add_box(pier, "DockBarrierLegB_%d" % b_idx_bar, Vector3(0.10, 0.88, 0.10), Vector3(-2.6, 0.58, bz_bar + 1.1), rail_steel, false)
+		for seg_b in range(5):
+			var bmat_s := barrier_red if (seg_b % 2 == 0) else barrier_white
+			_add_box(pier, "DockBarrierPlank_%d_%d" % [b_idx_bar, seg_b], Vector3(0.12, 0.28, 0.48), Vector3(-2.6, 0.84, bz_bar - 0.96 + float(seg_b) * 0.48), bmat_s, false)
+	for cone_p: Vector3 in [Vector3(-1.35, 0.17, -4.6), Vector3(-1.55, 0.17, -5.8), Vector3(-1.40, 0.17, -14.2)]:
+		_add_box(pier, "PierConeBase_%d" % int(absf(cone_p.z * 10)), Vector3(0.34, 0.06, 0.34), cone_p, stripe_black, false)
+		_add_cyl(pier, "PierCone_%d" % int(absf(cone_p.z * 10)), 0.05, 0.15, 0.56, cone_p + Vector3(0.0, 0.30, 0.0), Vector3.ZERO, cone_orange, 8, false)
+
+	# Animated Lapping White Surf Foam Skirts + Deep Dark Underwater Contact Shadow hugging the receding pier pilings!
+	_add_linear_water_foam_skirt(pier, "FingerPierEastFoamSkirt", pier_len + 2.0, 4.4, Vector3(1.15, WATER_Y + 0.05, -pier_len * 0.5), 90.0, 0.92, 0.72, 1.0)
+	_add_linear_water_foam_skirt(pier, "FingerPierTipFoamSkirt", pier_w + 2.0, 3.8, Vector3(-pier_w * 0.5, WATER_Y + 0.05, -pier_len - 1.0), 180.0, 0.84, 0.64, 1.0)
+	_add_water_contact_shadow(pier, "FingerPierWaterShadow", pier_w + 9.0, pier_len + 9.0, Vector3(-pier_w * 0.5 + 1.4, WATER_Y + 0.04, -pier_len * 0.5), 0.58)
 
 	# 2. Dense Multi-Tier Colorful Corrugated Container Stacks packed across the Receding Finger Pier!
 	var seed_p := int(absf(anchor_pos.x) * 3.0)
@@ -775,6 +883,90 @@ static func _build_receding_finger_pier_and_berth(
 	return pier
 
 
+static func _build_east_flank_cargo_wharf(
+	parent: Node,
+	mats: Dictionary,
+	anim_handles: Dictionary
+) -> Node3D:
+	## Complementary Angled Right-Flank Cargo Wharf (X = +395..+475, Z = -8..-112) balancing the harbor basin!
+	## Features overhanging concrete deck, recessed pilings & dark shadow pockets, animated lapping white surf foam,
+	## a weathered crimson-red STS portal gantry crane (distinct from the left-basin yellow cranes!), dense container
+	## stacks & a moored cargo freighter while leaving the wide central turquoise channel 100% open to the bridge & skyline!
+	var wharf := Node3D.new()
+	wharf.name = "EastFlankCargoWharf_RightFrame"
+	wharf.position = Vector3(412.0, 0.0, -5.8)
+	wharf.rotation_degrees.y = 26.0
+	wharf.add_to_group("d07_east_flank_wharf")
+	parent.add_child(wharf)
+
+	var pier_len := 102.0
+	var pier_w := 34.0
+	var conc_deck := mats["pier_concrete"] as Material
+	var conc_wall := mats["pier_concrete"] as Material
+	var dark_piling := _make_matte(Color("#363d44"), 0.88, 0.08)
+	var under_shadow := _make_matte(Color("#131a22"), 0.96, 0.02)
+	var dark_fender := _make_matte(Color("#161b20"), 0.84, 0.08)
+	var yellow_curb := mats["crane_yellow"] as Material
+	var crimson_crane_mat := District07Dressing.make_harbor_crane_metal_mat(Color("#a83028"), 0.0, 1.1)
+	var container_mats: Array = mats["containers"] as Array
+
+	# Overhanging Concrete Deck (local_x = 0.0 .. +pier_w, west/channel-facing quay wall sits at local_x = 0.0!)
+	_add_box(wharf, "EastWharfDeck", Vector3(pier_w, 0.60, pier_len), Vector3(pier_w * 0.5, -0.14, -pier_len * 0.5), conc_deck, true)
+	_add_box(wharf, "EastWharfFascia", Vector3(0.46, 0.72, pier_len), Vector3(0.23, -0.22, -pier_len * 0.5), conc_wall, false)
+	_add_box(wharf, "EastWharfUnderShadow", Vector3(2.1, 0.28, pier_len - 0.6), Vector3(1.10, -0.56, -pier_len * 0.5), under_shadow, false)
+	_add_box(wharf, "EastWharfRecessedWall", Vector3(pier_w - 2.1, 3.65, pier_len - 1.6), Vector3(pier_w * 0.5 + 0.95, -2.20, -pier_len * 0.5), under_shadow, false)
+	_add_box(wharf, "EastWharfYellowCoping", Vector3(0.44, 0.16, pier_len), Vector3(0.22, 0.19, -pier_len * 0.5), yellow_curb, false)
+
+	var pz := -4.0
+	var pi := 0
+	while pz >= -pier_len + 3.0:
+		_add_box(wharf, "EastPiling_%d" % pi, Vector3(0.92, 3.55, 0.98), Vector3(0.56, -2.18, pz), dark_piling, false)
+		_add_box(wharf, "EastPilingCap_%d" % pi, Vector3(1.20, 0.40, 1.28), Vector3(0.60, -0.68, pz), conc_wall, false)
+		_add_box(wharf, "EastFender_%d" % pi, Vector3(0.24, 2.50, 0.38), Vector3(-0.02, -1.42, pz), dark_fender, false)
+		if pi % 2 == 0:
+			_add_box(wharf, "EastBolBase_%d" % pi, Vector3(0.68, 0.08, 0.84), Vector3(0.84, 0.19, pz), yellow_curb, false)
+			_add_box(wharf, "EastBolPost_%d" % pi, Vector3(0.32, 0.42, 0.34), Vector3(0.84, 0.41, pz), dark_fender, false)
+		pz -= 4.2
+		pi += 1
+
+	# Animated White Lapping Surf Foam Skirt along the channel-facing west edge (local -X -> rotate_y = -90 deg!)
+	_add_linear_water_foam_skirt(wharf, "EastWharfFoamSkirt", pier_len + 2.0, 4.4, Vector3(-1.15, WATER_Y + 0.05, -pier_len * 0.5), -90.0, 0.90, 0.68, 1.0)
+	_add_water_contact_shadow(wharf, "EastWharfWaterShadow", pier_w + 8.0, pier_len + 8.0, Vector3(pier_w * 0.5 - 1.4, WATER_Y + 0.04, -pier_len * 0.5), 0.54)
+
+	# Dense Colorful Container Stacks along East-Flank Cargo Wharf
+	var cont_w := 2.45
+	var cont_h := 2.58
+	var cont_l := 6.2
+	for r_i in range(11):
+		var rz := -14.0 - float(r_i) * 7.4
+		for cx_i in range(4):
+			var cx := 9.2 + float(cx_i) * 4.2
+			var tiers := 2 + ((r_i * 3 + cx_i * 2) % 2)
+			for ti in range(tiers):
+				var cmat := container_mats[(r_i * 4 + cx_i * 3 + ti + 2) % container_mats.size()] as Material
+				_add_box(wharf, "EastCont_%d_%d_%d" % [r_i, cx_i, ti], Vector3(cont_w, cont_h, cont_l), Vector3(cx, 0.14 + cont_h * 0.5 + float(ti) * cont_h, rz), cmat, false)
+
+	# Signature Weathered Crimson-Red STS Portal Gantry Crane reaching seaward (-X) over the right-flank moored freighter!
+	var red_crane := _spawn_finger_pier_gantry_crane(wharf, "EastFlank_CrimsonGantryCrane", Vector3(5.6, 0.14, -44.0), mats, anim_handles, 2, crimson_crane_mat)
+	red_crane.rotation_degrees.y = 180.0
+	var red_crane_2 := _spawn_finger_pier_gantry_crane(wharf, "EastFlank_CrimsonGantryCrane2", Vector3(5.6, 0.14, -76.0), mats, anim_handles, 3, crimson_crane_mat)
+	red_crane_2.rotation_degrees.y = 180.0
+
+	# Moored Cargo Freighter berthed flush along the west face of East-Flank Wharf!
+	var yaw_rad := deg_to_rad(26.0)
+	var dir_xz := Vector2(-sin(yaw_rad), -cos(yaw_rad))
+	var west_n := Vector2(-cos(yaw_rad), sin(yaw_rad))
+	var ship_beam := 9.2
+	var ship_s := 56.0
+	var ship_xz := Vector2(412.0, -5.8) + dir_xz * ship_s + west_n * (ship_beam * 0.5 + 1.55)
+	var ship := _spawn_sculpted_cargo_ship(parent, "CargoShip_EastChannelMeridian", Vector3(ship_xz.x, WATER_Y, ship_xz.y), 46.0, ship_beam, 1.0, mats, anim_handles, true)
+	ship.rotation_degrees.y = 90.0 + 26.0
+	anim_handles["bobbing_ships"].append({
+		"node": ship, "base_y": WATER_Y, "amp_y": 0.10, "roll_deg": 0.40, "speed": 0.56, "phase": 2.3
+	})
+	return wharf
+
+
 static func build_ocean_and_maritime_vista(
 	backdrop_root: Node3D,
 	mats: Dictionary,
@@ -785,27 +977,26 @@ static func build_ocean_and_maritime_vista(
 	ocean_root.add_to_group("d07_harbor_ocean")
 	backdrop_root.add_child(ocean_root)
 
-	# 1. Vast Sparkling Turquoise Coastal Morning Ocean Surface (Z = +16 .. -444, X = -330 .. +1050!)
+	# 1. Vast Photorealistic Anisotropic Coastal Ocean Surface extending cleanly to Z = -564 under the 14-layer skyline!
 	var ocean_plane := MeshInstance3D.new()
 	ocean_plane.name = "HarborOceanSurface"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1380.0, 460.0)
-	pm.subdivide_width = 156
-	pm.subdivide_depth = 84
+	pm.size = Vector2(1460.0, 580.0)
+	pm.subdivide_width = 160
+	pm.subdivide_depth = 96
 	ocean_plane.mesh = pm
 	ocean_plane.material_override = mats["ocean"] as Material
-	ocean_plane.position = Vector3(360.0, WATER_Y, -214.0)
+	ocean_plane.position = Vector3(360.0, WATER_Y, -274.0)
 	ocean_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ocean_plane.add_to_group("d07_ocean_mesh")
 	ocean_root.add_child(ocean_plane)
 
-	var seabed := _add_box(ocean_root, "HarborSeabed", Vector3(1400.0, 0.6, 472.0), Vector3(360.0, WATER_Y - 3.2, -216.0), _make_matte(Color("#124562"), 0.98, 0.0))
+	var seabed := _add_box(ocean_root, "HarborSeabed", Vector3(1480.0, 0.6, 592.0), Vector3(360.0, WATER_Y - 3.2, -276.0), _make_matte(Color("#124562"), 0.98, 0.0))
 	seabed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 1B. WEST-FLANK DEEP Z-AXIS CONTAINER WHARF CONTINUATION (X = -98 .. +18, Z = -5.8 .. -112):
-	# Eliminates the empty far-left ocean void, forms a natural horseshoe harbor basin matching the reference,
-	# houses a weathered blue industrial rail/gantry crane frame & grounds the Arch Bridge left viaduct!
+	# 1B. WEST-FLANK & COMPLEMENTARY EAST-FLANK CARGO WHARVES framing the open turquoise bay channel!
 	_build_west_flank_z_container_wharf(ocean_root, mats, anim_handles)
+	_build_east_flank_cargo_wharf(ocean_root, mats, anim_handles)
 
 	# 2. TRUE-3D RECEDING FINGER PIERS & 3/4-MOORED CONTAINER SHIPS INSIDE OPEN HARBOR BASINS!
 	# Breaks the flat parallel side-scrolling feel completely with 4 deep diagonal harbor basins across X = -24..+380:
@@ -1210,11 +1401,16 @@ static func _spawn_sculpted_cargo_ship(
 	var dc_jib := _add_box(ship, "DeckCraneJib", Vector3(11.5, 0.50, 0.50), Vector3(dcrane_x + facing_dir * 4.8, deck_top_y + 11.8, 0.0), mats["crane_yellow"] as Material, false)
 	dc_jib.rotation_degrees.z = 26.0 * facing_dir
 
-	# Soft feathered oval waterline surf collar, dark grounded hull reflection/contact shadow & underway V-wake!
-	_add_water_contact_shadow(ship, "HullWaterReflection", length_m * 1.14, beam_m * 2.15, Vector3(0.0, 0.06, 0.35), 0.64)
-	_add_oval_foam_collar(ship, "WaterlineFoam", length_m * 1.08, beam_m + 3.4, 0.46)
+	# Crisp animated white lapping waterline surf skirt hugging cleanly OUTSIDE the red hull + bulbous bow + dark reflection!
+	_add_water_contact_shadow(ship, "HullWaterReflection", length_m * 1.18, beam_m * 2.40, Vector3(0.0, 0.04, 0.42), 0.68)
+	_add_oval_foam_collar(ship, "WaterlineFoam", length_m + 6.4, beam_m + 6.8, 0.96, 1, 0.54, 1.05)
+	# Crisp linear white lapping surf ribbons directly hugging the parallel red hull sides (port & starboard)!
+	_add_linear_water_foam_skirt(ship, "HullSideFoamNear", length_m * 0.80, 3.6, Vector3(0.0, 0.065, hb + 1.05), 0.0, 0.94, 0.62, 1.10)
+	_add_linear_water_foam_skirt(ship, "HullSideFoamFar", length_m * 0.80, 3.6, Vector3(0.0, 0.065, -(hb + 1.05)), 180.0, 0.90, 0.58, 1.10)
+	var bow_foam := _add_oval_foam_collar(ship, "BulbousBowFoam", 11.4, beam_m * 0.95, 0.94, 1, 0.44, 1.25)
+	bow_foam.position = Vector3(facing_dir * (hl * 0.98), 0.068, 0.0)
 	if not is_moored:
-		var wake := _add_mesh(ship, "SternVWake", _build_v_wake_mesh(34.0, hb * 0.82, hb * 1.85), Vector3(-facing_dir * hl, 0.12, 0.0), _make_v_wake_mat(0.50))
+		var wake := _add_mesh(ship, "SternVWake", _build_v_wake_mesh(34.0, hb * 0.82, hb * 1.85), Vector3(-facing_dir * hl, 0.10, 0.0), _make_v_wake_mat(0.50))
 		if facing_dir < 0.0:
 			wake.scale.x = -1.0
 	return ship
@@ -1312,23 +1508,30 @@ static func _spawn_harbor_tugboat(parent: Node, node_name: String, pos: Vector3,
 		var fx := lerpf(-4.8, 3.8, float(fi) / 5.0) * facing_dir
 		_add_cyl(tug, "SideTire_%d" % fi, 0.34, 0.34, 0.26, Vector3(fx, 1.32, 2.72), Vector3(90.0, 0.0, 0.0), rubber_mat, 10, false)
 
-	# Weathered PBR Deckhouse, Elevated Wheelhouse with Wrap-Around Glass, Twin Exhaust Stacks, Mast & Nav Lights
-	_add_box(tug, "Deckhouse", Vector3(5.6, 2.0, 3.6), Vector3(-facing_dir * 0.4, 2.88, 0.0), white_mat, true)
-	_add_box(tug, "Wheelhouse", Vector3(3.4, 1.80, 2.85), Vector3(facing_dir * 0.8, 4.72, 0.0), white_mat, true)
-	_add_box(tug, "WheelhouseGlass", Vector3(3.52, 0.68, 2.98), Vector3(facing_dir * 0.85, 4.92, 0.0), glass_mat, false)
-	_add_box(tug, "WheelhouseVisor", Vector3(3.8, 0.16, 3.22), Vector3(facing_dir * 0.9, 5.68, 0.0), red_mat, false)
-	_add_box(tug, "TugNavNear", Vector3(0.24, 0.24, 0.24), Vector3(facing_dir * 1.4, 5.50, 1.54), nav_grn if facing_dir > 0.0 else nav_red, false)
-	_add_box(tug, "TugNavFar", Vector3(0.24, 0.24, 0.24), Vector3(facing_dir * 1.4, 5.50, -1.54), nav_red if facing_dir > 0.0 else nav_grn, false)
-	for sz: float in [-0.85, 0.85]:
-		_add_cyl(tug, "TugStack_%d" % int(sz * 100), 0.26, 0.32, 2.6, Vector3(-facing_dir * 1.9, 4.95, sz), Vector3(0.0, 0.0, 10.0 * facing_dir), black_mat, 8, false)
-	_add_cyl(tug, "TugMast", 0.07, 0.11, 3.4, Vector3(facing_dir * 0.6, 7.35, 0.0), Vector3.ZERO, white_mat, 8, false)
-	_add_box(tug, "TugMastCross", Vector3(0.10, 0.10, 1.65), Vector3(facing_dir * 0.6, 8.20, 0.0), white_mat, false)
-	_add_box(tug, "TugMastLight", Vector3(0.22, 0.22, 0.22), Vector3(facing_dir * 0.6, 9.05, 0.0), mast_warm, false)
+	# Weathered PBR Deckhouse, Sleek Low-Profile Wheelhouse with Recessed Dark Glass Mullions, Railings & Stacks
+	_add_box(tug, "Deckhouse", Vector3(5.4, 1.72, 3.45), Vector3(-facing_dir * 0.4, 2.74, 0.0), white_mat, true)
+	_add_box(tug, "DeckhouseBulwark", Vector3(5.55, 0.24, 3.58), Vector3(-facing_dir * 0.4, 1.98, 0.0), black_mat, false)
+	_add_box(tug, "Wheelhouse", Vector3(3.15, 1.48, 2.65), Vector3(facing_dir * 0.8, 4.34, 0.0), white_mat, true)
+	_add_box(tug, "WheelhouseGlass", Vector3(3.26, 0.56, 2.76), Vector3(facing_dir * 0.85, 4.52, 0.0), glass_mat, false)
+	for tm_i in range(4):
+		var tmx := facing_dir * (0.85 + lerpf(-1.25, 1.25, float(tm_i) / 3.0))
+		_add_box(tug, "TugGlassMull_%d" % tm_i, Vector3(0.09, 0.60, 2.80), Vector3(tmx, 4.52, 0.0), black_mat, false)
+	_add_box(tug, "WheelhouseVisor", Vector3(3.55, 0.14, 2.98), Vector3(facing_dir * 0.9, 5.14, 0.0), red_mat, false)
+	_add_box(tug, "TugRoofRailN", Vector3(4.8, 0.05, 0.05), Vector3(-facing_dir * 0.4, 4.18, 1.68), black_mat, false)
+	_add_box(tug, "TugRoofRailF", Vector3(4.8, 0.05, 0.05), Vector3(-facing_dir * 0.4, 4.18, -1.68), black_mat, false)
+	_add_box(tug, "TugNavNear", Vector3(0.20, 0.20, 0.20), Vector3(facing_dir * 1.35, 4.98, 1.44), nav_grn if facing_dir > 0.0 else nav_red, false)
+	_add_box(tug, "TugNavFar", Vector3(0.20, 0.20, 0.20), Vector3(facing_dir * 1.35, 4.98, -1.44), nav_red if facing_dir > 0.0 else nav_grn, false)
+	for sz: float in [-0.78, 0.78]:
+		_add_cyl(tug, "TugStack_%d" % int(sz * 100), 0.22, 0.28, 2.35, Vector3(-facing_dir * 1.85, 4.65, sz), Vector3(0.0, 0.0, 11.0 * facing_dir), black_mat, 8, false)
+	_add_cyl(tug, "TugMast", 0.06, 0.09, 3.1, Vector3(facing_dir * 0.6, 6.68, 0.0), Vector3.ZERO, white_mat, 8, false)
+	_add_box(tug, "TugMastCross", Vector3(0.08, 0.08, 1.48), Vector3(facing_dir * 0.6, 7.45, 0.0), white_mat, false)
+	_add_box(tug, "TugMastLight", Vector3(0.18, 0.18, 0.18), Vector3(facing_dir * 0.6, 8.22, 0.0), mast_warm, false)
 	# Aft towing winch & coiled hawser
-	_add_cyl(tug, "TowWinch", 0.44, 0.44, 1.4, Vector3(-facing_dir * 4.2, 2.30, 0.0), Vector3(90.0, 0.0, 0.0), _make_matte(Color("#c66824"), 0.64, 0.22), 10, false)
+	_add_cyl(tug, "TowWinch", 0.40, 0.40, 1.32, Vector3(-facing_dir * 4.1, 2.22, 0.0), Vector3(90.0, 0.0, 0.0), _make_matte(Color("#9e5424"), 0.68, 0.22), 10, false)
 
-	_add_water_contact_shadow(tug, "TugWaterShadow", 16.5, 9.2, Vector3(0.0, 0.05, 0.2), 0.52)
-	var wake := _add_mesh(tug, "TugWake", _build_v_wake_mesh(19.5, 2.2, 5.6), Vector3(-facing_dir * 6.3, 0.05, 0.0), _make_v_wake_mat(0.68))
+	_add_water_contact_shadow(tug, "TugWaterShadow", 16.5, 9.2, Vector3(0.0, 0.04, 0.2), 0.56)
+	_add_oval_foam_collar(tug, "TugWaterlineFoam", 15.2, 7.6, 0.78, 1, 0.42, 1.15)
+	var wake := _add_mesh(tug, "TugWake", _build_v_wake_mesh(19.5, 2.0, 5.4), Vector3(-facing_dir * 6.3, 0.05, 0.0), _make_v_wake_mat(0.64))
 	if facing_dir < 0.0:
 		wake.scale.x = -1.0
 	return tug
@@ -1342,8 +1545,9 @@ static func _spawn_coastal_commuter_ferry(
 	mats: Dictionary,
 	anim_handles: Dictionary
 ) -> Node3D:
-	## Crisp Blue-and-White Double-Deck Coastal Commuter Ferry (26m long) cruising across the mid-bay channel
-	## with panoramic passenger glass decks, open stern promenade, elevated wheelhouse, rotating radar bar & bright V-wake!
+	## Sleek Low-Profile Maritime Commuter Ferry (25m long) cruising across the mid-bay channel
+	## with realistic muted marine navy/off-white hull, dark-tinted mullioned panoramic glass strips,
+	## fine perimeter deck stanchion railings, angled forward wheelhouse & animated waterline foam + V-wake!
 	var ferry := Node3D.new()
 	ferry.name = node_name
 	ferry.position = pos
@@ -1351,57 +1555,73 @@ static func _spawn_coastal_commuter_ferry(
 	ferry.add_to_group("d07_pleasure_vessels")
 	parent.add_child(ferry)
 
-	var hull_blue := _make_matte(Color("#1f5e94"), 0.44, 0.22)
-	var boot_red := _make_matte(Color("#9a2c2a"), 0.48, 0.16)
-	var deck_white := _make_matte(Color("#eef4fa"), 0.46, 0.08)
-	var trim_blue := _make_matte(Color("#2474b4"), 0.42, 0.20)
-	var deck_floor := _make_matte(Color("#4c6070"), 0.68, 0.14)
-	var glass_mat := _make_marine_glass(Color("#122d44"), 0.12)
-	var orange_ring := _make_matte(Color("#eb5a24"), 0.44, 0.08)
-	var nav_warm := _make_emissive(Color("#ffe6a8"), Color("#ffbc54"), 2.0)
+	var hull_blue := District07Dressing.make_harbor_ship_hull_mat(Color("#23496c"), 0.18, 0.34, 0.0, 0.16)
+	var boot_red := _make_matte(Color("#7a2a28"), 0.52, 0.14)
+	var deck_white := District07Dressing.make_harbor_ship_hull_mat(Color("#d4dce4"), 0.14, 0.34, 2.0, 0.16)
+	var trim_navy := _make_matte(Color("#1c3c58"), 0.46, 0.24)
+	var deck_floor := _make_matte(Color("#3e4f5c"), 0.72, 0.14)
+	var rail_steel := _make_matte(Color("#4c5a68"), 0.44, 0.62)
+	var glass_mat := _make_marine_glass(Color("#0c1c2a"), 0.06)
+	var orange_ring := _make_matte(Color("#cc4c22"), 0.50, 0.08)
+	var nav_warm := _make_emissive(Color("#ffe6a8"), Color("#ffbc54"), 1.8)
 
 	var stations := [
-		{"x": -12.8, "z_bot": 2.45, "z_top": 2.95, "y_bot": -0.45, "y_top": 2.15},
-		{"x": -6.0,  "z_bot": 2.95, "z_top": 3.35, "y_bot": -0.48, "y_top": 2.25},
-		{"x":  4.5,  "z_bot": 2.85, "z_top": 3.25, "y_bot": -0.45, "y_top": 2.40},
-		{"x":  10.2, "z_bot": 1.50, "z_top": 2.05, "y_bot": -0.30, "y_top": 2.75},
-		{"x":  13.2, "z_bot": 0.20, "z_top": 0.40, "y_bot": -0.10, "y_top": 3.05},
+		{"x": -12.4, "z_bot": 2.25, "z_top": 2.68, "y_bot": -0.42, "y_top": 1.82},
+		{"x": -5.8,  "z_bot": 2.68, "z_top": 3.05, "y_bot": -0.45, "y_top": 1.92},
+		{"x":  4.6,  "z_bot": 2.55, "z_top": 2.95, "y_bot": -0.42, "y_top": 2.08},
+		{"x":  10.0, "z_bot": 1.32, "z_top": 1.82, "y_bot": -0.28, "y_top": 2.42},
+		{"x":  13.0, "z_bot": 0.16, "z_top": 0.32, "y_bot": -0.08, "y_top": 2.70},
 	]
 	_add_mesh(ferry, "FerryHullBlue", _build_lofted_hull_band(stations, facing_dir, 0.18), Vector3.ZERO, hull_blue, true)
 	_add_mesh(ferry, "FerryMainDeck", _build_lofted_deck_cap(stations, facing_dir), Vector3.ZERO, deck_floor, false)
-	# Crisp white rub-rail stripe & lower crimson waterline band
-	_add_box(ferry, "FerryBootStripe", Vector3(22.5, 0.42, 6.2), Vector3(0.0, 0.22, 0.0), boot_red, false)
-	_add_box(ferry, "FerrySheerStripe", Vector3(23.2, 0.24, 6.68), Vector3(facing_dir * 0.2, 2.22, 0.0), deck_white, false)
+	_add_box(ferry, "FerryBootStripe", Vector3(21.4, 0.36, 5.65), Vector3(0.0, 0.18, 0.0), boot_red, false)
+	_add_box(ferry, "FerrySheerStripe", Vector3(22.2, 0.20, 6.08), Vector3(facing_dir * 0.2, 1.90, 0.0), deck_white, false)
 
-	# Lower Passenger Cabin Deck (white hull sides + panoramic dark-blue glass windows)
-	_add_box(ferry, "FerryLowerCabin", Vector3(17.5, 2.25, 5.75), Vector3(-facing_dir * 1.1, 3.45, 0.0), deck_white, true)
-	_add_box(ferry, "FerryLowerGlass", Vector3(15.6, 1.05, 5.88), Vector3(-facing_dir * 0.8, 3.65, 0.0), glass_mat, false)
-	_add_box(ferry, "FerryBlueBand", Vector3(17.8, 0.42, 5.86), Vector3(-facing_dir * 1.1, 2.68, 0.0), trim_blue, false)
+	# Sleek Lower Passenger Cabin Deck with dark mullioned panoramic glass strip
+	_add_box(ferry, "FerryLowerCabin", Vector3(17.2, 1.85, 5.20), Vector3(-facing_dir * 1.0, 2.88, 0.0), deck_white, true)
+	_add_box(ferry, "FerryLowerGlass", Vector3(15.2, 0.78, 5.32), Vector3(-facing_dir * 0.7, 3.04, 0.0), glass_mat, false)
+	_add_box(ferry, "FerryBlueBand", Vector3(17.4, 0.30, 5.28), Vector3(-facing_dir * 1.0, 2.26, 0.0), trim_navy, false)
+	for lmi in range(8):
+		var lmx := (-facing_dir * 0.7) + lerpf(-7.0, 7.0, float(lmi) / 7.0)
+		_add_box(ferry, "FerryLowMull_%d" % lmi, Vector3(0.11, 0.82, 5.36), Vector3(lmx, 3.04, 0.0), trim_navy, false)
 
-	# Upper Sun/Commuter Deck (set back with crisp white railings & blue sun-canopy!)
-	_add_box(ferry, "FerryUpperDeckFloor", Vector3(19.2, 0.26, 6.10), Vector3(-facing_dir * 1.4, 4.65, 0.0), deck_white, true)
-	_add_box(ferry, "FerryUpperCabin", Vector3(12.2, 2.05, 4.95), Vector3(facing_dir * 0.2, 5.80, 0.0), deck_white, true)
-	_add_box(ferry, "FerryUpperGlass", Vector3(10.8, 0.92, 5.08), Vector3(facing_dir * 0.4, 5.95, 0.0), glass_mat, false)
-	_add_box(ferry, "FerryUpperRoof", Vector3(13.8, 0.24, 5.35), Vector3(-facing_dir * 0.3, 6.95, 0.0), trim_blue, false)
+	# Low-Profile Upper Commuter Deck + Fine Perimeter Stanchion Railings
+	_add_box(ferry, "FerryUpperDeckFloor", Vector3(18.6, 0.22, 5.48), Vector3(-facing_dir * 1.2, 3.88, 0.0), deck_white, true)
+	_add_box(ferry, "FerryUpperCabin", Vector3(11.6, 1.58, 4.45), Vector3(facing_dir * 0.4, 4.74, 0.0), deck_white, true)
+	_add_box(ferry, "FerryUpperGlass", Vector3(10.2, 0.68, 4.56), Vector3(facing_dir * 0.6, 4.86, 0.0), glass_mat, false)
+	for umi in range(6):
+		var umx := (facing_dir * 0.6) + lerpf(-4.6, 4.6, float(umi) / 5.0)
+		_add_box(ferry, "FerryUpMull_%d" % umi, Vector3(0.10, 0.72, 4.60), Vector3(umx, 4.86, 0.0), trim_navy, false)
+	_add_box(ferry, "FerryUpperRoof", Vector3(12.8, 0.18, 4.72), Vector3(facing_dir * 0.1, 5.60, 0.0), trim_navy, false)
+	# Fine upper deck railings & vertical stanchions (replaces thick slab look!)
+	for rzs: float in [-2.66, 2.66]:
+		_add_box(ferry, "FerryDeckRailTop_%d" % int(rzs * 10), Vector3(18.2, 0.055, 0.055), Vector3(-facing_dir * 1.2, 4.62, rzs), rail_steel, false)
+		_add_box(ferry, "FerryDeckRailMid_%d" % int(rzs * 10), Vector3(18.2, 0.045, 0.045), Vector3(-facing_dir * 1.2, 4.30, rzs), rail_steel, false)
+		for spi in range(9):
+			var spx := (-facing_dir * 1.2) + lerpf(-8.9, 8.9, float(spi) / 8.0)
+			_add_box(ferry, "FerryRailPost_%d_%d" % [int(rzs * 10), spi], Vector3(0.05, 0.68, 0.05), Vector3(spx, 4.32, rzs), rail_steel, false)
 
-	# Elevated Forward Pilot Wheelhouse + Rotating Radar Scanner + Life Rings!
-	_add_box(ferry, "FerryBridgeCab", Vector3(4.2, 1.45, 3.65), Vector3(facing_dir * 4.4, 7.75, 0.0), deck_white, true)
-	_add_box(ferry, "FerryBridgeGlass", Vector3(3.6, 0.66, 3.78), Vector3(facing_dir * 4.6, 7.88, 0.0), glass_mat, false)
-	_add_cyl(ferry, "FerryFunnel", 0.62, 0.78, 2.15, Vector3(-facing_dir * 3.8, 7.95, 0.0), Vector3(0.0, 0.0, 10.0 * facing_dir), trim_blue, 10, false)
-	_add_cyl(ferry, "FerryRadarMast", 0.08, 0.12, 2.0, Vector3(facing_dir * 4.2, 9.35, 0.0), Vector3.ZERO, deck_white, 8, false)
+	# Streamlined Forward Pilot Wheelhouse with raked windshield, sleek funnel & radar bar
+	_add_box(ferry, "FerryBridgeCab", Vector3(3.6, 1.18, 3.25), Vector3(facing_dir * 4.5, 6.24, 0.0), deck_white, true)
+	_add_box(ferry, "FerryBridgeGlass", Vector3(3.1, 0.54, 3.36), Vector3(facing_dir * 4.7, 6.34, 0.0), glass_mat, false)
+	var fwind := _add_box(ferry, "FerryBowWindshield", Vector3(0.28, 0.66, 3.20), Vector3(facing_dir * 6.35, 6.30, 0.0), glass_mat, false)
+	fwind.rotation_degrees.z = 16.0 * facing_dir
+	_add_cyl(ferry, "FerryFunnel", 0.48, 0.62, 1.75, Vector3(-facing_dir * 3.4, 6.42, 0.0), Vector3(0.0, 0.0, 14.0 * facing_dir), trim_navy, 10, false)
+	_add_cyl(ferry, "FerryRadarMast", 0.06, 0.09, 1.75, Vector3(facing_dir * 4.2, 7.62, 0.0), Vector3.ZERO, deck_white, 8, false)
 	var fradar := Node3D.new()
 	fradar.name = "FerryRadarSpinner"
-	fradar.position = Vector3(facing_dir * 4.2, 10.25, 0.0)
+	fradar.position = Vector3(facing_dir * 4.2, 8.38, 0.0)
 	ferry.add_child(fradar)
-	_add_box(fradar, "FerryRadarBar", Vector3(1.85, 0.14, 0.20), Vector3.ZERO, deck_white, false)
+	_add_box(fradar, "FerryRadarBar", Vector3(1.55, 0.11, 0.16), Vector3.ZERO, deck_white, false)
 	anim_handles["radars"].append(fradar)
-	_add_box(ferry, "FerryMastLight", Vector3(0.24, 0.24, 0.24), Vector3(facing_dir * 4.2, 10.65, 0.0), nav_warm, false)
+	_add_box(ferry, "FerryMastLight", Vector3(0.18, 0.18, 0.18), Vector3(facing_dir * 4.2, 8.72, 0.0), nav_warm, false)
 	for lri in range(3):
-		var lrx := (-5.2 + float(lri) * 4.8) * facing_dir
-		_add_box(ferry, "FerryLifeRing_%d" % lri, Vector3(0.54, 0.54, 0.14), Vector3(lrx, 5.15, 2.98), orange_ring, false)
+		var lrx := (-5.0 + float(lri) * 4.6) * facing_dir
+		_add_box(ferry, "FerryLifeRing_%d" % lri, Vector3(0.46, 0.46, 0.12), Vector3(lrx, 4.35, 2.70), orange_ring, false)
 
-	_add_water_contact_shadow(ferry, "FerryWaterShadow", 30.0, 11.5, Vector3(0.0, 0.05, 0.25), 0.50)
-	var fwake := _add_mesh(ferry, "FerryVWake", _build_v_wake_mesh(30.0, 2.6, 7.4), Vector3(-facing_dir * 12.8, 0.06, 0.0), _make_v_wake_mat(0.70))
+	_add_water_contact_shadow(ferry, "FerryWaterShadow", 29.0, 10.6, Vector3(0.0, 0.04, 0.25), 0.56)
+	_add_oval_foam_collar(ferry, "FerryWaterlineFoam", 27.2, 8.8, 0.82, 1, 0.44, 1.15)
+	var fwake := _add_mesh(ferry, "FerryVWake", _build_v_wake_mesh(30.0, 2.4, 7.0), Vector3(-facing_dir * 12.6, 0.06, 0.0), _make_v_wake_mat(0.66))
 	if facing_dir < 0.0:
 		fwake.scale.x = -1.0
 	return ferry
@@ -1762,9 +1982,9 @@ static func _build_layer4_diagonal_arch_bridge(parent: Node, mats: Dictionary, a
 			_add_box(bridge, "ArchThrustShoe_%s" % ptag, Vector3(5.6, 4.2, 2.4), Vector3(ax - side * 3.8, 5.8, pz_s * rib_half_z), arch_mid, true)
 		# Transverse portal cross-beam connecting twin pylon shafts under the roadway
 		_add_box(bridge, "AbutCrossPortal_%s" % tag, Vector3(9.6, 3.8, rib_half_z * 2.0 + 1.6), Vector3(ax, deck_y - 2.4, 0.0), conc_trim, true)
-		var abut_foam := _add_oval_foam_collar(bridge, "AbutmentFoam_%s" % tag, 22.0, rib_half_z * 2.0 + 11.5, 0.46)
-		abut_foam.position = Vector3(ax, 0.15, 0.0)
-		_add_water_contact_shadow(bridge, "AbutmentShadow_%s" % tag, 25.0, rib_half_z * 2.0 + 14.0, Vector3(ax, 0.06, 0.0), 0.56)
+		var abut_foam := _add_oval_foam_collar(bridge, "AbutmentFoam_%s" % tag, 23.5, rib_half_z * 2.0 + 12.5, 0.86, 2, 0.56, 0.95)
+		abut_foam.position = Vector3(ax, 0.06, 0.0)
+		_add_water_contact_shadow(bridge, "AbutmentShadow_%s" % tag, 25.0, rib_half_z * 2.0 + 14.0, Vector3(ax, 0.04, 0.0), 0.58)
 
 	# Grounded Multi-Pier Concrete Highway Viaduct Columns descending cleanly into West-Flank Wharf & East Island!
 	var viaduct_xs := [
@@ -1855,63 +2075,87 @@ static func _build_layer4_diagonal_arch_bridge(parent: Node, mats: Dictionary, a
 		if yl > deck_y + 5.0:
 			_add_box(bridge, "ArchCrossLow_%d" % si, Vector3(0.62, 0.54, rib_half_z * 2.0), Vector3(x, yl, 0.0), arch_mid, false)
 
-	# 4. Bustling Sunlit Two-Way Highway Traffic across the Entire Arch Bridge & Viaduct Approaches (40 Vehicles!)
-	# Colorful commuter cars, white delivery vans, red/blue container semi-trucks & blue-and-white city buses!
+	# 4. Refined, Properly Scaled Multi-Part Bridge Highway Traffic (seated flush on road_top_y = deck_y + 0.91!)
+	# Downscaled ~43% to true engineering scale relative to the 220m Arch Bridge trusses, in realistic muted
+	# modern automotive metallic tones (silver, charcoal, pearl-white, deep navy, slate, burgundy, taupe — ZERO toy bricks!)
 	var veh_mats := [
-		_make_matte(Color("#eef2f6"), 0.34, 0.26), # Sunlit white sedan / delivery van
-		_make_matte(Color("#d4382c"), 0.34, 0.30), # Bright crimson commuter / container truck
-		_make_matte(Color("#2a6cb4"), 0.34, 0.30), # Coastal cobalt blue car / city bus
-		_make_matte(Color("#e8b024"), 0.36, 0.24), # Yellow taxi / utility van
-		_make_matte(Color("#b6c4d2"), 0.30, 0.44), # Silver-blue metallic sedan
-		_make_matte(Color("#2a8c74"), 0.36, 0.26), # Teal commuter hatchback
+		_make_matte(Color("#9aa4b0"), 0.28, 0.48), # Brushed metallic silver
+		_make_matte(Color("#3e4752"), 0.32, 0.42), # Gunmetal charcoal
+		_make_matte(Color("#cdd4dc"), 0.34, 0.24), # Pearl off-white
+		_make_matte(Color("#2c4158"), 0.30, 0.40), # Deep maritime navy
+		_make_matte(Color("#586e82"), 0.32, 0.38), # Muted steel-slate blue
+		_make_matte(Color("#6b363a"), 0.34, 0.34), # Subdued dark burgundy
+		_make_matte(Color("#8c8880"), 0.34, 0.36), # Champagne titanium-taupe
 	]
-	var veh_glass := _make_matte(Color("#1e3448"), 0.14, 0.62)
-	var bus_stripe := _make_matte(Color("#2474bc"), 0.38, 0.22)
-	var veh_count := 40
+	var trailer_mats := [
+		_make_matte(Color("#c4ccd4"), 0.46, 0.24), # Clean brushed silver-white trailer
+		_make_matte(Color("#4c5d70"), 0.48, 0.26), # Muted slate-navy logistics trailer
+		_make_matte(Color("#8f9aa6"), 0.46, 0.30), # Brushed aluminum freight trailer
+	]
+	var veh_glass := _make_marine_glass(Color("#10202e"), 0.02)
+	var veh_undercarriage := _make_matte(Color("#171c22"), 0.88, 0.14)
+	var road_top_y := deck_y + 0.91 # Exact ArchRoadSurface top (center deck_y + 0.80, thickness 0.22)!
+	var veh_count := 44
 	var road_span := (east_ext - 16.0) - (west_ext + 16.0)
 	for ci in range(veh_count):
 		var veh := Node3D.new()
 		veh.name = "ArchBridgeVehicle_%02d" % ci
 		veh.add_to_group("d07_bridge_traffic_vehicles")
 		var dir := 1.0 if ci % 2 == 0 else -1.0
-		var lane_z := (2.65 if (ci % 4 < 2) else 4.55) * dir
+		var lane_z := (2.25 if (ci % 4 < 2) else 4.25) * dir
 		var start_x := (west_ext + 16.0) + (float(ci) / float(veh_count)) * road_span
-		veh.position = Vector3(start_x, deck_y + 1.05, lane_z)
+		veh.position = Vector3(start_x, road_top_y, lane_z)
+		veh.set_meta("flush_road_y", road_top_y)
 		bridge.add_child(veh)
 
-		var vkind := ci % 7
+		var vkind := ci % 8
 		if vkind == 0:
-			# Crisp Blue-and-White City Transit Bus
-			_add_box(veh, "BusBody", Vector3(6.8, 2.05, 1.85), Vector3(0.0, 1.02, 0.0), veh_mats[0], false)
-			_add_box(veh, "BusStripe", Vector3(6.86, 0.56, 1.90), Vector3(0.0, 0.68, 0.0), bus_stripe, false)
-			_add_box(veh, "BusGlass", Vector3(6.2, 0.72, 1.92), Vector3(0.0, 1.48, 0.0), veh_glass, false)
-			_add_box(veh, "BusHead", Vector3(0.32, 0.28, 1.35), Vector3(dir * 3.42, 0.55, 0.0), car_head, false)
-			_add_box(veh, "BusTail", Vector3(0.32, 0.28, 1.35), Vector3(-dir * 3.42, 0.55, 0.0), car_tail, false)
-		elif vkind == 3:
-			# Freight Container Semi-Truck (sunlit cab + red/blue 40ft container trailer!)
-			var tr_mat: Material = (veh_mats[1] if (ci % 2 == 0) else veh_mats[2]) as Material
-			_add_box(veh, "TruckTrailer", Vector3(6.6, 2.25, 1.88), Vector3(-dir * 1.15, 1.25, 0.0), tr_mat, false)
-			_add_box(veh, "TruckCab", Vector3(2.05, 1.85, 1.78), Vector3(dir * 3.45, 0.96, 0.0), veh_mats[0], false)
-			_add_box(veh, "TruckGlass", Vector3(0.75, 0.62, 1.82), Vector3(dir * 3.95, 1.38, 0.0), veh_glass, false)
-			_add_box(veh, "TruckHead", Vector3(0.28, 0.26, 1.25), Vector3(dir * 4.52, 0.48, 0.0), car_head, false)
-			_add_box(veh, "TruckTail", Vector3(0.28, 0.26, 1.35), Vector3(-dir * 4.50, 0.48, 0.0), car_tail, false)
-		elif vkind == 5:
-			# White Commercial Delivery Van
-			_add_box(veh, "VanCargo", Vector3(4.2, 1.72, 1.68), Vector3(-dir * 0.35, 0.90, 0.0), veh_mats[0], false)
-			_add_box(veh, "VanCab", Vector3(1.45, 1.35, 1.62), Vector3(dir * 2.15, 0.72, 0.0), veh_mats[0], false)
-			_add_box(veh, "VanGlass", Vector3(0.72, 0.52, 1.66), Vector3(dir * 2.35, 1.06, 0.0), veh_glass, false)
-			_add_box(veh, "VanHead", Vector3(0.28, 0.24, 1.15), Vector3(dir * 2.90, 0.42, 0.0), car_head, false)
-			_add_box(veh, "VanTail", Vector3(0.28, 0.24, 1.15), Vector3(-dir * 2.50, 0.42, 0.0), car_tail, false)
+			# Articulated Freight Semi-Truck (compact proportional tractor cab + hitch gap + lower-profile muted trailer + bogies!)
+			var tr_mat: Material = trailer_mats[(ci / 2) % trailer_mats.size()] as Material
+			var cab_mat: Material = veh_mats[(ci + 2) % 4] as Material
+			# Twin dark axle wheel bogies seated flush on road_top_y (Y = 0.0..0.28)
+			_add_box(veh, "TruckAxleRear", Vector3(1.15, 0.28, 1.08), Vector3(-dir * 1.95, 0.14, 0.0), veh_undercarriage, false)
+			_add_box(veh, "TruckAxleMid", Vector3(0.75, 0.28, 1.08), Vector3(dir * 0.75, 0.14, 0.0), veh_undercarriage, false)
+			_add_box(veh, "TruckAxleFront", Vector3(0.55, 0.28, 1.04), Vector3(dir * 2.15, 0.14, 0.0), veh_undercarriage, false)
+			# Lower chassis beam & clean silver/navy trailer (separated by crisp 0.24m coupling gap!)
+			_add_box(veh, "TruckChassis", Vector3(4.85, 0.16, 0.96), Vector3(-dir * 0.20, 0.30, 0.0), veh_undercarriage, false)
+			_add_box(veh, "TruckTrailer", Vector3(3.75, 1.06, 1.14), Vector3(-dir * 0.85, 0.88, 0.0), tr_mat, false)
+			# Distinct tractor cab with dark windshield
+			_add_box(veh, "TruckCabLower", Vector3(1.28, 0.62, 1.08), Vector3(dir * 1.90, 0.60, 0.0), cab_mat, false)
+			_add_box(veh, "TruckCabUpper", Vector3(0.98, 0.44, 1.04), Vector3(dir * 1.76, 1.06, 0.0), cab_mat, false)
+			_add_box(veh, "TruckWindshield", Vector3(0.46, 0.32, 1.06), Vector3(dir * 2.08, 1.04, 0.0), veh_glass, false)
+			_add_box(veh, "TruckHead", Vector3(0.10, 0.12, 0.82), Vector3(dir * 2.55, 0.40, 0.0), car_head, false)
+			_add_box(veh, "TruckTail", Vector3(0.10, 0.12, 0.88), Vector3(-dir * 2.74, 0.42, 0.0), car_tail, false)
+		elif vkind == 4:
+			# Proportional Commercial Box Van (sloped nose + dark windshield + silver/white cargo body!)
+			var vmat: Material = trailer_mats[ci % 2] as Material
+			_add_box(veh, "VanWheelsF", Vector3(0.46, 0.24, 1.02), Vector3(dir * 0.95, 0.12, 0.0), veh_undercarriage, false)
+			_add_box(veh, "VanWheelsR", Vector3(0.46, 0.24, 1.02), Vector3(-dir * 0.92, 0.12, 0.0), veh_undercarriage, false)
+			_add_box(veh, "VanCargo", Vector3(2.15, 0.88, 1.06), Vector3(-dir * 0.38, 0.68, 0.0), vmat, false)
+			_add_box(veh, "VanNose", Vector3(0.85, 0.56, 1.02), Vector3(dir * 1.05, 0.50, 0.0), vmat, false)
+			_add_box(veh, "VanGlass", Vector3(0.48, 0.34, 1.04), Vector3(dir * 0.92, 0.88, 0.0), veh_glass, false)
+			_add_box(veh, "VanHead", Vector3(0.10, 0.11, 0.76), Vector3(dir * 1.48, 0.36, 0.0), car_head, false)
+			_add_box(veh, "VanTail", Vector3(0.10, 0.11, 0.78), Vector3(-dir * 1.46, 0.38, 0.0), car_tail, false)
+		elif vkind == 2 or vkind == 6:
+			# Sleek Modern Commuter SUV / Crossover (2.5m L x 1.02m W x 0.88m H)
+			var smat: Material = veh_mats[ci % veh_mats.size()] as Material
+			_add_box(veh, "SuvUnder", Vector3(2.20, 0.22, 0.96), Vector3(0.0, 0.11, 0.0), veh_undercarriage, false)
+			_add_box(veh, "SuvBody", Vector3(2.50, 0.38, 1.02), Vector3(0.0, 0.40, 0.0), smat, false)
+			_add_box(veh, "SuvCabin", Vector3(1.52, 0.34, 0.92), Vector3(-dir * 0.22, 0.74, 0.0), smat, false)
+			_add_box(veh, "SuvGlass", Vector3(1.42, 0.24, 0.95), Vector3(-dir * 0.18, 0.73, 0.0), veh_glass, false)
+			_add_box(veh, "SuvHead", Vector3(0.10, 0.10, 0.74), Vector3(dir * 1.26, 0.36, 0.0), car_head, false)
+			_add_box(veh, "SuvTail", Vector3(0.10, 0.10, 0.74), Vector3(-dir * 1.26, 0.38, 0.0), car_tail, false)
 		else:
-			# Colorful Sunlit Commuter Sedan / Taxi / SUV
+			# Sleek Commuter Sedan (2.22m L x 0.96m W x 0.76m H — tapered greenhouse & dark wheel-arch underside!)
 			var cmat: Material = veh_mats[ci % veh_mats.size()] as Material
-			_add_box(veh, "CarBody", Vector3(3.45, 0.88, 1.56), Vector3(0.0, 0.48, 0.0), cmat, false)
-			_add_box(veh, "CarCabin", Vector3(1.85, 0.66, 1.40), Vector3(-dir * 0.18, 1.12, 0.0), cmat, false)
-			_add_box(veh, "CarGlass", Vector3(1.55, 0.44, 1.46), Vector3(-dir * 0.10, 1.12, 0.0), veh_glass, false)
-			_add_box(veh, "CarHead", Vector3(0.30, 0.24, 1.12), Vector3(dir * 1.76, 0.42, 0.0), car_head, false)
-			_add_box(veh, "CarTail", Vector3(0.30, 0.24, 1.12), Vector3(-dir * 1.76, 0.42, 0.0), car_tail, false)
+			_add_box(veh, "CarUnder", Vector3(1.96, 0.20, 0.90), Vector3(0.0, 0.10, 0.0), veh_undercarriage, false)
+			_add_box(veh, "CarBody", Vector3(2.22, 0.32, 0.96), Vector3(0.0, 0.34, 0.0), cmat, false)
+			_add_box(veh, "CarCabin", Vector3(1.12, 0.30, 0.84), Vector3(-dir * 0.12, 0.63, 0.0), cmat, false)
+			_add_box(veh, "CarGlass", Vector3(1.06, 0.22, 0.87), Vector3(-dir * 0.08, 0.63, 0.0), veh_glass, false)
+			_add_box(veh, "CarHead", Vector3(0.10, 0.09, 0.70), Vector3(dir * 1.12, 0.32, 0.0), car_head, false)
+			_add_box(veh, "CarTail", Vector3(0.10, 0.09, 0.70), Vector3(-dir * 1.12, 0.34, 0.0), car_tail, false)
 
-		var base_spd := 11.5 if (vkind == 0 or vkind == 3) else (15.0 + float(ci % 5) * 2.4)
+		var base_spd := 10.5 if (vkind == 0) else (14.2 + float(ci % 5) * 2.1)
 		anim_handles["bridge_traffic"].append({
 			"node": veh,
 			"speed": dir * base_spd,
@@ -1938,38 +2182,91 @@ static func _build_layer4_breakwater_and_lighthouse(
 
 	var conc_deck := mats["pier_concrete"] as Material
 	var conc_wall := mats["pier_concrete"] as Material
-	var armor_stone := _make_matte(Color("#4c535a"), 0.92, 0.06)
+	var armor_stone_dry := _make_matte(Color("#6b737a"), 0.92, 0.04)
+	var armor_stone_mid := _make_matte(Color("#505962"), 0.88, 0.06)
+	var armor_stone_wet := _make_matte(Color("#323c44"), 0.64, 0.08)
 	var steel_rail := _make_matte(Color("#262f38"), 0.42, 0.74)
 	var white_tower := _make_matte(Color("#dce2e8"), 0.56, 0.06)
 	var red_band := _make_matte(Color("#aa2822"), 0.50, 0.08)
 	var dark_cap := _make_matte(Color("#202830"), 0.42, 0.68)
 	var lantern_glow := _make_emissive(Color("#fff8dc"), Color("#ffe498"), 2.4)
 	var dock_lamp := _make_emissive(Color("#fff2c8"), Color("#ffd278"), 1.6)
+	var stone_mats := [armor_stone_dry, armor_stone_mid, armor_stone_wet]
 
-	# 1. Compact Armored Concrete Breakwater Pierhead & West-Extending Jetty Mole (local_x = -26 .. +4)
-	_add_cyl(root, "BreakwaterHeadToe", 5.8, 6.8, 1.8, Vector3(0.0, 0.65, 0.0), Vector3.ZERO, armor_stone, 14, false)
-	_add_cyl(root, "BreakwaterHeadWall", 4.9, 5.2, 2.8, Vector3(0.0, 1.45, 0.0), Vector3.ZERO, conc_wall, 14, false)
-	_add_cyl(root, "BreakwaterHeadDeck", 5.1, 5.1, 0.36, Vector3(0.0, 2.95, 0.0), Vector3.ZERO, conc_deck, 14, false)
-	# Straight concrete breakwater mole extending left (-X)
-	_add_box(root, "BreakwaterRevetmentToe", Vector3(26.0, 1.6, 8.8), Vector3(-14.0, 0.55, 0.0), armor_stone, false)
-	_add_box(root, "BreakwaterSeawallCore", Vector3(25.0, 2.8, 6.2), Vector3(-14.0, 1.45, 0.0), conc_wall, false)
-	_add_box(root, "BreakwaterDeckSlab", Vector3(25.4, 0.36, 6.6), Vector3(-14.0, 2.95, 0.0), conc_deck, false)
-	# Crisp armored riprap concrete blocks lining the breakwater waterline!
-	for bi in range(11):
-		var bx := -25.5 + float(bi) * 2.9
-		for bz_s: float in [-3.5, 3.6]:
-			var blk := _add_box(root, "ArmorBlock_%d_%d" % [bi, int(bz_s)], Vector3(1.65, 1.05, 1.35), Vector3(bx, 0.68, bz_s), armor_stone, false)
-			blk.rotation_degrees = Vector3(10.0, 14.0 if bi % 2 == 0 else -12.0, 0.0)
+	# 1. Layered Weathered Concrete Breakwater Pierhead & Jetty Mole Core
+	_add_cyl(root, "BreakwaterHeadWall", 4.7, 5.1, 2.7, Vector3(0.0, 1.40, 0.0), Vector3.ZERO, conc_wall, 14, true)
+	_add_cyl(root, "BreakwaterHeadDeck", 5.0, 5.0, 0.38, Vector3(0.0, 2.92, 0.0), Vector3.ZERO, conc_deck, 14, true)
+	_add_box(root, "BreakwaterSeawallCore", Vector3(25.0, 2.7, 5.8), Vector3(-14.0, 1.40, 0.0), conc_wall, false)
+	_add_box(root, "BreakwaterDeckSlab", Vector3(25.6, 0.38, 6.2), Vector3(-14.0, 2.92, 0.0), conc_deck, true)
+
+	# 1B. Multi-Tiered Irregular Stacked Coastal Armor Rocks / Riprap Boulders sloping down into animated white surf!
+	# 3 staggered concentric rings around the circular lighthouse pierhead (outer wet splash boulders -> upper dry riprap!)
+	var rock_idx := 0
+	var head_tiers := [
+		{"r": 7.6, "y": 0.42, "cnt": 18, "sz": Vector3(2.15, 1.25, 1.85), "mat_i": 2},
+		{"r": 6.4, "y": 1.15, "cnt": 16, "sz": Vector3(1.90, 1.30, 1.65), "mat_i": 1},
+		{"r": 5.4, "y": 1.92, "cnt": 14, "sz": Vector3(1.60, 1.18, 1.45), "mat_i": 0},
+	]
+	for ht: Dictionary in head_tiers:
+		var cnt := int(ht["cnt"])
+		var rad := float(ht["r"])
+		var ry := float(ht["y"])
+		var bsz: Vector3 = ht["sz"]
+		var base_mi := int(ht["mat_i"])
+		for hi in range(cnt):
+			var ang := float(hi) / float(cnt) * TAU + float(base_mi) * 0.24
+			# Skip angles tucked straight inside the west jetty mole (-X)
+			if cos(ang) < -0.78 and absf(sin(ang)) < 0.48:
+				continue
+			var jitter_r := rad + sin(float(hi * 5 + base_mi) * 1.9) * 0.42
+			var px := cos(ang) * jitter_r
+			var pz := sin(ang) * jitter_r
+			var s_mul := 0.84 + fposmod(sin(float(hi * 11 + base_mi * 3)) * 17.3, 0.34)
+			var rmat: Material = stone_mats[clampi(base_mi + (hi % 2) - 1, 0, 2)] as Material
+			var blk := _add_box(root, "HeadArmorRock_%d" % rock_idx, bsz * s_mul, Vector3(px, ry + sin(float(hi) * 2.1) * 0.16, pz), rmat, base_mi == 0)
+			blk.rotation_degrees = Vector3(
+				12.0 + sin(float(hi) * 3.1) * 14.0,
+				rad_to_deg(-ang) + cos(float(hi) * 2.3) * 22.0,
+				sin(float(hi) * 4.2) * 16.0
+			)
+			blk.add_to_group("d07_breakwater_armor_rocks")
+			rock_idx += 1
+
+	# Staggered multi-tier riprap armor boulder slopes lining both flanks & west nose of the jetty mole!
+	for side_z: float in [-1.0, 1.0]:
+		for tier_i in range(3):
+			var z_off := side_z * (4.9 - float(tier_i) * 0.92)
+			var y_off := 0.40 + float(tier_i) * 0.76
+			var step_x := 2.05 + float(tier_i) * 0.25
+			var bx := -26.8 + float(tier_i) * 0.8
+			var bi_r := 0
+			while bx <= -4.4:
+				var jx := bx + sin(float(bi_r * 3 + tier_i) * 2.1) * 0.28
+				var jz := z_off + cos(float(bi_r * 5 + tier_i) * 1.7) * 0.34
+				var bsz := Vector3(1.95 - float(tier_i) * 0.18, 1.18, 1.65 - float(tier_i) * 0.15)
+				var rmat: Material = stone_mats[2 - tier_i] as Material
+				var rock := _add_box(root, "MoleArmorRock_%d_%d_%d" % [int(side_z), tier_i, bi_r], bsz, Vector3(jx, y_off, jz), rmat, tier_i == 2)
+				rock.rotation_degrees = Vector3(
+					side_z * (16.0 - float(tier_i) * 3.0) + sin(float(bi_r) * 2.7) * 9.0,
+					sin(float(bi_r * 7 + tier_i)) * 28.0,
+					cos(float(bi_r * 4)) * 12.0
+				)
+				rock.add_to_group("d07_breakwater_armor_rocks")
+				bx += step_x
+				bi_r += 1
 
 	# Small classic black harbor lamp posts along the breakwater deck (just like ref/Gemini_Generated_Image (1).jpeg!)
 	for lx: float in [-21.0, -13.0, -6.5]:
 		_add_cyl(root, "JettyLampPole_%d" % int(-lx), 0.08, 0.11, 2.8, Vector3(lx, 4.45, 2.1), Vector3.ZERO, steel_rail, 8, false)
 		_add_box(root, "JettyLampHead_%d" % int(-lx), Vector3(0.38, 0.42, 0.38), Vector3(lx, 5.95, 2.1), dock_lamp, false)
 
-	# Crisp White Surf Foam Collar & Dark Water-Contact Reflection hugging the armored breakwater stones!
-	var bw_foam := _add_oval_foam_collar(root, "BreakwaterFoam", 42.0, 14.5, 0.54)
-	bw_foam.position = Vector3(-11.0, 0.14, 0.0)
-	_add_water_contact_shadow(root, "BreakwaterWaterShadow", 46.0, 18.0, Vector3(-11.0, 0.06, 0.0), 0.56)
+	# Frothy Animated White Surf Foam (foam_mode = 2) & Deep Submerged Stone Shadow clearly hugging the outer breakwater rocks!
+	var head_foam := _add_oval_foam_collar(root, "BreakwaterHeadSurfFoam", 26.8, 26.8, 0.96, 2, 0.64, 0.92)
+	head_foam.position = Vector3(0.5, 0.065, 0.0)
+	var mole_foam := _add_oval_foam_collar(root, "BreakwaterMoleSurfFoam", 44.5, 22.0, 0.94, 2, 0.60, 0.90)
+	mole_foam.position = Vector3(-14.5, 0.06, 0.0)
+	_add_linear_water_foam_skirt(root, "BreakwaterFrontSurfSkirt", 26.0, 3.8, Vector3(-14.5, 0.068, 6.2), 0.0, 0.92, 0.58, 1.05)
+	_add_water_contact_shadow(root, "BreakwaterWaterShadow", 50.0, 23.0, Vector3(-11.0, 0.04, 0.0), 0.62)
 
 	# 2. Iconic Crisp Red-and-White Horizontally Banded Conical Lighthouse (total height ~20.8m above water!)
 	_add_cyl(root, "LighthousePlinth", 3.1, 3.5, 1.6, Vector3(0.0, 3.85, 0.0), Vector3.ZERO, conc_wall, 12, true)
@@ -2058,26 +2355,189 @@ static func _make_unit_box_mm_instance(
 
 
 static func _island_shore_z(world_x: float) -> float:
-	## Smooth curved coastal bay shoreline Z(x) extending continuously across X = +164 .. +620:
-	## Protrudes gently to Z = -172 along the bridge landing & central waterfront (X = 215..420),
-	## then sweeps gracefully deeper into misty outer harbor coastline past X = +460..+620 (NO abrupt stubby end!).
-	var u := clampf((world_x - 164.0) / 456.0, 0.0, 1.0)
-	var west_bend := pow(clampf((210.0 - world_x) / 48.0, 0.0, 1.0), 1.8) * 18.0
-	var east_sweep := pow(clampf((world_x - 420.0) / 200.0, 0.0, 1.0), 1.65) * 42.0
-	var cove_wave := sin(u * PI * 4.0) * 3.8
-	return -173.0 - west_bend - east_sweep + cove_wave
+	## Sweeping Diagonal Coastal Bay Coastline Z(x) extending continuously across X = +196 .. +620:
+	## Meets the Arch Bridge east landing cleanly at X = +248, Z = -173, curves forward along the crisp
+	## right downtown waterfront (X = +290..+540, Z = -172..-186), and recedes diagonally into the bay to the left!
+	var west_diag := pow(clampf((268.0 - world_x) / 72.0, 0.0, 1.0), 1.55) * 34.0
+	var east_sweep := pow(clampf((world_x - 465.0) / 160.0, 0.0, 1.0), 1.60) * 32.0
+	var cove_wave := sin((world_x - 196.0) * 0.022) * 3.2
+	return -173.0 - west_diag - east_sweep + cove_wave
+
+
+static func _append_slender_skyscraper(
+	archetype: String,
+	pk: String,
+	lx: float,
+	base_y: float,
+	lz: float,
+	lw: float,
+	lh: float,
+	ld: float,
+	lcol: Color,
+	seed_i: int,
+	spire_h: float,
+	box_xforms: Dictionary,
+	box_cols: Dictionary,
+	chamfer_xforms: Dictionary,
+	chamfer_cols: Dictionary,
+	round_xforms: Dictionary,
+	round_cols: Dictionary,
+	mech_xforms: Array[Transform3D],
+	spire_xforms: Array[Transform3D],
+	beacon_xforms: Array[Transform3D]
+) -> void:
+	## Appends 1 of 6 distinct slender skyscraper architectural archetypes (ZERO squat tin-can boxes!):
+	##  1. "ifc_rounded"         - Hong Kong IFC-style slender supertall with tapered rounded/octagonal crown & needle spire
+	##  2. "boc_chamfer"         - Bank-of-China-style crystalline glass tower with diagonal-chamfered prism tiers & twin spires
+	##  3. "art_deco_step"       - Stepped Manhattan / Art-Deco 4-tier setback tower with recessed mechanical crowns & spire
+	##  4. "twin_skybridge"      - Twin slender corporate shafts linked by an elevated glazed skybridge
+	##  5. "terraced_cantilever" - Asymmetric terraced cantilevered modern office block with overhanging upper wing
+	##  6. "waterfront_port"     - Crisp low-rise coastal maritime terminal / harborfront glass office building
+	var cur_y := base_y
+	if archetype == "ifc_rounded":
+		# Slender tapered IFC-style supertall with corner setbacks & sculpted rounded crown!
+		var pod_h := clampf(lh * 0.10, 6.0, 11.0)
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 1.12, pod_h, ld * 1.12)), Vector3(lx, cur_y + pod_h * 0.5, lz)))
+		box_cols[pk].append(lcol.darkened(0.04))
+		cur_y += pod_h
+		var s1_h := lh * 0.44
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw, s1_h, ld)), Vector3(lx, cur_y + s1_h * 0.5, lz)))
+		box_cols[pk].append(lcol)
+		# Vertical sculptural corner fin ribs running up the shaft
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 1.08, s1_h * 0.92, ld * 0.48)), Vector3(lx, cur_y + s1_h * 0.46, lz)))
+		box_cols[pk].append(lcol.lightened(0.03))
+		cur_y += s1_h
+		mech_xforms.append(Transform3D(Basis.from_scale(Vector3(lw * 0.88, 1.8, ld * 0.88)), Vector3(lx, cur_y + 0.9, lz)))
+		cur_y += 1.8
+		var s2_h := lh * 0.26
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.84, s2_h, ld * 0.84)), Vector3(lx, cur_y + s2_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.04))
+		cur_y += s2_h
+		var crown_h := lh * 0.19
+		round_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.84, crown_h, ld * 0.84)), Vector3(lx, cur_y + crown_h * 0.5 - 0.15, lz)))
+		round_cols[pk].append(lcol.lightened(0.08))
+		cur_y += crown_h - 0.20
+		if spire_h > 1.0:
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.42, spire_h * 0.45, 0.42)), Vector3(lx, cur_y + spire_h * 0.225, lz)))
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.20, spire_h * 0.55, 0.20)), Vector3(lx, cur_y + spire_h * 0.45 + spire_h * 0.275, lz)))
+			beacon_xforms.append(Transform3D(Basis.from_scale(Vector3(0.62, 0.62, 0.62)), Vector3(lx, cur_y + spire_h + 0.25, lz)))
+	elif archetype == "boc_chamfer":
+		# Bank-of-China-style crystalline prism: stepped asymmetrical glass shafts capped with diagonal chamfered wedges!
+		var flip_sign := 1.0 if (seed_i % 2 == 0) else -1.0
+		var flip_rot := Basis.IDENTITY if (seed_i % 2 == 0) else Basis(Vector3.UP, PI)
+		var main_h := lh * 0.50
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw, main_h, ld)), Vector3(lx, cur_y + main_h * 0.5, lz)))
+		box_cols[pk].append(lcol)
+		# Lower flanking triangular-chamfer prism wing
+		var wing_h := lh * 0.36
+		var wing_x := lx - flip_sign * lw * 0.36
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.56, wing_h, ld * 0.82)), Vector3(wing_x, cur_y + wing_h * 0.5, lz)))
+		box_cols[pk].append(lcol.darkened(0.03))
+		chamfer_xforms[pk].append(Transform3D(flip_rot.scaled(Vector3(lw * 0.56, lh * 0.16, ld * 0.82)), Vector3(wing_x, cur_y + wing_h + lh * 0.08 - 0.12, lz)))
+		chamfer_cols[pk].append(lcol.lightened(0.05))
+		cur_y += main_h
+		var mid_h := lh * 0.22
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.82, mid_h, ld * 0.84)), Vector3(lx + flip_sign * lw * 0.08, cur_y + mid_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.03))
+		cur_y += mid_h
+		var ch_h := lh * 0.26
+		chamfer_xforms[pk].append(Transform3D(flip_rot.scaled(Vector3(lw * 0.82, ch_h, ld * 0.84)), Vector3(lx + flip_sign * lw * 0.08, cur_y + ch_h * 0.5 - 0.15, lz)))
+		chamfer_cols[pk].append(lcol.lightened(0.07))
+		cur_y += ch_h - 0.25
+		if spire_h > 1.0:
+			var sx_peak := lx + flip_sign * lw * 0.38
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.32, spire_h, 0.32)), Vector3(sx_peak, cur_y + spire_h * 0.5, lz - ld * 0.14)))
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.24, spire_h * 0.82, 0.24)), Vector3(sx_peak - flip_sign * lw * 0.16, cur_y + spire_h * 0.41, lz + ld * 0.14)))
+			beacon_xforms.append(Transform3D(Basis.from_scale(Vector3(0.60, 0.60, 0.60)), Vector3(sx_peak, cur_y + spire_h + 0.22, lz - ld * 0.14)))
+	elif archetype == "art_deco_step":
+		# Classic Manhattan / Art-Deco slender telescoping 4-tier setback skyscraper with needle spire!
+		var t1_h := lh * 0.42
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw, t1_h, ld)), Vector3(lx, cur_y + t1_h * 0.5, lz)))
+		box_cols[pk].append(lcol.darkened(0.02))
+		cur_y += t1_h
+		mech_xforms.append(Transform3D(Basis.from_scale(Vector3(lw * 0.86, 1.5, ld * 0.86)), Vector3(lx, cur_y + 0.75, lz)))
+		cur_y += 1.5
+		var t2_h := lh * 0.24
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.78, t2_h, ld * 0.78)), Vector3(lx, cur_y + t2_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.03))
+		cur_y += t2_h
+		var t3_h := lh * 0.18
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.58, t3_h, ld * 0.58)), Vector3(lx, cur_y + t3_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.06))
+		cur_y += t3_h
+		var t4_h := lh * 0.12
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.36, t4_h, ld * 0.38)), Vector3(lx, cur_y + t4_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.09))
+		cur_y += t4_h
+		if spire_h > 1.0:
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.40, spire_h * 0.45, 0.40)), Vector3(lx, cur_y + spire_h * 0.225, lz)))
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.20, spire_h * 0.55, 0.20)), Vector3(lx, cur_y + spire_h * 0.45 + spire_h * 0.275, lz)))
+			beacon_xforms.append(Transform3D(Basis.from_scale(Vector3(0.58, 0.58, 0.58)), Vector3(lx, cur_y + spire_h + 0.22, lz)))
+	elif archetype == "twin_skybridge":
+		# Twin slender vertical corporate shafts connected by an elevated glass skybridge!
+		var pod_h := clampf(lh * 0.14, 5.5, 9.5)
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 1.18, pod_h, ld * 0.96)), Vector3(lx, cur_y + pod_h * 0.5, lz)))
+		box_cols[pk].append(lcol.darkened(0.04))
+		cur_y += pod_h
+		var shaft_a_h := lh * 0.84
+		var shaft_b_h := lh * 0.72
+		var off_x := lw * 0.34
+		var shaft_w := lw * 0.44
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(shaft_w, shaft_a_h, ld * 0.78)), Vector3(lx + off_x, cur_y + shaft_a_h * 0.5, lz)))
+		box_cols[pk].append(lcol)
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(shaft_w, shaft_b_h, ld * 0.78)), Vector3(lx - off_x, cur_y + shaft_b_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.03))
+		# Elevated glass skybridge linking the twin shafts at ~62% height!
+		var bridge_y := cur_y + shaft_b_h * 0.62
+		box_xforms["glass"].append(Transform3D(Basis.from_scale(Vector3(lw * 0.58, clampf(lh * 0.06, 2.8, 4.4), ld * 0.42)), Vector3(lx, bridge_y, lz)))
+		box_cols["glass"].append(Color(0.88, 0.96, 1.04))
+		# Subtle sloped crown caps atop each twin shaft
+		chamfer_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(shaft_w, lh * 0.09, ld * 0.78)), Vector3(lx + off_x, cur_y + shaft_a_h + lh * 0.045 - 0.12, lz)))
+		chamfer_cols[pk].append(lcol.lightened(0.07))
+		chamfer_xforms[pk].append(Transform3D(Basis(Vector3.UP, PI).scaled(Vector3(shaft_w, lh * 0.08, ld * 0.78)), Vector3(lx - off_x, cur_y + shaft_b_h + lh * 0.04 - 0.12, lz)))
+		chamfer_cols[pk].append(lcol.lightened(0.07))
+		if spire_h > 1.0:
+			var top_y := cur_y + shaft_a_h + lh * 0.09
+			spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.28, spire_h, 0.28)), Vector3(lx + off_x + shaft_w * 0.30, top_y + spire_h * 0.5, lz)))
+			beacon_xforms.append(Transform3D(Basis.from_scale(Vector3(0.56, 0.56, 0.56)), Vector3(lx + off_x + shaft_w * 0.30, top_y + spire_h + 0.20, lz)))
+	elif archetype == "terraced_cantilever":
+		# Asymmetric terraced cantilevered modern office block with overhanging upper terrace & mechanical pergola
+		var side_s := 1.0 if (seed_i % 2 == 0) else -1.0
+		var b1_h := lh * 0.46
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.96, b1_h, ld * 0.94)), Vector3(lx, cur_y + b1_h * 0.5, lz)))
+		box_cols[pk].append(lcol.darkened(0.03))
+		cur_y += b1_h
+		var b2_h := lh * 0.32
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.88, b2_h, ld * 0.86)), Vector3(lx + side_s * lw * 0.14, cur_y + b2_h * 0.5, lz)))
+		box_cols[pk].append(lcol)
+		cur_y += b2_h
+		var b3_h := lh * 0.22
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.64, b3_h, ld * 0.72)), Vector3(lx - side_s * lw * 0.08, cur_y + b3_h * 0.5, lz)))
+		box_cols[pk].append(lcol.lightened(0.05))
+		cur_y += b3_h
+		mech_xforms.append(Transform3D(Basis.from_scale(Vector3(lw * 0.42, 1.8, ld * 0.44)), Vector3(lx - side_s * lw * 0.08, cur_y + 0.9, lz)))
+	else:
+		# "waterfront_port": Crisp low-rise harborfront maritime office / terminal building with glazed cornice
+		var pod_h := lh * 0.36
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 1.04, pod_h, ld * 1.02)), Vector3(lx, cur_y + pod_h * 0.5, lz)))
+		box_cols[pk].append(lcol.darkened(0.04))
+		cur_y += pod_h
+		var up_h := lh * 0.64
+		box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(lw * 0.88, up_h, ld * 0.88)), Vector3(lx, cur_y + up_h * 0.5, lz)))
+		box_cols[pk].append(lcol)
+		cur_y += up_h
+		mech_xforms.append(Transform3D(Basis.from_scale(Vector3(lw * 0.40, 1.4, ld * 0.42)), Vector3(lx, cur_y + 0.7, lz)))
 
 
 static func _build_layer5_coastal_skyline(parent: Node, mats: Dictionary, anim_handles: Dictionary) -> void:
-	## Endless Multi-Tier Hazy Coastal Metropolis (X = +40 .. +620, Z = -175 .. -380, 340+ Batched Structures!):
-	##  - True skyscraper micro-scale window UV density (~3.2x denser on Facade005, Facade023A, Facade022C!)
-	##  - 4 distinct atmospheric depth bands dissolving seamlessly into bright coastal horizon mist (#aed7f2 -> #c4e3f7):
-	##      Band A (Z = -175..-205): Dense waterfront urban fabric (3-10 story apartments, terminals, glass offices)
-	##      Band B (Z = -210..-255): Overlapping mid-city & high-rise district (22m-58m)
-	##      Band C (Z = -260..-305): Iconic Hong Kong / Shanghai landmark skyline cluster (65m-114m, slender stepped crowns!)
-	##      Band D (Z = -315..-380): Ghostly far-horizon metropolis continuation (72%-88% dissolved into sky-blue mist!)
-	##        stretching continuously behind the bridge center span (X = +40) AND far beyond the right edge (X = +620)!
-	##  - Second stream of living waterfront boulevard vehicles cruising along the coastal promenade!
+	## True 14-Layer Diagonal Receding Coastal Metropolis (X = +46 .. +595, Z = -175 .. -510, 420+ Batched Structures!):
+	##  - STRICTLY Z-distance-driven aerial perspective (ZERO Y-axis washout!) cleanly fading from crisp sunlit
+	##    waterfront skyscrapers on the right (Layers 1-4, 18%-38% haze) -> mid-diagonal bay curve (Layers 5-8,
+	##    42%-66% haze) -> faint kilometers-deep metropolis silhouettes right behind the bridge center span
+	##    (Layers 9-14, 68%-88% dissolved into bright horizon sky-blue mist #a7d3f0 -> #c3e3f8)!
+	##  - ZERO squat grey tin-can boxes: 6 distinct slender skyscraper archetypes (IFC rounded-crown supertall,
+	##    Bank-of-China chamfered prism, Art-Deco setback tower, twin-shaft skybridge tower, terraced cantilever,
+	##    low-rise waterfront port offices) across all 3 real ambientCG 1K PBR packs (Facade005, Facade023A, Facade022C)!
 	var root := Node3D.new()
 	root.name = "Layer5_CoastalSkyline"
 	root.add_to_group("d07_far_skyline")
@@ -2085,427 +2545,301 @@ static func _build_layer5_coastal_skyline(parent: Node, mats: Dictionary, anim_h
 	root.set_meta("open_sky_left_max_x", 164.0)
 	parent.add_child(root)
 
-	# 1. Sleek Continuous Coastal Waterfront Seawall & Promenade (X = +164 .. +612, tapering smoothly into mist!)
+	# 1. Continuous Diagonal Coastal Waterfront Seawall & Promenade (X = +196 .. +612)
 	var island_conc := mats["pier_concrete"] as Material
 	var prom_conc := District07Dressing.make_harbor_pier_concrete_mat(Color("#c4ced8"), 0.06, false, 0.18)
-	var seawall_dark := _make_matte(Color("#546474"), 0.86, 0.08)
-	var dock_roof_mat := _make_bridge_steel_mat(Color("#a8bed2"), 0.24, 0.08)
-	var dock_wall_mat := _make_bridge_steel_mat(Color("#c8d6e4"), 0.24, 0.06)
-	var island_base_y := WATER_Y + 3.8 # Waterfront promenade elevation (~ +1.2m world Y)
+	var seawall_dark := _make_matte(Color("#4c5c6c"), 0.86, 0.08)
+	var dock_roof_mat := _make_bridge_steel_mat(Color("#a4bcd2"), 0.26, 0.08)
+	var dock_wall_mat := _make_bridge_steel_mat(Color("#c6d6e4"), 0.24, 0.06)
+	var island_base_y := WATER_Y + 3.6 # Waterfront promenade elevation (~ +1.0m world Y)
 
-	var seg_count := 24
-	var ix_min := 164.0
+	var seg_count := 22
+	var ix_min := 196.0
 	var ix_max := 612.0
 	var seg_w := (ix_max - ix_min) / float(seg_count)
 	for si in range(seg_count):
 		var scx := ix_min + (float(si) + 0.5) * seg_w
 		var sz_front := _island_shore_z(scx)
-		var island_depth := 125.0
+		var island_depth := 180.0
 		var sz_center := sz_front - island_depth * 0.5
-		_add_box(root, "IslandMass_%02d" % si, Vector3(seg_w + 2.8, 4.4, island_depth), Vector3(scx, WATER_Y + 1.5, sz_center), island_conc, false)
-		_add_box(root, "IslandPromenade_%02d" % si, Vector3(seg_w + 3.0, 0.55, 16.0), Vector3(scx, island_base_y - 0.12, sz_front - 8.0), prom_conc, false)
-		_add_box(root, "IslandSeawall_%02d" % si, Vector3(seg_w + 2.4, 4.0, 3.2), Vector3(scx, WATER_Y + 1.8, sz_front + 0.5), island_conc, false)
-		_add_box(root, "IslandTideBand_%02d" % si, Vector3(seg_w + 2.6, 1.3, 3.6), Vector3(scx, WATER_Y + 0.30, sz_front + 0.6), seawall_dark, false)
-		if si % 2 == 0 and si < seg_count - 2:
-			var sf := _add_oval_foam_collar(root, "IslandShoreFoam_%02d" % si, seg_w * 2.2, 10.5, 0.38)
-			sf.position = Vector3(scx, WATER_Y + 0.14, sz_front + 3.2)
-			_add_water_contact_shadow(root, "IslandWaterShadow_%02d" % si, seg_w * 2.4, 13.0, Vector3(scx, WATER_Y + 0.05, sz_front + 4.0), 0.38)
+		_add_box(root, "IslandMass_%02d" % si, Vector3(seg_w + 3.0, 4.2, island_depth), Vector3(scx, WATER_Y + 1.4, sz_center), island_conc, false)
+		_add_box(root, "IslandPromenade_%02d" % si, Vector3(seg_w + 3.2, 0.55, 16.0), Vector3(scx, island_base_y - 0.12, sz_front - 8.0), prom_conc, false)
+		_add_box(root, "IslandSeawall_%02d" % si, Vector3(seg_w + 2.6, 3.8, 3.2), Vector3(scx, WATER_Y + 1.7, sz_front + 0.5), island_conc, false)
+		_add_box(root, "IslandTideBand_%02d" % si, Vector3(seg_w + 2.8, 1.3, 3.6), Vector3(scx, WATER_Y + 0.28, sz_front + 0.6), seawall_dark, false)
+		if si % 2 == 0 and si < seg_count - 1:
+			_add_linear_water_foam_skirt(root, "IslandShoreFoam_%02d" % si, seg_w * 2.15, 5.2, Vector3(scx, WATER_Y + 0.05, sz_front + 3.1), 0.0, 0.72, 0.48, 0.80)
 
-	# Shoreline Ferry Terminal Piers & Compact Waterfront Sheds along the boulevard
-	for dock_x: float in [194.0, 242.0, 298.0, 356.0, 420.0, 488.0, 548.0]:
+	# Shoreline Ferry Terminal Piers & Compact Waterfront Maritime Sheds along the boulevard
+	for dock_x: float in [232.0, 286.0, 344.0, 408.0, 476.0, 542.0]:
 		var dz := _island_shore_z(dock_x)
-		_add_box(root, "IslandFerryPier_%d" % int(dock_x), Vector3(10.0, 2.4, 10.5), Vector3(dock_x, WATER_Y + 1.2, dz + 5.2), island_conc, false)
-		_add_box(root, "IslandTerminal_%d" % int(dock_x), Vector3(15.0, 4.6, 7.8), Vector3(dock_x + 3.5, island_base_y + 2.3, dz - 4.4), dock_wall_mat, false)
-		_add_box(root, "IslandTerminalRoof_%d" % int(dock_x), Vector3(16.0, 0.9, 8.6), Vector3(dock_x + 3.5, island_base_y + 4.9, dz - 4.4), dock_roof_mat, false)
+		_add_box(root, "IslandFerryPier_%d" % int(dock_x), Vector3(9.5, 2.2, 10.0), Vector3(dock_x, WATER_Y + 1.1, dz + 5.0), island_conc, false)
+		_add_box(root, "IslandTerminal_%d" % int(dock_x), Vector3(13.5, 4.4, 7.2), Vector3(dock_x + 3.0, island_base_y + 2.2, dz - 4.2), dock_wall_mat, false)
+		_add_box(root, "IslandTerminalRoof_%d" % int(dock_x), Vector3(14.4, 0.8, 8.0), Vector3(dock_x + 3.0, island_base_y + 4.7, dz - 4.2), dock_roof_mat, false)
 
-	# Second Stream of Living Waterfront Boulevard Vehicles cruising smoothly along the island shoreline!
+	# Properly Scaled, Muted Waterfront Boulevard Vehicles cruising along the coastal promenade!
 	var blvd_mats := [
-		_make_matte(Color("#f4f8fc"), 0.36, 0.20),
-		_make_matte(Color("#dc4438"), 0.38, 0.24),
-		_make_matte(Color("#2c74be"), 0.38, 0.24),
-		_make_matte(Color("#eab428"), 0.38, 0.20),
-		_make_matte(Color("#c4d2e0"), 0.32, 0.36),
+		_make_matte(Color("#9aa4b0"), 0.30, 0.42),
+		_make_matte(Color("#444e5a"), 0.34, 0.36),
+		_make_matte(Color("#cdd4dc"), 0.36, 0.22),
+		_make_matte(Color("#324a62"), 0.34, 0.34),
+		_make_matte(Color("#6a3b3e"), 0.36, 0.28),
 	]
-	var blvd_head := _make_emissive(Color("#fff8e0"), Color("#ffe6a0"), 1.8)
-	var blvd_tail := _make_emissive(Color("#f24e42"), Color("#de2c24"), 1.6)
-	var blvd_min_x := 174.0
+	var blvd_glass := _make_marine_glass(Color("#122230"), 0.02)
+	var blvd_head := _make_emissive(Color("#fff8e0"), Color("#ffe6a0"), 1.6)
+	var blvd_tail := _make_emissive(Color("#e84c40"), Color("#d42c24"), 1.5)
+	var blvd_min_x := 224.0
 	var blvd_max_x := 566.0
-	var blvd_count := 18
+	var blvd_count := 16
 	for bi in range(blvd_count):
 		var bcar := Node3D.new()
 		bcar.name = "WaterfrontBlvdVehicle_%02d" % bi
 		bcar.add_to_group("d07_waterfront_traffic_vehicles")
 		var dir := 1.0 if bi % 2 == 0 else -1.0
 		var bx := lerpf(blvd_min_x, blvd_max_x, float(bi) / float(blvd_count))
-		var bz := -174.8 + (1.4 if dir > 0.0 else -1.4)
-		bcar.position = Vector3(bx, island_base_y + 0.55, bz)
+		var bz := -175.4 + (1.2 if dir > 0.0 else -1.2)
+		bcar.position = Vector3(bx, island_base_y + 0.16, bz)
 		root.add_child(bcar)
-		var is_bus := (bi % 4 == 0)
+		var is_van := (bi % 4 == 0)
 		var bcol: Material = blvd_mats[bi % blvd_mats.size()] as Material
-		if is_bus:
-			_add_box(bcar, "BlvdBus", Vector3(6.2, 1.95, 1.85), Vector3(0.0, 0.95, 0.0), blvd_mats[0], false)
-			_add_box(bcar, "BlvdBusBand", Vector3(6.28, 0.55, 1.90), Vector3(0.0, 0.65, 0.0), blvd_mats[2], false)
+		if is_van:
+			_add_box(bcar, "BlvdVan", Vector3(3.1, 1.02, 1.08), Vector3(0.0, 0.56, 0.0), blvd_mats[2], false)
+			_add_box(bcar, "BlvdVanGlass", Vector3(0.85, 0.36, 1.10), Vector3(dir * 1.05, 0.78, 0.0), blvd_glass, false)
 		else:
-			_add_box(bcar, "BlvdCar", Vector3(3.6, 1.15, 1.60), Vector3(0.0, 0.58, 0.0), bcol, false)
-		_add_box(bcar, "BlvdHead", Vector3(0.32, 0.28, 1.1), Vector3(dir * (3.15 if is_bus else 1.85), 0.45, 0.0), blvd_head, false)
-		_add_box(bcar, "BlvdTail", Vector3(0.32, 0.28, 1.1), Vector3(-dir * (3.15 if is_bus else 1.85), 0.45, 0.0), blvd_tail, false)
+			_add_box(bcar, "BlvdCar", Vector3(2.25, 0.42, 0.96), Vector3(0.0, 0.32, 0.0), bcol, false)
+			_add_box(bcar, "BlvdCab", Vector3(1.15, 0.30, 0.86), Vector3(-dir * 0.10, 0.64, 0.0), blvd_glass, false)
+		_add_box(bcar, "BlvdHead", Vector3(0.12, 0.12, 0.72), Vector3(dir * (1.58 if is_van else 1.15), 0.32, 0.0), blvd_head, false)
+		_add_box(bcar, "BlvdTail", Vector3(0.12, 0.12, 0.72), Vector3(-dir * (1.58 if is_van else 1.15), 0.32, 0.0), blvd_tail, false)
 		anim_handles["bridge_traffic"].append({
 			"node": bcar,
-			"speed": dir * (10.5 + float(bi % 4) * 2.2),
+			"speed": dir * (10.5 + float(bi % 4) * 2.0),
 			"min_x": blvd_min_x,
 			"max_x": blvd_max_x,
 		})
 
-	# 2. Wire ALL 3 Real Scanned ambientCG 1K PBR City Facade Materials with ~3.2x Finer Micro-Window UV Tiling!
-	var uv_glass := Vector2(0.106, 0.114)
-	var uv_modern := Vector2(0.118, 0.126)
-	var uv_office := Vector2(0.096, 0.104)
+	# 2. Wire ALL 3 Real Scanned ambientCG 1K PBR City Facade Packs with Crisp Micro-Window UV Density!
+	var uv_glass := Vector2(0.114, 0.122)
+	var uv_modern := Vector2(0.124, 0.132)
+	var uv_office := Vector2(0.104, 0.112)
 	var mat_glass_reflective := District07Dressing.make_skyline_facade_pbr_mat(
-		"glass_reflective", Color("#e2f0fa"), uv_glass, 1.28, 0.74
+		"glass_reflective", Color("#dff0fc"), uv_glass, 1.30, 0.76
 	)
 	var mat_skyscraper_modern := District07Dressing.make_skyline_facade_pbr_mat(
-		"skyscraper_modern", Color("#e6eef6"), uv_modern, 1.32, 0.64
+		"skyscraper_modern", Color("#e6eef6"), uv_modern, 1.32, 0.66
 	)
 	var mat_office_grid := District07Dressing.make_skyline_facade_pbr_mat(
-		"office_grid", Color("#ecf0f4"), uv_office, 1.24, 0.48
+		"office_grid", Color("#efeae0"), uv_office, 1.26, 0.46
 	)
-	var mech_screen_mat := _make_misty_horizon_metal_mat(Color("#a8c2d8"), 0.52)
-	var spire_steel := _make_misty_horizon_metal_mat(Color("#c6dcf0"), 0.56)
+	var mech_screen_mat := _make_misty_horizon_metal_mat(Color("#a4bed4"), 0.50)
+	var spire_steel := _make_misty_horizon_metal_mat(Color("#c2daf0"), 0.54)
 	var red_strobe := _make_emissive(Color("#ff6a5c"), Color("#ff3a2e"), 1.6)
 	anim_handles["beacon_mats"].append(red_strobe)
 
-	# Clean sunlit pale-grey, ice-blue & coastal architectural tints (ZERO gloomy dark charcoal towers!)
+	# Distinct subtle architectural material tints: cool sky-glass blue, warm limestone-cream, brushed silver-aluminum, pale slate!
 	var glass_tints := [
-		Color(0.92, 0.97, 1.04),
-		Color(0.86, 0.94, 1.02),
-		Color(0.90, 0.98, 1.00),
-		Color(0.96, 0.99, 1.03),
+		Color(0.84, 0.94, 1.04), # Cool sky-glass blue
+		Color(0.90, 0.96, 1.02), # Brushed silver-aluminum curtain-wall
+		Color(0.80, 0.91, 1.00), # Pale maritime slate glass
+		Color(0.94, 0.98, 1.03), # Sunlit ice-blue crystal glass
 	]
 	var modern_tints := [
-		Color(0.96, 0.98, 1.02),
-		Color(0.90, 0.95, 1.01),
-		Color(1.00, 0.99, 0.96),
-		Color(0.88, 0.94, 1.00),
+		Color(0.96, 0.98, 1.02), # Brushed silver-aluminum
+		Color(0.88, 0.94, 1.01), # Pale slate curtain-wall
+		Color(1.02, 0.98, 0.92), # Warm sunlit limestone-cream
+		Color(0.85, 0.93, 1.00), # Cool coastal blue-grey
 	]
 	var office_tints := [
-		Color(1.00, 0.99, 0.96),
-		Color(0.95, 0.97, 1.00),
-		Color(0.98, 0.96, 0.93),
-		Color(0.92, 0.96, 1.00),
+		Color(1.03, 0.98, 0.91), # Warm sunlit limestone-cream
+		Color(0.95, 0.96, 0.98), # Brushed silver concrete
+		Color(1.00, 0.95, 0.89), # Warm sandstone travertine
+		Color(0.90, 0.95, 1.00), # Pale slate masonry
 	]
 
 	var box_xforms := {"glass": [] as Array[Transform3D], "modern": [] as Array[Transform3D], "office": [] as Array[Transform3D]}
 	var box_cols := {"glass": [] as Array[Color], "modern": [] as Array[Color], "office": [] as Array[Color]}
-	var crown_xforms := {"glass": [] as Array[Transform3D], "modern": [] as Array[Transform3D], "office": [] as Array[Transform3D]}
-	var crown_cols := {"glass": [] as Array[Color], "modern": [] as Array[Color], "office": [] as Array[Color]}
+	var chamfer_xforms := {"glass": [] as Array[Transform3D], "modern": [] as Array[Transform3D], "office": [] as Array[Transform3D]}
+	var chamfer_cols := {"glass": [] as Array[Color], "modern": [] as Array[Color], "office": [] as Array[Color]}
+	var round_xforms := {"glass": [] as Array[Transform3D], "modern": [] as Array[Transform3D], "office": [] as Array[Transform3D]}
+	var round_cols := {"glass": [] as Array[Color], "modern": [] as Array[Color], "office": [] as Array[Color]}
 	var mech_xforms: Array[Transform3D] = []
 	var spire_xforms: Array[Transform3D] = []
 	var beacon_xforms: Array[Transform3D] = []
 
-	var band_counts := {"A": 0, "B": 0, "C": 0, "D": 0}
+	var archetype_counts := {
+		"ifc_rounded": 0, "boc_chamfer": 0, "art_deco_step": 0,
+		"twin_skybridge": 0, "terraced_cantilever": 0, "waterfront_port": 0,
+	}
+	var layer_z_depths: Array[float] = []
 	var total_structures := 0
 
 	# --------------------------------------------------------------------------
-	# BAND A — WATERFRONT URBAN FABRIC (Z = -175 .. -205, X = +166 .. +600):
-	# Compact, varied 3-10 story coastal apartments, pier terminals & glass offices packing the shoreline!
+	# 14 STAGGERED DIAGONAL Z-DEPTH LAYERS (Z = -176 .. -508):
+	# Sweeps diagonally from foreground-right waterfront (Layers 1-4: X=+224..+575, Z=-176..-248)
+	# -> mid-diagonal bay curve (Layers 5-8: X=+152..+545, Z=-270..-346)
+	# -> deep kilometers-wide horizon silhouettes visible right behind the center bridge span
+	#    (Layers 9-14: X=+46..+515, Z=-372..-508, 68%-88% dissolved into sky-blue horizon mist!)
 	# --------------------------------------------------------------------------
-	var band_a_rows := [
-		{"z_off": -7.5,  "min_h": 8.5,  "max_h": 17.5, "min_w": 7.0, "max_w": 11.5, "d": 6.8, "pack": 0.94, "bias": "office"},
-		{"z_off": -16.5, "min_h": 12.0, "max_h": 24.5, "min_w": 7.5, "max_w": 12.2, "d": 7.8, "pack": 0.96, "bias": "office_mod"},
-		{"z_off": -26.0, "min_h": 15.0, "max_h": 29.5, "min_w": 8.0, "max_w": 12.5, "d": 8.4, "pack": 0.98, "bias": "office_mod"},
+	var diag_layers := [
+		# FOREGROUND RIGHT WATERFRONT & DOWNTOWN FRONT (Layers 1-4: 18%-38% crisp morning coastal haze)
+		{"idx": 1,  "z": -178.0, "x0": 236.0, "x1": 575.0, "min_h": 11.0, "max_h": 24.0, "min_w": 6.4,  "max_w": 9.8,  "d": 6.8,  "pack": 1.18, "kind": "port"},
+		{"idx": 2,  "z": -198.0, "x0": 246.0, "x1": 572.0, "min_h": 22.0, "max_h": 44.0, "min_w": 6.8,  "max_w": 10.4, "d": 7.6,  "pack": 1.24, "kind": "mid_front"},
+		{"idx": 3,  "z": -222.0, "x0": 268.0, "x1": 566.0, "min_h": 34.0, "max_h": 68.0, "min_w": 7.6,  "max_w": 11.6, "d": 8.6,  "pack": 1.32, "kind": "tall_front"},
+		{"idx": 4,  "z": -246.0, "x0": 238.0, "x1": 558.0, "min_h": 42.0, "max_h": 82.0, "min_w": 8.0,  "max_w": 12.2, "d": 9.2,  "pack": 1.36, "kind": "tall_front"},
+		# MID-DIAGONAL BAY CURVE (Layers 5-8: 42%-66% atmospheric bay mist, sweeping progressively left-back!)
+		{"idx": 5,  "z": -270.0, "x0": 202.0, "x1": 546.0, "min_h": 46.0, "max_h": 86.0, "min_w": 8.4,  "max_w": 12.8, "d": 9.8,  "pack": 1.42, "kind": "mid_diag"},
+		{"idx": 6,  "z": -296.0, "x0": 176.0, "x1": 538.0, "min_h": 44.0, "max_h": 84.0, "min_w": 8.6,  "max_w": 13.0, "d": 10.2, "pack": 1.46, "kind": "mid_diag"},
+		{"idx": 7,  "z": -320.0, "x0": 146.0, "x1": 530.0, "min_h": 40.0, "max_h": 78.0, "min_w": 8.8,  "max_w": 13.4, "d": 10.4, "pack": 1.50, "kind": "mid_diag"},
+		{"idx": 8,  "z": -346.0, "x0": 118.0, "x1": 524.0, "min_h": 36.0, "max_h": 74.0, "min_w": 9.0,  "max_w": 13.6, "d": 10.8, "pack": 1.52, "kind": "mid_diag"},
+		# DEEP CENTER-BACK HORIZON BEHIND THE BRIDGE SPAN (Layers 9-14: 68%-88% dissolved into crisp sky-blue mist!)
+		{"idx": 9,  "z": -374.0, "x0": 88.0,  "x1": 518.0, "min_h": 34.0, "max_h": 76.0, "min_w": 9.2,  "max_w": 13.8, "d": 11.0, "pack": 1.56, "kind": "deep_mist"},
+		{"idx": 10, "z": -400.0, "x0": 68.0,  "x1": 512.0, "min_h": 32.0, "max_h": 72.0, "min_w": 9.4,  "max_w": 14.0, "d": 11.2, "pack": 1.60, "kind": "deep_mist"},
+		{"idx": 11, "z": -426.0, "x0": 56.0,  "x1": 506.0, "min_h": 30.0, "max_h": 68.0, "min_w": 9.6,  "max_w": 14.2, "d": 11.5, "pack": 1.64, "kind": "deep_mist"},
+		{"idx": 12, "z": -454.0, "x0": 48.0,  "x1": 500.0, "min_h": 28.0, "max_h": 66.0, "min_w": 9.8,  "max_w": 14.4, "d": 11.8, "pack": 1.68, "kind": "deep_mist"},
+		{"idx": 13, "z": -480.0, "x0": 44.0,  "x1": 492.0, "min_h": 26.0, "max_h": 62.0, "min_w": 10.0, "max_w": 14.6, "d": 12.0, "pack": 1.72, "kind": "deep_mist"},
+		{"idx": 14, "z": -508.0, "x0": 42.0,  "x1": 484.0, "min_h": 24.0, "max_h": 58.0, "min_w": 10.2, "max_w": 14.8, "d": 12.2, "pack": 1.78, "kind": "deep_mist"},
 	]
-	for ri in range(band_a_rows.size()):
-		var rs: Dictionary = band_a_rows[ri]
-		var sx := 166.0 + float(ri) * 3.5
-		var x_end := 600.0 - float(ri) * 2.0
+
+	for layer_d: Dictionary in diag_layers:
+		var li := int(layer_d["idx"])
+		var z_nom := float(layer_d["z"])
+		layer_z_depths.append(z_nom)
+		var sx := float(layer_d["x0"]) + fposmod(float(li) * 7.3, 11.0)
+		var x_end := float(layer_d["x1"])
+		var kind := str(layer_d["kind"])
 		var b_idx := 0
 		while sx < x_end:
-			var h_seed := fposmod(sin(float(ri + 1) * 19.7 + float(b_idx) * 12.9898) * 43758.5453, 1.0)
-			var w_seed := fposmod(sin(float(ri + 1) * 31.3 + float(b_idx) * 78.233) * 28411.1731, 1.0)
-			var z_seed := fposmod(sin(float(ri + 1) * 7.1  + float(b_idx) * 41.73) * 19341.71, 1.0)
-			var s_seed := fposmod(sin(float(ri + 1) * 23.9 + float(b_idx) * 67.13) * 31297.53, 1.0)
-			var bw := lerpf(float(rs["min_w"]), float(rs["max_w"]), w_seed)
+			var h_seed := fposmod(sin(float(li + 3) * 19.7 + float(b_idx) * 14.13) * 43758.5453, 1.0)
+			var w_seed := fposmod(sin(float(li + 3) * 31.3 + float(b_idx) * 73.21) * 28411.1731, 1.0)
+			var z_seed := fposmod(sin(float(li + 3) * 7.1  + float(b_idx) * 47.73) * 19341.71, 1.0)
+			var s_seed := fposmod(sin(float(li + 3) * 23.9 + float(b_idx) * 61.13) * 31297.53, 1.0)
+			var bw := lerpf(float(layer_d["min_w"]), float(layer_d["max_w"]), w_seed)
 			var bx := sx + bw * 0.5
-			var bz := clampf(_island_shore_z(bx) + float(rs["z_off"]) + (z_seed - 0.5) * 3.6, -205.0, -175.0)
-			var east_taper := 1.0 - clampf((bx - 495.0) / 135.0, 0.0, 0.42)
-			var total_h := lerpf(float(rs["min_h"]), float(rs["max_h"]), pow(h_seed, 1.1)) * east_taper
-			var bd := float(rs["d"]) * lerpf(0.86, 1.12, z_seed)
+			# Diagonal bay coastline sweep: buildings further left sit naturally deeper in Z!
+			var diag_z_shift := clampf((310.0 - bx) / 260.0, 0.0, 1.0) * (18.0 if li <= 8 else 8.0)
+			var bz := z_nom - diag_z_shift + (z_seed - 0.5) * 9.0
+			if li == 1:
+				bz = minf(_island_shore_z(bx) - 8.5, bz)
+			bz = clampf(bz, -514.0, -175.0)
 
-			var pk := "office" if (str(rs["bias"]) == "office" and s_seed < 0.78) else ("office" if s_seed < 0.52 else ("modern" if s_seed < 0.86 else "glass"))
-			var tint_arr: Array = glass_tints if pk == "glass" else (modern_tints if pk == "modern" else office_tints)
-			var col := tint_arr[(ri * 3 + b_idx) % tint_arr.size()] as Color
+			# Graceful skyline rhythm envelope: grows progressively taller & bolder moving diagonally right!
+			var left_env := clampf(0.42 + (bx - 42.0) / 220.0 * 0.58, 0.38, 1.0)
+			var right_env := 1.0 - clampf((bx - 495.0) / 120.0, 0.0, 0.44)
+			var total_h := lerpf(float(layer_d["min_h"]), float(layer_d["max_h"]), pow(h_seed, 1.08)) * left_env * right_env
+			# Enforce strictly slender aspect ratios (NEVER squat fat grey bricks!)
+			if kind != "port":
+				total_h = maxf(total_h, bw * 2.85)
+			var bd := float(layer_d["d"]) * lerpf(0.84, 1.08, z_seed)
 
-			var cur_y := island_base_y
-			var pod_h := minf(total_h * 0.30, 6.2)
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 1.04, pod_h, bd * 1.06)), Vector3(bx, cur_y + pod_h * 0.5, bz)))
-			box_cols[pk].append(col.darkened(0.04))
-			cur_y += pod_h
-			var shaft_h := total_h - pod_h
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.90, shaft_h, bd * 0.90)), Vector3(bx, cur_y + shaft_h * 0.5, bz)))
-			box_cols[pk].append(col)
-			cur_y += shaft_h
-			if b_idx % 2 == 0:
-				mech_xforms.append(Transform3D(Basis.from_scale(Vector3(bw * 0.38, 1.6, bd * 0.42)), Vector3(bx, cur_y + 0.75, bz)))
-
-			band_counts["A"] = int(band_counts["A"]) + 1
-			total_structures += 1
-			sx += bw * float(rs["pack"])
-			b_idx += 1
-
-	# --------------------------------------------------------------------------
-	# BAND B — MID-CITY DISTRICT (Z = -210 .. -255, X = +126 .. +610):
-	# Dense overlapping mid-rise and high-rise towers (22m-58m) with varied widths & setbacks!
-	# --------------------------------------------------------------------------
-	var band_b_rows := [
-		{"z_base": -215.0, "min_h": 22.0, "max_h": 42.0, "min_w": 8.2, "max_w": 13.0, "d": 9.0,  "pack": 0.98, "x0": 152.0, "x1": 608.0, "bias": "modern"},
-		{"z_base": -232.0, "min_h": 28.0, "max_h": 50.0, "min_w": 8.6, "max_w": 13.8, "d": 9.8,  "pack": 1.02, "x0": 136.0, "x1": 608.0, "bias": "mod_glass"},
-		{"z_base": -249.0, "min_h": 32.0, "max_h": 58.0, "min_w": 9.0, "max_w": 14.2, "d": 10.4, "pack": 1.06, "x0": 124.0, "x1": 604.0, "bias": "mod_glass"},
-	]
-	for ri in range(band_b_rows.size()):
-		var rs: Dictionary = band_b_rows[ri]
-		var sx := float(rs["x0"]) + float(ri) * 4.2
-		var x_end := float(rs["x1"])
-		var b_idx := 0
-		while sx < x_end:
-			var h_seed := fposmod(sin(float(ri + 11) * 19.7 + float(b_idx) * 14.13) * 43758.5453, 1.0)
-			var w_seed := fposmod(sin(float(ri + 11) * 31.3 + float(b_idx) * 73.21) * 28411.1731, 1.0)
-			var z_seed := fposmod(sin(float(ri + 11) * 7.1  + float(b_idx) * 47.73) * 19341.71, 1.0)
-			var s_seed := fposmod(sin(float(ri + 11) * 23.9 + float(b_idx) * 61.13) * 31297.53, 1.0)
-			var bw := lerpf(float(rs["min_w"]), float(rs["max_w"]), w_seed)
-			var bx := sx + bw * 0.5
-			var bz := clampf(float(rs["z_base"]) + (z_seed - 0.5) * 9.0, -255.0, -210.0)
-			# Graceful height taper behind left bridge approach (X < 185) and far right coastline (X > 505)
-			var west_taper := clampf((bx - 110.0) / 85.0, 0.42, 1.0)
-			var east_taper := 1.0 - clampf((bx - 500.0) / 135.0, 0.0, 0.48)
-			var total_h := lerpf(float(rs["min_h"]), float(rs["max_h"]), pow(h_seed, 1.08)) * west_taper * east_taper
-			var bd := float(rs["d"]) * lerpf(0.86, 1.14, z_seed)
-
-			var pk := "modern" if (str(rs["bias"]) == "modern" and s_seed < 0.62) else ("glass" if s_seed < 0.56 else ("modern" if s_seed < 0.88 else "office"))
-			var tint_arr: Array = glass_tints if pk == "glass" else (modern_tints if pk == "modern" else office_tints)
-			var col := tint_arr[(ri * 5 + b_idx) % tint_arr.size()] as Color
-
-			var cur_y := island_base_y
-			var pod_h := minf(total_h * 0.22, 8.5)
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 1.05, pod_h, bd * 1.05)), Vector3(bx, cur_y + pod_h * 0.5, bz)))
-			box_cols[pk].append(col.darkened(0.04))
-			cur_y += pod_h
-			var shaft_h := total_h * 0.56
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.88, shaft_h, bd * 0.88)), Vector3(bx, cur_y + shaft_h * 0.5, bz)))
-			box_cols[pk].append(col)
-			cur_y += shaft_h
-			var upper_h := total_h * 0.22
-			if s_seed > 0.64:
-				var flip_rot := Basis.IDENTITY if (b_idx % 2 == 0) else Basis(Vector3.UP, PI)
-				crown_xforms[pk].append(Transform3D(flip_rot.scaled(Vector3(bw * 0.86, upper_h * 1.05, bd * 0.86)), Vector3(bx, cur_y + upper_h * 0.52 - 0.15, bz)))
-				crown_cols[pk].append(col.lightened(0.04))
+			var pk := "office"
+			var arch := "waterfront_port"
+			var sp_h := 0.0
+			if kind == "port":
+				pk = "office" if s_seed < 0.58 else ("modern" if s_seed < 0.86 else "glass")
+				arch = "waterfront_port" if s_seed < 0.65 else "terraced_cantilever"
+			elif kind == "mid_front":
+				pk = "office" if s_seed < 0.36 else ("modern" if s_seed < 0.72 else "glass")
+				arch = "terraced_cantilever" if s_seed < 0.46 else ("art_deco_step" if s_seed < 0.78 else "boc_chamfer")
+			elif kind == "tall_front":
+				pk = "glass" if s_seed < 0.50 else ("modern" if s_seed < 0.84 else "office")
+				if s_seed < 0.28:
+					arch = "art_deco_step"
+					sp_h = lerpf(8.0, 14.0, h_seed) if total_h > 55.0 else 0.0
+				elif s_seed < 0.54:
+					arch = "boc_chamfer"
+					sp_h = lerpf(7.0, 12.0, h_seed) if total_h > 55.0 else 0.0
+				elif s_seed < 0.76:
+					arch = "twin_skybridge"
+				else:
+					arch = "terraced_cantilever"
+			elif kind == "mid_diag":
+				pk = "glass" if s_seed < 0.54 else ("modern" if s_seed < 0.86 else "office")
+				if s_seed < 0.36:
+					arch = "art_deco_step"
+					sp_h = lerpf(8.0, 14.0, h_seed) if total_h > 62.0 else 0.0
+				elif s_seed < 0.62:
+					arch = "boc_chamfer"
+					sp_h = lerpf(9.0, 15.0, h_seed) if total_h > 60.0 else 0.0
+				elif s_seed < 0.82:
+					arch = "twin_skybridge"
+				else:
+					arch = "terraced_cantilever"
 			else:
-				box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.68, upper_h, bd * 0.68)), Vector3(bx, cur_y + upper_h * 0.5, bz)))
-				box_cols[pk].append(col.lightened(0.04))
-				cur_y += upper_h
-				mech_xforms.append(Transform3D(Basis.from_scale(Vector3(bw * 0.36, 2.2, bd * 0.40)), Vector3(bx, cur_y + 1.0, bz)))
+				# Deep far-horizon layers (9-14): sleek readable distant rectangular/setback & prism towers fading into mist!
+				pk = "glass" if s_seed < 0.55 else "modern"
+				if s_seed < 0.42:
+					arch = "art_deco_step"
+					sp_h = lerpf(8.0, 15.0, h_seed) if (total_h > 48.0 and b_idx % 2 == 0) else 0.0
+				elif s_seed < 0.68:
+					arch = "boc_chamfer"
+					sp_h = lerpf(7.0, 13.0, h_seed) if (total_h > 48.0 and b_idx % 3 == 0) else 0.0
+				elif s_seed < 0.86:
+					arch = "twin_skybridge"
+				else:
+					arch = "terraced_cantilever"
 
-			band_counts["B"] = int(band_counts["B"]) + 1
+			var tint_arr: Array = glass_tints if pk == "glass" else (modern_tints if pk == "modern" else office_tints)
+			var col := tint_arr[(li * 5 + b_idx * 3) % tint_arr.size()] as Color
+			var base_y := island_base_y if li <= 6 else (WATER_Y + 2.2)
+
+			_append_slender_skyscraper(
+				arch, pk, bx, base_y, bz, bw, total_h, bd, col, li * 17 + b_idx, sp_h,
+				box_xforms, box_cols, chamfer_xforms, chamfer_cols, round_xforms, round_cols,
+				mech_xforms, spire_xforms, beacon_xforms
+			)
+			archetype_counts[arch] = int(archetype_counts[arch]) + 1
 			total_structures += 1
-			sx += bw * float(rs["pack"])
+			sx += bw * float(layer_d["pack"])
 			b_idx += 1
 
 	# --------------------------------------------------------------------------
-	# BAND C — ICONIC DOWNTOWN CLUSTER (Z = -260 .. -305, X = +112 .. +585):
-	# Supporting high-rise fabric + 12 graceful, slender landmark skyscrapers (65m-114m)
-	# with Hong Kong / Shanghai stepped & tapered silhouettes rising behind the right bridge landing!
+	# 16 ICONIC SLENDER LANDMARK SUPERTALL SKYSCRAPERS (74m - 134m, Width 10.5m - 15.5m!)
+	# Stepping diagonally from behind the right bridge span out to the crisp foreground right waterfront!
 	# --------------------------------------------------------------------------
-	var band_c_rows := [
-		{"z_base": -270.0, "min_h": 38.0, "max_h": 64.0, "min_w": 9.2, "max_w": 14.0, "d": 10.6, "pack": 1.18, "x0": 116.0, "x1": 584.0},
-		{"z_base": -294.0, "min_h": 34.0, "max_h": 62.0, "min_w": 9.6, "max_w": 14.6, "d": 11.2, "pack": 1.24, "x0": 102.0, "x1": 592.0},
-	]
-	for ri in range(band_c_rows.size()):
-		var rs: Dictionary = band_c_rows[ri]
-		var sx := float(rs["x0"]) + float(ri) * 5.8
-		var x_end := float(rs["x1"])
-		var b_idx := 0
-		while sx < x_end:
-			var h_seed := fposmod(sin(float(ri + 23) * 17.3 + float(b_idx) * 19.37) * 43758.5453, 1.0)
-			var w_seed := fposmod(sin(float(ri + 23) * 29.1 + float(b_idx) * 81.11) * 28411.1731, 1.0)
-			var z_seed := fposmod(sin(float(ri + 23) * 11.7 + float(b_idx) * 37.91) * 19341.71, 1.0)
-			var s_seed := fposmod(sin(float(ri + 23) * 37.3 + float(b_idx) * 53.71) * 31297.53, 1.0)
-			var bw := lerpf(float(rs["min_w"]), float(rs["max_w"]), w_seed)
-			var bx := sx + bw * 0.5
-			var bz := clampf(float(rs["z_base"]) + (z_seed - 0.5) * 10.0, -305.0, -260.0)
-			var west_taper := clampf((bx - 92.0) / 115.0, 0.36, 1.0)
-			var east_taper := 1.0 - clampf((bx - 480.0) / 155.0, 0.0, 0.52)
-			var total_h := lerpf(float(rs["min_h"]), float(rs["max_h"]), pow(h_seed, 1.05)) * west_taper * east_taper
-			var bd := float(rs["d"]) * lerpf(0.88, 1.12, z_seed)
-
-			var pk := "glass" if s_seed < 0.62 else "modern"
-			var tint_arr: Array = glass_tints if pk == "glass" else modern_tints
-			var col := tint_arr[(ri * 7 + b_idx) % tint_arr.size()] as Color
-
-			var cur_y := island_base_y
-			var main_h := total_h * 0.72
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.92, main_h, bd * 0.92)), Vector3(bx, cur_y + main_h * 0.5, bz)))
-			box_cols[pk].append(col)
-			cur_y += main_h
-			var top_h := total_h * 0.28
-			if s_seed > 0.55:
-				var flip_rot := Basis.IDENTITY if (b_idx % 2 == 0) else Basis(Vector3.UP, PI)
-				crown_xforms[pk].append(Transform3D(flip_rot.scaled(Vector3(bw * 0.80, top_h, bd * 0.80)), Vector3(bx, cur_y + top_h * 0.5 - 0.15, bz)))
-				crown_cols[pk].append(col.lightened(0.05))
-			else:
-				box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.66, top_h, bd * 0.66)), Vector3(bx, cur_y + top_h * 0.5, bz)))
-				box_cols[pk].append(col.lightened(0.05))
-				cur_y += top_h
-				if total_h > 46.0 and b_idx % 3 == 0:
-					var sp_h := lerpf(8.0, 15.0, h_seed)
-					spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.36, sp_h, 0.36)), Vector3(bx, cur_y + sp_h * 0.5 - 0.2, bz)))
-
-			band_counts["C"] = int(band_counts["C"]) + 1
-			total_structures += 1
-			sx += bw * float(rs["pack"])
-			b_idx += 1
-
-	# 12 Graceful, Slender Iconic Landmark Skyscrapers (68m-114m) in Band C (Z = -266 .. -302)
 	var landmark_specs := [
-		# Iconic Hero Right-of-Bridge Hong Kong / Shanghai Cluster (matches ref/Gemini_Generated_Image (1).jpeg!)
-		{"x": 208.0, "z": -274.0, "w": 11.4, "h": 76.0,  "d": 10.2, "spire": 18.0, "style": "chamfer",  "pack": "glass"},
-		{"x": 236.0, "z": -282.0, "w": 12.8, "h": 112.0, "d": 11.4, "spire": 22.0, "style": "ifc_step", "pack": "glass"},  # Signature slender IFC-style supertall!
-		{"x": 262.0, "z": -270.0, "w": 11.8, "h": 82.0,  "d": 10.4, "spire": 16.0, "style": "twin",     "pack": "modern"},
-		{"x": 288.0, "z": -288.0, "w": 12.2, "h": 96.0,  "d": 10.8, "spire": 20.0, "style": "chamfer",  "pack": "glass"},
-		{"x": 318.0, "z": -276.0, "w": 11.5, "h": 78.0,  "d": 10.2, "spire": 15.0, "style": "ifc_step", "pack": "modern"},
-		# Mid-East Downtown Cluster
-		{"x": 350.0, "z": -284.0, "w": 13.0, "h": 104.0, "d": 11.2, "spire": 22.0, "style": "ifc_step", "pack": "glass"},
-		{"x": 380.0, "z": -272.0, "w": 11.6, "h": 80.0,  "d": 10.2, "spire": 15.0, "style": "twin",     "pack": "modern"},
-		{"x": 412.0, "z": -290.0, "w": 12.4, "h": 94.0,  "d": 10.8, "spire": 18.0, "style": "chamfer",  "pack": "glass"},
-		{"x": 446.0, "z": -278.0, "w": 11.8, "h": 76.0,  "d": 10.2, "spire": 14.0, "style": "ifc_step", "pack": "modern"},
-		# Far-East Tapered Skyline Landmarks extending gracefully toward horizon!
-		{"x": 482.0, "z": -286.0, "w": 11.4, "h": 84.0,  "d": 10.0, "spire": 16.0, "style": "chamfer",  "pack": "glass"},
-		{"x": 518.0, "z": -280.0, "w": 11.0, "h": 72.0,  "d": 9.8,  "spire": 14.0, "style": "twin",     "pack": "modern"},
-		{"x": 554.0, "z": -292.0, "w": 10.8, "h": 68.0,  "d": 9.6,  "spire": 12.0, "style": "ifc_step", "pack": "glass"},
+		# Mid-left faint horizon landmarks peeking gracefully behind the bridge arch span (Z = -355..-430)
+		{"x": 116.0, "z": -418.0, "w": 11.2, "h": 88.0,  "d": 10.2, "spire": 20.0, "arch": "ifc_rounded",    "pack": "glass"},
+		{"x": 154.0, "z": -382.0, "w": 11.8, "h": 98.0,  "d": 10.6, "spire": 22.0, "arch": "boc_chamfer",    "pack": "glass"},
+		{"x": 192.0, "z": -348.0, "w": 11.4, "h": 92.0,  "d": 10.4, "spire": 18.0, "arch": "art_deco_step",  "pack": "modern"},
+		# Iconic Hero Hong Kong IFC / Bank-of-China Diagonal Right Cluster (matches reference image composition!)
+		{"x": 234.0, "z": -302.0, "w": 12.2, "h": 104.0, "d": 11.0, "spire": 24.0, "arch": "boc_chamfer",    "pack": "glass"},
+		{"x": 272.0, "z": -274.0, "w": 14.2, "h": 134.0, "d": 12.6, "spire": 26.0, "arch": "ifc_rounded",    "pack": "glass"},  # Hero Hong Kong IFC Supertall!
+		{"x": 304.0, "z": -236.0, "w": 11.6, "h": 96.0,  "d": 10.4, "spire": 18.0, "arch": "twin_skybridge", "pack": "modern"},
+		{"x": 334.0, "z": -256.0, "w": 12.6, "h": 114.0, "d": 11.2, "spire": 24.0, "arch": "art_deco_step",  "pack": "glass"},
+		{"x": 362.0, "z": -212.0, "w": 11.2, "h": 88.0,  "d": 10.2, "spire": 16.0, "arch": "boc_chamfer",    "pack": "modern"},
+		# Crisp Foreground-Right Downtown Financial District (Z = -196..-284)
+		{"x": 392.0, "z": -244.0, "w": 13.8, "h": 126.0, "d": 12.0, "spire": 25.0, "arch": "ifc_rounded",    "pack": "glass"},
+		{"x": 420.0, "z": -208.0, "w": 11.4, "h": 86.0,  "d": 10.0, "spire": 16.0, "arch": "twin_skybridge", "pack": "modern"},
+		{"x": 452.0, "z": -264.0, "w": 12.4, "h": 108.0, "d": 11.0, "spire": 22.0, "arch": "boc_chamfer",    "pack": "glass"},
+		{"x": 484.0, "z": -226.0, "w": 11.8, "h": 92.0,  "d": 10.4, "spire": 18.0, "arch": "art_deco_step",  "pack": "modern"},
+		{"x": 518.0, "z": -252.0, "w": 11.4, "h": 86.0,  "d": 10.2, "spire": 16.0, "arch": "ifc_rounded",    "pack": "glass"},
+		# Deep Background Cathedral-Scale Horizon Spires (Z = -410..-488) extending city silhouette for km!
+		{"x": 258.0, "z": -436.0, "w": 12.8, "h": 112.0, "d": 11.4, "spire": 22.0, "arch": "art_deco_step",  "pack": "glass"},
+		{"x": 344.0, "z": -462.0, "w": 13.2, "h": 118.0, "d": 11.8, "spire": 24.0, "arch": "ifc_rounded",    "pack": "glass"},
+		{"x": 438.0, "z": -486.0, "w": 12.6, "h": 102.0, "d": 11.2, "spire": 20.0, "arch": "boc_chamfer",    "pack": "modern"},
 	]
 	for li in range(landmark_specs.size()):
 		var ls: Dictionary = landmark_specs[li]
-		var lx := float(ls["x"])
-		var lz := float(ls["z"])
-		var lw := float(ls["w"])
-		var lh := float(ls["h"])
-		var ld := float(ls["d"])
-		var lstyle := str(ls["style"])
 		var lpack := str(ls["pack"])
+		var larch := str(ls["arch"])
 		var lcol := (glass_tints[li % glass_tints.size()] if lpack == "glass" else modern_tints[li % modern_tints.size()]) as Color
-
-		var cur_y := island_base_y
-		var pod_h := 11.0
-		box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 1.15, pod_h, ld * 1.14)), Vector3(lx, cur_y + pod_h * 0.5, lz)))
-		box_cols[lpack].append(lcol.darkened(0.04))
-		cur_y += pod_h
-
-		var main_h := lh * 0.52
-		box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw, main_h, ld)), Vector3(lx, cur_y + main_h * 0.5, lz)))
-		box_cols[lpack].append(lcol)
-		cur_y += main_h
-
-		mech_xforms.append(Transform3D(Basis.from_scale(Vector3(lw * 0.88, 2.0, ld * 0.88)), Vector3(lx, cur_y + 1.0, lz)))
-		cur_y += 2.0
-
-		var spire_x := lx
-		if lstyle == "chamfer":
-			var mid_h := lh * 0.18
-			box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 0.82, mid_h, ld * 0.82)), Vector3(lx, cur_y + mid_h * 0.5, lz)))
-			box_cols[lpack].append(lcol.lightened(0.03))
-			cur_y += mid_h
-			var ch_h := lh * 0.17
-			var flip_sign := 1.0 if (li % 2 == 0) else -1.0
-			var flip := Basis.IDENTITY if (li % 2 == 0) else Basis(Vector3.UP, PI)
-			crown_xforms[lpack].append(Transform3D(flip.scaled(Vector3(lw * 0.82, ch_h, ld * 0.82)), Vector3(lx, cur_y + ch_h * 0.5 - 0.15, lz)))
-			crown_cols[lpack].append(lcol.lightened(0.06))
-			cur_y += ch_h - 0.30
-			spire_x = lx + flip_sign * lw * 0.32
-		elif lstyle == "twin":
-			var twin_h := lh * 0.30
-			for tside: float in [-1.0, 1.0]:
-				var th := twin_h * (1.0 if tside > 0.0 else 0.82)
-				box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 0.42, th, ld * 0.78)), Vector3(lx + tside * lw * 0.25, cur_y + th * 0.5, lz)))
-				box_cols[lpack].append(lcol.lightened(0.05))
-				var cap_c := lh * 0.08
-				crown_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 0.42, cap_c, ld * 0.78)), Vector3(lx + tside * lw * 0.25, cur_y + th + cap_c * 0.5 - 0.12, lz)))
-				crown_cols[lpack].append(lcol.lightened(0.08))
-			cur_y += twin_h + lh * 0.08 - 0.25
-			spire_x = lx + lw * 0.30
-		else:
-			var s1_h := lh * 0.18
-			box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 0.80, s1_h, ld * 0.80)), Vector3(lx, cur_y + s1_h * 0.5, lz)))
-			box_cols[lpack].append(lcol.lightened(0.03))
-			cur_y += s1_h
-			mech_xforms.append(Transform3D(Basis.from_scale(Vector3(lw * 0.70, 1.6, ld * 0.70)), Vector3(lx, cur_y + 0.8, lz)))
-			cur_y += 1.6
-			var s2_h := lh * 0.14
-			box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 0.60, s2_h, ld * 0.60)), Vector3(lx, cur_y + s2_h * 0.5, lz)))
-			box_cols[lpack].append(lcol.lightened(0.06))
-			cur_y += s2_h
-			var s3_h := lh * 0.08
-			box_xforms[lpack].append(Transform3D(Basis.from_scale(Vector3(lw * 0.40, s3_h, ld * 0.42)), Vector3(lx, cur_y + s3_h * 0.5, lz)))
-			box_cols[lpack].append(lcol.lightened(0.10))
-			cur_y += s3_h
-
-		var sp_h := float(ls["spire"])
-		spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.48, sp_h * 0.45, 0.48)), Vector3(spire_x, cur_y + sp_h * 0.225 - 0.20, lz)))
-		spire_xforms.append(Transform3D(Basis.from_scale(Vector3(0.24, sp_h * 0.55, 0.24)), Vector3(spire_x, cur_y + sp_h * 0.45 + sp_h * 0.275 - 0.20, lz)))
-		beacon_xforms.append(Transform3D(Basis.from_scale(Vector3(0.68, 0.68, 0.68)), Vector3(spire_x, cur_y + sp_h + 0.25, lz)))
-		band_counts["C"] = int(band_counts["C"]) + 1
+		var base_y := island_base_y if float(ls["z"]) > -340.0 else (WATER_Y + 2.2)
+		_append_slender_skyscraper(
+			larch, lpack, float(ls["x"]), base_y, float(ls["z"]),
+			float(ls["w"]), float(ls["h"]), float(ls["d"]), lcol, li + 101, float(ls["spire"]),
+			box_xforms, box_cols, chamfer_xforms, chamfer_cols, round_xforms, round_cols,
+			mech_xforms, spire_xforms, beacon_xforms
+		)
+		archetype_counts[larch] = int(archetype_counts[larch]) + 1
 		total_structures += 1
 
-	# --------------------------------------------------------------------------
-	# BAND D — GHOSTLY FAR-HORIZON METROPOLIS CONTINUATION (Z = -315 .. -380, X = +40 .. +620):
-	# Soft, low-contrast distant skyline silhouettes 72%-88% dissolved into bright horizon sky-blue mist
-	# (#b5daf2) visible behind the bridge center span AND continuing endlessly past the far-right edge!
-	# --------------------------------------------------------------------------
-	var band_d_rows := [
-		{"z_base": -328.0, "min_h": 22.0, "max_h": 68.0, "min_w": 9.5,  "max_w": 15.5, "d": 11.5, "pack": 1.12, "x0": 48.0, "x1": 620.0},
-		{"z_base": -362.0, "min_h": 18.0, "max_h": 58.0, "min_w": 10.5, "max_w": 17.0, "d": 12.5, "pack": 1.18, "x0": 40.0, "x1": 620.0},
-	]
-	for ri in range(band_d_rows.size()):
-		var rs: Dictionary = band_d_rows[ri]
-		var sx := float(rs["x0"]) + float(ri) * 6.4
-		var x_end := float(rs["x1"])
-		var b_idx := 0
-		while sx < x_end:
-			var h_seed := fposmod(sin(float(ri + 41) * 13.7 + float(b_idx) * 23.19) * 43758.5453, 1.0)
-			var w_seed := fposmod(sin(float(ri + 41) * 27.9 + float(b_idx) * 67.43) * 28411.1731, 1.0)
-			var z_seed := fposmod(sin(float(ri + 41) * 9.3  + float(b_idx) * 51.27) * 19341.71, 1.0)
-			var s_seed := fposmod(sin(float(ri + 41) * 33.1 + float(b_idx) * 43.89) * 31297.53, 1.0)
-			var bw := lerpf(float(rs["min_w"]), float(rs["max_w"]), w_seed)
-			var bx := sx + bw * 0.5
-			var bz := clampf(float(rs["z_base"]) + (z_seed - 0.5) * 18.0, -380.0, -315.0)
-
-			# Soft low misty skyline peeking behind the bridge center span (X = 40..160), rising behind downtown,
-			# and gradually tapering gently into the outer coastal horizon past X = 540..620!
-			var west_env := clampf(0.42 + (bx - 40.0) / 170.0 * 0.58, 0.36, 1.0)
-			var east_env := 1.0 - clampf((bx - 520.0) / 140.0, 0.0, 0.56)
-			var total_h := lerpf(float(rs["min_h"]), float(rs["max_h"]), pow(h_seed, 1.15)) * west_env * east_env
-			var bd := float(rs["d"]) * lerpf(0.88, 1.14, z_seed)
-
-			var pk := "glass" if s_seed < 0.55 else "modern"
-			var col := Color(0.95, 0.98, 1.02)
-
-			var cur_y := WATER_Y + 2.0
-			var main_h := total_h * 0.78
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.92, main_h, bd * 0.92)), Vector3(bx, cur_y + main_h * 0.5, bz)))
-			box_cols[pk].append(col)
-			cur_y += main_h
-			var cap_h := total_h * 0.22
-			box_xforms[pk].append(Transform3D(Basis.from_scale(Vector3(bw * 0.66, cap_h, bd * 0.66)), Vector3(bx, cur_y + cap_h * 0.5, bz)))
-			box_cols[pk].append(col)
-
-			band_counts["D"] = int(band_counts["D"]) + 1
-			total_structures += 1
-			sx += bw * float(rs["pack"])
-			b_idx += 1
-
 	root.set_meta("skyline_structure_count", total_structures)
-	root.set_meta("band_counts", band_counts)
+	root.set_meta("z_depth_layer_count", diag_layers.size())
+	root.set_meta("layer_z_depths", layer_z_depths)
+	root.set_meta("archetype_counts", archetype_counts)
 	root.set_meta("uv_scales", {"glass": uv_glass, "modern": uv_modern, "office": uv_office})
 
-	# Commit all 3 real PBR facade pack MultiMesh batches (boxes + sloped chamfered crowns!)
+	# Commit all 3 real PBR facade pack MultiMesh batches (shafts + chamfered prisms + rounded IFC crowns!)
 	var chamfer_mesh := _build_chamfered_crown_mesh()
+	var rounded_mesh := _build_rounded_crown_mesh()
 	var pack_mats := {
 		"glass": mat_glass_reflective,
 		"modern": mat_skyscraper_modern,
@@ -2522,11 +2856,16 @@ static func _build_layer5_coastal_skyline(parent: Node, mats: Dictionary, anim_h
 		if not xf_arr.is_empty():
 			var mmi := _make_unit_box_mm_instance(root, str(pack_names[pk]), xf_arr, col_arr, pack_mats[pk] as Material, "d07_skyline_city_towers")
 			mmi.set_meta("facade_pack", pk)
-		var cxf_arr: Array[Transform3D] = crown_xforms[pk]
-		var ccol_arr: Array[Color] = crown_cols[pk]
+		var cxf_arr: Array[Transform3D] = chamfer_xforms[pk]
+		var ccol_arr: Array[Color] = chamfer_cols[pk]
 		if not cxf_arr.is_empty():
 			var cmmi := _make_unit_mesh_mm_instance(root, str(pack_names[pk]) + "_ChamferCrowns", chamfer_mesh, cxf_arr, ccol_arr, pack_mats[pk] as Material, "d07_skyline_city_towers")
 			cmmi.set_meta("facade_pack", pk)
+		var rxf_arr: Array[Transform3D] = round_xforms[pk]
+		var rcol_arr: Array[Color] = round_cols[pk]
+		if not rxf_arr.is_empty():
+			var rmmi := _make_unit_mesh_mm_instance(root, str(pack_names[pk]) + "_RoundedCrowns", rounded_mesh, rxf_arr, rcol_arr, pack_mats[pk] as Material, "d07_skyline_city_towers")
+			rmmi.set_meta("facade_pack", pk)
 
 	if not mech_xforms.is_empty():
 		_make_unit_box_mm_instance(root, "CityIsland_MechanicalScreens", mech_xforms, [], mech_screen_mat)

@@ -22,6 +22,7 @@ const HARBOR_SHIP_HULL_SHADER := preload("res://shaders/d07_ship_hull.gdshader")
 const HARBOR_SKYLINE_CITY_SHADER := preload("res://shaders/d07_skyline_city.gdshader")
 const HARBOR_CATWALK_SHADER := preload("res://shaders/d07_harbor_catwalk.gdshader")
 const HARBOR_OCEAN_SHADER := preload("res://shaders/d07_harbor_ocean.gdshader")
+const HARBOR_WATER_FOAM_SHADER := preload("res://shaders/d07_water_foam.gdshader")
 const HARBOR_WIND_CLOTH_SHADER := preload("res://shaders/d07_wind_cloth.gdshader")
 const HARBOR_BRIDGE_STEEL_SHADER := preload("res://shaders/d07_bridge_steel.gdshader")
 
@@ -191,17 +192,17 @@ static func make_skyline_facade_pbr_mat(
 			prefix = "Facade005"
 	_bind_ambientcg_pbr(sm, subdir, prefix, true, false)
 	sm.set_shader_parameter("facade_base_col", facade_col)
-	sm.set_shader_parameter("sky_refl_low", Color("#92c8ef"))
-	sm.set_shader_parameter("sky_refl_high", Color("#387ec8"))
-	sm.set_shader_parameter("mist_low_col", Color("#b7dcf4"))
-	sm.set_shader_parameter("mist_high_col", Color("#9accf0"))
+	sm.set_shader_parameter("sky_refl_low", Color("#94ccf2"))
+	sm.set_shader_parameter("sky_refl_high", Color("#3c84cc"))
+	sm.set_shader_parameter("mist_near_col", Color("#a7d3f0"))
+	sm.set_shader_parameter("mist_far_col", Color("#c3e3f8"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("uv_scale", uv_scale)
 	sm.set_shader_parameter("facade_lift", facade_lift)
 	sm.set_shader_parameter("normal_depth", 1.05)
 	sm.set_shader_parameter("glass_refl_boost", glass_refl)
 	sm.set_shader_parameter("mist_start_z", 165.0)
-	sm.set_shader_parameter("mist_end_z", 375.0)
+	sm.set_shader_parameter("mist_end_z", 480.0)
 	sm.set_shader_parameter("water_y", -2.60)
 	sm.set_meta("facade_pack_id", pack_id)
 	sm.set_meta("facade_prefix", prefix)
@@ -234,17 +235,36 @@ static func make_harbor_catwalk_mat(
 static func make_harbor_ocean_mat() -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("shallow_turquoise", Color("#1d7699"))
-	sm.set_shader_parameter("deep_cerulean", Color("#165a82"))
-	sm.set_shader_parameter("sky_reflect_low", Color("#7ac2ea"))
-	sm.set_shader_parameter("sky_reflect_high", Color("#2870c2"))
+	sm.set_shader_parameter("deep_teal_blue", Color("#145674"))
+	sm.set_shader_parameter("mid_cerulean", Color("#227c9c"))
+	sm.set_shader_parameter("grazing_sky_col", Color("#9bcceb"))
+	sm.set_shader_parameter("zenith_sky_col", Color("#3d8bd1"))
 	sm.set_shader_parameter("sun_sparkle_col", Color("#fcffff"))
 	sm.set_shader_parameter("foam_color", Color("#f2f9ff"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.10)
-	sm.set_shader_parameter("wave_speed", 0.78)
-	sm.set_shader_parameter("normal_strength", 0.44)
+	sm.set_shader_parameter("wave_height", 0.042)
+	sm.set_shader_parameter("wave_speed", 0.68)
+	sm.set_shader_parameter("normal_strength", 0.34)
+	return sm
+
+
+static func make_harbor_water_foam_mat(
+	foam_mode: int = 0,
+	foam_intensity: float = 0.88,
+	shadow_intensity: float = 0.62,
+	foam_scale: float = 1.0,
+	lap_speed: float = 1.45
+) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = HARBOR_WATER_FOAM_SHADER
+	sm.set_shader_parameter("foam_col", Color(0.955, 0.988, 1.0, 0.90))
+	sm.set_shader_parameter("shadow_col", Color(0.018, 0.088, 0.142, 0.66))
+	sm.set_shader_parameter("foam_mode", foam_mode)
+	sm.set_shader_parameter("foam_scale", foam_scale)
+	sm.set_shader_parameter("lap_speed", lap_speed)
+	sm.set_shader_parameter("foam_intensity", foam_intensity)
+	sm.set_shader_parameter("shadow_intensity", shadow_intensity)
 	return sm
 
 
