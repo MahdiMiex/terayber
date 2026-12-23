@@ -117,21 +117,23 @@ static func make_harbor_crane_metal_mat(
 
 
 static func make_harbor_bridge_steel_mat(
-	steel_col: Color = Color("#5a6672"),
-	mist_strength: float = 0.16,
-	rust_intensity: float = 0.42,
-	tex_scale: float = 0.32
+	steel_col: Color = Color("#c2ceda"),
+	mist_strength: float = 0.14,
+	rust_intensity: float = 0.14,
+	tex_scale: float = 0.30
 ) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_BRIDGE_STEEL_SHADER
 	_bind_ambientcg_pbr(sm, "crane_painted_yellow", "PaintedMetal001", true, false)
 	sm.set_shader_parameter("steel_col", steel_col)
-	sm.set_shader_parameter("rust_col", Color("#4a2212"))
-	sm.set_shader_parameter("mist_low", Color("#a4cce6"))
-	sm.set_shader_parameter("mist_high", Color("#8abce0"))
+	sm.set_shader_parameter("shadow_sky_col", Color("#769ac4"))
+	sm.set_shader_parameter("rust_col", Color("#603824"))
+	sm.set_shader_parameter("mist_low", Color("#b2d6f2"))
+	sm.set_shader_parameter("mist_high", Color("#94c6f0"))
+	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("tex_scale", tex_scale)
 	sm.set_shader_parameter("mist_strength", mist_strength)
-	sm.set_shader_parameter("normal_depth", 1.40)
+	sm.set_shader_parameter("normal_depth", 1.25)
 	sm.set_shader_parameter("rust_intensity", rust_intensity)
 	return sm
 
@@ -162,28 +164,57 @@ static func make_harbor_ship_hull_mat(
 	return sm
 
 
-static func make_skyline_city_mat(
-	facade_col: Color = Color("#5a6876"),
-	lit_density: float = 0.22,
-	floor_h: float = 3.2,
-	bay_w: float = 2.3
+static func make_skyline_facade_pbr_mat(
+	pack_id: String = "glass_reflective",
+	facade_col: Color = Color("#e8f2fa"),
+	uv_scale: Vector2 = Vector2(0.036, 0.036),
+	facade_lift: float = 1.62,
+	glass_refl: float = 0.78
 ) -> ShaderMaterial:
+	## Real scanned ambientCG 1K PBR City Facade Material:
+	##  - "glass_reflective"  -> city_facades/glass_reflective/Facade005_1K-JPG_*
+	##  - "skyscraper_modern" -> city_facades/skyscraper_modern/Facade023A_1K-JPG_*
+	##  - "office_grid"       -> city_facades/office_grid/Facade022C_1K-JPG_*
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_SKYLINE_CITY_SHADER
+	var subdir := "city_facades/glass_reflective"
+	var prefix := "Facade005"
+	match pack_id:
+		"skyscraper_modern":
+			subdir = "city_facades/skyscraper_modern"
+			prefix = "Facade023A"
+		"office_grid":
+			subdir = "city_facades/office_grid"
+			prefix = "Facade022C"
+		_:
+			subdir = "city_facades/glass_reflective"
+			prefix = "Facade005"
+	_bind_ambientcg_pbr(sm, subdir, prefix, true, false)
 	sm.set_shader_parameter("facade_base_col", facade_col)
-	sm.set_shader_parameter("glass_cool_col", Color("#0f2136"))
-	sm.set_shader_parameter("glass_sky_col", Color("#528ec4"))
-	sm.set_shader_parameter("office_warm_col", Color("#ffe8bc"))
-	sm.set_shader_parameter("mist_low_col", Color("#9ec4de"))
-	sm.set_shader_parameter("mist_high_col", Color("#80b2dc"))
+	sm.set_shader_parameter("sky_refl_low", Color("#94ccf2"))
+	sm.set_shader_parameter("sky_refl_high", Color("#2e74c4"))
+	sm.set_shader_parameter("mist_low_col", Color("#b2d6ef"))
+	sm.set_shader_parameter("mist_high_col", Color("#84bbe8"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
-	sm.set_shader_parameter("floor_height", floor_h)
-	sm.set_shader_parameter("bay_width", bay_w)
-	sm.set_shader_parameter("lit_density", lit_density)
-	sm.set_shader_parameter("mist_start_z", 165.0)
-	sm.set_shader_parameter("mist_end_z", 305.0)
+	sm.set_shader_parameter("uv_scale", uv_scale)
+	sm.set_shader_parameter("facade_lift", facade_lift)
+	sm.set_shader_parameter("normal_depth", 1.15)
+	sm.set_shader_parameter("glass_refl_boost", glass_refl)
+	sm.set_shader_parameter("mist_start_z", 172.0)
+	sm.set_shader_parameter("mist_end_z", 335.0)
 	sm.set_shader_parameter("water_y", -2.60)
+	sm.set_meta("facade_pack_id", pack_id)
+	sm.set_meta("facade_prefix", prefix)
 	return sm
+
+
+static func make_skyline_city_mat(
+	facade_col: Color = Color("#dce8f2"),
+	_lit_density: float = 0.22,
+	_floor_h: float = 3.2,
+	_bay_w: float = 2.3
+) -> ShaderMaterial:
+	return make_skyline_facade_pbr_mat("skyscraper_modern", facade_col, Vector2(0.036, 0.036), 1.68, 0.74)
 
 
 static func make_harbor_catwalk_mat(
@@ -202,17 +233,83 @@ static func make_harbor_catwalk_mat(
 static func make_harbor_ocean_mat() -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = HARBOR_OCEAN_SHADER
-	sm.set_shader_parameter("deep_water_color", Color("#082942"))
-	sm.set_shader_parameter("mid_teal_color", Color("#1a6585"))
-	sm.set_shader_parameter("sky_reflect_color", Color("#448ec8"))
-	sm.set_shader_parameter("horizon_amber_glint", Color("#fff0cc"))
-	sm.set_shader_parameter("foam_color", Color("#f2f8ff"))
+	sm.set_shader_parameter("shallow_turquoise", Color("#2a8ca8"))
+	sm.set_shader_parameter("deep_cerulean", Color("#114b73"))
+	sm.set_shader_parameter("sky_reflect_low", Color("#90ccf0"))
+	sm.set_shader_parameter("sky_reflect_high", Color("#2e76c8"))
+	sm.set_shader_parameter("sun_sparkle_col", Color("#f8fcff"))
+	sm.set_shader_parameter("foam_color", Color("#f2f8fc"))
 	sm.set_shader_parameter("sun_dir", Vector3(0.7404, 0.4703, 0.4803).normalized())
 	sm.set_shader_parameter("quay_wall_z", -5.8)
-	sm.set_shader_parameter("wave_height", 0.14)
-	sm.set_shader_parameter("wave_speed", 0.90)
-	sm.set_shader_parameter("normal_strength", 0.68)
+	sm.set_shader_parameter("wave_height", 0.11)
+	sm.set_shader_parameter("wave_speed", 0.75)
+	sm.set_shader_parameter("normal_strength", 0.42)
 	return sm
+
+
+static func create_harbor_steam_wisp(kind: String = "grate_wisp") -> GPUParticles3D:
+	## Subtle, wispy, translucent coastal steam plume (alpha <= 0.18 — NEVER thick cotton balls!).
+	var particles := GPUParticles3D.new()
+	particles.name = "HarborSteamWisp_%s" % kind
+	particles.add_to_group("soft_steam_vfx")
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.visibility_aabb = AABB(Vector3(-2.0, -0.5, -2.0), Vector3(4.0, 5.0, 4.0))
+	var is_headless := (DisplayServer.get_name() == "headless")
+	particles.emitting = not is_headless
+	particles.visible = not is_headless
+
+	particles.amount = 8 if kind == "grate_wisp" else 10
+	particles.lifetime = 2.2 if kind == "grate_wisp" else 1.85
+	particles.preprocess = 1.2
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(0.22, 0.02, 0.12)
+	proc.direction = Vector3(0.14, 1.0, -0.06)
+	proc.spread = 11.0
+	proc.initial_velocity_min = 0.48
+	proc.initial_velocity_max = 0.85
+	proc.gravity = Vector3(0.18, 0.12, -0.04)
+	proc.damping_min = 0.24
+	proc.damping_max = 0.38
+	proc.angle_min = -18.0
+	proc.angle_max = 18.0
+	proc.angular_velocity_min = -8.0
+	proc.angular_velocity_max = 8.0
+	proc.scale_min = 0.72
+	proc.scale_max = 1.08
+
+	var sc := Curve.new()
+	sc.min_value = 0.0
+	sc.max_value = 1.6
+	sc.add_point(Vector2(0.0, 0.34))
+	sc.add_point(Vector2(0.40, 0.76))
+	sc.add_point(Vector2(1.0, 1.22))
+	var ct := CurveTexture.new()
+	ct.curve = sc
+	proc.scale_curve = ct
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.24, 0.65, 1.0])
+	var peak_a := 0.16 if kind == "grate_wisp" else 0.19
+	var mid_a := 0.09 if kind == "grate_wisp" else 0.11
+	grad.colors = PackedColorArray([
+		Color(0.86, 0.92, 0.96, 0.0),
+		Color(0.88, 0.93, 0.97, peak_a),
+		Color(0.82, 0.90, 0.96, mid_a),
+		Color(0.82, 0.90, 0.96, 0.0),
+	])
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	proc.color_ramp = gt
+
+	var quad := QuadMesh.new()
+	# Slim, vertically elongated wisp instead of bulky round cotton puff
+	quad.size = Vector2(0.32, 0.56)
+	quad.material = VfxFactory.get_soft_smoke_material(Color(0.92, 0.96, 1.0, 0.88))
+	particles.process_material = proc
+	particles.draw_pass_1 = quad
+	return particles
 
 
 static func _bind_d07_pbr_set(sm: ShaderMaterial, stem: String) -> void:
@@ -1819,7 +1916,7 @@ static func spawn_steam_pressure_valve(
 	add_box(root, "ValveFlange", Vector3(0.42, 0.22, 0.42), Vector3(0.0, 2.05, 0.0), pipe_mat, false)
 	add_cyl(root, "ValveWheel", 0.22, 0.05, Vector3(0.0, 2.05, 0.26), Vector3(90.0, 0.0, 0.0), wheel_mat, 8, false)
 
-	var steam := VfxFactory.create_steam_particles("sewer_grate")
+	var steam := create_harbor_steam_wisp("valve_wisp")
 	steam.name = "ValveSteamPlume"
 	steam.position = Vector3(0.24, 2.15, 0.12)
 	root.add_child(steam)
@@ -2453,36 +2550,46 @@ static func spawn_climbable_port_gantry_crane(
 				var s2 := add_box(root, "SideX2_%d_%d" % [li, bi], Vector3(0.14, 0.14, s_len), Vector3(lx, ym, z_mid), yellow_mat, false)
 				s2.rotation_degrees.x = -s_ang
 
-		# Slanted A-Frame Upper Mast rising from front tower top to high apex headblock (Y = truss_top_y -> apex_y)
+		# Slim Open Triangular Steel A-Frame Apex Lattice rising from front tower top to high apex headblock!
 		var rise_y := apex_y - truss_top_y
 		var a_len := Vector2(leg_dz, rise_y).length()
 		var a_ang := rad_to_deg(atan2(rise_y, leg_dz))
-		for cx_off: float in [-0.42, 0.42]:
-			var aleg := add_box(root, "ApexStrut_%d_%d" % [li, int(cx_off * 100)], Vector3(0.28, 0.28, a_len), Vector3(lx + cx_off, truss_top_y + rise_y * 0.5, z_mid), yellow_mat, true)
+		for cx_off: float in [-0.38, 0.38]:
+			var aleg := add_box(root, "ApexStrut_%d_%d" % [li, int(cx_off * 100)], Vector3(0.22, 0.22, a_len), Vector3(lx + cx_off, truss_top_y + rise_y * 0.5, z_mid), yellow_mat, true)
 			aleg.rotation_degrees.x = a_ang
-		# Upper apex tower cross-ties
-		add_box(root, "ApexMidTie_%d" % li, Vector3(1.1, 0.20, 0.24), Vector3(lx, (truss_top_y + apex_y) * 0.5, z_back), yellow_mat, false)
+		# Light open X-lace tie across the triangular apex legs (100% see-through!)
+		add_box(root, "ApexMidTie_%d" % li, Vector3(0.92, 0.16, 0.18), Vector3(lx, (truss_top_y + apex_y) * 0.5, z_back), yellow_mat, false)
+		var apex_x := add_box(root, "ApexCrossStrut_%d" % li, Vector3(0.14, 0.14, leg_dz * 0.55), Vector3(lx, (truss_top_y + apex_y) * 0.5, z_mid - 0.55), yellow_mat, false)
+		apex_x.rotation_degrees.x = -24.0
 
-	# 2. Main Open-Truss Longitudinal Sky-Girder (supporting the 6-7 story runnable DiamondPlate001 boom!)
-	add_box(root, "MainGirderFront", Vector3(span_x + 2.6, 0.68, 0.62), Vector3(0.0, boom_y - 0.54, z_front), yellow_mat, true)
-	add_box(root, "MainGirderBack", Vector3(span_x + 2.6, 0.68, 0.62), Vector3(0.0, boom_y - 0.54, z_back), yellow_mat, true)
-	add_box(root, "UpperTrussChord", Vector3(span_x + 1.8, 0.46, 0.52), Vector3(0.0, truss_top_y, z_back), yellow_mat, false)
-	add_box(root, "ApexCrownBeam", Vector3(span_x - 3.6, 0.82, 0.94), Vector3(0.0, apex_y, z_back), yellow_mat, true)
+	# 2. Slim Open-Lattice Longitudinal Sky-Girder (supporting the 6-7 story runnable DiamondPlate001 boom!)
+	add_box(root, "MainGirderFront", Vector3(span_x + 2.4, 0.52, 0.44), Vector3(0.0, boom_y - 0.46, z_front), yellow_mat, true)
+	add_box(root, "MainGirderBack", Vector3(span_x + 2.4, 0.52, 0.44), Vector3(0.0, boom_y - 0.46, z_back), yellow_mat, true)
+	add_box(root, "UpperTrussChord", Vector3(span_x + 1.4, 0.30, 0.32), Vector3(0.0, truss_top_y, z_back), yellow_mat, false)
+	# Sleek open twin-bar apex headblock truss instead of heavy solid box beam!
+	add_box(root, "ApexCrownBeamTop", Vector3(span_x - 3.8, 0.34, 0.42), Vector3(0.0, apex_y + 0.18, z_back), yellow_mat, true)
+	add_box(root, "ApexCrownBeamBot", Vector3(span_x - 3.8, 0.24, 0.32), Vector3(0.0, apex_y - 0.34, z_back), yellow_mat, false)
+	var apex_segs := maxi(4, int(floor((span_x - 4.4) / 4.5)))
+	var apex_step := (span_x - 4.4) / float(apex_segs)
+	for ai in range(apex_segs):
+		var ax := -half_span + 2.2 + (float(ai) + 0.5) * apex_step
+		var ad := add_box(root, "ApexTrussDiag_%d" % ai, Vector3(apex_step * 0.95, 0.12, 0.12), Vector3(ax, apex_y - 0.08, z_back), yellow_mat, false)
+		ad.rotation_degrees.z = 9.0 if (ai % 2 == 0) else -9.0
 
-	# Open diagonal truss web along the rear upper girder (100% open lattice — wide sunrise & ocean vistas!)
+	# Open diagonal truss web along the rear upper girder (100% open airy lattice — blue sky & Arch Bridge shine right through!)
 	var web_segs := maxi(5, int(floor(span_x / 4.2)))
 	var web_step := (span_x - 4.4) / float(web_segs)
 	for wi in range(web_segs):
 		var wx := -half_span + 2.2 + (float(wi) + 0.5) * web_step
 		var diag_l := Vector2(web_step, truss_top_y - boom_y + 0.4).length()
 		var diag_a := rad_to_deg(atan2(truss_top_y - boom_y + 0.4, web_step)) * (1.0 if wi % 2 == 0 else -1.0)
-		var strut := add_box(root, "WebStrut_%d" % wi, Vector3(diag_l, 0.18, 0.18), Vector3(wx, (boom_y + truss_top_y) * 0.5 - 0.1, z_back), yellow_mat, false)
+		var strut := add_box(root, "WebStrut_%d" % wi, Vector3(diag_l, 0.14, 0.14), Vector3(wx, (boom_y + truss_top_y) * 0.5 - 0.1, z_back), yellow_mat, false)
 		strut.rotation_degrees.z = diag_a
 	# Longitudinal lower portal knee-braces high up at Y = boom_y - 2.6 so the 6-story bay underneath stays cavernous & dramatic!
 	for li in range(leg_xs.size()):
 		var lx: float = float(leg_xs[li])
 		var dir_in := 1.0 if lx < 0.0 else -1.0
-		var kb := add_box(root, "PortalKnee_%d" % li, Vector3(3.8, 0.24, 0.24), Vector3(lx + dir_in * 1.6, boom_y - 1.9, z_front), yellow_mat, false)
+		var kb := add_box(root, "PortalKnee_%d" % li, Vector3(3.8, 0.20, 0.20), Vector3(lx + dir_in * 1.6, boom_y - 1.9, z_front), yellow_mat, false)
 		kb.rotation_degrees.z = dir_in * 38.0
 
 	# Flashing Red Aviation Strobe Beacons atop both Apex corners + tension mast cables
@@ -2506,24 +2613,34 @@ static func spawn_climbable_port_gantry_crane(
 		var knee := add_box(root, "BoomKneeBrace_%d" % bi, Vector3(0.18, 0.18, 2.05), Vector3(bx, boom_y - 1.08, -1.68), yellow_mat, false)
 		knee.rotation_degrees.x = -38.0
 
-	# 4. Long Seaside Cantilever Ship-to-Shore Boom projecting over the harbor (Z = -5.55 .. -24.5) + Tension Forestays!
-	var sea_boom_y := boom_y + 2.4
-	add_box(root, "SeasideBoomL", Vector3(0.56, 0.84, 21.0), Vector3(-2.6, sea_boom_y, -14.2), yellow_mat, false)
-	add_box(root, "SeasideBoomR", Vector3(0.56, 0.84, 21.0), Vector3(2.6, sea_boom_y, -14.2), yellow_mat, false)
-	for sz_tie in [-8.5, -12.5, -16.5, -20.5, -24.2]:
-		add_box(root, "SeaBoomTie_%d" % int(-sz_tie), Vector3(5.8, 0.40, 0.40), Vector3(0.0, sea_boom_y, sz_tie), yellow_mat, false)
-	# Rear Counterweight Machinery House + Recessed Dark Steel Louver Grilles (weathered industrial steel, zero blue slab!)
-	add_box(root, "CounterweightHouse", Vector3(6.2, 2.4, 3.4), Vector3(0.0, sea_boom_y + 0.85, -4.4), yellow_mat, true)
-	add_box(root, "CounterweightCap", Vector3(6.4, 0.18, 3.6), Vector3(0.0, sea_boom_y + 2.12, -4.4), dark_steel, false)
-	for li in range(4):
-		add_box(root, "MachLouver_%d" % li, Vector3(4.6, 0.14, 0.14), Vector3(0.0, sea_boom_y + 0.25 + float(li) * 0.36, -2.68), dark_steel, false)
-	# Diagonal Steel Tension Forestays from Apex Tower down to mid-boom and boom tip!
-	for sx_stay: float in [-2.6, 2.6]:
-		for target_z: float in [-16.0, -23.8]:
-			var p_apex := Vector3(sx_stay, apex_y + 0.2, z_back)
-			var p_tip := Vector3(sx_stay, sea_boom_y + 0.38, target_z)
+	# 4. Airy Open-Lattice Seaside Cantilever Ship-to-Shore Boom (Z = -5.55 .. -24.5) + Triangular A-Frame Apex & Tension Cables!
+	var sea_boom_y := boom_y + 1.85
+	add_box(root, "SeasideBoomL", Vector3(0.36, 0.56, 21.0), Vector3(-2.4, sea_boom_y, -14.2), yellow_mat, false)
+	add_box(root, "SeasideBoomR", Vector3(0.36, 0.56, 21.0), Vector3(2.4, sea_boom_y, -14.2), yellow_mat, false)
+	for sz_tie in [-7.5, -11.5, -15.5, -19.5, -23.8]:
+		add_box(root, "SeaBoomTie_%d" % int(-sz_tie), Vector3(5.2, 0.26, 0.26), Vector3(0.0, sea_boom_y, sz_tie), yellow_mat, false)
+	# Replace bulky enclosed yellow box with sleek open triangular steel A-frame lattice apex & compact exposed hoist winch drums!
+	var winch_y := sea_boom_y + 0.55
+	add_box(root, "WinchSkidFrame", Vector3(4.6, 0.24, 2.2), Vector3(0.0, sea_boom_y + 0.18, -4.4), dark_steel, false)
+	add_cyl(root, "HoistWinchDrumA", 0.42, 1.55, Vector3(-1.1, winch_y + 0.12, -4.5), Vector3(0.0, 0.0, 90.0), dark_steel, 10, false)
+	add_cyl(root, "HoistWinchDrumB", 0.36, 1.25, Vector3(1.15, winch_y + 0.08, -4.5), Vector3(0.0, 0.0, 90.0), dark_steel, 10, false)
+	# Open triangular lattice A-frame masts converging at the apex above the boom center
+	var mid_apex_y := apex_y + 0.85
+	for sx_a: float in [-2.4, 2.4]:
+		var p_top := Vector3(sx_a * 0.72, mid_apex_y, z_back)
+		for z_foot: float in [z_front, z_back - 1.4]:
+			var p_ft := Vector3(sx_a, sea_boom_y + 0.20, z_foot)
+			var d_a := p_top - p_ft
+			var strut_a := add_box(root, "OpenApexA_%d_%d" % [int(sx_a * 10), int(-z_foot * 10)], Vector3(0.20, 0.20, d_a.length()), (p_top + p_ft) * 0.5, yellow_mat, false)
+			strut_a.basis = Basis.looking_at(d_a.normalized(), Vector3.UP)
+	add_box(root, "OpenApexPinBar", Vector3(3.8, 0.24, 0.24), Vector3(0.0, mid_apex_y, z_back), yellow_mat, false)
+	# Slender Diagonal Steel Tension Forestays & Backstays from Open Apex to Boom Tips!
+	for sx_stay: float in [-2.4, 2.4]:
+		var p_apex := Vector3(sx_stay * 0.72, mid_apex_y, z_back)
+		for target_z: float in [-14.5, -23.8, -1.6]:
+			var p_tip := Vector3(sx_stay, sea_boom_y + 0.24, target_z)
 			var d_stay := p_tip - p_apex
-			var stay := add_box(root, "Forestay_%d_%d" % [int(sx_stay * 10), int(-target_z)], Vector3(0.11, 0.11, d_stay.length()), (p_apex + p_tip) * 0.5, dark_steel, false)
+			var stay := add_box(root, "Forestay_%d_%d" % [int(sx_stay * 10), int(absf(target_z))], Vector3(0.09, 0.09, d_stay.length()), (p_apex + p_tip) * 0.5, dark_steel, false)
 			stay.basis = Basis.looking_at(d_stay.normalized(), Vector3.UP)
 
 	# Swinging Suspended Container Spreader (optionally hoisting a real PBR shipping container mid-air!)

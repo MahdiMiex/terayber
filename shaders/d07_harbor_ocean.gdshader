@@ -1,28 +1,29 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Port Sector 07 — Cinematic Physically-Grounded Deep Reflective Coastal Ocean Shader.
-// Smooth 7-octave non-orthogonal irrational-angle wave normals + domain-warped Simplex micro-ripples
-// (ZERO square/waffle tiling!). Rich Fresnel depth contrast: deep sapphire-navy (#082942) at steep
-// angles -> luminous coastal teal (#1a6585) at mid angles -> crisp sky & cloud Fresnel reflection
-// at grazing angles, razor-sharp sparkling golden-white directional sun specular path, darker water
-// contact occlusion beneath quay walls, and frothy organic white shoreline & whitecap foam!
+// Port Sector 07 — Realistic Natural Coastal Harbor Ocean Shader.
+// Eliminates crinkled metallic foil noise completely (dielectric METALLIC = 0.0, smooth multi-scale
+// coastal wave spectrum: broad 6m-14m harbor swells + delicate distance-attenuated 0.6m-1.8m wind
+// ripples across non-orthogonal angles). Depth-driven coastal turquoise (#2a8ca8) inside harbor
+// basins transitioning cleanly to rich maritime cerulean-blue (#114b73) out in the open channel,
+// crisp broken white-silver sun-glitter ribbons dancing across wave crests, organic shoreline foam,
+// directional shadow receiving, and dark water-contact occlusion along quay walls & basins!
 
-uniform vec4 deep_water_color : source_color = vec4(0.031, 0.161, 0.259, 1.0);   // Deep sapphire-navy (#082942)
-uniform vec4 mid_teal_color : source_color = vec4(0.102, 0.396, 0.522, 1.0);     // Luminous coastal teal (#1a6585)
-uniform vec4 sky_reflect_color : source_color = vec4(0.28, 0.56, 0.80, 1.0);
-uniform vec4 horizon_amber_glint : source_color = vec4(1.0, 0.94, 0.80, 1.0);    // Golden-white morning sun glint
-uniform vec4 foam_color : source_color = vec4(0.95, 0.97, 1.0, 1.0);
+uniform vec4 shallow_turquoise : source_color = vec4(0.165, 0.549, 0.659, 1.0);  // Luminous coastal turquoise (#2a8ca8)
+uniform vec4 deep_cerulean : source_color = vec4(0.067, 0.294, 0.451, 1.0);      // Rich maritime cerulean-blue (#114b73)
+uniform vec4 sky_reflect_low : source_color = vec4(0.56, 0.80, 0.94, 1.0);
+uniform vec4 sky_reflect_high : source_color = vec4(0.18, 0.46, 0.78, 1.0);
+uniform vec4 sun_sparkle_col : source_color = vec4(0.98, 0.99, 1.0, 1.0);
+uniform vec4 foam_color : source_color = vec4(0.95, 0.97, 0.99, 1.0);
 uniform vec3 sun_dir = vec3(0.7404, 0.4703, 0.4803);
 
 uniform float quay_wall_z = -5.8;
-uniform float wave_height : hint_range(0.0, 0.5) = 0.14;
-uniform float wave_speed : hint_range(0.1, 3.0) = 0.90;
-uniform float normal_strength : hint_range(0.05, 1.5) = 0.68;
+uniform float wave_height : hint_range(0.0, 0.4) = 0.11;
+uniform float wave_speed : hint_range(0.1, 2.5) = 0.75;
+uniform float normal_strength : hint_range(0.05, 1.2) = 0.42;
 
 varying vec3 v_world_pos;
 
-// Isotropic 2D Simplex Noise (triangular simplex grid — ZERO axis-aligned square/checkerboard cells!)
 vec2 _hash22(vec2 p) {
 	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
 	return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
@@ -42,54 +43,63 @@ float snoise(vec2 p) {
 	return dot(n, vec3(70.0));
 }
 
-float simplex_fbm(vec2 p) {
+float smooth_fbm(vec2 p) {
 	float v = 0.0;
-	float a = 0.52;
-	const mat2 R = mat2(vec2(0.7986, -0.6018), vec2(0.6018, 0.7986));
-	for (int i = 0; i < 4; i++) {
+	float a = 0.55;
+	const mat2 R = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
+	for (int i = 0; i < 3; i++) {
 		v += a * snoise(p);
-		p = R * p * 2.07 + vec2(11.3, 6.7);
-		a *= 0.48;
+		p = R * p * 2.03 + vec2(9.1, 5.7);
+		a *= 0.46;
 	}
 	return v;
 }
 
-vec3 dir_wave(vec2 p, vec2 dir, float freq, float amp, float spd, float t, float phase_warp) {
-	float ph = dot(p, dir) * freq + t * spd + phase_warp;
+// Smooth Gerstner-like wave train returning vec3(height, dH/dx, dH/dz)
+vec3 swell_wave(vec2 p, vec2 dir, float wavelength, float amp, float spd, float t, float warp) {
+	float k = 6.2831853 / wavelength;
+	float ph = dot(p, dir) * k + t * spd + warp;
 	float s = sin(ph);
 	float c = cos(ph);
-	float crest = exp(s * 0.55 - 0.55);
-	float d_crest = crest * 0.55 * c * freq * amp;
-	return vec3((crest - 0.62) * amp, d_crest * dir.x, d_crest * dir.y);
+	// Gentle natural trochoidal crest rounding (never sharp noisy spikes!)
+	float h = s * amp;
+	float slope = c * k * amp;
+	return vec3(h, slope * dir.x, slope * dir.y);
 }
 
-// 7 Non-orthogonal irrational-angle directional wave octaves (14, 51, 87, 129, 163, 211, 253 deg)
-vec3 sample_ocean_waves(vec2 wp, float t, float detail_fade) {
-	float warp_a = snoise(wp * 0.043 + vec2(t * 0.07, -t * 0.05)) * 1.45;
-	float warp_b = snoise(wp * 0.071 + vec2(-t * 0.06, t * 0.08) + vec2(17.2, 9.4)) * 1.15;
+// Natural Multi-Scale Wave Spectrum:
+//  - Broad, slow, smooth harbor swells (wavelength 6m..14m)
+//  - Delicate wind-chop micro-ripples (wavelength 0.6m..1.8m, gently attenuated with distance)
+vec3 sample_natural_waves(vec2 wp, float t, float swell_fade, float chop_fade) {
+	float warp_slow = snoise(wp * 0.032 + vec2(t * 0.04, -t * 0.03)) * 1.10;
+	float warp_med  = snoise(wp * 0.065 + vec2(-t * 0.05, t * 0.06) + vec2(11.4, 7.2)) * 0.85;
 
 	vec3 acc = vec3(0.0);
-	acc += dir_wave(wp, vec2(0.9703,  0.2419), 0.165, 0.28, 1.05, t, warp_a);
-	acc += dir_wave(wp, vec2(0.6293,  0.7771), 0.245, 0.21, 1.24, t, warp_b);
-	acc += dir_wave(wp, vec2(0.0523,  0.9986), 0.370, 0.15, 1.48, t, warp_a * 0.7);
-	acc += dir_wave(wp, vec2(-0.6293, 0.7771), 0.540, 0.11, 1.72, t, -warp_b * 0.8);
-	acc += dir_wave(wp, vec2(-0.9563, 0.2924), 0.830, 0.078 * detail_fade, 2.05, t, warp_a * 0.5);
-	acc += dir_wave(wp, vec2(-0.8572, -0.5150), 1.320, 0.052 * detail_fade, 2.45, t, warp_b * 0.6);
-	acc += dir_wave(wp, vec2(-0.2924, -0.9563), 2.150, 0.034 * detail_fade, 2.95, t, -warp_a * 0.4);
+	// 1. Broad, slow harbor swells (wavelengths 13.8m, 9.6m, 6.8m)
+	acc += swell_wave(wp, normalize(vec2(0.26,  0.96)), 13.8, 0.16, 0.85, t, warp_slow);
+	acc += swell_wave(wp, normalize(vec2(-0.58, 0.81)),  9.6, 0.11, 1.05, t, warp_med);
+	acc += swell_wave(wp, normalize(vec2(0.74,  0.67)),  6.8, 0.075 * swell_fade, 1.24, t, -warp_slow * 0.7);
+
+	// 2. Medium coastal wavelets (wavelengths 3.6m, 2.3m)
+	acc += swell_wave(wp, normalize(vec2(-0.18, 0.98)),  3.6, 0.036 * swell_fade, 1.55, t, warp_med * 0.6);
+	acc += swell_wave(wp, normalize(vec2(0.88, -0.47)),  2.3, 0.022 * swell_fade, 1.85, t, warp_slow * 0.5);
+
+	// 3. Delicate fine wind-chop micro-ripples (wavelengths 1.45m, 0.85m — silky, zero foil noise!)
+	acc += swell_wave(wp, normalize(vec2(0.42,  0.91)),  1.45, 0.011 * chop_fade, 2.35, t, warp_med * 0.35);
+	acc += swell_wave(wp, normalize(vec2(-0.79, 0.61)),  0.88, 0.006 * chop_fade, 2.85, t, -warp_slow * 0.30);
 	return acc;
 }
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME * wave_speed;
-	float shore_damp = clamp((quay_wall_z - wp.z) / 11.0, 0.20, 1.0);
-	float far_damp = 1.0 - smoothstep(140.0, 310.0, quay_wall_z - wp.z);
+	float shore_damp = clamp((quay_wall_z - wp.z) / 10.0, 0.18, 1.0);
+	float far_damp = 1.0 - smoothstep(130.0, 300.0, quay_wall_z - wp.z);
 
 	float h = 0.0;
-	h += sin(dot(wp.xz, vec2(0.9703,  0.2419)) * 0.165 + t * 1.05) * 0.44;
-	h += sin(dot(wp.xz, vec2(0.6293,  0.7771)) * 0.235 + t * 1.22) * 0.30;
-	h += sin(dot(wp.xz, vec2(-0.6293, 0.7771)) * 0.340 - t * 1.45) * 0.16;
-	h += sin(dot(wp.xz, vec2(-0.8572, -0.5150)) * 0.480 + t * 1.75) * 0.10;
+	h += sin(dot(wp.xz, normalize(vec2(0.26, 0.96))) * (6.28318 / 13.8) + t * 0.85) * 0.52;
+	h += sin(dot(wp.xz, normalize(vec2(-0.58, 0.81))) * (6.28318 / 9.6) + t * 1.05) * 0.32;
+	h += sin(dot(wp.xz, normalize(vec2(0.74, 0.67))) * (6.28318 / 6.8) + t * 1.24) * 0.16;
 	VERTEX.y += h * wave_height * shore_damp * (0.20 + 0.80 * far_damp);
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -101,90 +111,101 @@ void fragment() {
 
 	vec3 cam_wpos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float cam_dist = length(cam_wpos - v_world_pos);
-	float detail_fade = 1.0 - smoothstep(35.0, 230.0, cam_dist);
-	float micro_fade = 1.0 - smoothstep(20.0, 130.0, cam_dist);
+	float swell_fade = 1.0 - smoothstep(45.0, 240.0, cam_dist);
+	float chop_fade  = 1.0 - smoothstep(14.0, 95.0, cam_dist);
 
-	vec3 w = sample_ocean_waves(wp, t, 0.38 + 0.62 * detail_fade);
+	vec3 w = sample_natural_waves(wp, t, 0.28 + 0.72 * swell_fade, chop_fade);
 
-	vec2 m_uv1 = mat2(vec2(0.866, -0.500), vec2(0.500, 0.866)) * (wp * 0.44) + vec2(t * 0.24, -t * 0.17);
-	vec2 m_uv2 = mat2(vec2(-0.423, -0.906), vec2(0.906, -0.423)) * (wp * 1.04) + vec2(-t * 0.31, t * 0.22);
-	float m0 = simplex_fbm(m_uv1) * 0.65 + snoise(m_uv2) * 0.35;
-	float eps = 0.085;
-	float mx = (simplex_fbm(m_uv1 + vec2(eps, 0.0)) * 0.65 + snoise(m_uv2 + vec2(eps * 1.8, 0.0)) * 0.35) - m0;
-	float mz = (simplex_fbm(m_uv1 + vec2(0.0, eps)) * 0.65 + snoise(m_uv2 + vec2(0.0, eps * 1.8)) * 0.35) - m0;
+	// Subtle organic liquid wind-ripple variation (anisotropic horizontally like real harbor chop!)
+	vec2 rip_uv1 = vec2(wp.x * 0.28, wp.y * 0.72) + vec2(t * 0.14, -t * 0.11);
+	vec2 rip_uv2 = vec2(wp.x * 0.52, wp.y * 1.15) + vec2(-t * 0.18, t * 0.13);
+	float r0 = smooth_fbm(rip_uv1) * 0.68 + snoise(rip_uv2) * 0.32;
+	float eps = 0.12;
+	float rx = (smooth_fbm(rip_uv1 + vec2(eps, 0.0)) * 0.68 + snoise(rip_uv2 + vec2(eps * 1.4, 0.0)) * 0.32) - r0;
+	float rz = (smooth_fbm(rip_uv1 + vec2(0.0, eps)) * 0.68 + snoise(rip_uv2 + vec2(0.0, eps * 1.4)) * 0.32) - r0;
 
-	float slope_x = w.y * 0.92 + mx * 0.84 * micro_fade;
-	float slope_z = w.z * 0.92 + mz * 0.84 * micro_fade;
-	float n_scale = normal_strength * mix(0.36, 1.0, detail_fade);
-	vec3 wave_nrm_tan = normalize(vec3(-slope_x * n_scale * 2.2, -slope_z * n_scale * 2.2, 1.0));
-	vec3 world_wave_n = normalize(vec3(-slope_x * n_scale * 2.0, 1.0, -slope_z * n_scale * 2.0));
+	// Clean gentle slopes (prevents high-frequency foil aliasing completely!)
+	float slope_x = w.y * 1.15 + rx * 0.22 * chop_fade;
+	float slope_z = w.z * 1.35 + rz * 0.28 * chop_fade;
+	float n_scale = normal_strength * mix(0.32, 1.0, swell_fade);
+	vec3 wave_nrm_tan = normalize(vec3(-slope_x * n_scale, -slope_z * n_scale, 1.0));
+	vec3 world_wave_n = normalize(vec3(-slope_x * n_scale, 1.0, -slope_z * n_scale));
 
-	// Physically grounded Fresnel & view-angle coastal depth absorption:
-	// Steep view -> deep dark sapphire-navy (#082942); Mid angle & backlit wave crests -> luminous teal (#1a6585)!
+	// 1. Depth-Driven Coastal Turquoise (#2a8ca8) -> Rich Maritime Cerulean (#114b73) Palette
 	vec3 view_w = normalize(cam_wpos - v_world_pos);
 	float ndv = clamp(dot(world_wave_n, view_w), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndv, 4.2);
+	// Physically accurate dielectric water Schlick Fresnel (F0 = 0.02)
+	float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 4.6);
 
-	float depth_t = smoothstep(2.0, 48.0, dist_from_quay);
-	float mid_angle_teal = smoothstep(0.18, 0.68, 1.0 - ndv) * (1.0 - fresnel * 0.65);
-	float crest_scatter = smoothstep(-0.06, 0.26, w.x) * (0.45 + 0.55 * (1.0 - depth_t * 0.4));
+	// Inner harbor basin (Z = -5.8..-78) stays luminous sunlit coastal turquoise;
+	// Open shipping channel (Z < -78) deepens smoothly to rich maritime cerulean-blue!
+	float basin_depth = smoothstep(18.0, 108.0, dist_from_quay);
+	float shallow_scatter = (1.0 - basin_depth) * 0.82 + smoothstep(-0.08, 0.18, w.x) * 0.20;
+	vec3 body_col = mix(deep_cerulean.rgb, shallow_turquoise.rgb, clamp(shallow_scatter, 0.0, 0.96));
+	// Gentle darker troughs vs subtly brighter turquoise wave crests
+	body_col *= mix(0.84, 1.12, smoothstep(-0.14, 0.16, w.x));
 
-	vec3 water_col = mix(deep_water_color.rgb, mid_teal_color.rgb, clamp(mid_angle_teal * 0.62 + crest_scatter * 0.48, 0.0, 0.85));
-	// Deeper sapphire ocean color in open deep shipping channel
-	water_col = mix(water_col, deep_water_color.rgb * 0.82, depth_t * 0.38 * ndv);
+	// 2. Grounded Quay Wall & West-Wharf Contact Occlusion / Dark Water Reflection Band
+	float quay_dark = (1.0 - smoothstep(0.0, 5.8, dist_from_quay)) * step(v_world_pos.z, quay_wall_z + 0.6);
+	float west_wharf_d = max(0.0, v_world_pos.x - (-23.0));
+	float west_wharf_dark = (1.0 - smoothstep(0.0, 6.5, west_wharf_d)) * step(v_world_pos.z, -5.8) * (1.0 - smoothstep(95.0, 114.0, dist_from_quay));
+	// Subtle dark reflection footprint along distant island seawall (Z near -168..-176, X > 165)
+	float island_wall_d = abs(v_world_pos.z - (-170.0));
+	float island_dark = (1.0 - smoothstep(0.0, 6.0, island_wall_d)) * smoothstep(155.0, 178.0, v_world_pos.x);
+	float contact_occ = clamp(max(max(quay_dark * 0.78, west_wharf_dark * 0.72), island_dark * 0.55), 0.0, 0.82);
+	body_col *= mix(1.0, 0.36, contact_occ);
 
-	// Darker water-contact occlusion beneath the concrete quay wall & piers (Z near -5.8)
-	float quay_contact_dark = (1.0 - smoothstep(0.0, 6.2, dist_from_quay)) * step(v_world_pos.z, quay_wall_z + 0.8);
-	water_col *= mix(1.0, 0.42, quay_contact_dark * 0.72);
-
-	// Crisp Fresnel Sky & Cloud Reflection at grazing angles (keeps deep sapphire-teal bay rich & non-chalky!)
+	// 3. Soft Physical Coastal Sky Reflection (silky azure-cerulean — never metallic grey foil!)
 	vec3 refl_dir = reflect(-view_w, world_wave_n);
 	float sky_elev = clamp(refl_dir.y, 0.0, 1.0);
-	vec3 env_sky = mix(vec3(0.42, 0.64, 0.82), sky_reflect_color.rgb, pow(sky_elev, 0.48));
-	env_sky = mix(env_sky, vec3(0.05, 0.20, 0.44), pow(sky_elev, 1.18));
-	// Subtle soft reflected clouds drifting across grazing water facets
-	float refl_cloud = smoothstep(0.48, 0.80, simplex_fbm(wp * 0.018 + refl_dir.xz * 2.6 + vec2(t * 0.03, 0.0)) * 0.5 + 0.5);
-	env_sky = mix(env_sky, vec3(0.92, 0.93, 0.92), refl_cloud * 0.30 * (1.0 - sky_elev * 0.5));
-	water_col = mix(water_col, env_sky, clamp(fresnel * 0.58, 0.04, 0.62));
+	vec3 env_sky = mix(sky_reflect_low.rgb, sky_reflect_high.rgb, pow(sky_elev, 0.58));
+	float refl_cloud = smoothstep(0.52, 0.82, smooth_fbm(wp * 0.015 + refl_dir.xz * 2.2 + vec2(t * 0.02, 0.0)) * 0.5 + 0.5);
+	env_sky = mix(env_sky, vec3(0.96, 0.97, 0.98), refl_cloud * 0.24 * (1.0 - sky_elev * 0.5));
+	vec3 water_col = mix(body_col, env_sky, clamp(fresnel * 0.62, 0.04, 0.66));
 
-	// Razor-Sharp Sparkling Golden-White Morning Sunlight Glints dancing across animated wave facets!
+	// 4. Crisp Sparkling Broken White-Silver Sun-Glitter Ribbons dancing across Wave Crests!
+	// Matches the focused sunlit shimmer lane in front of the moored cargo ship in the reference!
 	vec3 sdir = normalize(sun_dir);
-	vec3 half_v = normalize(sdir + view_w);
-	float ndh = max(dot(world_wave_n, half_v), 0.0);
-	float spec_spark = pow(ndh, 190.0);
-	float spec_glint = pow(ndh, 36.0);
-	// Secondary sunlit sea-glitter shimmer across open bay wave crests!
-	vec3 fwd_sun = normalize(vec3(0.46, 0.32, -0.82));
-	vec3 half_fwd = normalize(fwd_sun + view_w);
-	float ndh_fwd = max(dot(world_wave_n, half_fwd), 0.0);
-	float micro_facet_mask = smoothstep(0.06, 0.50, m0 * 0.82 + w.x * 2.4);
-	float fwd_spark = pow(ndh_fwd, 140.0) * 3.0 * micro_facet_mask * smoothstep(10.0, 55.0, dist_from_quay);
+	vec3 half_sun = normalize(sdir + view_w);
+	float ndh_sun = max(dot(world_wave_n, half_sun), 0.0);
+	// Forward coastal morning bounce-glint path angling slightly across the inner harbor basin
+	vec3 basin_sun = normalize(vec3(0.32, 0.34, -0.88));
+	vec3 half_basin = normalize(basin_sun + view_w);
+	float ndh_basin = max(dot(world_wave_n, half_basin), 0.0);
 
-	float sun_glitter = (spec_spark * 5.8 + spec_glint * 0.58 * micro_facet_mask + fwd_spark)
-		* smoothstep(1.5, 9.0, dist_from_quay);
+	// Horizontally elongated liquid wave-crest ribbon mask (breaks shimmer into crisp liquid horizontal glints!)
+	float ribbon_chop = smoothstep(0.16, 0.52, sin(wp.y * 2.45 + w.x * 10.5 + r0 * 4.2 + t * 1.45) * 0.5 + 0.5);
+	float crest_catch = smoothstep(-0.04, 0.12, w.x + r0 * 0.06);
+	float sun_lane = (pow(ndh_sun, 150.0) * 3.8 + pow(ndh_sun, 38.0) * 0.52) * (0.45 + 0.55 * ribbon_chop);
+	float basin_lane = (pow(ndh_basin, 92.0) * 2.8 + pow(ndh_basin, 28.0) * 0.68) * ribbon_chop * crest_catch;
+	float glitter_mask = smoothstep(1.2, 6.5, dist_from_quay) * (1.0 - smoothstep(118.0, 215.0, dist_from_quay)) * (1.0 - contact_occ * 0.85);
+	float sun_glitter = (sun_lane + basin_lane) * glitter_mask;
 
-	// Subtle coastal horizon aerial blend far out at Z = -260..-355 (keeps bay rich deep sapphire-teal!)
-	float mist_horizon = smoothstep(260.0, 355.0, dist_from_quay);
-	vec3 horizon_mist_col = vec3(0.58, 0.76, 0.90);
-	water_col = mix(water_col, horizon_mist_col, mist_horizon * 0.58);
+	// 5. Gentle Far Horizon Aerial Blend (Z = -245..-355)
+	float mist_horizon = smoothstep(245.0, 355.0, dist_from_quay);
+	vec3 horizon_col = vec3(0.66, 0.82, 0.94);
+	water_col = mix(water_col, horizon_col, mist_horizon * 0.52);
 
-	// Frothy Organic White Shoreline & Quay Surf Foam + Wind-Driven Whitecaps
-	float foam_warp = snoise(vec2(wp.x * 0.22 + t * 0.15, wp.y * 0.35 - t * 0.22)) * 0.72
-					+ snoise(vec2(wp.x * 0.62 - t * 0.32, wp.y * 0.85)) * 0.28;
+	// 6. Clean Organic White Shoreline Foam along Quay Wall & West Wharf
+	float foam_warp = snoise(vec2(wp.x * 0.24 + t * 0.12, wp.y * 0.34 - t * 0.16)) * 0.62
+					+ snoise(vec2(wp.x * 0.58 - t * 0.22, wp.y * 0.72)) * 0.24;
 	float shore_d = dist_from_quay + foam_warp;
-	float quay_foam_core = (1.0 - smoothstep(0.0, 1.15, shore_d)) * step(v_world_pos.z, quay_wall_z + 0.4);
-	float lace_noise = simplex_fbm(wp * 0.55 + vec2(t * 0.18, -t * 0.14));
-	float quay_foam_lace = (1.0 - smoothstep(0.22, 3.0, shore_d)) * smoothstep(0.08, 0.56, lace_noise) * step(v_world_pos.z, quay_wall_z + 0.4);
-	float wind_caps = smoothstep(0.18, 0.35, w.x + m0 * 0.15) * smoothstep(12.0, 42.0, dist_from_quay) * (1.0 - mist_horizon) * 0.32;
-	float foam_mask = clamp(quay_foam_core * 0.90 + quay_foam_lace * 0.66 + wind_caps, 0.0, 0.94);
+	float quay_foam_core = (1.0 - smoothstep(0.0, 0.95, shore_d)) * step(v_world_pos.z, quay_wall_z + 0.4);
+	float lace_n = smooth_fbm(wp * 0.48 + vec2(t * 0.14, -t * 0.10));
+	float quay_foam_lace = (1.0 - smoothstep(0.18, 2.5, shore_d)) * smoothstep(0.14, 0.56, lace_n) * step(v_world_pos.z, quay_wall_z + 0.4);
+	float west_foam = (1.0 - smoothstep(0.0, 1.25, west_wharf_d + foam_warp * 0.65)) * step(v_world_pos.z, -5.8) * (1.0 - smoothstep(98.0, 112.0, dist_from_quay)) * 0.78;
+	float gentle_caps = smoothstep(0.16, 0.30, w.x + r0 * 0.08) * smoothstep(14.0, 48.0, dist_from_quay) * (1.0 - mist_horizon) * 0.18;
+	float foam_mask = clamp(quay_foam_core * 0.88 + quay_foam_lace * 0.56 + west_foam + gentle_caps, 0.0, 0.92);
 
 	vec3 final_col = mix(water_col, foam_color.rgb, foam_mask);
 
 	ALBEDO = final_col;
-	ROUGHNESS = mix(0.045, 0.60, clamp(foam_mask + mist_horizon * 0.40, 0.0, 1.0));
-	METALLIC = mix(0.14, 0.0, clamp(foam_mask + mist_horizon, 0.0, 1.0));
-	SPECULAR = 0.98;
-	EMISSION = horizon_amber_glint.rgb * sun_glitter * (1.0 - foam_mask * 0.76) * 0.72;
+	// Dielectric coastal water: METALLIC strictly 0.0, silky roughness smoothly rising with distance!
+	float base_rough = mix(0.09, 0.22, smoothstep(18.0, 160.0, cam_dist));
+	ROUGHNESS = mix(base_rough, 0.68, clamp(foam_mask + mist_horizon * 0.45, 0.0, 1.0));
+	METALLIC = 0.0;
+	SPECULAR = mix(0.72, 0.25, foam_mask);
+	EMISSION = sun_sparkle_col.rgb * sun_glitter * (1.0 - foam_mask * 0.80) * 0.75;
 	NORMAL_MAP = wave_nrm_tan * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = mix(1.15, 0.22, mist_horizon);
+	NORMAL_MAP_DEPTH = mix(0.46, 0.16, smoothstep(20.0, 190.0, cam_dist));
 }

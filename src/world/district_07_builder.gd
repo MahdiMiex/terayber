@@ -161,10 +161,10 @@ func build_district() -> Vector3:
 
 
 func _init_harbor_pbr_materials() -> void:
-	# 1. pier_concrete (Concrete034_1K-JPG) — gritty normal-mapped slabs with high-contrast SSR rain puddles!
-	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#bab6ac"), 0.42, true, 0.40)
-	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#aea99f"), 0.34, true, 0.40)
-	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#9a958c"), 0.24, false, 0.32)
+	# 1. pier_concrete (Concrete034_1K-JPG) — clean sunlit warm-neutral weathered concrete (grey-sandstone) so yellow props pop!
+	_mat_pier_road = District07Dressing.make_harbor_pier_concrete_mat(Color("#bfc6cc"), 0.36, true, 0.40)
+	_mat_pier_apron = District07Dressing.make_harbor_pier_concrete_mat(Color("#b4bbc2"), 0.30, true, 0.40)
+	_mat_quay_wall = District07Dressing.make_harbor_pier_concrete_mat(Color("#9ea5ac"), 0.22, false, 0.32)
 
 	# 2. catwalk_grate (DiamondPlate001_1K-JPG) — gleaming industrial metallic diamond-plate catwalks!
 	_mat_catwalk_grate = District07Dressing.make_harbor_catwalk_mat(Color("#aebbc8"), 0.92)
@@ -1457,12 +1457,9 @@ func _populate_bustling_pier_corridor_vignettes() -> void:
 	_spawn_bg_citizen(Vector3(266.8, SIDEWALK_Y, -2.56), 0, false, {"axis": "idle", "flip_h": true,  "warm_lit": true, "archetype": "d07_npc_crane_tech"})
 	_spawn_bg_citizen(Vector3(330.8, SIDEWALK_Y, -2.56), 2, false, {"axis": "x", "span": 2.4, "speed": 0.76, "phase": 3.4, "warm_lit": true, "archetype": "d07_npc_sailor"})
 
-	# 8. Extra Gentle Rising Steam Wisps from Drainage Grates & Semi-Truck Exhausts + Floating Sunlit Sea-Mist Motes!
-	for gx in [24.0, 44.0, 84.0, 134.0, 174.0, 224.0, 274.0, 324.0, 358.0]:
+	# 8. Subtle Translucent Steam Wisps rising gently ONLY from recessed storm grates + Floating Sunlit Sea-Mist Motes!
+	for gx in [24.0, 84.0, 174.0, 274.0, 358.0]:
 		_spawn_steam_vent(Vector3(float(gx), 0.04, 1.70))
-	# Truck exhaust steam wisps from Berth 01 & Berth 03 Semi-Trucks
-	_spawn_steam_vent(Vector3(19.2, SIDEWALK_Y + 3.1, -3.90))
-	_spawn_steam_vent(Vector3(163.2, SIDEWALK_Y + 3.1, -3.95))
 	# Floating sunlit morning sea-mist motes across the pier
 	for mx in [32.0, 118.0, 210.0, 315.0]:
 		District07Dressing.spawn_sunlit_sea_mist_motes(vig_root, "SunlitSeaMotes_%d" % int(mx), Vector3(float(mx), 2.4, -1.8), 78.0)
@@ -1640,7 +1637,7 @@ func _build_harbor_lights_and_power_grid() -> void:
 # ==============================================================================
 
 func _build_harbor_sunrise_atmosphere() -> void:
-	for sx in [12.0, 62.0, 106.0, 156.0, 198.0, 248.0, 298.0, 354.0]:
+	for sx in [62.0, 156.0, 248.0, 354.0]:
 		_spawn_steam_vent(Vector3(sx, SIDEWALK_Y, -2.48))
 
 	# Clean airy coastal morning sea-spray mist wisps hovering softly along the quay water edge (Z = -6.8)
@@ -1730,8 +1727,8 @@ func _spawn_steam_vent(pos: Vector3) -> void:
 	var grate := _create_visual_box("SteamGrate_%d" % int(pos.x), Vector3(0.75, 0.06, 0.50), pos + Vector3(0.0, 0.03, 0.0), _mat_catwalk_grate)
 	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grate.add_to_group("d07_decorative_props")
-	var steam := VfxFactory.create_steam_particles("sewer_grate")
-	steam.position = pos + Vector3(0.0, 0.14, 0.0)
+	var steam := District07Dressing.create_harbor_steam_wisp("grate_wisp")
+	steam.position = pos + Vector3(0.0, 0.08, 0.0)
 	_world_root.add_child(steam)
 
 

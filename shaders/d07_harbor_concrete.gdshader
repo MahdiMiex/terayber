@@ -11,9 +11,9 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 
-uniform vec4 concrete_tint : source_color = vec4(0.76, 0.74, 0.70, 1.0);
+uniform vec4 concrete_tint : source_color = vec4(0.74, 0.76, 0.78, 1.0);
 uniform vec4 puddle_tint : source_color = vec4(0.14, 0.24, 0.34, 1.0);
-uniform vec4 hazard_yellow : source_color = vec4(0.84, 0.62, 0.14, 1.0);
+uniform vec4 hazard_yellow : source_color = vec4(0.88, 0.66, 0.14, 1.0);
 uniform float slab_scale : hint_range(0.08, 2.0) = 0.40;
 uniform float wetness : hint_range(0.0, 1.0) = 0.42;
 uniform float enable_quay_stripes : hint_range(0.0, 1.0) = 1.0;
@@ -95,12 +95,16 @@ void fragment() {
 	vec3 tex_normal = texture(normal_tex, uv).rgb;
 	float tex_rough = texture(rough_tex, uv).r;
 
+	// Neutralize excessive warm-yellow cast on Concrete034 toward clean sunlit warm-neutral grey-sandstone
+	float tex_lum = dot(tex_albedo, vec3(0.299, 0.587, 0.114));
+	vec3 neutral_albedo = mix(tex_albedo, vec3(tex_lum * 0.98, tex_lum * 0.99, tex_lum * 1.02), 0.38);
+
 	// Grounded weathered concrete albedo with gritty aggregate micro-relief & grime variation
 	float grit_micro = value_noise(tex_p * 8.5) * 0.62 + value_noise(tex_p * 21.0) * 0.38;
 	float macro_n = fbm2(wp * 0.12 + vec2(2.4, 7.1));
 	float grime_patch = smoothstep(0.36, 0.76, fbm2(wp * 0.34 + vec2(8.1, 15.6)));
-	vec3 col = tex_albedo * concrete_tint.rgb * (0.68 + 0.40 * macro_n) * (0.86 + 0.26 * grit_micro);
-	col = mix(col, col * vec3(0.68, 0.66, 0.64), grime_patch * 0.48);
+	vec3 col = neutral_albedo * concrete_tint.rgb * (0.72 + 0.38 * macro_n) * (0.88 + 0.24 * grit_micro);
+	col = mix(col, col * vec3(0.70, 0.71, 0.72), grime_patch * 0.42);
 
 	float seam = 0.0;
 	float cracks = 0.0;
