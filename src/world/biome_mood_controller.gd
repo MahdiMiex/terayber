@@ -297,10 +297,36 @@ func _process(delta: float) -> void:
 		return
 	var desired := compute_target_profile(pos)
 	var alpha := clampf(1.0 - exp(-BLEND_SPEED * delta), 0.0, 1.0)
-	_current = _lerp_profile(_current, desired, alpha)
-	_current_quat = _current_quat.slerp(desired.get("dir_quat", Quaternion.IDENTITY), alpha)
-	_current["dir_quat"] = _current_quat
+	var next_prof := _lerp_profile(_current, desired, alpha)
+	var next_quat := _current_quat.slerp(desired.get("dir_quat", Quaternion.IDENTITY), alpha)
+	next_prof["dir_quat"] = next_quat
+	if _is_mobile_active and _is_profile_converged(_current, next_prof, _current_quat, next_quat):
+		return
+	_current = next_prof
+	_current_quat = next_quat
 	_apply_current()
+
+
+static func _is_profile_converged(a: Dictionary, b: Dictionary, qa: Quaternion, qb: Quaternion) -> bool:
+	if qa.angle_to(qb) > 0.0005:
+		return false
+	for k_var in b.keys():
+		var k: String = str(k_var)
+		if k == "dir_quat":
+			continue
+		var va = a.get(k, null)
+		var vb = b[k]
+		if va == null:
+			return false
+		if vb is Color:
+			var ca := va as Color
+			var cb := vb as Color
+			if absf(ca.r - cb.r) > 0.0005 or absf(ca.g - cb.g) > 0.0005 or absf(ca.b - cb.b) > 0.0005:
+				return false
+		elif vb is float or vb is int:
+			if absf(float(va) - float(vb)) > 0.0005:
+				return false
+	return true
 
 
 static func _lerp_profile(a: Dictionary, b: Dictionary, t: float) -> Dictionary:

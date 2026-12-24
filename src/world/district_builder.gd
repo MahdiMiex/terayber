@@ -4414,6 +4414,35 @@ func _build_foreground_curb_silhouettes() -> void:
 				(fg_wf_buckets[rng.randi_range(0, 2)] as Array).append(fxf)
 		fx += 0.58 if in_heartland else 0.76
 
+	# Mobile-only bottom foreground skirt (Z = +6.85 .. +10.45):
+	# Mobile HUD hides the 4% bottom letterbox bar (and 21.6:9 phones + sprint/wide pullback expose
+	# Z > +7.10), so extend the exact same golden wheat & wildflower carpet to the bottom screen edge
+	# with ZERO change to PC Desktop!
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	var is_mobile_farm := mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+	if is_mobile_farm:
+		var m_rng := RandomNumberGenerator.new()
+		m_rng.seed = 1159907
+		var mfx := -161.5
+		while mfx <= -34.0:
+			var in_hl := (mfx >= -130.0 and mfx <= -44.0)
+			var in_creek_near := (absf(mfx - _get_golden_creek_center_x(8.2)) < 2.2)
+			if not in_creek_near:
+				var skirt_n := 5 if in_hl else 4
+				for _si in range(skirt_n):
+					var swx := mfx + m_rng.randf_range(-0.62, 0.62)
+					var swz := m_rng.randf_range(6.85, 10.45)
+					var sc_h := m_rng.randf_range(0.64, 0.88)
+					var sc_w := m_rng.randf_range(1.22, 1.72)
+					var sxf := _make_grounded_card_transform(swx, swz, fg_quad, sc_w, sc_h, m_rng.randf_range(-18.0, 18.0), m_rng.randf_range(-5.0, 5.0), m_rng.randf() < 0.5, 0.12)
+					(fg_buckets[m_rng.randi_range(0, 3)] as Array).append(sxf)
+				if m_rng.randf() < 0.75:
+					var fwx_m := mfx + m_rng.randf_range(-0.55, 0.55)
+					var fwz_m := m_rng.randf_range(6.40, 9.80)
+					var fwxf_m := _make_grounded_card_transform(fwx_m, fwz_m, fg_quad, m_rng.randf_range(0.95, 1.38), m_rng.randf_range(0.48, 0.74), m_rng.randf_range(-22.0, 22.0), 0.0, m_rng.randf() < 0.5, 0.12)
+					(fg_wf_buckets[m_rng.randi_range(0, 2)] as Array).append(fwxf_m)
+			mfx += 0.66 if in_hl else 0.84
+
 	for vi in range(4):
 		var arr_fg: Array[Transform3D] = []
 		for t in fg_buckets[vi]:

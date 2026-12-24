@@ -21,8 +21,19 @@ extends RefCounted
 ## 4. Preserves exact world transforms, normals, UVs, tangents, materials, cast_shadow,
 ##    and keeps all StaticBody3D / CollisionShape3D physics bodies 100% intact.
 
-const CHUNK_SIZE_X: float = 40.0
+const CHUNK_SIZE_X: float = 12.0
+const WIDE_SLAB_SPLIT_THRESHOLD_X: float = 16.0
+const WIDE_SLAB_SLICE_X: float = 12.0
 const BATCH_ROOT_NAME: String = "MobileStaticBatches"
+
+const WORLD_SPACE_SPLIT_SHADERS: PackedStringArray = [
+	"res://shaders/wet_asphalt.gdshader",
+	"res://shaders/weathered_wall.gdshader",
+	"res://shaders/pbr_outskirts_ground.gdshader",
+	"res://shaders/spire_metal_floor.gdshader",
+	"res://shaders/d07_harbor_concrete.gdshader",
+	"res://shaders/d07_cracked_concrete.gdshader",
+]
 
 const BUILDER_ROOT_NAMES: PackedStringArray = [
 	"DistrictBuilder",
@@ -226,6 +237,10 @@ static func batch_scene(scene: Node) -> Dictionary:
 	batch_root.name = BATCH_ROOT_NAME
 	scene.add_child(batch_root)
 
+	# Subdivide ultra-wide static road/sidewalk BoxMeshes (e.g. 180m wet asphalt slabs) into 12m
+	# visual X-slices so Forward Mobile's 8-light-per-object limit illuminates every street block!
+	var split_stats := _split_wide_lit_slabs(candidates, batch_root, world_triplanar_cache)
+
 	var world_stats := _batch_candidate_list(
 		candidates,
 		batch_root,
@@ -238,10 +253,10 @@ static func batch_scene(scene: Node) -> Dictionary:
 		mesh_arrays_cache
 	)
 
-	var merged_total: int = int(world_stats["merged"])
-	var freed_total: int = int(world_stats["freed"])
-	var cleared_total: int = int(world_stats["cleared"])
-	var created_total: int = int(world_stats["created"])
+	var merged_total: int = int(world_stats["merged"]) + int(split_stats["split_sources"])
+	var freed_total: int = int(world_stats["freed"]) + int(split_stats["freed"])
+	var cleared_total: int = int(world_stats["cleared"]) + int(split_stats["cleared"])
+	var created_total: int = int(world_stats["created"]) + int(split_stats["created"])
 	var rigid_batched: int = 0
 
 	# Phase 2: Local-space rigid-subtree batching for moving scenery props (metro trains, cars, etc.)
@@ -296,6 +311,116 @@ static func _is_descendant_of_any(node: Node, ancestor_ids: Dictionary) -> bool:
 	return false
 
 
+static func _split_wide_lit_slabs(
+	candidates: Array[MeshInstance3D],
+	batch_root: Node,
+	world_triplanar_cache: Dictionary
+) -> Dictionary:
+	var stats := {"split_sources": 0, "freed": 0, "cleared": 0, "created": 0}
+	var kept: Array[MeshInstance3D] = []
+	var slice_idx: int = 0
+	for mi in candidates:
+		if mi == null or not is_instance_valid(mi) or not (mi.mesh is BoxMesh):
+			kept.append(mi)
+			continue
+		var bm := mi.mesh as BoxMesh
+		var gx := mi.global_transform
+		# Only split axis-aligned wide horizontal slabs near the playable corridor (Z > -14m)
+		var b := gx.basis
+		var is_axis_aligned := (
+			absf(b.x.y) < 0.001 and absf(b.x.z) < 0.001
+			and absf(b.y.x) < 0.001 and absf(b.y.z) < 0.001
+			and absf(b.z.x) < 0.001 and absf(b.z.y) < 0.001
+			and b.x.x > 0.0 and b.y.y > 0.0 and b.z.z > 0.0
+		)
+		if not is_axis_aligned or gx.origin.z < -14.0:
+			kept.append(mi)
+			continue
+		var world_w: float = bm.size.x * b.x.x
+		if world_w <= WIDE_SLAB_SPLIT_THRESHOLD_X:
+			kept.append(mi)
+			continue
+		var mat: Material = _resolve_surface_material(mi, bm, 0)
+		if mat == null:
+			kept.append(mi)
+			continue
+		var eff_mat: Material = null
+		if mat is ShaderMaterial:
+			var sh := (mat as ShaderMaterial).shader
+			if sh != null and WORLD_SPACE_SPLIT_SHADERS.has(sh.resource_path):
+				eff_mat = mat
+		elif mat is StandardMaterial3D:
+			var sm := mat as StandardMaterial3D
+			if sm.uv1_triplanar:
+				if sm.uv1_world_triplanar:
+					eff_mat = sm
+				else:
+					var mid := sm.get_instance_id()
+					if world_triplanar_cache.has(mid):
+						eff_mat = world_triplanar_cache[mid] as Material
+					else:
+						var cloned := sm.duplicate() as StandardMaterial3D
+						cloned.uv1_world_triplanar = true
+						world_triplanar_cache[mid] = cloned
+						eff_mat = cloned
+			elif sm.albedo_texture == null and sm.normal_texture == null and sm.roughness_texture == null and sm.emission_texture == null:
+				eff_mat = sm
+		if eff_mat == null:
+			kept.append(mi)
+			continue
+
+		var world_h: float = bm.size.y * b.y.y
+		var world_d: float = bm.size.z * b.z.z
+		var x_start: float = gx.origin.x - world_w * 0.5
+		var num_slices: int = maxi(2, int(ceil(world_w / WIDE_SLAB_SLICE_X)))
+		var step_w: float = world_w / float(num_slices)
+		for si in range(num_slices):
+			var smesh := BoxMesh.new()
+			smesh.size = Vector3(step_w, world_h, world_d)
+			var smi := MeshInstance3D.new()
+			smi.name = "LitSlabSlice_%d" % slice_idx
+			slice_idx += 1
+			smi.mesh = smesh
+			smi.material_override = eff_mat
+			smi.cast_shadow = mi.cast_shadow
+			smi.layers = _compute_mobile_light_layer(Vector3(x_start + (float(si) + 0.5) * step_w, gx.origin.y, gx.origin.z), int(mi.layers))
+			smi.gi_mode = mi.gi_mode
+			smi.position = Vector3(x_start + (float(si) + 0.5) * step_w, gx.origin.y, gx.origin.z)
+			batch_root.add_child(smi)
+			stats["created"] = int(stats["created"]) + 1
+
+		stats["split_sources"] = int(stats["split_sources"]) + 1
+		if mi.get_child_count() == 0 and mi.get_groups().is_empty():
+			mi.visible = false
+			mi.mesh = null
+			mi.queue_free()
+			stats["freed"] = int(stats["freed"]) + 1
+		else:
+			mi.mesh = null
+			stats["cleared"] = int(stats["cleared"]) + 1
+
+	candidates.clear()
+	for kmi in kept:
+		candidates.append(kmi)
+	return stats
+
+
+static func _compute_mobile_light_layer(center: Vector3, orig_layers: int) -> int:
+	# Partition static world geometry into Forward Mobile light-mask zones so underground,
+	# midground, and NPC-rim lights never steal Forward Mobile's 8-light-per-mesh slots
+	# from surface storefronts & wet asphalt:
+	#   Bit 1 (1): Surface street corridor (Y >= -1.2, Z > -8.5)
+	#   Bit 2 (2): Underground / interiors (Y < -1.2)
+	#   Bit 4 (8): Midground & parallax backdrop (Y >= -1.2, Z <= -8.5)
+	if orig_layers != 1:
+		return orig_layers
+	if center.y < -1.2:
+		return 2
+	if center.z <= -8.5:
+		return 8
+	return 1
+
+
 static func _batch_candidate_list(
 	candidates: Array[MeshInstance3D],
 	target_parent: Node,
@@ -329,19 +454,23 @@ static func _batch_candidate_list(
 
 		var chunk_x: int = 0
 		var chunk_y: int = 0
+		var chunk_z: int = 0
 		var cs_int: int = int(mi.cast_shadow)
+		var layers_int: int = int(mi.layers)
 		if use_spatial_chunks:
 			var aabb: AABB = xform * mesh.get_aabb()
 			var center: Vector3 = aabb.get_center()
 			if not center.is_finite():
 				continue
-			chunk_x = int(floor(center.x / CHUNK_SIZE_X))
-			chunk_y = 0 if center.y >= -2.5 else (1 if center.y >= -12.0 else 2)
+			chunk_y = 0 if center.y >= -1.2 else (1 if center.y >= -12.0 else 2)
+			chunk_z = 0 if center.z > -8.5 else 1
+			var eff_chunk_x := 8.0 if (chunk_y == 0 and chunk_z == 0) else CHUNK_SIZE_X
+			chunk_x = int(floor(center.x / eff_chunk_x))
+			layers_int = _compute_mobile_light_layer(center, layers_int)
 			# Distant backdrop scenery (Z <= -16m) cannot cast visible shadows onto the Z=0 playable lane
 			if cs_int != int(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and aabb.end.z <= -16.0 and _is_descendant_of_any(mi, backdrop_ids):
 				cs_int = int(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
-		var layers_int: int = int(mi.layers)
 		var gi_int: int = int(mi.gi_mode)
 
 		var surf_plans: Array[Dictionary] = []
@@ -355,7 +484,7 @@ static func _batch_candidate_list(
 				all_ok = false
 				break
 			var plan: Dictionary = _classify_surface(
-				mat, dynamic_mat_ids, chunk_x, chunk_y, cs_int, layers_int, gi_int,
+				mat, dynamic_mat_ids, chunk_x, chunk_y, chunk_z, cs_int, layers_int, gi_int,
 				use_spatial_chunks, dedup_std_mat_cache, world_triplanar_cache
 			)
 			# SurfaceTool (mode 0) requires positive determinant unless using our array builder
@@ -755,6 +884,7 @@ static func _classify_surface(
 	dynamic_mat_ids: Dictionary,
 	chunk_x: int,
 	chunk_y: int,
+	chunk_z: int,
 	cs_int: int,
 	layers_int: int,
 	gi_int: int,
@@ -764,7 +894,7 @@ static func _classify_surface(
 ) -> Dictionary:
 	var mid: int = mat.get_instance_id()
 	var is_dyn_mat: bool = dynamic_mat_ids.has(mid)
-	var prefix: String = "%d|%d|%d|%d|%d|" % [chunk_x, chunk_y, cs_int, layers_int, gi_int]
+	var prefix: String = "%d|%d|%d|%d|%d|%d|" % [chunk_x, chunk_y, chunk_z, cs_int, layers_int, gi_int]
 
 	if mat is StandardMaterial3D and not is_dyn_mat:
 		var sm := mat as StandardMaterial3D

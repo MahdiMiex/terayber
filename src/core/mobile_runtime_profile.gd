@@ -13,8 +13,11 @@ extends Node
 ##   combined ArrayMesh batches (MobileStaticBatcher) for massive draw-call reduction with zero visual change.
 ## - Keeps crisp single-cascade orthogonal DirectionalLight3D shadows (1024px, 55m) while disabling
 ##   positional shadow atlas (0px) and shadow_enabled on OmniLight3D/SpotLight3D.
-## - Runs a 10 Hz camera-distance off-screen culler capping active positional lights to the nearest 12,
-##   plus culling stationary particles, ambient citizens/creatures, and chunked farm foliage batches.
+## - Uses incremental sky radiance baking (`PROCESS_MODE_INCREMENTAL`, `RADIANCE_SIZE_64`) to eliminate
+##   per-frame 6-face cubemap + 8-mip GGX convolution stalls on Mali-G68 with zero visual loss.
+## - Runs a 10 Hz camera-distance off-screen culler keeping ALL visible lights within <= 48m X lit
+##   (zero light cap, zero dark zones) and ALL farm foliage chunks within >= 56m X visible, while
+##   culling far off-screen lights, stationary particles, ambient citizens/creatures, and farm chunks.
 ## - Caps 3D render height to ~720p equivalent (`clampf(720.0 / viewport_height, 0.65, 0.85)`) while
 ##   keeping 2D HUD native sharp, and displays live telemetry (`MobileFPSOverlay`) in the top-left safe area.
 
@@ -23,27 +26,26 @@ signal safe_area_changed(margins: Dictionary)
 const MOBILE_TARGET_3D_HEIGHT: float = 720.0
 const MOBILE_RENDER_SCALE_MIN: float = 0.65
 const MOBILE_RENDER_SCALE_MAX: float = 0.85
-const MAX_ACTIVE_MOBILE_LIGHTS: int = 12
 const CULL_INTERVAL_SEC: float = 0.10
 const FPS_UPDATE_INTERVAL_SEC: float = 0.25
 
-const LIGHT_ENABLE_DX: float = 25.0
-const LIGHT_DISABLE_DX: float = 27.0
-const LIGHT_ENABLE_DY: float = 12.0
-const LIGHT_DISABLE_DY: float = 14.0
+const LIGHT_ENABLE_DX: float = 48.0
+const LIGHT_DISABLE_DX: float = 52.0
+const LIGHT_ENABLE_DY: float = 18.0
+const LIGHT_DISABLE_DY: float = 22.0
 
-const PARTICLE_ENABLE_DX: float = 36.0
-const PARTICLE_DISABLE_DX: float = 40.0
+const PARTICLE_ENABLE_DX: float = 40.0
+const PARTICLE_DISABLE_DX: float = 44.0
 const PARTICLE_ENABLE_DY: float = 16.0
 const PARTICLE_DISABLE_DY: float = 18.0
 
-const ACTOR_ENABLE_DX: float = 40.0
-const ACTOR_DISABLE_DX: float = 44.0
+const ACTOR_ENABLE_DX: float = 44.0
+const ACTOR_DISABLE_DX: float = 48.0
 const ACTOR_ENABLE_DY: float = 16.0
 const ACTOR_DISABLE_DY: float = 18.0
 
-const FARM_CHUNK_ENABLE_DX: float = 30.0
-const FARM_CHUNK_DISABLE_DX: float = 34.0
+const FARM_CHUNK_ENABLE_DX: float = 56.0
+const FARM_CHUNK_DISABLE_DX: float = 62.0
 
 var is_mobile_active: bool = false
 var is_simulated_mobile: bool = false
@@ -90,6 +92,10 @@ func _ready() -> void:
 	# Hard desktop early-exit: zero overhead, zero listeners, zero mutations, 100% PC parity.
 	if not is_mobile_active:
 		return
+
+	# Prevent 120Hz AMOLED thermal throttling on native mobile devices (e.g., Galaxy A54)
+	if is_native_mobile and Engine.max_fps == 0:
+		Engine.max_fps = 60
 
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var vp := get_viewport()
@@ -187,6 +193,10 @@ func _apply_viewport_render_budget() -> void:
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = _compute_mobile_render_scale(vp)
 	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = false
+	vp.use_debanding = false
+	vp.positional_shadow_atlas_size = 0
 	if DisplayServer.get_name() != "headless":
 		var vp_rid := vp.get_viewport_rid()
 		if vp_rid.is_valid():
@@ -205,26 +215,27 @@ func _apply_mobile_shader_uniforms() -> void:
 		if asp_mat is ShaderMaterial:
 			(asp_mat as ShaderMaterial).set_shader_parameter("mobile_wet_reflection_boost", 0.85)
 
-	# 2. Grounded grass/wheat/wildflower/shrub fake contact AO near soil root (eliminates floating look)
+	# 2. Subtle grounded contact AO near soil root (softer on foreground wheat so bases blend naturally)
 	for wi in range(4):
 		for mode in ["fg", "mid", "row", "far_row"]:
 			var wmat := PixelArtFactory.get_outskirts_wheat_material(wi, mode)
 			if wmat is ShaderMaterial:
-				(wmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.62)
+				var ao_str := 0.22 if mode == "fg" else 0.42
+				(wmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", ao_str)
 	for wfi in range(3):
 		for is_fg in [false, true]:
 			var wfmat := PixelArtFactory.get_outskirts_wildflower_material(wfi, is_fg)
 			if wfmat is ShaderMaterial:
-				(wfmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.62)
+				(wfmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.22 if is_fg else 0.42)
 	for shi in range(3):
 		var shmat := PixelArtFactory.get_outskirts_shrub_material(shi)
 		if shmat is ShaderMaterial:
-			(shmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.58)
+			(shmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.42)
 	for gi in range(3):
 		for dark in [false, true]:
 			var gmat := PixelArtFactory.get_outskirts_grass_material(gi, dark)
 			if gmat is ShaderMaterial:
-				(gmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.62)
+				(gmat as ShaderMaterial).set_shader_parameter("mobile_root_ao_strength", 0.28)
 
 
 func _build_fps_overlay() -> void:
@@ -379,6 +390,13 @@ func _configure_scene_environment_and_sun(scene: Node) -> void:
 		env.ssr_enabled = false
 		env.volumetric_fog_enabled = false
 
+		# Eliminate #1 Mali-G68 GPU bottleneck: prevent per-frame 6-face cubemap + 8-mip GGX
+		# radiance re-baking triggered by sky TIME shaders / mood updates (zero visual loss:
+		# the visible sky dome still renders full-res directly from the sky shader!).
+		if env.sky != null:
+			env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+			env.sky.radiance_size = Sky.RADIANCE_SIZE_64
+
 		# Fast mobile-friendly bloom (levels 2-4 only, preserving PC glow character)
 		env.glow_enabled = true
 		env.set_glow_level(0, 0.0)
@@ -495,10 +513,17 @@ func _register_single_node(node: Node) -> void:
 		light.shadow_enabled = false
 		_tracked_ids[nid] = true
 		if _is_player_or_camera_descendant(light):
+			light.light_cull_mask = 1 | 2 | 4 | 8
 			_always_on_lights.append(light)
 		else:
+			_assign_mobile_light_cull_mask(light)
 			_tracked_lights.append(light)
 		return
+
+	if node is VisualInstance3D and not (node is Light3D) and not (node is ReflectionProbe) and not (node is GPUParticlesCollision3D):
+		var vi := node as VisualInstance3D
+		if vi.layers == 1 and not _is_mobile_batch_node(vi):
+			_assign_mobile_visual_layers(vi)
 
 	if node is GPUParticles3D or node is CPUParticles3D:
 		var p3 := node as Node3D
@@ -516,8 +541,80 @@ func _register_single_node(node: Node) -> void:
 	if node is MultiMeshInstance3D and node.is_in_group("farm_foliage_chunks"):
 		var mmi := node as MultiMeshInstance3D
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.extra_cull_margin = maxf(mmi.extra_cull_margin, 2.5)
 		_tracked_ids[nid] = true
 		_tracked_farm_chunks.append(mmi)
+
+
+func _is_mobile_batch_node(node: Node) -> bool:
+	var p := node.get_parent()
+	return p != null and p.name == MobileStaticBatcher.BATCH_ROOT_NAME
+
+
+func _is_npc_descendant(node: Node) -> bool:
+	var cur := node.get_parent()
+	while cur != null:
+		if cur is NPCContact or cur is BackgroundCitizen:
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _is_dynamic_actor_or_prop(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if (
+			cur is Player3D
+			or cur is Companion3D
+			or cur is CharacterBody3D
+			or cur is RigidBody3D
+			or cur is NPCContact
+			or cur is BackgroundCitizen
+			or cur.is_in_group("enemies")
+			or cur.is_in_group("interactables")
+			or cur.is_in_group("player")
+			or cur.is_in_group("companions")
+		):
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _assign_mobile_light_cull_mask(light: Light3D) -> void:
+	# Partition Forward Mobile positional lights into non-overlapping visual layer zones
+	# so underground, midground, and tiny NPC-rim lights never exhaust Forward Mobile's
+	# 8-light-per-mesh limit on surface storefronts and wet asphalt:
+	#   Bit 1 (1): Surface street corridor lights (Y >= -1.5, Z > -8.5)
+	#   Bit 2 (2): Underground / interior lights (Y < -1.5)
+	#   Bit 3 (4): Tiny NPC rim lights (NPCRimLight)
+	#   Bit 4 (8): Midground / backdrop lights (Y >= -1.5, Z <= -8.5)
+	if light.name == "NPCRimLight" or (light.light_energy <= 0.16 and _is_npc_descendant(light)):
+		light.light_cull_mask = 4
+		return
+	var lp := light.global_position
+	if lp.y < -1.5:
+		light.light_cull_mask = 2
+	elif lp.z <= -8.5:
+		light.light_cull_mask = 8
+	else:
+		light.light_cull_mask = 1
+
+
+func _assign_mobile_visual_layers(vi: VisualInstance3D) -> void:
+	if _is_npc_descendant(vi):
+		vi.layers = 1 | 2 | 4
+		return
+	if _is_dynamic_actor_or_prop(vi):
+		vi.layers = 1 | 2
+		return
+	# Static unbatched geometry (e.g. single-instance walls/floors/props) gets exact zone layer
+	var wp := vi.global_position
+	if wp.y < -1.2:
+		vi.layers = 2
+	elif wp.z <= -8.5:
+		vi.layers = 8
+	else:
+		vi.layers = 1
 
 
 func _is_player_or_camera_descendant(node: Node) -> bool:
@@ -566,11 +663,10 @@ func _run_distance_cull() -> void:
 	var cam_pos := _get_cull_origin()
 	var cam_x := cam_pos.x
 	var cam_y := cam_pos.y
-	var cam_z := cam_pos.z
 
-	# 1. Strict Nearest-12 Light Cap on Mobile (sorts visible-range positional lights by distance
-	#    to camera and keeps at most MAX_ACTIVE_MOBILE_LIGHTS total active, preventing Mali-G68 light-loop stalls)
-	var always_on_vis := 0
+	# 1. Full Visible City Lighting on Mobile (NO light cap!):
+	#    Every light within the camera frustum + generous margin (<= 48m X, <= 18m Y) stays
+	#    visible = true with zero light popping or dark zones; only far off-screen lights (> 52m X) cull.
 	var ali := _always_on_lights.size() - 1
 	while ali >= 0:
 		var al := _always_on_lights[ali]
@@ -580,12 +676,7 @@ func _run_distance_cull() -> void:
 			continue
 		if al.shadow_enabled:
 			al.shadow_enabled = false
-		if al.visible:
-			always_on_vis += 1
 		ali -= 1
-
-	var tracked_budget := maxi(0, MAX_ACTIVE_MOBILE_LIGHTS - always_on_vis)
-	var light_candidates: Array[Dictionary] = []
 
 	var li := _tracked_lights.size() - 1
 	while li >= 0:
@@ -604,33 +695,15 @@ func _run_distance_cull() -> void:
 		var lp := l.global_position
 		var dx := absf(lp.x - cam_x)
 		var dy := absf(lp.y - cam_y)
-		var in_range := (dx <= LIGHT_ENABLE_DX and dy <= LIGHT_ENABLE_DY) if was_culled else (dx <= LIGHT_DISABLE_DX and dy <= LIGHT_DISABLE_DY)
-		if in_range:
-			var dz := lp.z - cam_z
-			# Slight hysteresis bonus (-1.5) for already-active lights avoids boundary flicker
-			var score := dx * dx + dy * dy * 2.0 + dz * dz * 0.25 - (0.0 if was_culled else 1.5)
-			light_candidates.append({"light": l, "score": score})
+		if was_culled:
+			if dx <= LIGHT_ENABLE_DX and dy <= LIGHT_ENABLE_DY:
+				l.visible = true
+				l.set_meta("_mobile_culled", false)
 		else:
-			if l.visible:
+			if l.visible and (dx > LIGHT_DISABLE_DX or dy > LIGHT_DISABLE_DY):
 				l.visible = false
 				l.set_meta("_mobile_culled", true)
 		li -= 1
-
-	if light_candidates.size() > tracked_budget:
-		light_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return float(a["score"]) < float(b["score"])
-		)
-
-	for ci_l in range(light_candidates.size()):
-		var cl := light_candidates[ci_l]["light"] as Light3D
-		if ci_l < tracked_budget:
-			if not cl.visible:
-				cl.visible = true
-			cl.set_meta("_mobile_culled", false)
-		else:
-			if cl.visible:
-				cl.visible = false
-			cl.set_meta("_mobile_culled", true)
 
 	# 2. Off-screen stationary particle culling (36-40m X, keeping player/camera rain intact)
 	var pi := _tracked_particles.size() - 1
@@ -688,7 +761,7 @@ func _run_distance_cull() -> void:
 				actor.set_meta("_mobile_culled", true)
 		ai -= 1
 
-	# 4. Off-screen chunked farm wheat/wildflower/shrub MultiMesh culling (30-34m X)
+	# 4. Off-screen chunked farm wheat/wildflower/shrub MultiMesh culling (56-62m X)
 	var ci := _tracked_farm_chunks.size() - 1
 	while ci >= 0:
 		var chunk := _tracked_farm_chunks[ci]
