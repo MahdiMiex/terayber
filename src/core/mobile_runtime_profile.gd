@@ -9,15 +9,21 @@ extends Node
 ## - Reconstructs PC visual atmosphere using fast mobile-native equivalents (exponential fog +
 ##   aerial perspective, warm bounce ambient, fast glow levels 2-4, box-projected UPDATE_ONCE
 ##   ReflectionProbes + wet-asphalt Fresnel sheen, and grass/wheat root-base fake contact AO).
-## - Keeps crisp DirectionalLight3D shadows (2 splits, 1024px, 75m) on characters/buildings/props
-##   while disabling positional shadow atlas (0px) and shadow_enabled on OmniLight3D/SpotLight3D.
-## - Runs a 10 Hz camera-distance off-screen culler for lights, stationary particles, ambient
-##   citizens/creatures, and chunked farm foliage MultiMeshInstance3D batches.
-## - Displays a compact unobtrusive `FPS: XX` pill (`MobileFPSOverlay`) in the top-left safe area.
+## - Batches static world MeshInstance3D nodes by shared material & 40m spatial X-chunks into
+##   combined ArrayMesh batches (MobileStaticBatcher) for massive draw-call reduction with zero visual change.
+## - Keeps crisp single-cascade orthogonal DirectionalLight3D shadows (1024px, 55m) while disabling
+##   positional shadow atlas (0px) and shadow_enabled on OmniLight3D/SpotLight3D.
+## - Runs a 10 Hz camera-distance off-screen culler capping active positional lights to the nearest 12,
+##   plus culling stationary particles, ambient citizens/creatures, and chunked farm foliage batches.
+## - Caps 3D render height to ~720p equivalent (`clampf(720.0 / viewport_height, 0.65, 0.85)`) while
+##   keeping 2D HUD native sharp, and displays live telemetry (`MobileFPSOverlay`) in the top-left safe area.
 
 signal safe_area_changed(margins: Dictionary)
 
-const MOBILE_RENDER_SCALE: float = 0.85
+const MOBILE_TARGET_3D_HEIGHT: float = 720.0
+const MOBILE_RENDER_SCALE_MIN: float = 0.65
+const MOBILE_RENDER_SCALE_MAX: float = 0.85
+const MAX_ACTIVE_MOBILE_LIGHTS: int = 12
 const CULL_INTERVAL_SEC: float = 0.10
 const FPS_UPDATE_INTERVAL_SEC: float = 0.25
 
@@ -61,10 +67,12 @@ var _cull_timer: float = 0.0
 var _mobile_shaders_applied: bool = false
 
 var _tracked_lights: Array[Light3D] = []
+var _always_on_lights: Array[Light3D] = []
 var _tracked_particles: Array[Node3D] = []
 var _tracked_ambient_actors: Array[Node3D] = []
 var _tracked_farm_chunks: Array[MultiMeshInstance3D] = []
 var _tracked_ids: Dictionary = {}
+var _last_batch_stats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -153,6 +161,7 @@ func get_safe_margins() -> Dictionary:
 
 
 func _on_viewport_size_changed() -> void:
+	_apply_viewport_render_budget()
 	var margins := get_safe_margins()
 	if margins != _last_safe_margins:
 		_last_safe_margins = margins
@@ -160,12 +169,23 @@ func _on_viewport_size_changed() -> void:
 	_reposition_fps_overlay()
 
 
+func _compute_mobile_render_scale(vp: Viewport) -> float:
+	var pixel_h: int = 0
+	if DisplayServer.get_name() != "headless":
+		pixel_h = DisplayServer.window_get_size().y
+	if pixel_h <= 0 and vp != null:
+		pixel_h = int(vp.size.y)
+	if pixel_h <= 0:
+		return MOBILE_RENDER_SCALE_MAX
+	return clampf(MOBILE_TARGET_3D_HEIGHT / float(pixel_h), MOBILE_RENDER_SCALE_MIN, MOBILE_RENDER_SCALE_MAX)
+
+
 func _apply_viewport_render_budget() -> void:
 	var vp := get_viewport()
 	if vp == null:
 		return
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = MOBILE_RENDER_SCALE
+	vp.scaling_3d_scale = _compute_mobile_render_scale(vp)
 	vp.msaa_3d = Viewport.MSAA_DISABLED
 	if DisplayServer.get_name() != "headless":
 		var vp_rid := vp.get_viewport_rid()
@@ -220,7 +240,7 @@ func _build_fps_overlay() -> void:
 	_fps_panel.name = "MobileFPSPanel"
 	_fps_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.048, 0.068, 0.72)
+	st.bg_color = Color(0.03, 0.048, 0.068, 0.80)
 	st.border_color = Color("#48737a")
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(0)
@@ -233,12 +253,11 @@ func _build_fps_overlay() -> void:
 
 	_fps_label = Label.new()
 	_fps_label.name = "MobileFPSLabel"
-	_fps_label.text = "FPS: --"
+	_fps_label.text = "FPS: -- | DC: --- | L: -- | CPU: --ms"
 	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fps_label.add_theme_font_size_override("font_size", 10)
 	_fps_label.add_theme_color_override("font_color", Color("#7ef5c6"))
-	_fps_label.add_theme_color_override("font_outline_color", Color("#05090d"))
-	_fps_label.add_theme_constant_override("outline_size", 2)
+	_fps_label.add_theme_constant_override("outline_size", 0)
 	_fps_panel.add_child(_fps_label)
 
 	_reposition_fps_overlay()
@@ -271,6 +290,7 @@ func _process(delta: float) -> void:
 		_cull_warmup_frames -= 1
 		if _cull_warmup_frames == 0:
 			_run_distance_cull()
+			_update_fps_label()
 		return
 
 	_cull_timer += delta
@@ -283,13 +303,27 @@ func _update_fps_label() -> void:
 	if _fps_label == null or not is_instance_valid(_fps_label):
 		return
 	var fps := int(Engine.get_frames_per_second())
-	_fps_label.text = "FPS: %d" % fps
+	var dc := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var active_lights := _count_active_visible_lights()
+	var cpu_ms := int(round(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
+	_fps_label.text = "FPS: %d | DC: %d | L: %d | CPU: %dms" % [fps, dc, active_lights, cpu_ms]
 	if fps >= 45:
 		_fps_label.add_theme_color_override("font_color", Color("#7ef5c6"))
 	elif fps >= 30:
 		_fps_label.add_theme_color_override("font_color", Color("#ffd166"))
 	else:
 		_fps_label.add_theme_color_override("font_color", Color("#ff7582"))
+
+
+func _count_active_visible_lights() -> int:
+	var count := 0
+	for l in _tracked_lights:
+		if l != null and is_instance_valid(l) and l.is_inside_tree() and l.visible:
+			count += 1
+	for al in _always_on_lights:
+		if al != null and is_instance_valid(al) and al.is_inside_tree() and al.visible:
+			count += 1
+	return count
 
 
 func _check_and_prepare_current_scene() -> void:
@@ -317,11 +351,13 @@ func _prepare_scene_for_mobile(scene: Node) -> void:
 	_apply_mobile_shader_uniforms()
 
 	_tracked_lights.clear()
+	_always_on_lights.clear()
 	_tracked_particles.clear()
 	_tracked_ambient_actors.clear()
 	_tracked_farm_chunks.clear()
 	_tracked_ids.clear()
 
+	_last_batch_stats = MobileStaticBatcher.batch_scene(scene)
 	_configure_scene_environment_and_sun(scene)
 	_inject_mobile_reflection_probes(scene)
 	_index_subtree(scene)
@@ -389,12 +425,12 @@ func _configure_scene_environment_and_sun(scene: Node) -> void:
 
 	var sun := scene.get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if sun != null:
-		# Keep crisp directional shadows on buildings, foreground props & characters (NO floating look!)
+		# Single-cascade orthogonal directional shadow cuts shadow-pass draw calls in half on Mali-G68
+		# while keeping foreground characters, buildings & props grounded with crisp shadows.
 		sun.shadow_enabled = true
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_split_1 = 0.28
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		sun.directional_shadow_blend_splits = false
-		sun.directional_shadow_max_distance = 75.0
+		sun.directional_shadow_max_distance = 55.0
 
 
 func _inject_mobile_reflection_probes(scene: Node) -> void:
@@ -457,8 +493,10 @@ func _register_single_node(node: Node) -> void:
 		var light := node as Light3D
 		# Huge Mali-G68 win: kill all positional shadow maps while keeping light color/energy intact!
 		light.shadow_enabled = false
-		if not _is_player_or_camera_descendant(light):
-			_tracked_ids[nid] = true
+		_tracked_ids[nid] = true
+		if _is_player_or_camera_descendant(light):
+			_always_on_lights.append(light)
+		else:
 			_tracked_lights.append(light)
 		return
 
@@ -528,8 +566,27 @@ func _run_distance_cull() -> void:
 	var cam_pos := _get_cull_origin()
 	var cam_x := cam_pos.x
 	var cam_y := cam_pos.y
+	var cam_z := cam_pos.z
 
-	# 1. Off-screen OmniLight3D / SpotLight3D culling (25-27m X, 12-14m Y)
+	# 1. Strict Nearest-12 Light Cap on Mobile (sorts visible-range positional lights by distance
+	#    to camera and keeps at most MAX_ACTIVE_MOBILE_LIGHTS total active, preventing Mali-G68 light-loop stalls)
+	var always_on_vis := 0
+	var ali := _always_on_lights.size() - 1
+	while ali >= 0:
+		var al := _always_on_lights[ali]
+		if al == null or not is_instance_valid(al) or not al.is_inside_tree():
+			_always_on_lights.remove_at(ali)
+			ali -= 1
+			continue
+		if al.shadow_enabled:
+			al.shadow_enabled = false
+		if al.visible:
+			always_on_vis += 1
+		ali -= 1
+
+	var tracked_budget := maxi(0, MAX_ACTIVE_MOBILE_LIGHTS - always_on_vis)
+	var light_candidates: Array[Dictionary] = []
+
 	var li := _tracked_lights.size() - 1
 	while li >= 0:
 		var l := _tracked_lights[li]
@@ -539,19 +596,41 @@ func _run_distance_cull() -> void:
 			continue
 		if l.shadow_enabled:
 			l.shadow_enabled = false
+		var was_culled := bool(l.get_meta("_mobile_culled", false))
+		# Respect lights explicitly turned off by gameplay logic
+		if not l.visible and not was_culled:
+			li -= 1
+			continue
 		var lp := l.global_position
 		var dx := absf(lp.x - cam_x)
 		var dy := absf(lp.y - cam_y)
-		var was_culled := bool(l.get_meta("_mobile_culled", false))
-		if was_culled:
-			if dx <= LIGHT_ENABLE_DX and dy <= LIGHT_ENABLE_DY:
-				l.visible = true
-				l.set_meta("_mobile_culled", false)
+		var in_range := (dx <= LIGHT_ENABLE_DX and dy <= LIGHT_ENABLE_DY) if was_culled else (dx <= LIGHT_DISABLE_DX and dy <= LIGHT_DISABLE_DY)
+		if in_range:
+			var dz := lp.z - cam_z
+			# Slight hysteresis bonus (-1.5) for already-active lights avoids boundary flicker
+			var score := dx * dx + dy * dy * 2.0 + dz * dz * 0.25 - (0.0 if was_culled else 1.5)
+			light_candidates.append({"light": l, "score": score})
 		else:
-			if l.visible and (dx > LIGHT_DISABLE_DX or dy > LIGHT_DISABLE_DY):
+			if l.visible:
 				l.visible = false
 				l.set_meta("_mobile_culled", true)
 		li -= 1
+
+	if light_candidates.size() > tracked_budget:
+		light_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["score"]) < float(b["score"])
+		)
+
+	for ci_l in range(light_candidates.size()):
+		var cl := light_candidates[ci_l]["light"] as Light3D
+		if ci_l < tracked_budget:
+			if not cl.visible:
+				cl.visible = true
+			cl.set_meta("_mobile_culled", false)
+		else:
+			if cl.visible:
+				cl.visible = false
+			cl.set_meta("_mobile_culled", true)
 
 	# 2. Off-screen stationary particle culling (36-40m X, keeping player/camera rain intact)
 	var pi := _tracked_particles.size() - 1
@@ -637,14 +716,22 @@ func _run_distance_cull() -> void:
 
 
 func get_mobile_diagnostics() -> Dictionary:
-	var vis_lights := 0
+	var vis_scene_lights := 0
+	var vis_always_on_lights := 0
 	var shadow_lights := 0
 	for l in _tracked_lights:
 		if l != null and is_instance_valid(l):
 			if l.visible:
-				vis_lights += 1
+				vis_scene_lights += 1
 			if l.shadow_enabled:
 				shadow_lights += 1
+	for al in _always_on_lights:
+		if al != null and is_instance_valid(al):
+			if al.visible:
+				vis_always_on_lights += 1
+			if al.shadow_enabled:
+				shadow_lights += 1
+	var vis_lights := vis_scene_lights + vis_always_on_lights
 	var vis_chunks := 0
 	for c in _tracked_farm_chunks:
 		if c != null and is_instance_valid(c) and c.visible:
@@ -662,6 +749,8 @@ func get_mobile_diagnostics() -> Dictionary:
 		"fps_overlay_visible": is_fps_overlay_visible(),
 		"scaling_3d_scale": get_viewport().scaling_3d_scale if get_viewport() != null else 1.0,
 		"visible_lights": vis_lights,
+		"visible_scene_lights": vis_scene_lights,
+		"visible_always_on_lights": vis_always_on_lights,
 		"total_tracked_lights": _tracked_lights.size(),
 		"shadow_positional_lights": shadow_lights,
 		"visible_farm_chunks": vis_chunks,
@@ -670,6 +759,7 @@ func get_mobile_diagnostics() -> Dictionary:
 		"total_particles": _tracked_particles.size(),
 		"visible_actors": vis_actors,
 		"total_actors": _tracked_ambient_actors.size(),
+		"batch_stats": _last_batch_stats.duplicate(),
 	}
 
 
