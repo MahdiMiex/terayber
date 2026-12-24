@@ -25,8 +25,6 @@ uniform float foam_edge_width : hint_range(0.0, 0.35) = 0.085;
 uniform float petal_amount : hint_range(0.0, 1.0) = 0.65;
 uniform float koi_amount : hint_range(0.0, 1.0) = 0.75;
 uniform float is_waterfall : hint_range(0.0, 1.0) = 0.0;
-uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
-uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 
@@ -141,91 +139,44 @@ void fragment() {
 		flow_uv = vec2(UV.x * 3.8 * ripple_scale, UV.y * 2.4 * ripple_scale - TIME * 2.45);
 	}
 
-	float h_c;
-	float gx;
-	float gy;
-	float caustics;
-	float lantern_band;
-	float sparkle_n;
-	float fall_alpha = 0.96;
+	// Compute analytical dual-direction Normal Map from multi-octave scrolling ripples
+	float eps = 0.065;
+	float h_c = sample_wave_height(flow_uv, TIME);
+	float h_x = sample_wave_height(flow_uv + vec2(eps, 0.0), TIME);
+	float h_y = sample_wave_height(flow_uv + vec2(0.0, eps), TIME);
+	float gx = (h_x - h_c) / eps;
+	float gy = (h_y - h_c) / eps;
 
 	// Shoreline & wet-stone border metrics
 	float edge_x = min(UV.x, 1.0 - UV.x);
 	float edge_y = min(UV.y, 1.0 - UV.y);
 	float edge_dist = min(edge_x, edge_y);
+	float foam_wobble = (h_c - 0.5) * 0.048;
+	float foam_band = (1.0 - smoothstep(0.0, max(0.001, foam_edge_width), edge_dist + foam_wobble)) * 0.72;
+	float foam_ring = (1.0 - smoothstep(0.0, 0.018, abs(edge_dist + foam_wobble - foam_edge_width * 1.38))) * 0.38;
+	foam_band = clamp(foam_band + foam_ring, 0.0, 1.0);
 
-	float foam_band;
+	// Subtle dark wet-stone shadow vignette hugging canal walls & pond banks
 	float bank_ao = 1.0 - smoothstep(0.0, 0.16, edge_dist);
 
-	if (mobile_fast_shader > 0.5) {
-		// Mobile fast path: 3 seamless Noise LUT lookups replace 9x noise2d + 2x 3x3 Voronoi + waterfall FBM
-		vec2 dir_a = normalize(flow_dir + vec2(0.18, 0.25));
-		vec2 dir_b = normalize(vec2(-dir_a.y, dir_a.x) + flow_dir * 0.4);
-		vec4 lut_a = texture(noise_lut, flow_uv * 0.28 + dir_a * TIME * 0.14);
-		vec4 lut_b = texture(noise_lut, flow_uv * 0.48 - dir_b * TIME * 0.18 + vec2(0.37, 0.19));
-		h_c = lut_a.r * 0.56 + lut_b.g * 0.44;
-		gx = (lut_a.r - lut_b.r) * 3.2 + (lut_a.b - 0.5) * 1.4;
-		gy = (lut_b.g - lut_a.g) * 3.2 + (lut_b.b - 0.5) * 1.4;
+	// Restrained underwater caustics (deep aquatic depth, NOT neon cyan wash!)
+	float c1 = voronoi_caustic(flow_uv * 1.65, TIME * 1.15);
+	float c2 = voronoi_caustic(flow_uv * 2.55 - flow_dir * TIME * 0.75 + vec2(5.2, 1.9), TIME * 0.85);
+	float caustics = clamp((c1 * 0.62 + c2 * 0.42) * caustic_intensity, 0.0, 1.0);
 
-		float foam_wobble = (h_c - 0.5) * 0.048;
-		foam_band = (1.0 - smoothstep(0.0, max(0.001, foam_edge_width), edge_dist + foam_wobble)) * 0.72;
-		float foam_ring = (1.0 - smoothstep(0.0, 0.018, abs(edge_dist + foam_wobble - foam_edge_width * 1.38))) * 0.38;
-		foam_band = clamp(foam_band + foam_ring, 0.0, 1.0);
-
-		// Crisp Voronoi-like caustic web from interference ridges between scrolling LUT channels
-		float c_web1 = 1.0 - smoothstep(0.02, 0.16, abs(lut_a.b - lut_b.b));
-		float c_web2 = 1.0 - smoothstep(0.02, 0.18, abs(lut_a.r - (1.0 - lut_b.g)));
-		caustics = clamp((c_web1 * 0.62 + c_web2 * 0.42) * caustic_intensity, 0.0, 1.0);
-
-		if (is_waterfall > 0.5) {
-			vec4 lut_wf = texture(noise_lut, vec2(UV.x * 1.45, UV.y * 0.42 - TIME * 0.52));
-			float stream_fast = mix(0.18, 0.86, lut_wf.g);
-			float stream_slow = mix(0.20, 0.84, lut_wf.r);
-			float rib = smoothstep(0.42, 0.76, stream_fast * 0.65 + stream_slow * 0.35);
-			float crest_foam = smoothstep(0.60, 0.88, stream_fast) * 0.72;
-			float top_lip = (1.0 - smoothstep(0.0, 0.055, UV.y)) * 0.38;
-			float splash_base = smoothstep(0.80, 1.0, UV.y) * (0.68 + 0.25 * stream_fast);
-			float side_fade = smoothstep(0.0, 0.14, UV.x) * smoothstep(0.0, 0.14, 1.0 - UV.x);
-			foam_band = clamp(crest_foam + top_lip + splash_base + rib * 0.26, 0.0, 1.0);
-			caustics *= 0.28;
-			fall_alpha = clamp((0.56 + 0.38 * clamp(rib + foam_band, 0.0, 1.0)) * side_fade, 0.0, 0.92);
-		}
-
-		lantern_band = smoothstep(0.36, 0.82, lut_a.a);
-		sparkle_n = clamp(lut_a.b * 0.55 + lut_b.b * 0.45, 0.0, 1.0);
-	} else {
-		// Desktop PC exact original procedural path (100% parity)
-		float eps = 0.065;
-		h_c = sample_wave_height(flow_uv, TIME);
-		float h_x = sample_wave_height(flow_uv + vec2(eps, 0.0), TIME);
-		float h_y = sample_wave_height(flow_uv + vec2(0.0, eps), TIME);
-		gx = (h_x - h_c) / eps;
-		gy = (h_y - h_c) / eps;
-
-		float foam_wobble = (h_c - 0.5) * 0.048;
-		foam_band = (1.0 - smoothstep(0.0, max(0.001, foam_edge_width), edge_dist + foam_wobble)) * 0.72;
-		float foam_ring = (1.0 - smoothstep(0.0, 0.018, abs(edge_dist + foam_wobble - foam_edge_width * 1.38))) * 0.38;
-		foam_band = clamp(foam_band + foam_ring, 0.0, 1.0);
-
-		float c1 = voronoi_caustic(flow_uv * 1.65, TIME * 1.15);
-		float c2 = voronoi_caustic(flow_uv * 2.55 - flow_dir * TIME * 0.75 + vec2(5.2, 1.9), TIME * 0.85);
-		caustics = clamp((c1 * 0.62 + c2 * 0.42) * caustic_intensity, 0.0, 1.0);
-
-		if (is_waterfall > 0.5) {
-			float stream_fast = fbm(vec2(UV.x * 11.5, UV.y * 3.4 - TIME * 4.2));
-			float stream_slow = fbm(vec2(UV.x * 6.0 + 2.3, UV.y * 2.1 - TIME * 2.3));
-			float rib = smoothstep(0.42, 0.76, stream_fast * 0.65 + stream_slow * 0.35);
-			float crest_foam = smoothstep(0.60, 0.88, stream_fast) * 0.72;
-			float top_lip = (1.0 - smoothstep(0.0, 0.055, UV.y)) * 0.38;
-			float splash_base = smoothstep(0.80, 1.0, UV.y) * (0.68 + 0.25 * stream_fast);
-			float side_fade = smoothstep(0.0, 0.14, UV.x) * smoothstep(0.0, 0.14, 1.0 - UV.x);
-			foam_band = clamp(crest_foam + top_lip + splash_base + rib * 0.26, 0.0, 1.0);
-			caustics *= 0.28;
-			fall_alpha = clamp((0.56 + 0.38 * clamp(rib + foam_band, 0.0, 1.0)) * side_fade, 0.0, 0.92);
-		}
-
-		lantern_band = smoothstep(0.42, 0.88, noise2d(vec2(v_world_pos.x * 0.30, v_world_pos.z * 0.20 + TIME * 0.32)));
-		sparkle_n = noise2d(flow_uv * 9.5 + vec2(TIME * 0.85, -TIME * 0.65));
+	float fall_alpha = 0.96;
+	if (is_waterfall > 0.5) {
+		// Multi-layered cascading frothy waterfall curtains (fast white streams + deep teal gaps + splash foam!)
+		float stream_fast = fbm(vec2(UV.x * 11.5, UV.y * 3.4 - TIME * 4.2));
+		float stream_slow = fbm(vec2(UV.x * 6.0 + 2.3, UV.y * 2.1 - TIME * 2.3));
+		float rib = smoothstep(0.42, 0.76, stream_fast * 0.65 + stream_slow * 0.35);
+		float crest_foam = smoothstep(0.60, 0.88, stream_fast) * 0.72;
+		float top_lip = (1.0 - smoothstep(0.0, 0.055, UV.y)) * 0.38;
+		float splash_base = smoothstep(0.80, 1.0, UV.y) * (0.68 + 0.25 * stream_fast);
+		float side_fade = smoothstep(0.0, 0.14, UV.x) * smoothstep(0.0, 0.14, 1.0 - UV.x);
+		foam_band = clamp(crest_foam + top_lip + splash_base + rib * 0.26, 0.0, 1.0);
+		caustics *= 0.28;
+		fall_alpha = clamp((0.56 + 0.38 * clamp(rib + foam_band, 0.0, 1.0)) * side_fade, 0.0, 0.92);
 	}
 
 	// Deep twilight teal-indigo water depth gradient (#195c6e shallow -> #0a2838 deep core)
@@ -248,7 +199,9 @@ void fragment() {
 	float fresnel = pow(1.0 - ndv, 3.6);
 
 	float ripple_slope = clamp(abs(gx) * 0.42 + abs(gy) * 0.50, 0.0, 1.0);
+	float lantern_band = smoothstep(0.42, 0.88, noise2d(vec2(v_world_pos.x * 0.30, v_world_pos.z * 0.20 + TIME * 0.32)));
 	float warm_glint = pow(clamp(ripple_slope * 1.05, 0.0, 1.0), 3.2) * (0.35 + 0.65 * lantern_band) * (1.0 - foam_band);
+	float sparkle_n = noise2d(flow_uv * 9.5 + vec2(TIME * 0.85, -TIME * 0.65));
 	float crisp_sparkle = smoothstep(0.87, 0.97, sparkle_n * (0.58 + 0.52 * ripple_slope)) * (1.0 - foam_band);
 
 	vec3 refl_col = mix(sky_reflect_tint.rgb, lantern_reflect_color.rgb * 0.72, clamp(lantern_band * 0.40 + warm_glint * 0.35, 0.0, 0.68));

@@ -47,22 +47,6 @@ const ACTOR_DISABLE_DY: float = 18.0
 const FARM_CHUNK_ENABLE_DX: float = 56.0
 const FARM_CHUNK_DISABLE_DX: float = 62.0
 
-const NOISE_LUT_SIZE: int = 256
-const MOBILE_FAST_SHADER_PATHS: Dictionary = {
-	"res://shaders/wet_asphalt.gdshader": true,
-	"res://shaders/pbr_outskirts_ground.gdshader": true,
-	"res://shaders/weathered_wall.gdshader": true,
-	"res://shaders/sanctuary_anime_water.gdshader": true,
-	"res://shaders/sanctuary_wood_shoji.gdshader": true,
-	"res://shaders/sanctuary_cloud_sea.gdshader": true,
-	"res://shaders/sanctuary_stone.gdshader": true,
-	"res://shaders/sanctuary_water.gdshader": true,
-	"res://shaders/spire_plasma_core.gdshader": true,
-	"res://shaders/d07_harbor_sky.gdshader": true,
-	"res://shaders/d07_coastal_mountain.gdshader": true,
-	"res://shaders/d07_ship_hull.gdshader": true,
-}
-
 var is_mobile_active: bool = false
 var is_simulated_mobile: bool = false
 
@@ -77,9 +61,6 @@ var _fps_layer: CanvasLayer = null
 var _fps_panel: PanelContainer = null
 var _fps_label: Label = null
 var _fps_timer: float = 0.0
-
-var _noise_lut_tex: ImageTexture = null
-var _bound_fast_shader_mat_ids: Dictionary = {}
 
 var _tracked_scene_id: int = 0
 var _scene_setup_pending: bool = false
@@ -124,7 +105,6 @@ func _ready() -> void:
 	_last_safe_margins = get_safe_margins()
 
 	_apply_viewport_render_budget()
-	_ensure_noise_lut()
 	_build_fps_overlay()
 
 	var tree := get_tree()
@@ -225,155 +205,16 @@ func _apply_viewport_render_budget() -> void:
 		RenderingServer.directional_shadow_atlas_set_size(1024, true)
 
 
-func _ensure_noise_lut() -> ImageTexture:
-	if _noise_lut_tex != null:
-		return _noise_lut_tex
-
-	# Generate once at startup: seamless tileable 256x256 RGBA8 ImageTexture with mipmaps:
-	#   R = 3-octave seamless FBM noise
-	#   G = 4-octave seamless FBM noise (offset seed)
-	#   B = high-frequency detail noise
-	#   A = smooth low-frequency macro variation (puddles / wetness / ground patches)
-	var n_r := FastNoiseLite.new()
-	n_r.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n_r.fractal_type = FastNoiseLite.FRACTAL_FBM
-	n_r.fractal_octaves = 3
-	n_r.fractal_lacunarity = 2.04
-	n_r.fractal_gain = 0.5
-	n_r.frequency = 0.03125
-	n_r.seed = 101
-
-	var n_g := FastNoiseLite.new()
-	n_g.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n_g.fractal_type = FastNoiseLite.FRACTAL_FBM
-	n_g.fractal_octaves = 4
-	n_g.fractal_lacunarity = 2.03
-	n_g.fractal_gain = 0.5
-	n_g.frequency = 0.03125
-	n_g.seed = 407
-
-	var n_b := FastNoiseLite.new()
-	n_b.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n_b.fractal_type = FastNoiseLite.FRACTAL_FBM
-	n_b.fractal_octaves = 2
-	n_b.fractal_lacunarity = 2.1
-	n_b.fractal_gain = 0.5
-	n_b.frequency = 0.125
-	n_b.seed = 919
-
-	var n_a := FastNoiseLite.new()
-	n_a.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n_a.fractal_type = FastNoiseLite.FRACTAL_FBM
-	n_a.fractal_octaves = 2
-	n_a.fractal_lacunarity = 2.0
-	n_a.fractal_gain = 0.48
-	n_a.frequency = 0.015625
-	n_a.seed = 211
-
-	var img_r := n_r.get_seamless_image(NOISE_LUT_SIZE, NOISE_LUT_SIZE, false, false, 0.15, true)
-	var img_g := n_g.get_seamless_image(NOISE_LUT_SIZE, NOISE_LUT_SIZE, false, false, 0.15, true)
-	var img_b := n_b.get_seamless_image(NOISE_LUT_SIZE, NOISE_LUT_SIZE, false, false, 0.15, true)
-	var img_a := n_a.get_seamless_image(NOISE_LUT_SIZE, NOISE_LUT_SIZE, false, false, 0.15, true)
-
-	var br: PackedByteArray = img_r.get_data()
-	var bg: PackedByteArray = img_g.get_data()
-	var bb: PackedByteArray = img_b.get_data()
-	var ba: PackedByteArray = img_a.get_data()
-
-	var pixel_count: int = NOISE_LUT_SIZE * NOISE_LUT_SIZE
-	var rgba := PackedByteArray()
-	rgba.resize(pixel_count * 4)
-	var di: int = 0
-	for i in range(pixel_count):
-		rgba[di] = br[i]
-		rgba[di + 1] = bg[i]
-		rgba[di + 2] = bb[i]
-		rgba[di + 3] = ba[i]
-		di += 4
-
-	var lut_img := Image.create_from_data(NOISE_LUT_SIZE, NOISE_LUT_SIZE, false, Image.FORMAT_RGBA8, rgba)
-	lut_img.generate_mipmaps()
-	_noise_lut_tex = ImageTexture.create_from_image(lut_img)
-	return _noise_lut_tex
-
-
-func get_noise_lut_texture() -> ImageTexture:
-	if not is_mobile_active:
-		return null
-	return _ensure_noise_lut()
-
-
-func _bind_fast_shader_material(mat: Material) -> void:
-	if mat == null or not (mat is ShaderMaterial):
-		return
-	var sm := mat as ShaderMaterial
-	if sm.shader == null:
-		return
-	var spath := sm.shader.resource_path
-	if not MOBILE_FAST_SHADER_PATHS.has(spath):
-		return
-	var mid := sm.get_instance_id()
-	if _bound_fast_shader_mat_ids.has(mid):
-		return
-	_bound_fast_shader_mat_ids[mid] = true
-	sm.set_shader_parameter("mobile_fast_shader", 1.0)
-	var lut := _ensure_noise_lut()
-	if lut != null:
-		sm.set_shader_parameter("noise_lut", lut)
-
-
-func _bind_fast_shaders_on_node(node: Node) -> void:
-	if node is MeshInstance3D:
-		var mi := node as MeshInstance3D
-		if mi.material_override != null:
-			_bind_fast_shader_material(mi.material_override)
-		var mesh := mi.mesh
-		if mesh != null:
-			var sc := mesh.get_surface_count()
-			for si in range(sc):
-				var ov := mi.get_surface_override_material(si)
-				if ov != null:
-					_bind_fast_shader_material(ov)
-				var smat := mesh.surface_get_material(si)
-				if smat != null:
-					_bind_fast_shader_material(smat)
-	elif node is MultiMeshInstance3D:
-		var mmi := node as MultiMeshInstance3D
-		if mmi.material_override != null:
-			_bind_fast_shader_material(mmi.material_override)
-		if mmi.multimesh != null and mmi.multimesh.mesh != null:
-			var mmesh := mmi.multimesh.mesh
-			for si in range(mmesh.get_surface_count()):
-				var smat := mmesh.surface_get_material(si)
-				if smat != null:
-					_bind_fast_shader_material(smat)
-	elif node is WorldEnvironment:
-		var we := node as WorldEnvironment
-		if we.environment != null and we.environment.sky != null and we.environment.sky.sky_material != null:
-			_bind_fast_shader_material(we.environment.sky.sky_material)
-
-
 func _apply_mobile_shader_uniforms() -> void:
-	_ensure_noise_lut()
 	if _mobile_shaders_applied:
 		return
 	PixelArtFactory.ensure_initialized()
 	_mobile_shaders_applied = true
 
 	# 1. Mobile wet-asphalt Fresnel & neon specular bounce boost (replaces unsupported SSR)
-	#    + shared Noise LUT fast path binding on PixelArtFactory cached world shaders.
 	for asp_mat in [PixelArtFactory.get_asphalt_material(), PixelArtFactory.get_bg_asphalt_material()]:
 		if asp_mat is ShaderMaterial:
 			(asp_mat as ShaderMaterial).set_shader_parameter("mobile_wet_reflection_boost", 0.85)
-			_bind_fast_shader_material(asp_mat)
-	_bind_fast_shader_material(PixelArtFactory.get_outskirts_ground_material())
-	for wall_mat in [
-		PixelArtFactory.get_brick_material(),
-		PixelArtFactory.get_metal_material(),
-		PixelArtFactory.get_corrugated_material(),
-		PixelArtFactory.get_concrete_material(),
-	]:
-		_bind_fast_shader_material(wall_mat)
 
 	# 2. Subtle grounded contact AO near soil root (softer on foreground wheat so bases blend naturally)
 	for wi in range(4):
@@ -424,7 +265,7 @@ func _build_fps_overlay() -> void:
 
 	_fps_label = Label.new()
 	_fps_label.name = "MobileFPSLabel"
-	_fps_label.text = "FPS: -- | DC: --- | L: -- | CPU: --ms"
+	_fps_label.text = "FPS: -- | P: --ms | PH: --ms | DC: --- | N: ----"
 	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fps_label.add_theme_font_size_override("font_size", 10)
 	_fps_label.add_theme_color_override("font_color", Color("#7ef5c6"))
@@ -474,27 +315,17 @@ func _update_fps_label() -> void:
 	if _fps_label == null or not is_instance_valid(_fps_label):
 		return
 	var fps := int(Engine.get_frames_per_second())
+	var proc_ms := int(round(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
+	var phys_ms := int(round(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))
 	var dc := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-	var active_lights := _count_active_visible_lights()
-	var cpu_ms := int(round(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
-	_fps_label.text = "FPS: %d | DC: %d | L: %d | CPU: %dms" % [fps, dc, active_lights, cpu_ms]
+	var node_count := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	_fps_label.text = "FPS: %d | P: %dms | PH: %dms | DC: %d | N: %d" % [fps, proc_ms, phys_ms, dc, node_count]
 	if fps >= 45:
 		_fps_label.add_theme_color_override("font_color", Color("#7ef5c6"))
 	elif fps >= 30:
 		_fps_label.add_theme_color_override("font_color", Color("#ffd166"))
 	else:
 		_fps_label.add_theme_color_override("font_color", Color("#ff7582"))
-
-
-func _count_active_visible_lights() -> int:
-	var count := 0
-	for l in _tracked_lights:
-		if l != null and is_instance_valid(l) and l.is_inside_tree() and l.visible:
-			count += 1
-	for al in _always_on_lights:
-		if al != null and is_instance_valid(al) and al.is_inside_tree() and al.visible:
-			count += 1
-	return count
 
 
 func _check_and_prepare_current_scene() -> void:
@@ -666,9 +497,6 @@ func _register_single_node(node: Node) -> void:
 	var nid := node.get_instance_id()
 	if _tracked_ids.has(nid):
 		return
-
-	# Bind shared seamless Noise LUT + mobile_fast_shader=1.0 on matching ShaderMaterials
-	_bind_fast_shaders_on_node(node)
 
 	if node is OmniLight3D or node is SpotLight3D:
 		var light := node as Light3D
@@ -983,8 +811,6 @@ func get_mobile_diagnostics() -> Dictionary:
 	return {
 		"is_mobile_active": is_mobile_active,
 		"fps_overlay_visible": is_fps_overlay_visible(),
-		"noise_lut_ready": _noise_lut_tex != null,
-		"fast_shader_materials_bound": _bound_fast_shader_mat_ids.size(),
 		"scaling_3d_scale": get_viewport().scaling_3d_scale if get_viewport() != null else 1.0,
 		"visible_lights": vis_lights,
 		"visible_scene_lights": vis_scene_lights,

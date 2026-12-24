@@ -17,8 +17,6 @@ uniform float ripple_strength : hint_range(0.0, 0.4) = 0.095;
 uniform float foam_edge_width : hint_range(0.0, 0.35) = 0.085;
 uniform float is_waterfall : hint_range(0.0, 1.0) = 0.0;
 uniform float mirror_clarity : hint_range(0.0, 1.0) = 0.82;
-uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
-uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 
@@ -65,15 +63,8 @@ void fragment() {
 		uv_flow = vec2(UV.x * 4.5 * ripple_scale, UV.y * 2.6 * ripple_scale - TIME * 1.75);
 	}
 
-	float n1;
-	float n2;
-	if (mobile_fast_shader > 0.5) {
-		n1 = mix(0.18, 0.82, texture(noise_lut, uv_flow * 0.14).r);
-		n2 = mix(0.18, 0.82, texture(noise_lut, uv_flow * 0.26 - flow_dir * TIME * 0.19 + vec2(0.31, 0.57)).g);
-	} else {
-		n1 = fbm(uv_flow);
-		n2 = fbm(uv_flow * 1.85 - flow_dir * TIME * 1.35 + vec2(4.2, 7.1));
-	}
+	float n1 = fbm(uv_flow);
+	float n2 = fbm(uv_flow * 1.85 - flow_dir * TIME * 1.35 + vec2(4.2, 7.1));
 	float ripple = (n1 * 0.6 + n2 * 0.4);
 
 	// Soft shore / edge foam mask
@@ -85,9 +76,7 @@ void fragment() {
 	// Waterfall frothy streaks & base mist
 	float fall_streaks = 0.0;
 	if (is_waterfall > 0.5) {
-		float streak_n = mobile_fast_shader > 0.5
-			? mix(0.18, 0.84, texture(noise_lut, vec2(UV.x * 1.5, UV.y * 0.44 - TIME * 0.33)).r)
-			: fbm(vec2(UV.x * 12.0, UV.y * 3.5 - TIME * 2.6));
+		float streak_n = fbm(vec2(UV.x * 12.0, UV.y * 3.5 - TIME * 2.6));
 		fall_streaks = smoothstep(0.46, 0.78, streak_n) * 0.55;
 		float top_bottom_foam = smoothstep(0.76, 1.0, UV.y) * 0.85 + (1.0 - smoothstep(0.0, 0.14, UV.y)) * 0.55;
 		foam_band = clamp(foam_band * 0.55 + fall_streaks + top_bottom_foam, 0.0, 1.0);

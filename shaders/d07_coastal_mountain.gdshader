@@ -15,8 +15,6 @@ uniform vec4 mist_high_col : source_color = vec4(0.32, 0.34, 0.52, 1.0);
 uniform vec3 sun_dir = vec3(0.381, 0.241, -0.893);
 uniform float water_y = -2.6;
 uniform float peak_scale = 95.0;
-uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
-uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -69,30 +67,9 @@ void fragment() {
 
 	// World-space craggy rock & tilted sedimentary cliff striations
 	vec2 cliff_uv = vec2(v_world_pos.x * 0.032 + v_world_pos.z * 0.018, elev * 0.085);
-	float crag;
-	float fine_rock;
-	float strata_warp;
-	vec3 rock_nrm;
-	if (mobile_fast_shader > 0.5) {
-		vec4 lut_c = texture(noise_lut, cliff_uv * 0.14);
-		vec4 lut_f = texture(noise_lut, cliff_uv * 0.38 + vec2(0.29, 0.63));
-		float r1 = 1.0 - abs(lut_c.g * 2.0 - 1.0);
-		float r2 = 1.0 - abs(lut_f.r * 2.0 - 1.0);
-		crag = clamp(r1 * r1 * 0.72 + r2 * 0.28, 0.0, 1.0);
-		fine_rock = clamp(r2 * r2, 0.0, 1.0);
-		strata_warp = (lut_c.a * 2.0 - 1.0) * 4.5;
-		float cx = clamp(dFdx(crag) * 4.5, -0.8, 0.8);
-		float cy = clamp(dFdy(crag) * 4.5, -0.8, 0.8);
-		rock_nrm = normalize(vec3(-cx, -cy, 1.0));
-	} else {
-		crag = ridged_fbm(cliff_uv);
-		fine_rock = ridged_fbm(cliff_uv * 2.8 + vec2(4.1, 9.3));
-		strata_warp = snoise(vec2(v_world_pos.x * 0.016, elev * 0.025)) * 4.5;
-		float eps = 0.08;
-		float cx = ridged_fbm(cliff_uv + vec2(eps, 0.0)) - crag;
-		float cy = ridged_fbm(cliff_uv + vec2(0.0, eps)) - crag;
-		rock_nrm = normalize(vec3(-cx * 2.4, -cy * 2.4, 1.0));
-	}
+	float crag = ridged_fbm(cliff_uv);
+	float fine_rock = ridged_fbm(cliff_uv * 2.8 + vec2(4.1, 9.3));
+	float strata_warp = snoise(vec2(v_world_pos.x * 0.016, elev * 0.025)) * 4.5;
 	float strata = 0.5 + 0.5 * sin((elev * 0.65 + strata_warp) * 2.4);
 	float steepness = clamp(1.0 - wn.y, 0.0, 1.0);
 
@@ -121,6 +98,12 @@ void fragment() {
 	float mist_f = clamp(dist_fog + valley_mist * 0.62, 0.12, 0.54);
 	vec3 mist_col = mix(mist_low_col.rgb, mist_high_col.rgb, smoothstep(14.0, 105.0, elev));
 	col = mix(col, mist_col, mist_f);
+
+	// Procedural rock cliff normal perturbation so sunlight catches crags
+	float eps = 0.08;
+	float cx = ridged_fbm(cliff_uv + vec2(eps, 0.0)) - crag;
+	float cy = ridged_fbm(cliff_uv + vec2(0.0, eps)) - crag;
+	vec3 rock_nrm = normalize(vec3(-cx * 2.4, -cy * 2.4, 1.0));
 
 	ALBEDO = col;
 	EMISSION = mist_col * mist_f * 0.03 + sunrise_rim_gold.rgb * rim_edge * 0.05;

@@ -19,8 +19,6 @@ uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.50;
 uniform float cloud_speed : hint_range(0.0, 0.2) = 0.010;
 uniform float cirrus_strength : hint_range(0.0, 1.0) = 0.40;
 uniform float sky_exposure : hint_range(0.5, 2.5) = 1.12;
-uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
-uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 vec2 _hash22(vec2 p) {
 	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
@@ -74,16 +72,6 @@ float sample_cumulus(vec2 uv, float t, int octaves) {
 	return smoothstep(thresh - 0.04, thresh + 0.22, combined);
 }
 
-float sample_cumulus_fast(vec2 uv, float t) {
-	vec2 p = uv + vec2(t * 1.0, t * 0.24);
-	vec4 w = texture(noise_lut, p * 0.085 + vec2(0.19, 0.43));
-	vec2 warp = (w.rg - vec2(0.5)) * 0.12;
-	vec4 c = texture(noise_lut, p * 0.145 + warp);
-	float combined = mix(0.22, 0.92, c.a * 0.52 + c.g * 0.48);
-	float thresh = 0.94 - cloud_coverage * 0.72;
-	return smoothstep(thresh - 0.04, thresh + 0.22, combined);
-}
-
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	vec3 sun_dir = normalize(LIGHT0_DIRECTION);
@@ -119,31 +107,25 @@ void sky() {
 
 		// High-altitude wispy coastal cirrus streaks across the deep sapphire upper sky
 		vec2 cirrus_uv = dome_uv * vec2(0.36, 0.88) + vec2(t * 0.45, -t * 0.14);
-		float cirrus_n;
-		float dens;
-		float self_shadow;
-		vec2 cum_uv = dome_uv * 0.56 + vec2(2.35, -1.65);
-		vec2 light_step = normalize(sun_dir.xz + vec2(0.0001)) * 0.13;
-		if (mobile_fast_shader > 0.5) {
-			vec4 cir_lut = texture(noise_lut, cirrus_uv * 0.16 + vec2(0.27, 0.61));
-			cirrus_n = mix(0.22, 0.92, cir_lut.g * 0.65 + cir_lut.b * 0.35);
-			dens = sample_cumulus_fast(cum_uv, t);
-			float dens_s1 = sample_cumulus_fast(cum_uv + light_step * 1.4, t);
-			self_shadow = clamp(dens_s1 * 0.88 + dens * 0.20, 0.0, 1.0);
-		} else {
-			float c_warp = snoise(cirrus_uv * 0.85 + vec2(4.2, 9.1)) * 0.72;
-			cirrus_n = fbm_billow(cirrus_uv * 1.35 + vec2(c_warp, -c_warp * 0.55), AT_CUBEMAP_PASS ? 2 : 4);
-			dens = sample_cumulus(cum_uv, t, octs);
-			float dens_s1 = sample_cumulus(cum_uv + light_step, t, AT_CUBEMAP_PASS ? 2 : 4);
-			float dens_s2 = sample_cumulus(cum_uv + light_step * 2.4, t, 3);
-			float dens_above = sample_cumulus(cum_uv * 0.94 + vec2(0.0, -0.05), t, 3);
-			self_shadow = clamp(dens_s1 * 0.58 + dens_s2 * 0.30 + dens_above * 0.24, 0.0, 1.0);
-		}
+		float c_warp = snoise(cirrus_uv * 0.85 + vec2(4.2, 9.1)) * 0.72;
+		float cirrus_n = fbm_billow(cirrus_uv * 1.35 + vec2(c_warp, -c_warp * 0.55), AT_CUBEMAP_PASS ? 2 : 4);
 		float cirrus_mask = smoothstep(0.56, 0.82, cirrus_n) * cirrus_strength;
 		float horizon_fade = smoothstep(0.012, 0.11, y);
 		vec3 cirrus_col = mix(vec3(0.84, 0.91, 0.98), cloud_lit_color, 0.55 + 0.45 * pow(sun_dot, 2.0));
 		sky_col = mix(sky_col, cirrus_col, cirrus_mask * horizon_fade * 0.58);
 
+		// Sculpted billowing coastal cumulus clouds with directional volumetric self-shadowing!
+		vec2 cum_uv = dome_uv * 0.56 + vec2(2.35, -1.65);
+		float dens = sample_cumulus(cum_uv, t, octs);
+
+		// 2-tap directional sun march through cloud density for crisp sunlit cream crowns vs cool shaded undersides
+		vec2 light_step = normalize(sun_dir.xz + vec2(0.0001)) * 0.13;
+		float dens_s1 = sample_cumulus(cum_uv + light_step, t, AT_CUBEMAP_PASS ? 2 : 4);
+		float dens_s2 = sample_cumulus(cum_uv + light_step * 2.4, t, 3);
+		// Vertical thickness gradient: lower edge of each puff cools into soft lavender-slate shadow!
+		float dens_above = sample_cumulus(cum_uv * 0.94 + vec2(0.0, -0.05), t, 3);
+
+		float self_shadow = clamp(dens_s1 * 0.58 + dens_s2 * 0.30 + dens_above * 0.24, 0.0, 1.0);
 		float lit_factor = clamp(1.08 - self_shadow * 0.86 + (1.0 - dens) * 0.16, 0.10, 1.0);
 
 		vec3 c_col = mix(cloud_shade_color, cloud_lit_color, smoothstep(0.12, 0.84, lit_factor));
