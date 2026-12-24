@@ -62,6 +62,34 @@ var _fps_panel: PanelContainer = null
 var _fps_label: Label = null
 var _fps_timer: float = 0.0
 
+var _bisect_panel: PanelContainer = null
+var _bisect_buttons: Dictionary = {} # key -> Button
+var _bisect_style_off: StyleBoxFlat = null
+var _bisect_style_on: StyleBoxFlat = null
+var _bisect_bypass: Dictionary = {
+	"shad": false,
+	"glow": false,
+	"fog": false,
+	"part": false,
+	"lights": false,
+	"hud": false,
+}
+var _bisect_saved_shad: Dictionary = {}   # instance_id -> bool
+var _bisect_saved_glow: Dictionary = {}   # instance_id -> bool
+var _bisect_saved_fog: Dictionary = {}    # instance_id -> bool
+var _bisect_saved_part: Dictionary = {}   # instance_id -> bool
+var _bisect_saved_lights: Dictionary = {} # instance_id -> bool
+var _bisect_saved_hud: Dictionary = {}    # instance_id -> bool
+
+const BISECT_SPECS: Array[Dictionary] = [
+	{"key": "shad", "label": "SHAD"},
+	{"key": "glow", "label": "GLOW"},
+	{"key": "fog", "label": "FOG"},
+	{"key": "part", "label": "PART"},
+	{"key": "lights", "label": "LIGHTS"},
+	{"key": "hud", "label": "HUD"},
+]
+
 var _tracked_scene_id: int = 0
 var _scene_setup_pending: bool = false
 var _cull_warmup_frames: int = 0
@@ -98,6 +126,7 @@ func _ready() -> void:
 		Engine.max_fps = 60
 
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 100
 	var vp := get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_on_viewport_size_changed):
 		vp.size_changed.connect(_on_viewport_size_changed)
@@ -271,16 +300,295 @@ func _build_fps_overlay() -> void:
 	_fps_label.add_theme_constant_override("outline_size", 0)
 	_fps_panel.add_child(_fps_label)
 
+	_build_bisect_bar()
 	_reposition_fps_overlay()
+	call_deferred("_reposition_fps_overlay")
+
+
+func _build_bisect_bar() -> void:
+	if _fps_layer == null or not is_instance_valid(_fps_layer):
+		return
+	if _bisect_panel != null and is_instance_valid(_bisect_panel):
+		return
+
+	_bisect_style_off = StyleBoxFlat.new()
+	_bisect_style_off.bg_color = Color(0.03, 0.048, 0.068, 0.84)
+	_bisect_style_off.border_color = Color("#48737a")
+	_bisect_style_off.set_border_width_all(1)
+	_bisect_style_off.set_corner_radius_all(0)
+	_bisect_style_off.content_margin_left = 5
+	_bisect_style_off.content_margin_right = 5
+	_bisect_style_off.content_margin_top = 3
+	_bisect_style_off.content_margin_bottom = 3
+
+	_bisect_style_on = StyleBoxFlat.new()
+	_bisect_style_on.bg_color = Color(0.76, 0.11, 0.14, 0.94)
+	_bisect_style_on.border_color = Color("#ff8a94")
+	_bisect_style_on.set_border_width_all(1)
+	_bisect_style_on.set_corner_radius_all(0)
+	_bisect_style_on.content_margin_left = 5
+	_bisect_style_on.content_margin_right = 5
+	_bisect_style_on.content_margin_top = 3
+	_bisect_style_on.content_margin_bottom = 3
+
+	_bisect_panel = PanelContainer.new()
+	_bisect_panel.name = "MobileBisectPanel"
+	_bisect_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.02, 0.032, 0.048, 0.72)
+	bar_bg.border_color = Color("#34525a")
+	bar_bg.set_border_width_all(1)
+	bar_bg.set_corner_radius_all(0)
+	bar_bg.content_margin_left = 3
+	bar_bg.content_margin_right = 3
+	bar_bg.content_margin_top = 3
+	bar_bg.content_margin_bottom = 3
+	_bisect_panel.add_theme_stylebox_override("panel", bar_bg)
+	_fps_layer.add_child(_bisect_panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.name = "MobileBisectBar"
+	hbox.mouse_filter = Control.MOUSE_FILTER_STOP
+	hbox.add_theme_constant_override("separation", 3)
+	_bisect_panel.add_child(hbox)
+
+	_bisect_buttons.clear()
+	for spec in BISECT_SPECS:
+		var key: String = str(spec["key"])
+		var lbl: String = str(spec["label"])
+		var btn := Button.new()
+		btn.name = "BisectBtn_%s" % lbl
+		btn.text = lbl
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		btn.custom_minimum_size = Vector2(40, 26)
+		btn.add_theme_font_size_override("font_size", 9)
+		btn.add_theme_constant_override("outline_size", 0)
+		btn.pressed.connect(_on_bisect_button_pressed.bind(key))
+		hbox.add_child(btn)
+		_bisect_buttons[key] = btn
+		_refresh_bisect_button_style(key)
+
+
+func _refresh_bisect_button_style(key: String) -> void:
+	var btn := _bisect_buttons.get(key, null) as Button
+	if btn == null or not is_instance_valid(btn):
+		return
+	var bypassed := bool(_bisect_bypass.get(key, false))
+	var st := _bisect_style_on if bypassed else _bisect_style_off
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_stylebox_override("hover", st)
+	btn.add_theme_stylebox_override("pressed", st)
+	btn.add_theme_stylebox_override("focus", st)
+	var col := Color("#ffffff") if bypassed else Color("#b8d8dc")
+	btn.add_theme_color_override("font_color", col)
+	btn.add_theme_color_override("font_hover_color", col)
+	btn.add_theme_color_override("font_pressed_color", col)
+	btn.add_theme_color_override("font_focus_color", col)
+
+
+func _on_bisect_button_pressed(key: String) -> void:
+	if not is_mobile_active:
+		return
+	set_bisect_toggle(key, not bool(_bisect_bypass.get(key, false)))
+
+
+func set_bisect_toggle(key: String, bypassed: bool) -> void:
+	if not is_mobile_active or not _bisect_bypass.has(key):
+		return
+	_bisect_bypass[key] = bypassed
+	_refresh_bisect_button_style(key)
+	_apply_bisect_toggle(key, bypassed)
+	_update_fps_label()
+
+
+func get_bisect_state() -> Dictionary:
+	return _bisect_bypass.duplicate()
+
+
+func _has_any_bisect_bypass() -> bool:
+	for v in _bisect_bypass.values():
+		if bool(v):
+			return true
+	return false
+
+
+func _apply_bisect_toggle(key: String, bypassed: bool) -> void:
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var scene := tree.current_scene
+	match key:
+		"shad":
+			_apply_bisect_shad(scene, bypassed)
+		"glow":
+			_apply_bisect_glow(scene, bypassed)
+		"fog":
+			_apply_bisect_fog(scene, bypassed)
+		"part":
+			_apply_bisect_particles(scene, bypassed)
+		"lights":
+			_apply_bisect_lights(scene, bypassed)
+		"hud":
+			_apply_bisect_hud(scene, bypassed)
+
+
+func _collect_scene_nodes(root: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	if root == null or not is_instance_valid(root):
+		return out
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == null or not is_instance_valid(n):
+			continue
+		out.append(n)
+		for child in n.get_children():
+			stack.append(child)
+	return out
+
+
+func _apply_bisect_shad(scene: Node, bypassed: bool) -> void:
+	for n in _collect_scene_nodes(scene):
+		if n is DirectionalLight3D:
+			var dl := n as DirectionalLight3D
+			var iid := dl.get_instance_id()
+			if bypassed:
+				if not _bisect_saved_shad.has(iid):
+					_bisect_saved_shad[iid] = dl.shadow_enabled
+				dl.shadow_enabled = false
+			else:
+				dl.shadow_enabled = bool(_bisect_saved_shad.get(iid, true))
+	if not bypassed:
+		_bisect_saved_shad.clear()
+
+
+func _apply_bisect_glow(scene: Node, bypassed: bool) -> void:
+	for n in _collect_scene_nodes(scene):
+		if n is WorldEnvironment:
+			var we := n as WorldEnvironment
+			if we.environment == null:
+				continue
+			var iid := we.get_instance_id()
+			if bypassed:
+				if not _bisect_saved_glow.has(iid):
+					_bisect_saved_glow[iid] = we.environment.glow_enabled
+				we.environment.glow_enabled = false
+			else:
+				we.environment.glow_enabled = bool(_bisect_saved_glow.get(iid, true))
+	if not bypassed:
+		_bisect_saved_glow.clear()
+
+
+func _apply_bisect_fog(scene: Node, bypassed: bool) -> void:
+	for n in _collect_scene_nodes(scene):
+		if n is WorldEnvironment:
+			var we := n as WorldEnvironment
+			if we.environment == null:
+				continue
+			var iid := we.get_instance_id()
+			if bypassed:
+				if not _bisect_saved_fog.has(iid):
+					_bisect_saved_fog[iid] = we.environment.fog_enabled
+				we.environment.fog_enabled = false
+			else:
+				we.environment.fog_enabled = bool(_bisect_saved_fog.get(iid, true))
+	if not bypassed:
+		_bisect_saved_fog.clear()
+
+
+func _apply_bisect_particles(scene: Node, bypassed: bool) -> void:
+	for n in _collect_scene_nodes(scene):
+		if n is GPUParticles3D or n is CPUParticles3D:
+			var p3 := n as Node3D
+			var iid := p3.get_instance_id()
+			if bypassed:
+				if not _bisect_saved_part.has(iid):
+					_bisect_saved_part[iid] = p3.visible
+				p3.visible = false
+			else:
+				if _bisect_saved_part.has(iid):
+					p3.visible = bool(_bisect_saved_part[iid])
+	if not bypassed:
+		_bisect_saved_part.clear()
+		if _cull_warmup_frames == 0 and not _scene_setup_pending:
+			_run_distance_cull()
+
+
+func _apply_bisect_lights(scene: Node, bypassed: bool) -> void:
+	for n in _collect_scene_nodes(scene):
+		if n is OmniLight3D or n is SpotLight3D:
+			var l := n as Light3D
+			var iid := l.get_instance_id()
+			if bypassed:
+				if not _bisect_saved_lights.has(iid):
+					_bisect_saved_lights[iid] = l.visible
+				l.visible = false
+			else:
+				if _bisect_saved_lights.has(iid):
+					l.visible = bool(_bisect_saved_lights[iid])
+	if not bypassed:
+		_bisect_saved_lights.clear()
+		if _cull_warmup_frames == 0 and not _scene_setup_pending:
+			_run_distance_cull()
+
+
+func _apply_bisect_hud(scene: Node, bypassed: bool) -> void:
+	for n in _collect_scene_nodes(scene):
+		if n is CanvasLayer and (n is GameHUD or n.name == "GameHUD"):
+			var cl := n as CanvasLayer
+			var iid := cl.get_instance_id()
+			if bypassed:
+				if not _bisect_saved_hud.has(iid):
+					_bisect_saved_hud[iid] = cl.visible
+				cl.visible = false
+			else:
+				cl.visible = bool(_bisect_saved_hud.get(iid, true))
+	if not bypassed:
+		_bisect_saved_hud.clear()
+
+
+func _enforce_active_bisect_bypasses() -> void:
+	if not _has_any_bisect_bypass():
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var scene := tree.current_scene
+	if bool(_bisect_bypass.get("fog", false)) or bool(_bisect_bypass.get("glow", false)):
+		var we := scene.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if we != null and we.environment != null:
+			if bool(_bisect_bypass.get("fog", false)) and we.environment.fog_enabled:
+				we.environment.fog_enabled = false
+			if bool(_bisect_bypass.get("glow", false)) and we.environment.glow_enabled:
+				we.environment.glow_enabled = false
+	if bool(_bisect_bypass.get("shad", false)):
+		var sun := scene.get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+		if sun != null and sun.shadow_enabled:
+			sun.shadow_enabled = false
+	if bool(_bisect_bypass.get("hud", false)):
+		var hud := scene.get_node_or_null("GameHUD") as CanvasLayer
+		if hud != null and hud.visible:
+			hud.visible = false
 
 
 func _reposition_fps_overlay() -> void:
-	if _fps_panel == null or not is_instance_valid(_fps_panel):
-		return
 	var margins := get_safe_margins()
-	var left_px := maxf(float(margins.get("left", 0.0)), 18.0) + 8.0
-	var top_px := maxf(float(margins.get("top", 0.0)), 8.0) + 4.0
-	_fps_panel.position = Vector2(left_px, top_px)
+	if _fps_panel != null and is_instance_valid(_fps_panel):
+		var left_px := maxf(float(margins.get("left", 0.0)), 18.0) + 8.0
+		var top_px := maxf(float(margins.get("top", 0.0)), 8.0) + 4.0
+		_fps_panel.position = Vector2(left_px, top_px)
+
+	if _bisect_panel != null and is_instance_valid(_bisect_panel):
+		var vp := get_viewport()
+		var vp_size := vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
+		var right_px := maxf(float(margins.get("right", 0.0)), 18.0) + 8.0
+		# Place cleanly in the top-right safe area directly below the CAM/PDA/Pause pills
+		var bisect_top_px := maxf(float(margins.get("top", 0.0)), 12.0) + 56.0
+		var min_sz := _bisect_panel.get_combined_minimum_size()
+		var panel_w := maxf(_bisect_panel.size.x, min_sz.x)
+		_bisect_panel.size = min_sz
+		_bisect_panel.position = Vector2(maxf(8.0, vp_size.x - right_px - panel_w), bisect_top_px)
 
 
 func _process(delta: float) -> void:
@@ -308,6 +616,8 @@ func _process(delta: float) -> void:
 	if _cull_timer >= CULL_INTERVAL_SEC:
 		_cull_timer = 0.0
 		_run_distance_cull()
+
+	_enforce_active_bisect_bypasses()
 
 
 func _update_fps_label() -> void:
@@ -378,6 +688,19 @@ func _prepare_scene_for_mobile(scene: Node) -> void:
 	_cull_warmup_frames = 2
 	_cull_timer = 0.0
 	_scene_setup_pending = false
+
+	# Reset saved node refs from previous scene and re-apply only user-activated bypasses
+	_bisect_saved_shad.clear()
+	_bisect_saved_glow.clear()
+	_bisect_saved_fog.clear()
+	_bisect_saved_part.clear()
+	_bisect_saved_lights.clear()
+	_bisect_saved_hud.clear()
+	if _has_any_bisect_bypass():
+		for spec in BISECT_SPECS:
+			var k: String = str(spec["key"])
+			if bool(_bisect_bypass.get(k, false)):
+				_apply_bisect_toggle(k, true)
 
 
 func _configure_scene_environment_and_sun(scene: Node) -> void:
@@ -518,6 +841,10 @@ func _register_single_node(node: Node) -> void:
 		else:
 			_assign_mobile_light_cull_mask(light)
 			_tracked_lights.append(light)
+		if bool(_bisect_bypass.get("lights", false)):
+			if not _bisect_saved_lights.has(nid):
+				_bisect_saved_lights[nid] = light.visible
+			light.visible = false
 		return
 
 	if node is VisualInstance3D and not (node is Light3D) and not (node is ReflectionProbe) and not (node is GPUParticlesCollision3D):
@@ -530,6 +857,10 @@ func _register_single_node(node: Node) -> void:
 		if _is_cullable_stationary_particle(p3):
 			_tracked_ids[nid] = true
 			_tracked_particles.append(p3)
+		if bool(_bisect_bypass.get("part", false)):
+			if not _bisect_saved_part.has(nid):
+				_bisect_saved_part[nid] = p3.visible
+			p3.visible = false
 		return
 
 	if node is BackgroundCitizen or node is CloudhavenCreature:
@@ -667,6 +998,7 @@ func _run_distance_cull() -> void:
 	# 1. Full Visible City Lighting on Mobile (NO light cap!):
 	#    Every light within the camera frustum + generous margin (<= 48m X, <= 18m Y) stays
 	#    visible = true with zero light popping or dark zones; only far off-screen lights (> 52m X) cull.
+	var lights_bypassed := bool(_bisect_bypass.get("lights", false))
 	var ali := _always_on_lights.size() - 1
 	while ali >= 0:
 		var al := _always_on_lights[ali]
@@ -676,6 +1008,8 @@ func _run_distance_cull() -> void:
 			continue
 		if al.shadow_enabled:
 			al.shadow_enabled = false
+		if lights_bypassed and al.visible:
+			al.visible = false
 		ali -= 1
 
 	var li := _tracked_lights.size() - 1
@@ -687,6 +1021,11 @@ func _run_distance_cull() -> void:
 			continue
 		if l.shadow_enabled:
 			l.shadow_enabled = false
+		if lights_bypassed:
+			if l.visible:
+				l.visible = false
+			li -= 1
+			continue
 		var was_culled := bool(l.get_meta("_mobile_culled", false))
 		# Respect lights explicitly turned off by gameplay logic
 		if not l.visible and not was_culled:
@@ -706,11 +1045,17 @@ func _run_distance_cull() -> void:
 		li -= 1
 
 	# 2. Off-screen stationary particle culling (36-40m X, keeping player/camera rain intact)
+	var parts_bypassed := bool(_bisect_bypass.get("part", false))
 	var pi := _tracked_particles.size() - 1
 	while pi >= 0:
 		var p := _tracked_particles[pi]
 		if p == null or not is_instance_valid(p) or not p.is_inside_tree():
 			_tracked_particles.remove_at(pi)
+			pi -= 1
+			continue
+		if parts_bypassed:
+			if p.visible:
+				p.visible = false
 			pi -= 1
 			continue
 		var pp := p.global_position
