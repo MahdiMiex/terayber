@@ -32,6 +32,7 @@ const WORLD_MIN_X: float = -15.0
 const WORLD_MAX_X: float = 385.0
 const CONT_DECK_Y: float = 2.68
 const SIDEWALK_Y: float = 0.14
+const ANIM_CULL_DIST_X: float = 65.0
 
 var _world_root: Node3D
 var _props_root: Node3D
@@ -76,6 +77,8 @@ var _buoys: Array[Dictionary] = []
 var _seagulls: Array[Dictionary] = []
 var _perched_seagulls: Array[Dictionary] = []
 var _air_traffic: Array[Dictionary] = []
+var _schedule_board_rows: Array[Dictionary] = []
+var _cached_player: Node3D = null
 
 var _slum_gate: InteractableProp = null
 var _spire_lift_seal_mat: StandardMaterial3D = null
@@ -116,6 +119,8 @@ func build_district() -> Vector3:
 	_seagulls.clear()
 	_perched_seagulls.clear()
 	_air_traffic.clear()
+	_schedule_board_rows.clear()
+	_cached_player = null
 	_slum_gate = null
 	_spire_lift_seal_mat = null
 	_spire_lift_status_light = null
@@ -152,6 +157,7 @@ func build_district() -> Vector3:
 	_build_harbor_sunrise_atmosphere()
 	_build_ocean_and_ships_vista()
 	_register_zone_spawn_markers()
+	_cache_schedule_board_rows()
 
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _on_quests_changed):
@@ -289,21 +295,30 @@ func _process(delta: float) -> void:
 	_fx_time += delta
 	_crackle_audio_cooldown = maxf(0.0, _crackle_audio_cooldown - delta)
 
+	var cam_x := _get_active_camera_x()
+	var has_cam := not is_nan(cam_x)
+
 	for i in range(_fire_lights.size()):
 		var fl := _fire_lights[i]
-		if is_instance_valid(fl):
+		if is_instance_valid(fl) and fl.visible:
+			if has_cam and absf(fl.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var flick := 0.86 + 0.18 * sin(_fx_time * (10.2 + float(i) * 1.7)) + 0.10 * sin(_fx_time * 18.5 + float(i))
 			fl.light_energy = 1.65 * flick
 
 	for i in range(_flicker_lights.size()):
 		var sl := _flicker_lights[i]
-		if is_instance_valid(sl):
+		if is_instance_valid(sl) and sl.visible:
+			if has_cam and absf(sl.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var w := sin(_fx_time * (6.0 + float(i) * 2.4)) + 0.55 * sin(_fx_time * 17.8 + float(i) * 1.7)
 			sl.light_energy = 1.75 if w > -0.72 else 0.55
 
 	for i in range(_arc_lights.size()):
 		var al := _arc_lights[i]
-		if is_instance_valid(al):
+		if is_instance_valid(al) and al.visible:
+			if has_cam and absf(al.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var pulse := 0.72 + 0.28 * sin(_fx_time * (9.5 + float(i) * 3.1)) + 0.22 * maxf(0.0, sin(_fx_time * 28.0 + float(i) * 2.1))
 			al.light_energy = 1.85 * pulse
 
@@ -333,30 +348,35 @@ func _process(delta: float) -> void:
 	for i in range(_spinning_fans.size()):
 		var fan := _spinning_fans[i]
 		if is_instance_valid(fan):
+			if has_cam and absf(fan.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			fan.rotation.z -= delta * (4.4 + float(i % 3) * 1.35)
 
 	for rad in _radars:
 		if is_instance_valid(rad):
+			if has_cam and absf(rad.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			rad.rotation.y += delta * 1.55
 
 	for lp in _lighthouse_pivots:
 		if is_instance_valid(lp):
 			lp.rotation.y += delta * 0.45
 
-	# Living digital harbor arrival boards: subtle active row update shimmer!
-	var tree_b := get_tree()
-	if tree_b != null:
-		var board_rows := tree_b.get_nodes_in_group("d07_schedule_board_rows")
-		for bri in range(board_rows.size()):
-			var brm := board_rows[bri] as MeshInstance3D
-			if is_instance_valid(brm) and brm.material_override is StandardMaterial3D:
-				var bmat := brm.material_override as StandardMaterial3D
-				var scan := 0.86 + 0.26 * maxf(0.0, sin(_fx_time * 1.85 + float(bri) * 1.15))
-				bmat.emission_energy_multiplier = scan
+	# Living digital harbor arrival boards: cached once on build (zero per-frame group scans)
+	for bri in range(_schedule_board_rows.size()):
+		var br_entry: Dictionary = _schedule_board_rows[bri]
+		if has_cam and absf(float(br_entry["world_x"]) - cam_x) > ANIM_CULL_DIST_X:
+			continue
+		var bmat := br_entry["mat"] as StandardMaterial3D
+		if bmat != null:
+			var scan := 0.86 + 0.26 * maxf(0.0, sin(_fx_time * 1.85 + float(bri) * 1.15))
+			bmat.emission_energy_multiplier = scan
 
 	for i in range(_arc_filaments.size()):
 		var fil := _arc_filaments[i]
 		if is_instance_valid(fil):
+			if has_cam and absf(fil.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var trigger := sin(_fx_time * (19.0 + float(i) * 4.3)) + sin(_fx_time * 37.0 + float(i) * 2.1)
 			fil.visible = trigger > 0.76
 
@@ -364,6 +384,9 @@ func _process(delta: float) -> void:
 	var is_headless := (DisplayServer.get_name() == "headless")
 	for fi in range(_electrical_faults.size()):
 		var fault: Dictionary = _electrical_faults[fi]
+		var fpos: Vector3 = fault["world_pos"]
+		if has_cam and absf(fpos.x - cam_x) > ANIM_CULL_DIST_X:
+			continue
 		var phase: float = float(fault["phase"])
 		var cycle := fposmod(_fx_time * 0.92 + phase, 2.5)
 		var bursting := (cycle < 0.64) or (cycle > 0.80 and cycle < 1.14)
@@ -374,14 +397,13 @@ func _process(delta: float) -> void:
 			if arc_piv.visible:
 				arc_piv.rotation_degrees.z = jitter * 22.0
 		var sp := fault["sparks"] as GPUParticles3D
-		if is_instance_valid(sp) and not is_headless:
+		if is_instance_valid(sp) and not is_headless and sp.visible:
 			sp.emitting = bursting
 		var lt := fault["light"] as OmniLight3D
-		if is_instance_valid(lt):
+		if is_instance_valid(lt) and lt.visible:
 			lt.light_energy = (3.2 + 1.2 * absf(jitter)) if bursting else 0.10
 		var was_b := bool(fault.get("was_bursting", false))
 		if bursting and not was_b and _crackle_audio_cooldown <= 0.0 and player_pos != Vector3.INF:
-			var fpos: Vector3 = fault["world_pos"]
 			if absf(player_pos.x - fpos.x) <= 13.5:
 				var am := get_node_or_null("/root/AudioManager")
 				if am != null and am.has_method("play_sfx"):
@@ -391,33 +413,47 @@ func _process(delta: float) -> void:
 
 	for wi in range(_welder_bays.size()):
 		var bay: Dictionary = _welder_bays[wi]
+		var tip := bay["tip"] as MeshInstance3D
+		if has_cam and is_instance_valid(tip) and absf(tip.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+			continue
 		var ph: float = float(bay["phase"])
 		var cyc := fposmod(_fx_time * 1.15 + ph, 2.4)
 		var welding := (cyc < 0.85) or (cyc > 1.10 and cyc < 1.55)
 		var strobe := 0.5 + 0.5 * sin(_fx_time * 52.0 + ph * 5.0)
-		var tip := bay["tip"] as MeshInstance3D
 		if is_instance_valid(tip):
 			tip.visible = welding and strobe > 0.25
 		var wsp := bay["sparks"] as GPUParticles3D
-		if is_instance_valid(wsp) and not is_headless:
+		if is_instance_valid(wsp) and not is_headless and wsp.visible:
 			wsp.emitting = welding
 		var wlt := bay["light"] as OmniLight3D
-		if is_instance_valid(wlt):
+		if is_instance_valid(wlt) and wlt.visible:
 			wlt.light_energy = (1.4 + 2.4 * strobe) if welding else 0.12
 
 	for h_item in _swinging_hooks:
 		var piv := h_item["pivot"] as Node3D
 		if is_instance_valid(piv):
+			var hx: float = float(h_item["world_x"]) if h_item.has("world_x") else piv.global_position.x
+			if not h_item.has("world_x"):
+				h_item["world_x"] = hx
+			if has_cam and absf(hx - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			piv.rotation_degrees.z = sin(_fx_time * float(h_item["speed"]) + float(h_item["phase"])) * float(h_item["amp_deg"])
 
 	for sv in _steam_valves:
 		var em := sv["emitter"] as GPUParticles3D
-		if is_instance_valid(em) and not is_headless:
+		if is_instance_valid(em) and not is_headless and em.visible:
+			if has_cam and absf(em.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			em.emitting = fposmod(_fx_time + float(sv["phase"]), 5.0) < 2.2
 
 	for bs in _bobbing_ships:
 		var n := bs["node"] as Node3D
 		if is_instance_valid(n):
+			var bx: float = float(bs["world_x"]) if bs.has("world_x") else n.global_position.x
+			if not bs.has("world_x"):
+				bs["world_x"] = bx
+			if has_cam and absf(bx - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var ph := float(bs["phase"])
 			var sp := float(bs["speed"])
 			n.position.y = float(bs["base_y"]) + sin(_fx_time * sp + ph) * float(bs["amp_y"])
@@ -442,16 +478,34 @@ func _process(delta: float) -> void:
 		var tn := bt["node"] as Node3D
 		if not is_instance_valid(tn):
 			continue
+		var sim_x: float
+		if bt.has("sim_x"):
+			sim_x = float(bt["sim_x"])
+		else:
+			sim_x = tn.position.x
+			var parent_n := tn.get_parent() as Node3D
+			if parent_n != null:
+				bt["p_ox"] = parent_n.global_position.x + parent_n.global_basis.z.x * tn.position.z
+				bt["p_xx"] = parent_n.global_basis.x.x
+			else:
+				bt["p_ox"] = 0.0
+				bt["p_xx"] = 1.0
 		var tspd := float(bt["speed"])
-		tn.position.x += tspd * delta
-		if tspd > 0.0 and tn.position.x > float(bt["max_x"]):
-			tn.position.x = float(bt["min_x"])
-		elif tspd < 0.0 and tn.position.x < float(bt["min_x"]):
-			tn.position.x = float(bt["max_x"])
-		if bt.has("camber_peak_y"):
-			var c_half := float(bt["camber_half_span"])
-			var ct := clampf(absf(tn.position.x) / maxf(c_half, 1.0), 0.0, 1.0)
-			tn.position.y = lerpf(float(bt["camber_peak_y"]), float(bt["camber_end_y"]), ct * ct)
+		sim_x += tspd * delta
+		if tspd > 0.0 and sim_x > float(bt["max_x"]):
+			sim_x = float(bt["min_x"])
+		elif tspd < 0.0 and sim_x < float(bt["min_x"]):
+			sim_x = float(bt["max_x"])
+		bt["sim_x"] = sim_x
+		var wx := float(bt["p_ox"]) + sim_x * float(bt["p_xx"])
+		var is_near := (not has_cam) or absf(wx - cam_x) <= ANIM_CULL_DIST_X
+		if is_near or bool(bt.get("was_near", true)):
+			bt["was_near"] = is_near
+			tn.position.x = sim_x
+			if bt.has("camber_peak_y"):
+				var c_half := float(bt["camber_half_span"])
+				var ct := clampf(absf(sim_x) / maxf(c_half, 1.0), 0.0, 1.0)
+				tn.position.y = lerpf(float(bt["camber_peak_y"]), float(bt["camber_end_y"]), ct * ct)
 
 	for dc in _drifting_clouds:
 		var cn := dc["node"] as Node3D
@@ -474,32 +528,52 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(gn):
 			continue
 		var mode := str(sg.get("mode", "circle"))
-		var fl_freq := float(sg.get("flap_freq", 6.2))
-		var fl_ph := float(sg.get("flap_phase", 0.0))
-		# Natural flap-and-soar rhythm: bursts of rhythmic wing beats alternating with graceful gliding!
-		var soar_env := smoothstep(-0.15, 0.35, sin(_fx_time * 0.72 + fl_ph))
-		var flap_ang := sin(_fx_time * fl_freq + fl_ph) * 32.0 * (0.28 + 0.72 * soar_env) + 6.0 * (1.0 - soar_env)
-		var wl := sg.get("wing_l") as Node3D
-		var wr := sg.get("wing_r") as Node3D
-		if is_instance_valid(wl):
-			wl.rotation_degrees.x = flap_ang
-		if is_instance_valid(wr):
-			wr.rotation_degrees.x = -flap_ang
-
 		if mode == "glide_v":
+			var cur_x: float = float(sg["sim_x"]) if sg.has("sim_x") else gn.position.x
 			var spx := float(sg["speed_x"])
-			var nx := gn.position.x + spx * delta
-			if nx > float(sg["max_x"]):
-				nx = float(sg["min_x"])
+			cur_x += spx * delta
+			if cur_x > float(sg["max_x"]):
+				cur_x = float(sg["min_x"])
+			sg["sim_x"] = cur_x
+			var is_near := (not has_cam) or absf(cur_x - cam_x) <= ANIM_CULL_DIST_X
+			if not is_near:
+				if bool(sg.get("was_near", false)):
+					sg["was_near"] = false
+					gn.position.x = cur_x
+				continue
+			sg["was_near"] = true
+			var fl_freq := float(sg.get("flap_freq", 6.2))
+			var fl_ph := float(sg.get("flap_phase", 0.0))
+			var soar_env := smoothstep(-0.15, 0.35, sin(_fx_time * 0.72 + fl_ph))
+			var flap_ang := sin(_fx_time * fl_freq + fl_ph) * 32.0 * (0.28 + 0.72 * soar_env) + 6.0 * (1.0 - soar_env)
+			var wl := sg.get("wing_l") as Node3D
+			var wr := sg.get("wing_r") as Node3D
+			if is_instance_valid(wl):
+				wl.rotation_degrees.x = flap_ang
+			if is_instance_valid(wr):
+				wr.rotation_degrees.x = -flap_ang
 			var ph := float(sg["phase"])
 			var ny := float(sg["base_y"]) + sin(_fx_time * 0.9 + ph) * 0.85
 			var nz := float(sg["base_z"]) + cos(_fx_time * 0.55 + ph) * 0.90
-			gn.position = Vector3(nx, ny, nz)
+			gn.position = Vector3(cur_x, ny, nz)
 			gn.rotation_degrees = Vector3(sin(_fx_time * 0.9 + ph) * 5.0, 0.0, 0.0)
 		else:
 			var c: Vector3 = sg["center"]
-			var ang := _fx_time * float(sg["speed"]) + float(sg["phase"])
 			var rx := float(sg["rx"])
+			if has_cam and absf(c.x - cam_x) > (ANIM_CULL_DIST_X + rx):
+				continue
+			var fl_freq := float(sg.get("flap_freq", 6.2))
+			var fl_ph := float(sg.get("flap_phase", 0.0))
+			# Natural flap-and-soar rhythm: bursts of rhythmic wing beats alternating with graceful gliding!
+			var soar_env := smoothstep(-0.15, 0.35, sin(_fx_time * 0.72 + fl_ph))
+			var flap_ang := sin(_fx_time * fl_freq + fl_ph) * 32.0 * (0.28 + 0.72 * soar_env) + 6.0 * (1.0 - soar_env)
+			var wl := sg.get("wing_l") as Node3D
+			var wr := sg.get("wing_r") as Node3D
+			if is_instance_valid(wl):
+				wl.rotation_degrees.x = flap_ang
+			if is_instance_valid(wr):
+				wr.rotation_degrees.x = -flap_ang
+			var ang := _fx_time * float(sg["speed"]) + float(sg["phase"])
 			var rz := float(sg["rz"])
 			var nx := c.x + cos(ang) * rx
 			var nz := c.z + sin(ang) * rz
@@ -512,10 +586,16 @@ func _process(delta: float) -> void:
 
 	for pg in _perched_seagulls:
 		var bp := pg["body"] as Node3D
+		if not is_instance_valid(bp):
+			continue
+		var px: float = float(pg["world_x"]) if pg.has("world_x") else bp.global_position.x
+		if not pg.has("world_x"):
+			pg["world_x"] = px
+		if has_cam and absf(px - cam_x) > ANIM_CULL_DIST_X:
+			continue
 		var hp := pg["head"] as Node3D
 		var ph := float(pg["phase"])
-		if is_instance_valid(bp):
-			bp.position.y = sin(_fx_time * 2.4 + ph) * 0.015
+		bp.position.y = sin(_fx_time * 2.4 + ph) * 0.015
 		if is_instance_valid(hp):
 			hp.rotation_degrees.y = sin(_fx_time * 1.15 + ph * 1.7) * 34.0
 			hp.rotation_degrees.x = sin(_fx_time * 2.3 + ph) * 6.0
@@ -545,12 +625,40 @@ func _process(delta: float) -> void:
 			GameState.push_notification("HARBOR LOCKOUT ACTIVE — Sabotage both Crane Power Substations (X=+192 & X=+288) to draw out Varken!")
 
 
-func _get_player_pos() -> Vector3:
+func _cache_schedule_board_rows() -> void:
+	_schedule_board_rows.clear()
 	var tree := get_tree()
-	if tree != null:
-		var pl := tree.get_first_node_in_group("player") as Node3D
-		if pl != null and is_instance_valid(pl):
-			return pl.global_position
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group("d07_schedule_board_rows"):
+		var brm := node as MeshInstance3D
+		if is_instance_valid(brm) and brm.material_override is StandardMaterial3D:
+			_schedule_board_rows.append({
+				"node": brm,
+				"mat": brm.material_override as StandardMaterial3D,
+				"world_x": brm.global_position.x,
+			})
+
+
+func _get_active_camera_x() -> float:
+	var vp := get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_3d()
+		if cam != null and is_instance_valid(cam):
+			return cam.global_position.x
+	var p := _get_player_pos()
+	if p != Vector3.INF:
+		return p.x
+	return NAN
+
+
+func _get_player_pos() -> Vector3:
+	if _cached_player == null or not is_instance_valid(_cached_player) or not _cached_player.is_inside_tree():
+		var tree := get_tree()
+		if tree != null:
+			_cached_player = tree.get_first_node_in_group("player") as Node3D
+	if _cached_player != null and is_instance_valid(_cached_player):
+		return _cached_player.global_position
 	return Vector3.INF
 
 

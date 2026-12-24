@@ -24,6 +24,12 @@ enum AIState {
 @export var scrap_drop: int = 8
 
 const MAX_ENEMY_HIT_FLASH: float = 0.42
+const ENEMY_SLEEP_DISTANCE_X: float = 45.0
+const NAMED_NPC_CACHE_REFRESH_FRAMES: int = 15
+
+static var _cached_named_npcs: Array[Node3D] = []
+static var _cached_named_npcs_phys_frame: int = -1000
+static var _cached_named_npcs_scene_id: int = 0
 
 const NPC_SAFE_CHASE_RADIUS: float = 5.5
 const NPC_SAFE_SPAWN_RADIUS: float = 6.0
@@ -61,6 +67,8 @@ var _contact_shadow: MeshInstance3D
 var _telegraph_sprite: Sprite3D
 var _player_ref: Node3D
 var _active_projectiles: Array[Dictionary] = []
+var _is_sleeping: bool = false
+var _hit_flash_amount: float = 0.0
 
 
 func _ready() -> void:
@@ -174,6 +182,8 @@ func hold_for_parry_lunge(sec: float) -> void:
 func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) -> void:
 	if not is_alive():
 		return
+	if _is_sleeping:
+		_wake_from_distance_sleep()
 	var mult := 1.45 if state == AIState.STUNNED else 1.0
 	health.take_damage(damage * mult)
 	_hurt_timer = 0.22
@@ -188,6 +198,8 @@ func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) ->
 func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3) -> void:
 	if not is_alive():
 		return
+	if _is_sleeping:
+		_wake_from_distance_sleep()
 	health.take_damage(damage)
 	if not is_alive():
 		return
@@ -203,6 +215,8 @@ func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3)
 func trigger_stagger_window(duration: float, callout_text: String = "", play_stagger_sfx: bool = true) -> void:
 	if not is_alive():
 		return
+	if _is_sleeping:
+		_wake_from_distance_sleep()
 	_release_attack_token()
 	state = AIState.STUNNED
 	_state_timer = maxf(_state_timer if state == AIState.STUNNED else 0.0, duration)
@@ -234,13 +248,46 @@ func _physics_process(delta: float) -> void:
 		_stagger_label_cooldown = maxf(0.0, _stagger_label_cooldown - delta)
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
-		var players := get_tree().get_nodes_in_group("player")
-		if not players.is_empty():
-			_player_ref = players[0] as Node3D
+		var tree := get_tree()
+		if tree != null:
+			_player_ref = tree.get_first_node_in_group("player") as Node3D
+
+	if _player_ref != null and is_instance_valid(_player_ref):
+		var dist_x_player := absf(global_position.x - _player_ref.global_position.x)
+		if _is_sleeping:
+			if dist_x_player <= ENEMY_SLEEP_DISTANCE_X or not _can_enter_distance_sleep():
+				_wake_from_distance_sleep()
+			else:
+				return
+		elif dist_x_player > ENEMY_SLEEP_DISTANCE_X and _can_enter_distance_sleep():
+			_enter_distance_sleep()
+			return
+	elif _is_sleeping:
+		_wake_from_distance_sleep()
 
 	_update_ai(delta)
 	_apply_gravity_and_move(delta)
 	_update_sprite_visuals(delta)
+
+
+func _can_enter_distance_sleep() -> bool:
+	return state == AIState.PATROL and _hurt_timer <= 0.0 and _attack_anim_timer <= 0.0 and _active_projectiles.is_empty() and is_on_floor()
+
+
+func _enter_distance_sleep() -> void:
+	_is_sleeping = true
+	velocity = Vector3.ZERO
+
+
+func _wake_from_distance_sleep() -> void:
+	_is_sleeping = false
+
+
+func _set_hit_flash_amount(val: float, max_cap: float = MAX_ENEMY_HIT_FLASH) -> void:
+	var clamped := clampf(val, 0.0, max_cap)
+	_hit_flash_amount = clamped
+	if _sprite_mat != null:
+		_sprite_mat.set_shader_parameter("hit_flash_amount", clamped)
 
 
 func _update_ai(_delta: float) -> void:
@@ -303,9 +350,9 @@ func _update_sprite_visuals(delta: float) -> void:
 			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
 				_sprite.play(target_anim)
 		if _sprite_mat != null:
-			var cur_flash: Variant = _sprite_mat.get_shader_parameter("hit_flash_amount")
-			if cur_flash is float and float(cur_flash) > MAX_ENEMY_HIT_FLASH:
-				_sprite_mat.set_shader_parameter("hit_flash_amount", MAX_ENEMY_HIT_FLASH)
+			var cur_flash := maxf(_hit_flash_amount, health.current_hit_flash if health != null else 0.0)
+			if cur_flash > MAX_ENEMY_HIT_FLASH:
+				_set_hit_flash_amount(MAX_ENEMY_HIT_FLASH)
 
 	if _telegraph_sprite != null and _telegraph_sprite.visible:
 		if state == AIState.STUNNED:
@@ -400,17 +447,32 @@ func _is_target_within_aggro_leash(max_dy: float = MAX_AGGRO_DELTA_Y, max_dist: 
 	return true
 
 
+func _get_cached_named_npcs() -> Array[Node3D]:
+	var tree := get_tree()
+	if tree == null:
+		return []
+	var cur_scene_id := tree.current_scene.get_instance_id() if tree.current_scene != null else 0
+	var cur_frame := Engine.get_physics_frames()
+	if cur_scene_id != _cached_named_npcs_scene_id or cur_frame < _cached_named_npcs_phys_frame or (cur_frame - _cached_named_npcs_phys_frame) >= NAMED_NPC_CACHE_REFRESH_FRAMES:
+		_cached_named_npcs.clear()
+		for node in tree.get_nodes_in_group("named_npcs"):
+			var npc := node as Node3D
+			if npc != null and is_instance_valid(npc):
+				_cached_named_npcs.append(npc)
+		_cached_named_npcs_scene_id = cur_scene_id
+		_cached_named_npcs_phys_frame = cur_frame
+	return _cached_named_npcs
+
+
 func _get_blocking_named_npc(check_pos: Vector3, radius: float = NPC_SAFE_CHASE_RADIUS) -> Node3D:
-	if get_tree() == null:
-		return null
-	for node in get_tree().get_nodes_in_group("named_npcs"):
-		var npc := node as Node3D
-		if npc == null or not is_instance_valid(npc):
+	for npc in _get_cached_named_npcs():
+		if npc == null or not is_instance_valid(npc) or not npc.is_inside_tree():
 			continue
-		if absf(check_pos.y - npc.global_position.y) > 4.2:
+		var npos := npc.global_position
+		if absf(check_pos.x - npos.x) > radius or absf(check_pos.y - npos.y) > 4.2:
 			continue
-		var d_3d := check_pos.distance_to(npc.global_position)
-		var d_xz := Vector2(check_pos.x - npc.global_position.x, check_pos.z - npc.global_position.z).length()
+		var d_3d := check_pos.distance_to(npos)
+		var d_xz := Vector2(check_pos.x - npos.x, check_pos.z - npos.z).length()
 		if d_3d <= radius or d_xz <= radius:
 			return npc
 	return null

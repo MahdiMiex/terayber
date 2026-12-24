@@ -136,6 +136,18 @@ var _active_boss_name: String = ""
 var _duck_amount: float = 0.0
 var _metro_passby_cooldown: float = 0.0
 var _configured_train_rumbles: Dictionary = {}
+var _cached_player: Node3D = null
+var _cached_metro_trains: Array[Node3D] = []
+var _metro_cache_refresh_timer: float = 0.0
+var _metro_poll_timer: float = 0.0
+var _context_sync_timer: float = 0.0
+var _music_lpf_cache: AudioEffectLowPassFilter = null
+var _amb_lpf_cache: AudioEffectLowPassFilter = null
+var _last_amb_lpf_hz: float = -1.0
+
+const AUDIO_CONTEXT_POLL_SEC: float = 0.10
+const METRO_POLL_INTERVAL_SEC: float = 0.125
+const METRO_GROUP_REFRESH_SEC: float = 1.0
 
 
 func _ready() -> void:
@@ -216,6 +228,8 @@ func _ensure_audio_buses() -> void:
 
 
 func _find_music_lowpass() -> AudioEffectLowPassFilter:
+	if _music_lpf_cache != null:
+		return _music_lpf_cache
 	var music_idx := AudioServer.get_bus_index("Music")
 	if music_idx == -1:
 		return null
@@ -223,11 +237,14 @@ func _find_music_lowpass() -> AudioEffectLowPassFilter:
 	for i in range(count):
 		var eff := AudioServer.get_bus_effect(music_idx, i)
 		if eff is AudioEffectLowPassFilter:
-			return eff as AudioEffectLowPassFilter
+			_music_lpf_cache = eff as AudioEffectLowPassFilter
+			return _music_lpf_cache
 	return null
 
 
 func _find_ambience_lowpass() -> AudioEffectLowPassFilter:
+	if _amb_lpf_cache != null:
+		return _amb_lpf_cache
 	var amb_idx := AudioServer.get_bus_index("Ambience")
 	if amb_idx == -1:
 		return null
@@ -235,8 +252,18 @@ func _find_ambience_lowpass() -> AudioEffectLowPassFilter:
 	for i in range(count):
 		var eff := AudioServer.get_bus_effect(amb_idx, i)
 		if eff is AudioEffectLowPassFilter:
-			return eff as AudioEffectLowPassFilter
+			_amb_lpf_cache = eff as AudioEffectLowPassFilter
+			return _amb_lpf_cache
 	return null
+
+
+func _get_cached_player() -> Node3D:
+	if _cached_player != null and is_instance_valid(_cached_player) and _cached_player.is_inside_tree():
+		return _cached_player
+	_cached_player = null
+	if get_tree() != null:
+		_cached_player = get_tree().get_first_node_in_group("player") as Node3D
+	return _cached_player
 
 
 func _build_players() -> void:
@@ -397,7 +424,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_sync_scene_audio_context()
+	_context_sync_timer -= delta
+	if _context_sync_timer <= 0.0:
+		_context_sync_timer = AUDIO_CONTEXT_POLL_SEC
+		_sync_scene_audio_context()
 	_update_music_crossfade(delta)
 	_update_ambience_crossfade(delta)
 	_update_rain_bunker_muffle(delta)
@@ -527,6 +557,10 @@ func _sync_scene_audio_context() -> void:
 		_boss_combat_active = false
 		_active_boss_name = ""
 		_configured_train_rumbles.clear()
+		_cached_player = null
+		_cached_metro_trains.clear()
+		_metro_cache_refresh_timer = 0.0
+		_metro_poll_timer = 0.0
 		_metro_passby_cooldown = 1.5
 
 	var desired_music := resolve_music_for_scene(scene_path, _boss_combat_active)
@@ -534,10 +568,9 @@ func _sync_scene_audio_context() -> void:
 		play_music(desired_music)
 
 	var player_pos := Vector3.ZERO
-	if get_tree() != null:
-		var pl := get_tree().get_first_node_in_group("player") as Node3D
-		if pl != null and is_instance_valid(pl):
-			player_pos = pl.global_position
+	var pl := _get_cached_player()
+	if pl != null:
+		player_pos = pl.global_position
 
 	var desired_amb := resolve_ambience_for_context(scene_path, player_pos)
 	if desired_amb != _current_ambience_id:
@@ -659,10 +692,10 @@ func get_ambience_rain_attenuation_db() -> float:
 
 func _update_rain_bunker_muffle(delta: float) -> void:
 	var target_muffle := 0.0
-	var scene_path := _get_active_scene_path().to_lower()
-	if scene_path.ends_with("main.tscn") and get_tree() != null:
-		var pl := get_tree().get_first_node_in_group("player") as Node3D
-		if pl != null and is_instance_valid(pl):
+	var scene_path := _last_scene_path.to_lower() if not _last_scene_path.is_empty() else _get_active_scene_path().to_lower()
+	if scene_path.ends_with("main.tscn"):
+		var pl := _get_cached_player()
+		if pl != null:
 			var py := pl.global_position.y
 			if py < -1.0:
 				target_muffle = clampf((-1.0 - py) / 2.6, 0.0, 1.0)
@@ -680,7 +713,10 @@ func _update_rain_bunker_muffle(delta: float) -> void:
 			if _amb_deck_ids[i] == "city_rain":
 				rain_weight = maxf(rain_weight, _amb_weights[i])
 		var lpf_amt := _rain_bunker_muffle * rain_weight
-		amb_lpf.cutoff_hz = exp(lerpf(log(NORMAL_CUTOFF_HZ), log(1050.0), lpf_amt))
+		var next_hz := exp(lerpf(log(NORMAL_CUTOFF_HZ), log(1050.0), lpf_amt))
+		if absf(next_hz - _last_amb_lpf_hz) > 1.0:
+			amb_lpf.cutoff_hz = next_hz
+			_last_amb_lpf_hz = next_hz
 	if changed:
 		_apply_ambience_deck_volumes()
 
@@ -711,21 +747,15 @@ func _update_modal_ducking(delta: float) -> void:
 		_apply_music_deck_volumes()
 
 
-func _update_metro_train_passby(delta: float) -> void:
-	if _metro_passby_cooldown > 0.0:
-		_metro_passby_cooldown = maxf(0.0, _metro_passby_cooldown - delta)
+func _refresh_metro_trains_cache() -> void:
+	_cached_metro_trains.clear()
 	if get_tree() == null:
 		return
-
-	var trains := get_tree().get_nodes_in_group("articulated_metro_trains")
-	if trains.is_empty():
-		return
-
-	# Ensure existing 3D MetroRailRumble nodes route cleanly to the Ambience bus without touching skyline_backdrop_builder.gd
-	for tr_node in trains:
+	for tr_node in get_tree().get_nodes_in_group("articulated_metro_trains"):
 		var tr := tr_node as Node3D
 		if tr == null or not is_instance_valid(tr):
 			continue
+		_cached_metro_trains.append(tr)
 		var iid := tr.get_instance_id()
 		if not _configured_train_rumbles.has(iid):
 			_configured_train_rumbles[iid] = true
@@ -734,12 +764,27 @@ func _update_metro_train_passby(delta: float) -> void:
 				r3d.bus = "Ambience"
 				r3d.volume_db = minf(r3d.volume_db, -24.0)
 
+
+func _update_metro_train_passby(delta: float) -> void:
+	if _metro_passby_cooldown > 0.0:
+		_metro_passby_cooldown = maxf(0.0, _metro_passby_cooldown - delta)
+	_metro_cache_refresh_timer -= delta
+	if _metro_cache_refresh_timer <= 0.0:
+		_metro_cache_refresh_timer = METRO_GROUP_REFRESH_SEC
+		_refresh_metro_trains_cache()
+	if _cached_metro_trains.is_empty():
+		return
 	if _metro_passby_cooldown > 0.0:
 		return
 
+	_metro_poll_timer -= delta
+	if _metro_poll_timer > 0.0:
+		return
+	_metro_poll_timer = METRO_POLL_INTERVAL_SEC
+
 	# Only play elevated train passby when player is outdoors (not deep underground)
-	var pl := get_tree().get_first_node_in_group("player") as Node3D
-	if pl != null and is_instance_valid(pl) and pl.global_position.y < -2.5:
+	var pl := _get_cached_player()
+	if pl != null and pl.global_position.y < -2.5:
 		return
 
 	var cam_x := 0.0
@@ -747,14 +792,13 @@ func _update_metro_train_passby(delta: float) -> void:
 	var cam := vp.get_camera_3d() if vp != null else null
 	if cam != null and is_instance_valid(cam):
 		cam_x = cam.global_position.x
-	elif pl != null and is_instance_valid(pl):
+	elif pl != null:
 		cam_x = pl.global_position.x
 	else:
 		return
 
-	for tr_node in trains:
-		var tr := tr_node as Node3D
-		if tr == null or not is_instance_valid(tr) or not tr.visible:
+	for tr in _cached_metro_trains:
+		if tr == null or not is_instance_valid(tr) or not tr.is_inside_tree() or not tr.visible:
 			continue
 		if absf(tr.global_position.x - cam_x) < METRO_PASSBY_RANGE_X:
 			_metro_passby_cooldown = METRO_PASSBY_COOLDOWN_SEC
@@ -910,10 +954,10 @@ func _update_wheat_rustle(delta: float) -> void:
 	var gs := get_node_or_null("/root/GameState")
 	var ui_open := gs != null and gs.has_method("is_ui_open") and bool(gs.call("is_ui_open"))
 	var in_interior := gs != null and bool(gs.get("in_interior"))
-	var scene_path := _get_active_scene_path().to_lower()
-	if not ui_open and not in_interior and scene_path.ends_with("main.tscn") and get_tree() != null:
-		var pl := get_tree().get_first_node_in_group("player") as Node3D
-		if pl != null and is_instance_valid(pl):
+	var scene_path := _last_scene_path.to_lower() if not _last_scene_path.is_empty() else _get_active_scene_path().to_lower()
+	if not ui_open and not in_interior and scene_path.ends_with("main.tscn"):
+		var pl := _get_cached_player()
+		if pl != null:
 			var pos := pl.global_position
 			if pos.x < -38.0 and pos.y < 0.8 and pos.y > -1.5:
 				in_wheat = true

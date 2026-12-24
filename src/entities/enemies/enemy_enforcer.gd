@@ -431,6 +431,8 @@ func _on_hardlight_shield_hacked(_by: Node3D) -> void:
 func shatter_hardlight_shield(callout: String = "SHIELD SHATTERED!") -> bool:
 	if not _hardlight_shield_active:
 		return false
+	if _is_sleeping:
+		_wake_from_distance_sleep()
 	_hardlight_shield_active = false
 	_hardlight_shield_regen_timer = 8.5
 	if _hardlight_shield_node != null and is_instance_valid(_hardlight_shield_node):
@@ -453,6 +455,8 @@ func shatter_hardlight_shield(callout: String = "SHIELD SHATTERED!") -> bool:
 func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) -> void:
 	if not is_alive():
 		return
+	if _is_sleeping:
+		_wake_from_distance_sleep()
 	if _hardlight_shield_active and not _is_boss_unit:
 		var attacker_in_front := ((from_pos.x - global_position.x) * float(_facing_dir)) >= -0.25
 		if attacker_in_front:
@@ -513,6 +517,10 @@ func _spawn_phase_blink_ghost(at_pos: Vector3) -> void:
 	tw.finished.connect(ghost.queue_free)
 
 
+func _can_enter_distance_sleep() -> bool:
+	return super._can_enter_distance_sleep() and not _phase_blink_charging
+
+
 func _update_ai(delta: float) -> void:
 	if _phase_blink_cd > 0.0:
 		_phase_blink_cd = maxf(0.0, _phase_blink_cd - delta)
@@ -530,12 +538,10 @@ func _update_ai(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_phase_blink_timer -= delta
-		if _sprite_mat != null:
-			_sprite_mat.set_shader_parameter("hit_flash_amount", 0.34 if int(_phase_blink_timer * 40.0) % 2 == 0 else 0.08)
+		_set_hit_flash_amount(0.34 if int(_phase_blink_timer * 40.0) % 2 == 0 else 0.08)
 		if _phase_blink_timer <= 0.0:
 			_phase_blink_charging = false
-			if _sprite_mat != null:
-				_sprite_mat.set_shader_parameter("hit_flash_amount", 0.0)
+			_set_hit_flash_amount(0.0)
 			_spawn_phase_blink_ghost(global_position)
 			var dest_x := _phase_blink_target_x
 			if use_patrol_bounds:

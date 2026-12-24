@@ -20,6 +20,7 @@ var flash_target: SpriteBase3D
 
 var _flash_timer: float = 0.0
 var _base_modulate: Color = Color.WHITE
+var current_hit_flash: float = 0.0
 
 
 func _ready() -> void:
@@ -30,6 +31,11 @@ func _ready() -> void:
 			GameState.stats_changed.connect(_on_game_state_stats_changed)
 	else:
 		current_hp = max_hp
+	_sync_process_state()
+
+
+func _sync_process_state() -> void:
+	set_process(invulnerable_timer > 0.0 or stun_timer > 0.0 or _flash_timer > 0.0)
 
 
 func _process(delta: float) -> void:
@@ -43,10 +49,15 @@ func _process(delta: float) -> void:
 
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
-		if _flash_timer <= 0.0 and flash_target != null and is_instance_valid(flash_target):
-			flash_target.modulate = _base_modulate
-			if flash_target.material_override is ShaderMaterial:
-				(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.0)
+		if _flash_timer <= 0.0:
+			current_hit_flash = 0.0
+			if flash_target != null and is_instance_valid(flash_target):
+				flash_target.modulate = _base_modulate
+				if flash_target.material_override is ShaderMaterial:
+					(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.0)
+
+	if invulnerable_timer <= 0.0 and stun_timer <= 0.0 and _flash_timer <= 0.0:
+		set_process(false)
 
 
 func set_flash_sprite(sprite: SpriteBase3D) -> void:
@@ -59,11 +70,13 @@ func trigger_subtle_flash(flash_strength: float = 0.25, duration: float = 0.07) 
 	if flash_target == null or not is_instance_valid(flash_target):
 		return
 	var clamped_strength := clampf(flash_strength, 0.0, 0.42)
+	current_hit_flash = clamped_strength
 	if flash_target.material_override is ShaderMaterial:
 		(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", clamped_strength)
 	else:
 		flash_target.modulate = Color(1.12, 0.78, 0.78, 1.0)
 	_flash_timer = maxf(_flash_timer, clampf(duration, 0.01, 0.08))
+	set_process(true)
 
 
 func take_damage(amount: float, source: Node3D = null) -> bool:
@@ -78,11 +91,13 @@ func take_damage(amount: float, source: Node3D = null) -> bool:
 		GameState.set_hp(current_hp)
 
 	if flash_target != null and is_instance_valid(flash_target):
+		current_hit_flash = 0.38
 		if flash_target.material_override is ShaderMaterial:
 			(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.38)
 		else:
 			flash_target.modulate = Color(1.15, 0.72, 0.72, 1.0)
 		_flash_timer = 0.08
+		set_process(true)
 
 	damaged.emit(amount, source)
 
@@ -106,12 +121,15 @@ func apply_stun(duration: float) -> void:
 		return
 	var was_stunned := stun_timer > 0.0
 	stun_timer = maxf(stun_timer, duration)
+	set_process(true)
 	if not was_stunned:
 		stun_changed.emit(true)
 
 
 func set_invulnerable(duration: float) -> void:
 	invulnerable_timer = maxf(invulnerable_timer, duration)
+	if invulnerable_timer > 0.0:
+		set_process(true)
 
 
 func is_stunned() -> bool:

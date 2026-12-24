@@ -75,6 +75,16 @@ var _marker_base_y: float = 1.9
 var _salvage_visual: Node3D
 var _mainframe_holo_pivot: Node3D
 var _mainframe_status_label: Label3D
+var _push_crate_active: bool = false
+var _cached_player: Node3D = null
+var _salvage_check_timer: float = 0.0
+
+const SALVAGE_ACTIVE_DIST_X: float = 35.0
+const SALVAGE_FAR_POLL_INTERVAL: float = 0.25
+
+
+func _ready() -> void:
+	_update_physics_process_state()
 
 
 func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> void:
@@ -109,10 +119,13 @@ func setup_prop(kind: PropKind, world_pos: Vector3, opts: Dictionary = {}) -> vo
 
 	_build_prop_visuals(opts)
 	_build_prop_quest_marker()
+	if prop_kind == PropKind.PUSH_CRATE:
+		_push_crate_active = true
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _refresh_prop_quest_state):
 		qm.connect("quests_changed", _refresh_prop_quest_state)
 	_refresh_prop_quest_state()
+	_update_physics_process_state()
 
 
 func _build_prop_visuals(opts: Dictionary) -> void:
@@ -1171,6 +1184,7 @@ func _refresh_prop_quest_state() -> void:
 			_gate_light.light_energy = 1.35 if ready_or_done else 0.72
 
 	if _quest_marker == null or qm == null or not qm.has_method("is_prop_quest_target"):
+		_update_physics_process_state()
 		return
 	var extra_id := quest_item_id
 	if prop_kind == PropKind.DOOR_PORTAL:
@@ -1180,8 +1194,39 @@ func _refresh_prop_quest_state() -> void:
 			extra_id = "clinic"
 	if prop_kind == PropKind.SPIRE_LIFT and target_zone_id == "act2_district07":
 		_quest_marker.visible = false
+		_update_physics_process_state()
 		return
 	_quest_marker.visible = bool(qm.call("is_prop_quest_target", prop_kind, extra_id)) and not is_consumed
+	_update_physics_process_state()
+
+
+func _needs_physics_process() -> bool:
+	if _quest_marker != null and _quest_marker.visible:
+		return true
+	match prop_kind:
+		PropKind.PUSH_CRATE:
+			return _push_crate_active and _crate_body != null
+		PropKind.SEARCHLIGHT:
+			return _searchlight_pivot != null and (hackable == null or not hackable.is_hacked)
+		PropKind.SALVAGE_PART:
+			return not is_consumed
+		PropKind.LAZARUS_MAINFRAME, PropKind.EDEN_RESONANCE_ALTAR:
+			return _mainframe_holo_pivot != null and is_instance_valid(_mainframe_holo_pivot)
+		PropKind.SANCTUARY_PORTAL, PropKind.EDEN_MEMORY_PLINTH:
+			return _salvage_visual != null and is_instance_valid(_salvage_visual)
+	return false
+
+
+func _update_physics_process_state() -> void:
+	set_physics_process(_needs_physics_process())
+
+
+func _get_cached_player() -> Node3D:
+	if _cached_player == null or not is_instance_valid(_cached_player) or not _cached_player.is_inside_tree():
+		var tree := get_tree()
+		if tree != null:
+			_cached_player = tree.get_first_node_in_group("player") as Node3D
+	return _cached_player
 
 
 func refresh_quest_visuals() -> void:
@@ -1213,17 +1258,29 @@ func _physics_process(delta: float) -> void:
 		_crate_body.velocity.x = move_toward(_crate_body.velocity.x, 0.0, 18.0 * delta)
 		_crate_body.move_and_slide()
 		_crate_body.global_position.x = clampf(_crate_body.global_position.x, min_push_x, max_push_x)
+		if _crate_body.is_on_floor() and absf(_crate_body.velocity.x) <= 0.005 and absf(_crate_body.velocity.y) <= 0.005:
+			_crate_body.velocity = Vector3.ZERO
+			_push_crate_active = false
+			_update_physics_process_state()
 
 	elif prop_kind == PropKind.SEARCHLIGHT and _searchlight_pivot != null and (hackable == null or not hackable.is_hacked):
 		_searchlight_pivot.rotation_degrees.z = sin(_sweep_time * 1.2) * 26.0
 
 	elif prop_kind == PropKind.SALVAGE_PART and not is_consumed:
+		var pl := _get_cached_player()
+		var dist_x := absf(pl.global_position.x - global_position.x) if pl != null else 0.0
+		if pl != null and dist_x > SALVAGE_ACTIVE_DIST_X:
+			_salvage_check_timer += delta
+			if _salvage_check_timer < SALVAGE_FAR_POLL_INTERVAL:
+				return
+			_salvage_check_timer = 0.0
+			return
+		_salvage_check_timer = 0.0
 		if _salvage_visual != null:
 			_salvage_visual.rotation.y += delta * 1.6
 			_salvage_visual.position.y = sin(_sweep_time * 4.0) * 0.06
-		if get_tree() != null and not GameState.is_ui_open():
-			var pl := get_tree().get_first_node_in_group("player") as Node3D
-			if pl != null and is_instance_valid(pl) and absf(pl.global_position.y - global_position.y) <= 2.2:
+		if pl != null and not GameState.is_ui_open():
+			if absf(pl.global_position.y - global_position.y) <= 2.2:
 				if pl.global_position.distance_to(global_position) <= 1.65:
 					_collect_salvage_part()
 
@@ -1236,6 +1293,8 @@ func push_step(dir_x: float, _delta: float) -> void:
 		_crate_body.velocity.x = 0.0
 		return
 	_crate_body.velocity.x = dir_x * 3.6
+	_push_crate_active = true
+	set_physics_process(true)
 
 
 func get_interaction_world_pos() -> Vector3:
@@ -1658,6 +1717,7 @@ func _on_searchlight_hacked(_by: Node3D) -> void:
 		_spotlight.visible = false
 	if _led_mat != null:
 		_led_mat.emission_enabled = false
+	_update_physics_process_state()
 	GameState.spawn_floating_text(global_position + Vector3(0, -0.5, 0), "LIGHT DISABLED", Color("#4ecdc4"))
 	GameState.push_notification("SEARCHLIGHT DISABLED (8s)")
 
@@ -1667,6 +1727,7 @@ func _on_searchlight_reset() -> void:
 		_spotlight.visible = true
 	if _led_mat != null:
 		_led_mat.emission_enabled = true
+	_update_physics_process_state()
 
 
 func _box(sz: Vector3, pos: Vector3, mat: Material, parent: Node) -> MeshInstance3D:

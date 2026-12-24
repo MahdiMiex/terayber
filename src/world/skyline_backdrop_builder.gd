@@ -14,6 +14,7 @@ const HOLO_BILLBOARD_SHADER := preload("res://shaders/holo_billboard.gdshader")
 const MIST_BAND_SHADER := preload("res://shaders/skyline_mist_band.gdshader")
 const TRAIN_HALF_LEN: float = 28.0       # Full 4-car articulated train (~23.3m hull + forward headlight beam) half-extent
 const CAMERA_SAFE_MARGIN: float = 55.0   # Never snap/teleport/toggle train while any part is within ±55m of camera X
+const BEACON_CULL_DIST_X: float = 65.0   # Distance-cull off-screen aviation beacon pulses
 
 static var _billboard_tex_cache: Dictionary = {}
 
@@ -116,20 +117,34 @@ func get_metro_trains() -> Array[Dictionary]:
 func update_fx(delta: float, camera_x: float = NAN) -> void:
 	_fx_time += delta
 
-	# Slowly blinking red aviation warning beacons on tall spire tips (staggered phase)
+	var cam_x := camera_x
+	if is_nan(cam_x) and not _metro_trains.is_empty():
+		cam_x = _resolve_camera_x(_metro_trains[0]["node"] as Node3D)
+	var has_cam := not is_nan(cam_x)
+
+	# Slowly blinking red aviation warning beacons on tall spire tips (distance-culled > 65m X)
 	for entry in _beacon_entries:
 		var mat := entry["mat"] as StandardMaterial3D
 		if mat == null:
 			continue
+		if has_cam:
+			var bx: float
+			if entry.has("world_x"):
+				bx = float(entry["world_x"])
+			else:
+				var bnode := entry.get("node", null) as Node3D
+				if bnode != null and is_instance_valid(bnode) and bnode.is_inside_tree():
+					bx = bnode.global_position.x
+					entry["world_x"] = bx
+				else:
+					bx = cam_x
+			if absf(bx - cam_x) > BEACON_CULL_DIST_X:
+				continue
 		var phase: float = float(entry["phase"])
 		var freq: float = float(entry["freq"])
 		var wave := sin(_fx_time * freq + phase)
 		var pulse := pow(maxf(0.0, wave), 3.0)
 		mat.emission_energy_multiplier = 0.28 + 1.55 * pulse
-
-	var cam_x := camera_x
-	if is_nan(cam_x) and not _metro_trains.is_empty():
-		cam_x = _resolve_camera_x(_metro_trains[0]["node"] as Node3D)
 
 	# Continuous full-map run + off-screen cooldown headway for articulated 4-car metro trains
 	for item in _metro_trains:
@@ -995,12 +1010,13 @@ func _add_industrial_crane(parent: Node3D, base_pos: Vector3, mast_h: float, jib
 
 func _add_beacon_dot(parent: Node3D, node_name: String, pos: Vector3, seed_idx: int) -> void:
 	var bmat := _make_emissive_mat(Color("#ff4654"), Color("#ff2436"), 1.85)
+	var bnode := _box(parent, node_name, Vector3(0.42, 0.42, 0.42), pos, bmat)
 	_beacon_entries.append({
+		"node": bnode,
 		"mat": bmat,
 		"phase": float(seed_idx) * 1.63,
 		"freq": 1.55 + float(posmod(seed_idx, 4)) * 0.28,
 	})
-	_box(parent, node_name, Vector3(0.42, 0.42, 0.42), pos, bmat)
 
 
 func _add_vertical_holo_billboard(

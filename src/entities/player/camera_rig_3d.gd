@@ -41,8 +41,24 @@ var _rain_mat: ShaderMaterial
 var _splash_mat: StandardMaterial3D
 var _rain_active: bool = true
 var _rain_depth_fade: float = 1.0
+var _last_rain_factor: float = -1.0
 var _harbor_altitude_blend: float = 0.0
 var _harbor_swing_blend: float = 0.0
+var _cached_is_d07_known: bool = false
+var _cached_is_d07: bool = false
+var _cached_is_non_rain_known: bool = false
+var _cached_is_non_rain: bool = false
+var _cached_player_fallback: Node3D = null
+var _cached_enemies: Array[Node3D] = []
+var _enemy_group_refresh_timer: float = 0.0
+var _combat_poll_timer: float = 0.0
+var _cached_in_combat: bool = false
+var _cached_rain_emitters: Array[GPUParticles3D] = []
+var _rain_group_refresh_timer: float = 0.0
+var _rain_emitters_initialized: bool = false
+
+const COMBAT_POLL_INTERVAL_SEC: float = 0.125
+const GROUP_REFRESH_INTERVAL_SEC: float = 0.50
 
 
 func _ready() -> void:
@@ -276,6 +292,10 @@ func snap_to_target() -> void:
 		camera.position = Vector3.ZERO
 		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
 	_rain_depth_fade = _compute_target_depth_rain_factor()
+	_last_rain_factor = -1.0
+	_rain_emitters_initialized = false
+	_combat_poll_timer = 0.0
+	_enemy_group_refresh_timer = 0.0
 	_update_rain_visibility(0.0)
 	_update_splash_height()
 	_update_foreground_dof()
@@ -438,7 +458,7 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 	var in_underground := (not in_interior) and target.global_position.y < -1.5
 	var on_elevated := target.global_position.y > 2.4
 	var in_dialogue := GameState.is_modal_open("dialogue")
-	var in_combat := _is_in_active_combat()
+	var in_combat := _poll_is_in_active_combat(delta)
 
 	if in_interior:
 		desired_z = 10.6
@@ -505,9 +525,18 @@ func _compute_desired_framing(delta: float) -> Dictionary:
 
 
 func _is_district_07_scene() -> bool:
+	if _cached_is_d07_known:
+		return _cached_is_d07
 	if get_parent() != null and get_parent().name == "District07":
+		_cached_is_d07 = true
+		_cached_is_d07_known = true
 		return true
-	return _resolve_active_scene_path().to_lower().ends_with("district_07.tscn")
+	var sp := _resolve_active_scene_path().to_lower()
+	if not sp.is_empty():
+		_cached_is_d07 = sp.ends_with("district_07.tscn")
+		_cached_is_d07_known = true
+		return _cached_is_d07
+	return false
 
 
 func _compute_target_harbor_altitude_blend() -> float:
@@ -543,26 +572,37 @@ func _resolve_active_scene_path() -> String:
 
 
 func _is_non_rain_scene() -> bool:
+	if _cached_is_non_rain_known:
+		return _cached_is_non_rain
 	if get_parent() != null and (
 		get_parent().name == "SyndicateSpire"
 		or get_parent().name == "EdenSanctuary"
 		or get_parent().name == "District07"
 	):
+		_cached_is_non_rain = true
+		_cached_is_non_rain_known = true
 		return true
 	var sp := _resolve_active_scene_path().to_lower()
-	return (
-		sp.ends_with("syndicate_spire.tscn")
-		or sp.ends_with("eden_sanctuary.tscn")
-		or sp.ends_with("district_07.tscn")
-	)
+	if not sp.is_empty():
+		_cached_is_non_rain = (
+			sp.ends_with("syndicate_spire.tscn")
+			or sp.ends_with("eden_sanctuary.tscn")
+			or sp.ends_with("district_07.tscn")
+		)
+		_cached_is_non_rain_known = true
+		return _cached_is_non_rain
+	return false
 
 
 func _get_rain_check_position() -> Vector3:
 	if GameState.is_modal_open("main_menu"):
 		return global_position
 	var check_node: Node3D = target
-	if check_node == null and get_tree() != null:
-		check_node = get_tree().get_first_node_in_group("player") as Node3D
+	if check_node == null:
+		if _cached_player_fallback == null or not is_instance_valid(_cached_player_fallback) or not _cached_player_fallback.is_inside_tree():
+			if get_tree() != null:
+				_cached_player_fallback = get_tree().get_first_node_in_group("player") as Node3D
+		check_node = _cached_player_fallback
 	if check_node != null and is_instance_valid(check_node):
 		return check_node.global_position
 	return global_position
@@ -620,6 +660,22 @@ func get_rain_floor_clip_y() -> float:
 	return 0.04
 
 
+func _refresh_rain_emitters_cache() -> void:
+	_cached_rain_emitters.clear()
+	if _rain_particles != null and is_instance_valid(_rain_particles):
+		_cached_rain_emitters.append(_rain_particles)
+	if _splash_particles != null and is_instance_valid(_splash_particles):
+		_cached_rain_emitters.append(_splash_particles)
+	if get_tree() != null:
+		for extra in get_tree().get_nodes_in_group("rain_emitters"):
+			if extra is GPUParticles3D and not _cached_rain_emitters.has(extra):
+				# Do not override underground SewerDrip emitters managed by DistrictBuilder
+				if extra.name.begins_with("SewerDrip") or (extra as Node3D).global_position.y < -0.5:
+					continue
+				_cached_rain_emitters.append(extra as GPUParticles3D)
+	_rain_emitters_initialized = true
+
+
 func _update_rain_visibility(delta: float = 0.0) -> void:
 	var target_depth := _compute_target_depth_rain_factor()
 	if delta <= 0.0:
@@ -631,24 +687,28 @@ func _update_rain_visibility(delta: float = 0.0) -> void:
 
 	var outdoor_rain := should_emit_outdoor_rain()
 	var rain_factor := get_rain_intensity_factor()
-	if _rain_mat != null:
-		_rain_mat.set_shader_parameter("albedo_color", Color(0.72, 0.88, 0.98, 0.28 * rain_factor))
-	if _splash_mat != null:
-		_splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30 * rain_factor)
 	var transitioned := (outdoor_rain != _rain_active)
+	var factor_changed := (not is_equal_approx(rain_factor, _last_rain_factor))
 	_rain_active = outdoor_rain
 
-	var emitters: Array = [_rain_particles, _splash_particles]
-	if get_tree() != null:
-		for extra in get_tree().get_nodes_in_group("rain_emitters"):
-			if extra is GPUParticles3D and not emitters.has(extra):
-				# Do not override underground SewerDrip emitters managed by DistrictBuilder
-				if extra.name.begins_with("SewerDrip") or (extra as Node3D).global_position.y < -0.5:
-					continue
-				emitters.append(extra)
+	_rain_group_refresh_timer -= delta
+	var emitters_refreshed := false
+	if (not _rain_emitters_initialized) or _rain_group_refresh_timer <= 0.0 or delta <= 0.0:
+		_rain_group_refresh_timer = GROUP_REFRESH_INTERVAL_SEC
+		_refresh_rain_emitters_cache()
+		emitters_refreshed = true
 
-	for emitter_var in emitters:
-		var emitter := emitter_var as GPUParticles3D
+	if factor_changed:
+		_last_rain_factor = rain_factor
+		if _rain_mat != null:
+			_rain_mat.set_shader_parameter("albedo_color", Color(0.72, 0.88, 0.98, 0.28 * rain_factor))
+		if _splash_mat != null:
+			_splash_mat.albedo_color = Color(0.75, 0.90, 1.0, 0.30 * rain_factor)
+
+	if not transitioned and not factor_changed and not emitters_refreshed:
+		return
+
+	for emitter in _cached_rain_emitters:
 		if emitter == null or not is_instance_valid(emitter):
 			continue
 		if outdoor_rain and rain_factor > 0.004:
@@ -675,8 +735,7 @@ func _update_splash_height() -> void:
 		return
 	var surface_y := 0.045
 	if target != null and target.global_position.y > 2.2:
-		var in_d07 := (get_tree() != null and get_tree().current_scene != null and get_tree().current_scene.scene_file_path.ends_with("district_07.tscn"))
-		if in_d07:
+		if _is_district_07_scene():
 			surface_y = 3.53
 		elif target.global_position.x < 7.5:
 			surface_y = 4.02
@@ -685,16 +744,42 @@ func _update_splash_height() -> void:
 	_splash_particles.global_position = Vector3(global_position.x, surface_y, -1.2)
 
 
-func _is_in_active_combat() -> bool:
-	if target == null or get_tree() == null:
-		return false
+func _refresh_enemies_cache() -> void:
+	_cached_enemies.clear()
+	if get_tree() == null:
+		return
 	for en in get_tree().get_nodes_in_group("enemies"):
 		var node := en as Node3D
-		if node == null or not is_instance_valid(node):
+		if node != null and is_instance_valid(node):
+			_cached_enemies.append(node)
+
+
+func _poll_is_in_active_combat(delta: float) -> bool:
+	_enemy_group_refresh_timer -= delta
+	if _enemy_group_refresh_timer <= 0.0 or delta <= 0.0:
+		_enemy_group_refresh_timer = GROUP_REFRESH_INTERVAL_SEC
+		_refresh_enemies_cache()
+	_combat_poll_timer -= delta
+	if _combat_poll_timer <= 0.0 or delta <= 0.0:
+		_combat_poll_timer = COMBAT_POLL_INTERVAL_SEC
+		_cached_in_combat = _is_in_active_combat()
+	return _cached_in_combat
+
+
+func _is_in_active_combat() -> bool:
+	if target == null:
+		return false
+	if _cached_enemies.is_empty() and get_tree() != null:
+		_refresh_enemies_cache()
+	var tpos := target.global_position
+	for node in _cached_enemies:
+		if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+			continue
+		if absf(node.global_position.x - tpos.x) > 6.5:
 			continue
 		if node.has_method("is_alive") and not node.call("is_alive"):
 			continue
-		if Vector2(node.global_position.x - target.global_position.x, node.global_position.y - target.global_position.y).length() <= 6.5:
+		if Vector2(node.global_position.x - tpos.x, node.global_position.y - tpos.y).length() <= 6.5:
 			return true
 	return false
 

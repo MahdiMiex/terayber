@@ -31,6 +31,7 @@ const CLINIC_INTERIOR_Y: float = -22.0
 const CLINIC_STREET_X: float = 60.0
 const TMART_INTERIOR_Y: float = -36.0
 const TMART_STREET_X: float = 144.2
+const ANIM_CULL_DIST_X: float = 65.0
 
 var _world_root: Node3D
 var _props_root: Node3D
@@ -61,6 +62,15 @@ var _wheat_player_vel_smooth: Vector2 = Vector2.ZERO
 var _wheat_comp_vel_smooth: Vector2 = Vector2.ZERO
 var _wheat_wake_boost: float = 0.0
 var _wheat_interact_active: bool = false
+var _wheat_sent_player_pos: Vector3 = Vector3(9999.0, 0.0, 9999.0)
+var _wheat_sent_player_vel: Vector2 = Vector2.ZERO
+var _wheat_sent_player_spd: float = -1.0
+var _wheat_sent_wake_boost: float = -1.0
+var _wheat_sent_comp_pos: Vector3 = Vector3(9999.0, 0.0, 9999.0)
+var _wheat_sent_comp_vel: Vector2 = Vector2.ZERO
+var _wheat_sent_comp_spd: float = -1.0
+var _cached_player: Node3D = null
+var _cached_kairo: Node3D = null
 var _bunker_drip_emitters: Array[GPUParticles3D] = []
 var _tmart_crt_mats: Array[StandardMaterial3D] = []
 var _fx_time: float = 0.0
@@ -109,6 +119,15 @@ func build_district() -> Vector3:
 	_wheat_comp_vel_smooth = Vector2.ZERO
 	_wheat_wake_boost = 0.0
 	_wheat_interact_active = false
+	_wheat_sent_player_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_sent_player_vel = Vector2.ZERO
+	_wheat_sent_player_spd = -1.0
+	_wheat_sent_wake_boost = -1.0
+	_wheat_sent_comp_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_sent_comp_vel = Vector2.ZERO
+	_wheat_sent_comp_spd = -1.0
+	_cached_player = null
+	_cached_kairo = null
 	_bunker_drip_emitters.clear()
 	_tmart_crt_mats.clear()
 	_market_mara_node = null
@@ -215,15 +234,22 @@ func _sync_metro_lock_bars() -> void:
 func _process(delta: float) -> void:
 	_fx_time += delta
 
+	var cam_x := _get_active_camera_x()
+	var has_cam := not is_nan(cam_x)
+
 	for i in range(_fire_lights.size()):
 		var fl := _fire_lights[i]
-		if is_instance_valid(fl):
+		if is_instance_valid(fl) and fl.visible:
+			if has_cam and absf(fl.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var flicker := 0.8 + 0.25 * sin(_fx_time * (11.5 + float(i) * 2.3)) + 0.15 * sin(_fx_time * 23.0 + float(i))
 			fl.light_energy = 2.1 * flicker
 
 	for i in range(_emergency_lights.size()):
 		var light := _emergency_lights[i]
-		if is_instance_valid(light):
+		if is_instance_valid(light) and light.visible:
+			if has_cam and absf(light.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			var wave := sin(_fx_time * (7.0 + float(i) * 3.1)) + 0.5 * sin(_fx_time * 19.3 + float(i))
 			light.light_energy = 1.25 if wave > -0.8 else 0.40
 
@@ -236,73 +262,103 @@ func _process(delta: float) -> void:
 		var sp := item["node"] as Node3D
 		if not is_instance_valid(sp):
 			continue
+		var sim_x: float = float(item["sim_x"]) if item.has("sim_x") else sp.position.x
 		var spd: float = float(item["speed"])
-		sp.position.x += spd * delta
-		if spd > 0.0 and sp.position.x > SKY_SPAN_MAX:
-			sp.position.x = SKY_SPAN_MIN
-		elif spd < 0.0 and sp.position.x < SKY_SPAN_MIN:
-			sp.position.x = SKY_SPAN_MAX
+		sim_x += spd * delta
+		if spd > 0.0 and sim_x > SKY_SPAN_MAX:
+			sim_x = SKY_SPAN_MIN
+		elif spd < 0.0 and sim_x < SKY_SPAN_MIN:
+			sim_x = SKY_SPAN_MAX
+		item["sim_x"] = sim_x
+		var is_near := (not has_cam) or absf(sim_x - cam_x) <= ANIM_CULL_DIST_X
+		if is_near or bool(item.get("was_near", true)):
+			item["was_near"] = is_near
+			sp.position.x = sim_x
 
 	for car_item in _underpass_traffic:
 		var cnode := car_item["node"] as Node3D
 		if not is_instance_valid(cnode):
 			continue
+		var sim_x: float = float(car_item["sim_x"]) if car_item.has("sim_x") else cnode.position.x
 		var cspd: float = float(car_item["speed"])
 		var loop_min: float = float(car_item["loop_min"])
 		var loop_max: float = float(car_item["loop_max"])
-		var vis_min: float = float(car_item["vis_min"])
-		var vis_max: float = float(car_item["vis_max"])
-		cnode.position.x += cspd * delta
-		if cspd > 0.0 and cnode.position.x > loop_max:
-			cnode.position.x = loop_min
-		elif cspd < 0.0 and cnode.position.x < loop_min:
-			cnode.position.x = loop_max
-		cnode.visible = (cnode.position.x >= vis_min and cnode.position.x <= vis_max)
+		sim_x += cspd * delta
+		if cspd > 0.0 and sim_x > loop_max:
+			sim_x = loop_min
+		elif cspd < 0.0 and sim_x < loop_min:
+			sim_x = loop_max
+		car_item["sim_x"] = sim_x
+		var is_near := (not has_cam) or absf(sim_x - cam_x) <= ANIM_CULL_DIST_X
+		if is_near or bool(car_item.get("was_near", true)):
+			car_item["was_near"] = is_near
+			var vis_min: float = float(car_item["vis_min"])
+			var vis_max: float = float(car_item["vis_max"])
+			cnode.position.x = sim_x
+			var want_vis := (sim_x >= vis_min and sim_x <= vis_max)
+			if cnode.visible != want_vis:
+				cnode.visible = want_vis
 
 	for bg_item in _bg_traffic:
 		var bnode := bg_item["node"] as Node3D
 		if not is_instance_valid(bnode):
 			continue
+		var sim_x: float = float(bg_item["sim_x"]) if bg_item.has("sim_x") else bnode.position.x
 		var bspd: float = float(bg_item["speed"])
 		var bmin: float = float(bg_item["loop_min"])
 		var bmax: float = float(bg_item["loop_max"])
-		bnode.position.x += bspd * delta
-		if bspd > 0.0 and bnode.position.x > bmax:
-			bnode.position.x = bmin
-		elif bspd < 0.0 and bnode.position.x < bmin:
-			bnode.position.x = bmax
+		sim_x += bspd * delta
+		if bspd > 0.0 and sim_x > bmax:
+			sim_x = bmin
+		elif bspd < 0.0 and sim_x < bmin:
+			sim_x = bmax
+		bg_item["sim_x"] = sim_x
+		var is_near := (not has_cam) or absf(sim_x - cam_x) <= ANIM_CULL_DIST_X
+		if is_near or bool(bg_item.get("was_near", true)):
+			bg_item["was_near"] = is_near
+			bnode.position.x = sim_x
 
 	if _skyline_backdrop != null:
-		_skyline_backdrop.update_fx(delta, _get_active_camera_x())
+		_skyline_backdrop.update_fx(delta, cam_x)
 
 	for fan in _rooftop_fans:
 		if is_instance_valid(fan):
+			if has_cam and absf(fan.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			fan.rotation_degrees.y = fmod(fan.rotation_degrees.y + delta * 115.0, 360.0)
 
 	for wm in _windmill_rotors:
 		var rnode := wm.get("node", null) as Node3D
 		if rnode != null and is_instance_valid(rnode):
+			if has_cam and absf(rnode.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			rnode.rotation_degrees.z = fmod(rnode.rotation_degrees.z + delta * float(wm.get("speed", 24.0)), 360.0)
 
 	for pb in _perimeter_beacons:
 		if is_instance_valid(pb):
+			if has_cam and absf(pb.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			pb.rotation_degrees.y = fmod(pb.rotation_degrees.y + delta * 92.0, 360.0)
 
 	for si in range(_scarecrow_sleeves.size()):
 		var sl := _scarecrow_sleeves[si]
 		if is_instance_valid(sl):
+			if has_cam and absf(sl.global_position.x - cam_x) > ANIM_CULL_DIST_X:
+				continue
 			sl.rotation_degrees.z = sin(_fx_time * 3.4 + float(si) * 1.3) * 14.0
 			sl.rotation_degrees.x = cos(_fx_time * 2.6 + float(si) * 0.9) * 8.0
 
 	# Pause ALL bunker drip/rain particle emitters cleanly whenever player is inside the Underground Bunker (Y < -2.5)
-	var pl_node := get_tree().get_first_node_in_group("player") as Node3D if get_tree() != null else null
+	if _cached_player == null or not is_instance_valid(_cached_player) or not _cached_player.is_inside_tree():
+		_cached_player = get_tree().get_first_node_in_group("player") as Node3D if get_tree() != null else null
+	var pl_node := _cached_player
 	var in_bunker_depth := (pl_node != null and pl_node.global_position.y < -2.5)
 	var in_outskirts_sun := (pl_node != null and pl_node.global_position.x < -28.0 and pl_node.global_position.y > -2.0 and not GameState.in_interior)
 
 	# Real-time interactive golden wheat & wildflower parting around Player & Kairo
 	_update_interactive_wheat_uniforms(delta, pl_node, in_outskirts_sun)
 	# Living countryside wildlife: startled field-bird flocks bursting across the sunset sky
-	_update_field_bird_flocks(delta, pl_node)
+	_update_field_bird_flocks(delta, pl_node, cam_x)
 	for pollen in _outskirts_pollen_emitters:
 		if not is_instance_valid(pollen):
 			continue
@@ -2109,6 +2165,8 @@ func _update_interactive_wheat_uniforms(delta: float, pl_node: Node3D, in_outski
 			var dp := (p_pos - _wheat_last_player_pos) / maxf(delta, 0.001)
 			raw_p_vel = Vector2(dp.x, dp.z)
 		_wheat_player_vel_smooth = _wheat_player_vel_smooth.lerp(raw_p_vel, 1.0 - exp(-12.0 * delta))
+		if _wheat_player_vel_smooth.length_squared() < 0.0001 and raw_p_vel == Vector2.ZERO:
+			_wheat_player_vel_smooth = Vector2.ZERO
 		var p_spd := clampf(_wheat_player_vel_smooth.length(), 0.0, 14.0)
 		if p_spd > 7.8:
 			_wheat_wake_boost = minf(1.5, _wheat_wake_boost + delta * 6.0)
@@ -2118,7 +2176,9 @@ func _update_interactive_wheat_uniforms(delta: float, pl_node: Node3D, in_outski
 
 		var c_pos := Vector3(9999.0, 0.0, 9999.0)
 		var raw_c_vel := Vector2.ZERO
-		var kairo := get_tree().get_first_node_in_group("companion_kairo") as Node3D if get_tree() != null else null
+		if _cached_kairo == null or not is_instance_valid(_cached_kairo) or not _cached_kairo.is_inside_tree():
+			_cached_kairo = get_tree().get_first_node_in_group("companion_kairo") as Node3D if get_tree() != null else null
+		var kairo := _cached_kairo
 		if kairo != null and is_instance_valid(kairo):
 			c_pos = kairo.global_position
 			if kairo is CharacterBody3D:
@@ -2129,17 +2189,49 @@ func _update_interactive_wheat_uniforms(delta: float, pl_node: Node3D, in_outski
 				raw_c_vel = Vector2(dc.x, dc.z)
 			_wheat_last_comp_pos = c_pos
 		_wheat_comp_vel_smooth = _wheat_comp_vel_smooth.lerp(raw_c_vel, 1.0 - exp(-10.0 * delta))
+		if _wheat_comp_vel_smooth.length_squared() < 0.0001 and raw_c_vel == Vector2.ZERO:
+			_wheat_comp_vel_smooth = Vector2.ZERO
 		var c_spd := clampf(_wheat_comp_vel_smooth.length(), 0.0, 14.0)
 
-		for sm in _interactive_wheat_mats:
-			if sm != null:
-				sm.set_shader_parameter("player_world_pos", p_pos)
-				sm.set_shader_parameter("player_vel_xz", _wheat_player_vel_smooth)
-				sm.set_shader_parameter("player_speed", p_spd)
-				sm.set_shader_parameter("player_wake_boost", _wheat_wake_boost)
-				sm.set_shader_parameter("companion_world_pos", c_pos)
-				sm.set_shader_parameter("companion_vel_xz", _wheat_comp_vel_smooth)
-				sm.set_shader_parameter("companion_speed", c_spd)
+		var dirty_p_pos := (not _wheat_interact_active) or p_pos.distance_squared_to(_wheat_sent_player_pos) > 0.000025
+		var dirty_p_vel := (not _wheat_interact_active) or _wheat_player_vel_smooth.distance_squared_to(_wheat_sent_player_vel) > 0.0001
+		var dirty_p_spd := (not _wheat_interact_active) or absf(p_spd - _wheat_sent_player_spd) > 0.005
+		var dirty_wake := (not _wheat_interact_active) or absf(_wheat_wake_boost - _wheat_sent_wake_boost) > 0.005
+		var dirty_c_pos := (not _wheat_interact_active) or c_pos.distance_squared_to(_wheat_sent_comp_pos) > 0.000025
+		var dirty_c_vel := (not _wheat_interact_active) or _wheat_comp_vel_smooth.distance_squared_to(_wheat_sent_comp_vel) > 0.0001
+		var dirty_c_spd := (not _wheat_interact_active) or absf(c_spd - _wheat_sent_comp_spd) > 0.005
+
+		if dirty_p_pos or dirty_p_vel or dirty_p_spd or dirty_wake or dirty_c_pos or dirty_c_vel or dirty_c_spd:
+			for sm in _interactive_wheat_mats:
+				if sm != null:
+					if dirty_p_pos:
+						sm.set_shader_parameter("player_world_pos", p_pos)
+					if dirty_p_vel:
+						sm.set_shader_parameter("player_vel_xz", _wheat_player_vel_smooth)
+					if dirty_p_spd:
+						sm.set_shader_parameter("player_speed", p_spd)
+					if dirty_wake:
+						sm.set_shader_parameter("player_wake_boost", _wheat_wake_boost)
+					if dirty_c_pos:
+						sm.set_shader_parameter("companion_world_pos", c_pos)
+					if dirty_c_vel:
+						sm.set_shader_parameter("companion_vel_xz", _wheat_comp_vel_smooth)
+					if dirty_c_spd:
+						sm.set_shader_parameter("companion_speed", c_spd)
+			if dirty_p_pos:
+				_wheat_sent_player_pos = p_pos
+			if dirty_p_vel:
+				_wheat_sent_player_vel = _wheat_player_vel_smooth
+			if dirty_p_spd:
+				_wheat_sent_player_spd = p_spd
+			if dirty_wake:
+				_wheat_sent_wake_boost = _wheat_wake_boost
+			if dirty_c_pos:
+				_wheat_sent_comp_pos = c_pos
+			if dirty_c_vel:
+				_wheat_sent_comp_vel = _wheat_comp_vel_smooth
+			if dirty_c_spd:
+				_wheat_sent_comp_spd = c_spd
 		_wheat_interact_active = true
 	elif _wheat_interact_active:
 		var far := Vector3(9999.0, 0.0, 9999.0)
@@ -2157,15 +2249,32 @@ func _update_interactive_wheat_uniforms(delta: float, pl_node: Node3D, in_outski
 		_wheat_player_vel_smooth = Vector2.ZERO
 		_wheat_comp_vel_smooth = Vector2.ZERO
 		_wheat_wake_boost = 0.0
+		_wheat_sent_player_pos = far
+		_wheat_sent_player_vel = Vector2.ZERO
+		_wheat_sent_player_spd = 0.0
+		_wheat_sent_wake_boost = 0.0
+		_wheat_sent_comp_pos = far
+		_wheat_sent_comp_vel = Vector2.ZERO
+		_wheat_sent_comp_spd = 0.0
 		_wheat_interact_active = false
 
 
-func _update_field_bird_flocks(delta: float, pl_node: Node3D) -> void:
+func _update_field_bird_flocks(delta: float, pl_node: Node3D, cam_x: float = NAN) -> void:
 	if _field_bird_flocks.is_empty():
 		return
+	var has_cam := not is_nan(cam_x)
 	for flock in _field_bird_flocks:
 		var trig_x: float = float(flock.get("trigger_x", -80.0))
 		var st: String = str(flock.get("state", "perched"))
+		if has_cam and absf(trig_x - cam_x) > ANIM_CULL_DIST_X:
+			if st == "perched":
+				continue
+			var ft_far: float = float(flock.get("flight_time", 0.0)) + delta
+			flock["flight_time"] = ft_far
+			if ft_far > 7.5 and (pl_node == null or absf(pl_node.global_position.x - trig_x) > 42.0):
+				flock["state"] = "perched"
+				flock["flight_time"] = 0.0
+			continue
 		var birds: Array = flock.get("birds", []) as Array
 
 		if st == "perched":

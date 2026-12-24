@@ -15,12 +15,19 @@ var is_hacked: bool = false
 var _cooldown_timer: float = 0.0
 
 
+func _ready() -> void:
+	set_process(false)
+
+
 func _process(delta: float) -> void:
 	if not one_shot and is_hacked and _cooldown_timer > 0.0:
 		_cooldown_timer = maxf(0.0, _cooldown_timer - delta)
 		if _cooldown_timer <= 0.0:
 			is_hacked = false
+			set_process(false)
 			hack_reset.emit()
+	else:
+		set_process(false)
 
 
 func can_hack() -> bool:
@@ -43,6 +50,8 @@ func try_hack(by_actor: Node3D) -> bool:
 	is_hacked = true
 	if not one_shot:
 		_cooldown_timer = reset_cooldown
+		if _cooldown_timer > 0.0:
+			set_process(true)
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_sfx"):
 		am.call("play_sfx", "hack_pulse", -2.5, 0.05)

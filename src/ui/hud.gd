@@ -110,6 +110,12 @@ var _wp_down_icon: TextureRect
 var _wp_label: Label
 var _waypoint_alpha: float = 0.0
 var _waypoint_pulse: float = 0.0
+var _wp_last_text: String = ""
+var _wp_last_side: String = ""
+var _wp_last_down_hint: bool = false
+var _wp_cached_size: Vector2 = Vector2.ZERO
+var _wp_last_border_col: Color = Color(-1.0, -1.0, -1.0, -1.0)
+var _wp_last_pos: Vector2 = Vector2(-9999.0, -9999.0)
 var _last_waypoint_state: Dictionary = {}
 var _cached_waypoint_data: Dictionary = {}
 var _waypoint_scan_timer: float = 0.0
@@ -2081,20 +2087,37 @@ func _update_objective_waypoint(delta: float) -> void:
 	if on_screen and _waypoint_alpha < 0.04:
 		_waypoint_alpha = 0.0
 
-	_wp_left_icon.visible = (side == "left")
-	_wp_right_icon.visible = (side == "right")
-	_wp_down_icon.visible = down_hint
-	_wp_label.text = "%s · %dm" % [label_txt, dist_m]
+	var hud_duck := clampf(1.0 - clampf((_boss_intro_bar_ratio - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)
+	var final_alpha := _waypoint_alpha * hud_duck
+	var want_visible := final_alpha > 0.02
 
-	var pulse_t := 0.5 + 0.5 * sin(_waypoint_pulse * 4.4)
-	var border_col := Color("#ffd86b").lerp(Color("#fff3b8"), pulse_t * 0.55)
-	if bool(wp.get("is_metro", false)):
-		border_col = Color("#ffd86b").lerp(Color("#74fff3"), pulse_t * 0.45)
-	_waypoint_style.border_color = border_col
+	var new_text := "%s · %dm" % [label_txt, dist_m]
+	var layout_dirty := (new_text != _wp_last_text) or (side != _wp_last_side) or (down_hint != _wp_last_down_hint) or (_wp_cached_size == Vector2.ZERO)
+	if layout_dirty:
+		_wp_left_icon.visible = (side == "left")
+		_wp_right_icon.visible = (side == "right")
+		_wp_down_icon.visible = down_hint
+		_wp_label.text = new_text
+		_waypoint_panel.reset_size()
+		_wp_cached_size = _waypoint_panel.get_combined_minimum_size()
+		_wp_last_text = new_text
+		_wp_last_side = side
+		_wp_last_down_hint = down_hint
 
-	# Force compact auto-sizing and clamp cleanly to left or right middle-upper edge
-	_waypoint_panel.reset_size()
-	var psize := _waypoint_panel.get_combined_minimum_size()
+	if want_visible:
+		var pulse_t := 0.5 + 0.5 * sin(_waypoint_pulse * 4.4)
+		var border_col := Color("#ffd86b").lerp(Color("#fff3b8"), pulse_t * 0.55)
+		if bool(wp.get("is_metro", false)):
+			border_col = Color("#ffd86b").lerp(Color("#74fff3"), pulse_t * 0.45)
+		if (
+			absf(border_col.r - _wp_last_border_col.r) > 0.012
+			or absf(border_col.g - _wp_last_border_col.g) > 0.012
+			or absf(border_col.b - _wp_last_border_col.b) > 0.012
+		):
+			_waypoint_style.border_color = border_col
+			_wp_last_border_col = border_col
+
+	var psize := _wp_cached_size
 	var edge_y := clampf(vp_size.y * 0.24, 96.0, 210.0)
 	var safe_l := 14.0
 	var safe_r := 14.0
@@ -2104,10 +2127,13 @@ func _update_objective_waypoint(delta: float) -> void:
 		safe_r = maxf(float(m.get("right", 0.0)), 18.0) + 8.0
 		edge_y = clampf(vp_size.y * 0.28, 128.0, 220.0)
 	var edge_x := safe_l if side == "left" else maxf(safe_l, vp_size.x - psize.x - safe_r)
-	_waypoint_panel.position = Vector2(edge_x, edge_y)
-	var hud_duck := clampf(1.0 - clampf((_boss_intro_bar_ratio - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)
-	_waypoint_panel.modulate.a = _waypoint_alpha * hud_duck
-	_waypoint_panel.visible = (_waypoint_alpha * hud_duck) > 0.02
+	var next_pos := Vector2(edge_x, edge_y)
+	if not next_pos.is_equal_approx(_wp_last_pos):
+		_waypoint_panel.position = next_pos
+		_wp_last_pos = next_pos
+	_waypoint_panel.modulate.a = final_alpha
+	if _waypoint_panel.visible != want_visible:
+		_waypoint_panel.visible = want_visible
 
 	_last_waypoint_state = {
 		"valid": true,

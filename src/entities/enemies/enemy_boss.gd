@@ -137,6 +137,10 @@ func _apply_gravity_and_move(delta: float) -> void:
 			_patrol_dir = 1 if clamped_x <= arena_clamp_min_x + 0.05 else -1
 
 
+func _can_enter_distance_sleep() -> bool:
+	return super._can_enter_distance_sleep() and not _arena_engaged
+
+
 func _update_ai(delta: float) -> void:
 	if boss_variant == "lazarus_prime":
 		_update_lazarus_shield_state(delta)
@@ -626,9 +630,9 @@ func _update_sprite_visuals(delta: float) -> void:
 			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
 				_sprite.play(target_anim)
 		if _sprite_mat != null:
-			var cur_flash: Variant = _sprite_mat.get_shader_parameter("hit_flash_amount")
-			if cur_flash is float and float(cur_flash) > MAX_BOSS_HIT_FLASH:
-				_sprite_mat.set_shader_parameter("hit_flash_amount", MAX_BOSS_HIT_FLASH)
+			var cur_flash := maxf(_hit_flash_amount, health.current_hit_flash if health != null else 0.0)
+			if cur_flash > MAX_BOSS_HIT_FLASH:
+				_set_hit_flash_amount(MAX_BOSS_HIT_FLASH, MAX_BOSS_HIT_FLASH)
 
 	if _telegraph_sprite != null and _telegraph_sprite.visible:
 		if state == AIState.STUNNED:
@@ -649,8 +653,7 @@ func _update_sprite_visuals(delta: float) -> void:
 func _on_boss_damaged(_amt: float, _src: Node3D) -> void:
 	if health == null:
 		return
-	if _sprite_mat != null:
-		_sprite_mat.set_shader_parameter("hit_flash_amount", minf(0.38, MAX_BOSS_HIT_FLASH))
+	_set_hit_flash_amount(minf(0.38, MAX_BOSS_HIT_FLASH), MAX_BOSS_HIT_FLASH)
 	GameState.boss_status_changed.emit(is_alive(), health.current_hp, health.max_hp, boss_title)
 	var threshold := 0.50 if (boss_variant == "exo_commander" or boss_variant == "lazarus_prime") else (0.55 if boss_variant == "cyber_enforcer" else 0.60)
 	if not _reinforcement_called and is_alive() and health.current_hp <= health.max_hp * threshold:
@@ -836,7 +839,7 @@ func _enter_lazarus_phase2() -> void:
 		health.trigger_subtle_flash(minf(0.40, MAX_BOSS_HIT_FLASH), 0.08)
 	if _sprite_mat != null:
 		_sprite_mat.set_shader_parameter("rim_color", Color("#ff2846"))
-		_sprite_mat.set_shader_parameter("hit_flash_amount", minf(0.40, MAX_BOSS_HIT_FLASH))
+	_set_hit_flash_amount(minf(0.40, MAX_BOSS_HIT_FLASH), MAX_BOSS_HIT_FLASH)
 	_spawn_heavy_slam_fx(global_position, 5.4, Color("#ff2846"))
 	var am_p2 := get_node_or_null("/root/AudioManager")
 	if am_p2 != null and am_p2.has_method("play_sfx"):

@@ -136,7 +136,25 @@ func try_hack(actor: Node3D) -> bool:
 	return hackable.try_hack(actor)
 
 
+func _can_enter_distance_sleep() -> bool:
+	return state == AIState.PATROL and _hurt_timer <= 0.0 and _attack_anim_timer <= 0.0 and _active_projectiles.is_empty() and not _aim_lock_active
+
+
+func _enter_distance_sleep() -> void:
+	super._enter_distance_sleep()
+	if _shadow_ray != null:
+		_shadow_ray.enabled = false
+
+
+func _wake_from_distance_sleep() -> void:
+	super._wake_from_distance_sleep()
+	if _shadow_ray != null:
+		_shadow_ray.enabled = true
+
+
 func _on_drone_hacked(_by: Node3D) -> void:
+	if _is_sleeping:
+		_wake_from_distance_sleep()
 	_clear_aim_sightline()
 	state = AIState.STUNNED
 	_state_timer = 4.0

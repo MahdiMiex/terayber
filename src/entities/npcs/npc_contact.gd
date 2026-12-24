@@ -32,9 +32,12 @@ var _next_admire_timer: float = 2.6
 var _admire_seed: float = 0.0
 var _variant_idx: int = 0
 var _rim_color: Color = Color("#ffd6a3")
+const PROCESS_CULL_DIST_X: float = 40.0
+
 var _quest_marker: Sprite3D
 var _marker_base_y: float = 2.25
 var _marker_time: float = 0.0
+var _cached_player: Node3D = null
 
 
 func setup_npc(p_id: String, p_name: String, p_role: String, world_pos: Vector3, opts: Dictionary = {}) -> void:
@@ -212,7 +215,26 @@ func _refresh_quest_marker() -> void:
 		_quest_marker.visible = false
 
 
+func _get_active_camera_x() -> float:
+	var vp := get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_3d()
+		if cam != null and is_instance_valid(cam):
+			return cam.global_position.x
+	if _cached_player == null or not is_instance_valid(_cached_player) or not _cached_player.is_inside_tree():
+		var tree := get_tree()
+		if tree != null:
+			_cached_player = tree.get_first_node_in_group("player") as Node3D
+	if _cached_player != null and is_instance_valid(_cached_player):
+		return _cached_player.global_position.x
+	return NAN
+
+
 func _process(delta: float) -> void:
+	var cam_x := _get_active_camera_x()
+	if not is_nan(cam_x) and absf(global_position.x - cam_x) > PROCESS_CULL_DIST_X:
+		return
+
 	_marker_time += delta
 	if _quest_marker != null and _quest_marker.visible:
 		_quest_marker.position.y = _marker_base_y + sin(_marker_time * 3.6) * 0.07
