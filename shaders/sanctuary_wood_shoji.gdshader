@@ -25,6 +25,8 @@ uniform float shoji_glow_energy : hint_range(0.0, 3.5) = 1.45;
 uniform float pattern_scale : hint_range(0.1, 6.0) = 1.0;
 uniform float weathering : hint_range(0.0, 1.0) = 0.28;
 uniform float moss_amount : hint_range(0.0, 1.0) = 0.08;
+uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_norm;
@@ -84,9 +86,20 @@ void fragment() {
 	float bump_h = 0.0;
 
 	if (surface_mode == 0 || surface_mode == 4) {
-		float warp = fbm(puv * vec2(1.2, 0.8)) * 0.36;
-		float grain = fbm(vec2(puv.x * 1.9 + warp, puv.y * 13.5));
-		float micro_fiber = noise2d(vec2(puv.x * 5.0, puv.y * 42.0));
+		float grain;
+		float micro_fiber;
+		float damp_n;
+		if (mobile_fast_shader > 0.5) {
+			vec4 lut_w = texture(noise_lut, vec2(puv.x * 0.24, puv.y * 1.45));
+			grain = mix(0.20, 0.82, lut_w.g);
+			micro_fiber = mix(0.18, 0.82, lut_w.b);
+			damp_n = mix(0.20, 0.85, texture(noise_lut, v_world_pos.xy * 0.042).a);
+		} else {
+			float warp = fbm(puv * vec2(1.2, 0.8)) * 0.36;
+			grain = fbm(vec2(puv.x * 1.9 + warp, puv.y * 13.5));
+			micro_fiber = noise2d(vec2(puv.x * 5.0, puv.y * 42.0));
+			damp_n = surface_mode == 4 ? 0.0 : fbm(v_world_pos.xy * 0.25);
+		}
 		float plank_id = floor(puv.x * 2.5);
 		float plank_tone = (hash21(vec2(plank_id, 3.7)) - 0.5) * 0.14;
 		float plank_f = abs(fract(puv.x * 2.5) - 0.5);
@@ -105,7 +118,7 @@ void fragment() {
 			spec = 0.74;
 		} else {
 			// Oiled/damp charred Shou Sugi Ban cedar with subtle specular catchlights on wood ridges
-			float damp = smoothstep(0.55, 0.85, fbm(v_world_pos.xy * 0.25)) * 0.20;
+			float damp = smoothstep(0.55, 0.85, damp_n) * 0.20;
 			rough = clamp(mix(0.48, 0.76, 1.0 - wood_mix * 0.45) - damp, 0.28, 0.84);
 			metal = 0.04;
 			spec = 0.48 + damp * 0.35;
@@ -121,14 +134,22 @@ void fragment() {
 		float outer_frame = max(smoothstep(0.438, 0.482, edge.x), smoothstep(0.438, 0.482, edge.y));
 		float wood_mask = clamp(max(max(mullion_x, mullion_y), outer_frame), 0.0, 1.0);
 
-		float fiber = fbm(v_uv * 20.0 + v_world_pos.xy * 1.1);
 		float seed = hash21(floor(v_world_pos.xz * 0.35));
+		float fiber;
+		float sil_wave;
+		if (mobile_fast_shader > 0.5) {
+			vec4 lut_s = texture(noise_lut, v_uv * 0.42 + vec2(seed, 0.17));
+			fiber = mix(0.22, 0.82, lut_s.b);
+			sil_wave = mix(0.20, 0.82, lut_s.r);
+		} else {
+			fiber = fbm(v_uv * 20.0 + v_world_pos.xy * 1.1);
+			sil_wave = fbm(vec2(v_uv.x * 3.4 + seed * 9.0, v_uv.y * 2.6));
+		}
 		vec2 lantern_center = vec2(0.42 + seed * 0.18, 0.54 + fract(seed * 7.3) * 0.14);
 		float lantern_dist = length((v_uv - lantern_center) * vec2(1.05, 1.32));
 		float lantern_falloff = exp(-lantern_dist * lantern_dist * 2.15);
 
 		// Subtle interior room silhouette shadow (shelf / screen / hanging lantern shadow cast onto rice paper)
-		float sil_wave = fbm(vec2(v_uv.x * 3.4 + seed * 9.0, v_uv.y * 2.6));
 		float interior_sil = smoothstep(0.48, 0.74, sil_wave) * smoothstep(0.18, 0.82, v_uv.y) * 0.50;
 
 		float warm_var = clamp((0.26 + 0.74 * lantern_falloff) * (1.0 - interior_sil), 0.14, 1.0);
@@ -150,7 +171,9 @@ void fragment() {
 		vec3 tex_a = texture(plaster_albedo_tex, tuv).rgb;
 		vec3 tex_n = texture(plaster_normal_tex, tuv).rgb;
 		float tex_r = texture(plaster_rough_tex, tuv).r;
-		float macro = fbm(v_world_pos.xy * 0.24 + vec2(3.1, 7.4));
+		float macro = mobile_fast_shader > 0.5
+			? mix(0.20, 0.82, texture(noise_lut, v_world_pos.xy * 0.042 + vec2(0.21, 0.53)).g)
+			: fbm(v_world_pos.xy * 0.24 + vec2(3.1, 7.4));
 		albedo = tex_a * primary_color.rgb * (0.86 + 0.22 * macro);
 		rough = clamp(tex_r, 0.38, 0.92);
 		metal = 0.02;
@@ -158,7 +181,9 @@ void fragment() {
 		out_normal = tex_n;
 		used_tex_normal = true;
 	} else {
-		float plaster = fbm(puv * 2.6);
+		float plaster = mobile_fast_shader > 0.5
+			? mix(0.20, 0.82, texture(noise_lut, puv * 0.32).g)
+			: fbm(puv * 2.6);
 		vec3 wall_col = mix(primary_color.rgb * 0.80, primary_color.rgb * 1.02, plaster);
 		vec2 beam_uv = vec2(puv.x * 0.48, puv.y * 0.52);
 		vec2 bf = abs(fract(beam_uv) - 0.5);

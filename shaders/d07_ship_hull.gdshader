@@ -24,6 +24,8 @@ uniform float salt_weathering : hint_range(0.0, 1.0) = 0.28;
 uniform float mist_strength : hint_range(0.0, 1.0) = 0.12;
 uniform float normal_depth : hint_range(0.0, 3.0) = 1.35;
 uniform float deck_spacing : hint_range(0.8, 4.0) = 1.65;
+uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 varying vec3 v_obj_pos;
@@ -89,22 +91,40 @@ void fragment() {
 		-v_obj_pos.y
 	);
 
-	// Smooth triplanar PBR texture sampling eliminates diagonal/vertical bow UV stretching completely!
-	vec3 tex_alb = texture(albedo_tex, uv_zface * tex_scale).rgb * w_tri.z
-				 + texture(albedo_tex, uv_xface * tex_scale).rgb * w_tri.x
-				 + texture(albedo_tex, uv_top   * tex_scale).rgb * w_tri.y;
-	vec3 tex_nrm = texture(normal_tex, uv_zface * tex_scale).rgb * w_tri.z
-				 + texture(normal_tex, uv_xface * tex_scale).rgb * w_tri.x
-				 + texture(normal_tex, uv_top   * tex_scale).rgb * w_tri.y;
-	float tex_rgh = texture(rough_tex, uv_zface * tex_scale).r * w_tri.z
-				  + texture(rough_tex, uv_xface * tex_scale).r * w_tri.x
-				  + texture(rough_tex, uv_top   * tex_scale).r * w_tri.y;
-	float tex_met = texture(metal_tex, uv_zface * tex_scale).r * w_tri.z
-				  + texture(metal_tex, uv_xface * tex_scale).r * w_tri.x
-				  + texture(metal_tex, uv_top   * tex_scale).r * w_tri.y;
+	vec3 tex_alb;
+	vec3 tex_nrm;
+	float tex_rgh;
+	float tex_met;
+	float micro_wear;
+	vec4 mobile_lut = vec4(0.5);
+
+	if (mobile_fast_shader > 0.5) {
+		// Mobile fast path: dominant-axis single-plane PBR sampling (4 taps instead of 12) + 1 Noise LUT tap
+		vec2 p_uv = tri_uv * tex_scale;
+		tex_alb = texture(albedo_tex, p_uv).rgb;
+		tex_nrm = texture(normal_tex, p_uv).rgb;
+		tex_rgh = texture(rough_tex, p_uv).r;
+		tex_met = texture(metal_tex, p_uv).r;
+		mobile_lut = texture(noise_lut, tri_uv * 0.055 + vec2(0.19, 0.43));
+		micro_wear = mix(0.20, 0.82, mobile_lut.r);
+	} else {
+		// Desktop PC exact original 3-plane triplanar PBR path (100% parity)
+		tex_alb = texture(albedo_tex, uv_zface * tex_scale).rgb * w_tri.z
+				+ texture(albedo_tex, uv_xface * tex_scale).rgb * w_tri.x
+				+ texture(albedo_tex, uv_top   * tex_scale).rgb * w_tri.y;
+		tex_nrm = texture(normal_tex, uv_zface * tex_scale).rgb * w_tri.z
+				+ texture(normal_tex, uv_xface * tex_scale).rgb * w_tri.x
+				+ texture(normal_tex, uv_top   * tex_scale).rgb * w_tri.y;
+		tex_rgh = texture(rough_tex, uv_zface * tex_scale).r * w_tri.z
+				+ texture(rough_tex, uv_xface * tex_scale).r * w_tri.x
+				+ texture(rough_tex, uv_top   * tex_scale).r * w_tri.y;
+		tex_met = texture(metal_tex, uv_zface * tex_scale).r * w_tri.z
+				+ texture(metal_tex, uv_xface * tex_scale).r * w_tri.x
+				+ texture(metal_tex, uv_top   * tex_scale).r * w_tri.y;
+		micro_wear = fbm2(tri_uv * 0.28 + vec2(2.7, 8.1));
+	}
 
 	float lum = dot(tex_alb, vec3(0.299, 0.587, 0.114));
-	float micro_wear = fbm2(tri_uv * 0.28 + vec2(2.7, 8.1));
 
 	// Sharpened welded steel hull-plate strake seams (staggered naval plate grid with subtle oil-canning!)
 	float row_id = floor(tri_uv.y * 0.78);
@@ -179,7 +199,9 @@ void fragment() {
 			float letter_cells = step(0.26, fract(v_local_pos.x * 1.15)) * step(0.18, hash21(floor(vec2(v_local_pos.x * 1.15, 3.7))));
 			float hull_name = name_y * name_span * letter_cells;
 
-			float paint_chip = smoothstep(0.18, 0.52, value_noise(tri_uv * 2.4));
+			float paint_chip = mobile_fast_shader > 0.5
+				? smoothstep(0.18, 0.52, mobile_lut.b)
+				: smoothstep(0.18, 0.52, value_noise(tri_uv * 2.4));
 			float all_marks = clamp((draft_mark * 0.85 + plimsoll * 0.92 + hull_name * 0.78) * paint_chip, 0.0, 0.92);
 			col = mix(col, vec3(0.93, 0.95, 0.97), all_marks);
 			rough = mix(rough, 0.56, all_marks * 0.6);
@@ -206,7 +228,9 @@ void fragment() {
 		// Realistic salt-spray & wet-sheen patina along the waterline & crimson-to-navy boot-top!
 		float h_wl = v_world_pos.y - waterline_y;
 		float wet_band = 1.0 - smoothstep(0.0, 1.45, h_wl);
-		float splash_noise = fbm2(vec2(tri_uv.x * 0.55, h_wl * 1.4) + vec2(6.2, 1.9));
+		float splash_noise = mobile_fast_shader > 0.5
+			? mix(0.20, 0.84, texture(noise_lut, vec2(tri_uv.x * 0.08, h_wl * 0.18) + vec2(0.41, 0.17)).g)
+			: fbm2(vec2(tri_uv.x * 0.55, h_wl * 1.4) + vec2(6.2, 1.9));
 		col *= mix(1.0, 0.74, wet_band * 0.70);
 
 		// Organic mineral salt-crust rim right above the waterline + subtle boot-top sea-spray patina

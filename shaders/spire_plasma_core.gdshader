@@ -12,6 +12,8 @@ uniform vec4 core_amber : source_color = vec4(1.0, 0.54, 0.16, 1.0);
 uniform vec4 core_hot : source_color = vec4(1.0, 0.88, 0.64, 1.0);
 uniform float pulse_boost : hint_range(0.0, 1.5) = 0.0;
 uniform float swirl_speed : hint_range(0.1, 4.0) = 1.15;
+uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_local_pos;
 
@@ -57,11 +59,19 @@ void fragment() {
 	vec2 cyl_uv = vec2(angle * 1.91 + v_local_pos.y * 0.44 - t * 0.58, v_local_pos.y * 0.82 - t * 0.88);
 
 	// Domain-warped swirling molten plasma turbulence
-	vec2 warp = vec2(
-		fbm(cyl_uv + vec2(0.0, t * 0.34)),
-		fbm(cyl_uv + vec2(4.3, -t * 0.46))
-	);
-	float turb = fbm(cyl_uv * 1.55 + warp * 2.30);
+	vec2 warp;
+	float turb;
+	if (mobile_fast_shader > 0.5) {
+		vec4 lut_w = texture(noise_lut, cyl_uv * 0.12 + vec2(0.0, t * 0.045));
+		warp = mix(vec2(0.18), vec2(0.84), lut_w.rg);
+		turb = mix(0.16, 0.88, texture(noise_lut, cyl_uv * 0.19 + warp * 0.28 + vec2(0.13, -t * 0.05)).g);
+	} else {
+		warp = vec2(
+			fbm(cyl_uv + vec2(0.0, t * 0.34)),
+			fbm(cyl_uv + vec2(4.3, -t * 0.46))
+		);
+		turb = fbm(cyl_uv * 1.55 + warp * 2.30);
+	}
 	float ridge = 1.0 - abs(turb * 2.0 - 1.0);
 	float filament = pow(clamp(ridge, 0.0, 1.0), 3.6);
 

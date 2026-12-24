@@ -28,6 +28,8 @@ uniform float puddle_roughness : hint_range(0.02, 0.14) = 0.05;
 uniform float damp_roughness : hint_range(0.50, 0.92) = 0.72;
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.05;
 uniform float mobile_wet_reflection_boost : hint_range(0.0, 1.0) = 0.0;
+uniform float mobile_fast_shader : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D noise_lut : filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -70,27 +72,85 @@ void fragment() {
 	vec2 wp = v_world_pos.xz;
 	float top_mask = smoothstep(0.45, 0.85, v_world_normal.y);
 
-	// Dual-scale anti-tiling world UVs for Asphalt019 PBR maps
+	vec3 asp_alb;
+	vec2 asp_n;
+	float asp_r_tex;
+	vec3 conc_alb;
+	vec2 conc_n;
+	float conc_r_tex;
+	float macro_wear;
+	float paint_wear;
+	float p_macro;
+	float p_mid;
+
+	// Raised concrete sidewalk strip masks (computed early so mobile can skip unused road/sidewalk PBR taps)
+	float sw_mask = (1.0 - smoothstep(sidewalk_z - 0.04, sidewalk_z + 0.02, wp.y)) * top_mask * enable_sidewalk;
+	float curb_gutter = exp(-pow((wp.y - (sidewalk_z + 0.10)) / 0.08, 2.0)) * top_mask * enable_sidewalk;
+	float curb_face = (1.0 - smoothstep(0.0, 0.075, abs(wp.y - (sidewalk_z + 0.02)))) * top_mask * enable_sidewalk;
+
 	vec2 uv_a = wp * world_uv_scale;
-	vec2 uv_b = (mat2(vec2(0.866, 0.5), vec2(-0.5, 0.866)) * wp) * (world_uv_scale * 0.67) + vec2(4.1, 2.7);
-	float tile_blend = smoothstep(0.25, 0.75, fbm(wp * 0.19 + vec2(1.3, 4.8)));
+	vec2 sw_uv = wp * sidewalk_uv_scale;
 
-	vec3 asp_alb_a = texture(asphalt_albedo_tex, uv_a).rgb;
-	vec3 asp_alb_b = texture(asphalt_albedo_tex, uv_b).rgb;
-	vec3 asp_alb = mix(asp_alb_a, asp_alb_b, tile_blend * 0.50);
-	// Preserve Asphalt019 stone grain without crushing Linear values into flat black void
-	asp_alb = asp_alb * asphalt_tint.rgb * 1.65;
+	if (mobile_fast_shader > 0.5) {
+		// Mobile fast path: 2 seamless Noise LUT lookups replace 5x 4-octave FBM loops (80x hash12),
+		// and single-scale PBR sampling with road/sidewalk branch cuts 9 taps -> 3 taps per pixel!
+		vec4 lut_lo = texture(noise_lut, wp * 0.036 + vec2(0.17, 0.29));
+		vec4 lut_hi = texture(noise_lut, wp * 0.078 - vec2(0.11, 0.41));
+		macro_wear = mix(0.22, 0.78, lut_lo.r);
+		paint_wear = smoothstep(0.30, 0.68, mix(0.20, 0.80, lut_hi.b));
+		p_macro = mix(0.20, 0.78, lut_lo.a);
+		p_mid = mix(0.20, 0.78, lut_hi.g);
 
-	vec2 asp_n_a = texture(asphalt_normal_tex, uv_a).xy * 2.0 - 1.0;
-	vec2 asp_n_b = texture(asphalt_normal_tex, uv_b).xy * 2.0 - 1.0;
-	vec2 asp_n = mix(asp_n_a, asp_n_b, tile_blend * 0.50);
+		if (sw_mask < 0.995) {
+			asp_alb = texture(asphalt_albedo_tex, uv_a).rgb * asphalt_tint.rgb * 1.65;
+			asp_n = texture(asphalt_normal_tex, uv_a).xy * 2.0 - 1.0;
+			asp_r_tex = texture(asphalt_roughness_tex, uv_a).r;
+		} else {
+			asp_alb = vec3(0.0);
+			asp_n = vec2(0.0);
+			asp_r_tex = 0.72;
+		}
 
-	float asp_r_a = texture(asphalt_roughness_tex, uv_a).r;
-	float asp_r_b = texture(asphalt_roughness_tex, uv_b).r;
-	float asp_r_tex = mix(asp_r_a, asp_r_b, tile_blend * 0.50);
+		if (sw_mask > 0.005) {
+			conc_alb = texture(concrete_albedo_tex, sw_uv).rgb * sidewalk_tint.rgb;
+			conc_n = texture(concrete_normal_tex, sw_uv).xy * 2.0 - 1.0;
+			conc_r_tex = texture(concrete_roughness_tex, sw_uv).r;
+		} else {
+			conc_alb = vec3(0.0);
+			conc_n = vec2(0.0);
+			conc_r_tex = 0.78;
+		}
+	} else {
+		// Desktop PC exact original procedural path (100% parity)
+		vec2 uv_b = (mat2(vec2(0.866, 0.5), vec2(-0.5, 0.866)) * wp) * (world_uv_scale * 0.67) + vec2(4.1, 2.7);
+		float tile_blend = smoothstep(0.25, 0.75, fbm(wp * 0.19 + vec2(1.3, 4.8)));
+
+		vec3 asp_alb_a = texture(asphalt_albedo_tex, uv_a).rgb;
+		vec3 asp_alb_b = texture(asphalt_albedo_tex, uv_b).rgb;
+		asp_alb = mix(asp_alb_a, asp_alb_b, tile_blend * 0.50);
+		// Preserve Asphalt019 stone grain without crushing Linear values into flat black void
+		asp_alb = asp_alb * asphalt_tint.rgb * 1.65;
+
+		vec2 asp_n_a = texture(asphalt_normal_tex, uv_a).xy * 2.0 - 1.0;
+		vec2 asp_n_b = texture(asphalt_normal_tex, uv_b).xy * 2.0 - 1.0;
+		asp_n = mix(asp_n_a, asp_n_b, tile_blend * 0.50);
+
+		float asp_r_a = texture(asphalt_roughness_tex, uv_a).r;
+		float asp_r_b = texture(asphalt_roughness_tex, uv_b).r;
+		asp_r_tex = mix(asp_r_a, asp_r_b, tile_blend * 0.50);
+
+		macro_wear = fbm(wp * 0.22);
+		paint_wear = smoothstep(0.30, 0.68, fbm(wp * 2.1 + vec2(4.1, 2.3)));
+
+		conc_alb = texture(concrete_albedo_tex, sw_uv).rgb * sidewalk_tint.rgb;
+		conc_n = texture(concrete_normal_tex, sw_uv).xy * 2.0 - 1.0;
+		conc_r_tex = texture(concrete_roughness_tex, sw_uv).r;
+
+		p_macro = fbm(wp * 0.14 + vec2(3.7, 1.9));
+		p_mid = fbm(wp * 0.36 - vec2(1.4, 5.2));
+	}
 
 	// Macro tarmac weathering & tire wear bands
-	float macro_wear = fbm(wp * 0.22);
 	asp_alb *= mix(0.82, 1.18, macro_wear);
 	float track_a = exp(-pow((wp.y + 0.35) / 0.58, 2.0));
 	float track_b = exp(-pow((wp.y - 1.15) / 0.58, 2.0));
@@ -101,19 +161,8 @@ void fragment() {
 	float dash_cycle = fract(wp.x / 4.2);
 	float dash_shape = smoothstep(0.02, 0.06, dash_cycle) * (1.0 - smoothstep(0.44, 0.48, dash_cycle));
 	float dash_z = 1.0 - smoothstep(0.055, 0.075, abs(wp.y - lane_center_z));
-	float paint_wear = smoothstep(0.30, 0.68, fbm(wp * 2.1 + vec2(4.1, 2.3)));
 	float marking_mask = dash_shape * dash_z * paint_wear * top_mask;
 	asp_alb = mix(asp_alb, marking_color.rgb, marking_mask * 0.56);
-
-	// Raised concrete sidewalk strip using real Concrete034 PBR maps
-	float sw_mask = (1.0 - smoothstep(sidewalk_z - 0.04, sidewalk_z + 0.02, wp.y)) * top_mask * enable_sidewalk;
-	float curb_gutter = exp(-pow((wp.y - (sidewalk_z + 0.10)) / 0.08, 2.0)) * top_mask * enable_sidewalk;
-	float curb_face = (1.0 - smoothstep(0.0, 0.075, abs(wp.y - (sidewalk_z + 0.02)))) * top_mask * enable_sidewalk;
-
-	vec2 sw_uv = wp * sidewalk_uv_scale;
-	vec3 conc_alb = texture(concrete_albedo_tex, sw_uv).rgb * sidewalk_tint.rgb;
-	vec2 conc_n = texture(concrete_normal_tex, sw_uv).xy * 2.0 - 1.0;
-	float conc_r_tex = texture(concrete_roughness_tex, sw_uv).r;
 
 	float joint_x = 1.0 - smoothstep(0.0, 0.022, abs(fract(wp.x / 1.5) - 0.5) * 1.5);
 	float sw_joint_z = 1.0 - smoothstep(0.0, 0.022, abs(fract(wp.y / 1.2) - 0.5) * 1.2);
@@ -131,8 +180,6 @@ void fragment() {
 	base_albedo *= (1.0 - curb_gutter * 0.36);
 
 	// Smooth, organic low-frequency puddle wetness mask (ZERO sharp circles or ring outlines)
-	float p_macro = fbm(wp * 0.14 + vec2(3.7, 1.9));
-	float p_mid = fbm(wp * 0.36 - vec2(1.4, 5.2));
 	float puddle_signal = p_macro * 0.68 + p_mid * 0.32 + tracks * 0.08;
 	float road_zone_fg = smoothstep(sidewalk_z + 0.10, sidewalk_z + 0.40, wp.y);
 	float road_zone = mix(1.0, road_zone_fg, enable_sidewalk);
