@@ -10,12 +10,16 @@ extends CanvasLayer
 const CHARS_PER_SEC: float = 58.0
 
 var _panel: PanelContainer
+var _margin: MarginContainer
 var _portrait: TextureRect
 var _speaker_label: Label
 var _faction_label: Label
 var _body_label: Label
 var _options_box: VBoxContainer
 var _hint_label: Label
+var _mobile_skip_btn: Button
+var _mobile_close_btn: Button
+var _is_mobile_ui: bool = false
 var _current_npc: NPCContact
 var _comms_id: String = ""
 var _comms_ending_cb: Callable = Callable()
@@ -40,8 +44,33 @@ var _blip_phase: float = 0.0
 func _ready() -> void:
 	layer = 20
 	visible = false
+	_is_mobile_ui = _detect_mobile_platform()
 	_setup_voice_synth()
 	_build_ui()
+	if _is_mobile_ui:
+		_apply_mobile_safe_margins()
+		var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+		if mrp != null and mrp.has_signal("safe_area_changed") and not mrp.is_connected("safe_area_changed", _on_safe_area_changed):
+			mrp.connect("safe_area_changed", _on_safe_area_changed)
+
+
+func _detect_mobile_platform() -> bool:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
+func _on_safe_area_changed(_margins: Dictionary) -> void:
+	_apply_mobile_safe_margins()
+
+
+func _apply_mobile_safe_margins() -> void:
+	if not _is_mobile_ui or _margin == null:
+		return
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	var m: Dictionary = mrp.call("get_safe_margins") if (mrp != null and mrp.has_method("get_safe_margins")) else {}
+	_margin.add_theme_constant_override("margin_left", int(round(maxf(float(m.get("left", 0.0)), 18.0) + 18.0)))
+	_margin.add_theme_constant_override("margin_right", int(round(maxf(float(m.get("right", 0.0)), 18.0) + 18.0)))
+	_margin.add_theme_constant_override("margin_bottom", int(round(maxf(float(m.get("bottom", 0.0)), 14.0) + 10.0)))
 
 
 func _setup_voice_synth() -> void:
@@ -70,6 +99,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _is_revealing:
+			_finish_typewriter()
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		if _is_revealing:
 			_finish_typewriter()
 			get_viewport().set_input_as_handled()
@@ -217,7 +251,11 @@ func _populate(payload: Dictionary) -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.disabled = is_disabled
-		btn.add_theme_font_size_override("font_size", 12)
+		if _is_mobile_ui:
+			btn.custom_minimum_size = Vector2(0, 48)
+			btn.add_theme_font_size_override("font_size", 14)
+		else:
+			btn.add_theme_font_size_override("font_size", 12)
 		btn.pressed.connect(_on_option_selected.bind(action))
 		_options_box.add_child(btn)
 		_option_buttons.append(btn)
@@ -231,8 +269,13 @@ func _populate(payload: Dictionary) -> void:
 			break
 	_refresh_choice_highlights()
 	_options_box.visible = not _is_revealing
+	if _mobile_skip_btn != null:
+		_mobile_skip_btn.visible = _is_mobile_ui and _is_revealing
 	if _hint_label != null:
-		_hint_label.text = "[SPACE / CLICK] SKIP TEXT" if _is_revealing else "[1-%d / ARROWS + ENTER] SELECT CHOICE  •  [ESC] CLOSE" % maxi(1, _option_buttons.size())
+		if _is_mobile_ui:
+			_hint_label.text = "TAP ANYWHERE OR [CONTINUE] TO SKIP" if _is_revealing else "TAP A CHOICE TO CONTINUE"
+		else:
+			_hint_label.text = "[SPACE / CLICK] SKIP TEXT" if _is_revealing else "[1-%d / ARROWS + ENTER] SELECT CHOICE  •  [ESC] CLOSE" % maxi(1, _option_buttons.size())
 
 
 func _finish_typewriter() -> void:
@@ -241,8 +284,13 @@ func _finish_typewriter() -> void:
 		_body_label.visible_characters = -1
 	if _options_box != null:
 		_options_box.visible = true
+	if _mobile_skip_btn != null:
+		_mobile_skip_btn.visible = false
 	if _hint_label != null:
-		_hint_label.text = "[1-%d / ARROWS + ENTER] SELECT CHOICE  •  [ESC] CLOSE" % maxi(1, _option_buttons.size())
+		if _is_mobile_ui:
+			_hint_label.text = "TAP A CHOICE TO CONTINUE"
+		else:
+			_hint_label.text = "[1-%d / ARROWS + ENTER] SELECT CHOICE  •  [ESC] CLOSE" % maxi(1, _option_buttons.size())
 
 
 func _move_selection(dir: int) -> void:
@@ -266,23 +314,32 @@ func _refresh_choice_highlights() -> void:
 	for i in range(_option_buttons.size()):
 		var btn := _option_buttons[i]
 		var sel := (i == _selected_idx) and not _option_disabled[i]
-		var n := StyleBoxFlat.new()
-		n.bg_color = Color(0.10, 0.16, 0.23, 0.94) if sel else Color(0.055, 0.082, 0.122, 0.90)
-		n.border_color = Color("#4ecdc4") if sel else Color("#28394d")
-		n.set_border_width_all(2)
-		n.set_corner_radius_all(0)
-		n.set_content_margin_all(6)
-		btn.add_theme_stylebox_override("normal", n)
+		if _is_mobile_ui:
+			ShadowUITheme.apply_button(
+				btn,
+				Color("#b8ecee") if sel else ShadowUITheme.PAL_TEXT_MAIN,
+				ShadowUITheme.PAL_BORDER_PRESSED if sel else ShadowUITheme.PAL_BORDER_BRIGHT,
+				ShadowUITheme.PAL_BORDER_PACK if sel else ShadowUITheme.PAL_BORDER_MID,
+				12, 7, sel
+			)
+		else:
+			var n := StyleBoxFlat.new()
+			n.bg_color = Color(0.10, 0.16, 0.23, 0.94) if sel else Color(0.055, 0.082, 0.122, 0.90)
+			n.border_color = Color("#4ecdc4") if sel else Color("#28394d")
+			n.set_border_width_all(2)
+			n.set_corner_radius_all(0)
+			n.set_content_margin_all(6)
+			btn.add_theme_stylebox_override("normal", n)
 
-		var h := n.duplicate() as StyleBoxFlat
-		h.bg_color = Color(0.13, 0.21, 0.30, 0.98)
-		h.border_color = Color("#ffae52")
-		btn.add_theme_stylebox_override("hover", h)
-		btn.add_theme_stylebox_override("pressed", h)
+			var h := n.duplicate() as StyleBoxFlat
+			h.bg_color = Color(0.13, 0.21, 0.30, 0.98)
+			h.border_color = Color("#ffae52")
+			btn.add_theme_stylebox_override("hover", h)
+			btn.add_theme_stylebox_override("pressed", h)
 
-		var col := Color("#7af5e8") if sel else Color("#dbe8f5")
-		btn.add_theme_color_override("font_color", col)
-		btn.add_theme_color_override("font_disabled_color", Color("#5e6d80"))
+			var col := Color("#7af5e8") if sel else Color("#dbe8f5")
+			btn.add_theme_color_override("font_color", col)
+			btn.add_theme_color_override("font_disabled_color", Color("#5e6d80"))
 
 
 func _on_option_selected(action: String) -> void:
@@ -328,13 +385,31 @@ func _play_voice_blip() -> void:
 		_blip_playback.push_frame(Vector2(sample, sample))
 
 
+func _on_dialogue_backdrop_input(event: InputEvent) -> void:
+	if not visible or not _is_revealing:
+		return
+	if (event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed):
+		_finish_typewriter()
+		get_viewport().set_input_as_handled()
+
+
+func _on_mobile_close_pressed() -> void:
+	if not _cancel_action.is_empty():
+		_on_option_selected(_cancel_action)
+	else:
+		close_dialogue()
+
+
 func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _is_mobile_ui:
+		root.gui_input.connect(_on_dialogue_backdrop_input)
 	add_child(root)
 
 	var margin := MarginContainer.new()
+	_margin = margin
 	margin.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	margin.offset_top = -348
 	margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -344,13 +419,16 @@ func _build_ui() -> void:
 	root.add_child(margin)
 
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.039, 0.055, 0.086, 0.94)
-	style.border_color = Color("#4ecdc4")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.set_content_margin_all(16)
-	_panel.add_theme_stylebox_override("panel", style)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(_panel, 1, 18, false, ShadowUITheme.PAL_BORDER_PACK)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.039, 0.055, 0.086, 0.94)
+		style.border_color = Color("#4ecdc4")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(16)
+		_panel.add_theme_stylebox_override("panel", style)
 	margin.add_child(_panel)
 
 	var hbox := HBoxContainer.new()
@@ -358,13 +436,17 @@ func _build_ui() -> void:
 	_panel.add_child(hbox)
 
 	var portrait_frame := PanelContainer.new()
-	var pf_style := StyleBoxFlat.new()
-	pf_style.bg_color = Color(0.075, 0.105, 0.145, 1.0)
-	pf_style.border_color = Color("#e8a848")
-	pf_style.set_border_width_all(2)
-	pf_style.set_corner_radius_all(0)
-	pf_style.set_content_margin_all(6)
-	portrait_frame.add_theme_stylebox_override("panel", pf_style)
+	if _is_mobile_ui:
+		portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ShadowUITheme.apply_compact_panel(portrait_frame, 8, ShadowUITheme.PAL_BORDER_PACK, ShadowUITheme.PAL_BG_DARK, 2)
+	else:
+		var pf_style := StyleBoxFlat.new()
+		pf_style.bg_color = Color(0.075, 0.105, 0.145, 1.0)
+		pf_style.border_color = Color("#e8a848")
+		pf_style.set_border_width_all(2)
+		pf_style.set_corner_radius_all(0)
+		pf_style.set_content_margin_all(6)
+		portrait_frame.add_theme_stylebox_override("panel", pf_style)
 	hbox.add_child(portrait_frame)
 
 	_portrait = TextureRect.new()
@@ -389,9 +471,22 @@ func _build_ui() -> void:
 	speaker_row.add_child(_speaker_label)
 
 	_faction_label = Label.new()
+	if _is_mobile_ui:
+		_faction_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_faction_label.add_theme_font_size_override("font_size", 11)
 	_faction_label.add_theme_color_override("font_color", Color("#4ecdc4"))
 	speaker_row.add_child(_faction_label)
+
+	if _is_mobile_ui:
+		_mobile_close_btn = Button.new()
+		_mobile_close_btn.name = "DialogueCloseButton"
+		_mobile_close_btn.text = "[X] CLOSE"
+		_mobile_close_btn.custom_minimum_size = Vector2(114, 48)
+		_mobile_close_btn.focus_mode = Control.FOCUS_NONE
+		_mobile_close_btn.add_theme_font_size_override("font_size", 13)
+		ShadowUITheme.apply_button(_mobile_close_btn, Color("#ffd86b"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 12, 6)
+		_mobile_close_btn.pressed.connect(_on_mobile_close_pressed)
+		speaker_row.add_child(_mobile_close_btn)
 
 	_body_label = Label.new()
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -400,8 +495,21 @@ func _build_ui() -> void:
 	_body_label.add_theme_color_override("font_color", Color("#e2ecf5"))
 	text_vbox.add_child(_body_label)
 
+	if _is_mobile_ui:
+		_mobile_skip_btn = Button.new()
+		_mobile_skip_btn.name = "DialogueContinueButton"
+		_mobile_skip_btn.text = "CONTINUE  >>"
+		_mobile_skip_btn.custom_minimum_size = Vector2(200, 48)
+		_mobile_skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+		_mobile_skip_btn.focus_mode = Control.FOCUS_NONE
+		_mobile_skip_btn.visible = false
+		_mobile_skip_btn.add_theme_font_size_override("font_size", 14)
+		ShadowUITheme.apply_button(_mobile_skip_btn, Color("#b8ecee"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 14, 8)
+		_mobile_skip_btn.pressed.connect(_finish_typewriter)
+		text_vbox.add_child(_mobile_skip_btn)
+
 	_options_box = VBoxContainer.new()
-	_options_box.add_theme_constant_override("separation", 4)
+	_options_box.add_theme_constant_override("separation", 6 if _is_mobile_ui else 4)
 	text_vbox.add_child(_options_box)
 
 	_hint_label = Label.new()

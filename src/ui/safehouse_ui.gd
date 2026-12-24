@@ -9,12 +9,20 @@ var _res_label: Label
 var _stations_vbox: VBoxContainer
 var _craft_vbox: VBoxContainer
 var _focused_station_id: String = ""
+var _panel: PanelContainer
+var _is_mobile_ui: bool = false
 
 
 func _ready() -> void:
 	layer = 22
 	visible = false
+	_is_mobile_ui = _detect_mobile_platform()
 	_build_ui()
+	if _is_mobile_ui:
+		_apply_mobile_safe_margins()
+		var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+		if mrp != null and mrp.has_signal("safe_area_changed") and not mrp.is_connected("safe_area_changed", _on_safe_area_changed):
+			mrp.connect("safe_area_changed", _on_safe_area_changed)
 	GameState.inventory_changed.connect(_refresh)
 	GameState.stats_changed.connect(_refresh)
 	GameState.station_built.connect(func(_id: String) -> void: _refresh())
@@ -22,6 +30,30 @@ func _ready() -> void:
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed"):
 		qm.connect("quests_changed", _refresh)
+
+
+func _detect_mobile_platform() -> bool:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
+func _on_safe_area_changed(_margins: Dictionary) -> void:
+	_apply_mobile_safe_margins()
+
+
+func _apply_mobile_safe_margins() -> void:
+	if not _is_mobile_ui or _panel == null:
+		return
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	var m: Dictionary = mrp.call("get_safe_margins") if (mrp != null and mrp.has_method("get_safe_margins")) else {}
+	_panel.anchor_left = 0.0
+	_panel.anchor_top = 0.0
+	_panel.anchor_right = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = maxf(float(m.get("left", 0.0)), 18.0) + 16.0
+	_panel.offset_right = -(maxf(float(m.get("right", 0.0)), 18.0) + 16.0)
+	_panel.offset_top = maxf(float(m.get("top", 0.0)), 10.0) + 12.0
+	_panel.offset_bottom = -(maxf(float(m.get("bottom", 0.0)), 14.0) + 12.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -66,17 +98,21 @@ func _build_ui() -> void:
 	root.add_child(backdrop)
 
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.anchor_left = 0.14
 	panel.anchor_top = 0.08
 	panel.anchor_right = 0.86
 	panel.anchor_bottom = 0.92
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.043, 0.063, 0.094, 0.95)
-	style.border_color = Color("#e8a848")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.set_content_margin_all(18)
-	panel.add_theme_stylebox_override("panel", style)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(panel, 1, 18, false, ShadowUITheme.PAL_BORDER_PACK)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.043, 0.063, 0.094, 0.95)
+		style.border_color = Color("#e8a848")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(18)
+		panel.add_theme_stylebox_override("panel", style)
 	root.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -94,8 +130,13 @@ func _build_ui() -> void:
 	header_hbox.add_child(title)
 
 	var close_btn := Button.new()
-	close_btn.text = "CLOSE [ESC]"
+	close_btn.name = "SafehouseCloseButton"
+	close_btn.text = "[X] CLOSE" if _is_mobile_ui else "CLOSE [ESC]"
 	close_btn.focus_mode = Control.FOCUS_NONE
+	if _is_mobile_ui:
+		close_btn.custom_minimum_size = Vector2(124, 48)
+		close_btn.add_theme_font_size_override("font_size", 14)
+		ShadowUITheme.apply_button(close_btn, Color("#ffd86b"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 12, 6)
 	close_btn.pressed.connect(close_hub)
 	header_hbox.add_child(close_btn)
 
@@ -207,8 +248,10 @@ func _refresh() -> void:
 			info.add_child(hint_lbl)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(150, 38)
+		btn.custom_minimum_size = Vector2(164, 48) if _is_mobile_ui else Vector2(150, 38)
 		btn.focus_mode = Control.FOCUS_NONE
+		if _is_mobile_ui:
+			ShadowUITheme.apply_button(btn, Color("#b8ecee") if can_build else ShadowUITheme.PAL_TEXT_MUTED, ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK if can_build else ShadowUITheme.PAL_BORDER_MID, 10, 6)
 		if is_built:
 			btn.text = "ONLINE"
 			btn.disabled = true
@@ -349,21 +392,26 @@ func _add_craft_row(title: String, desc: String, cost: String, btn_text: String,
 	info.add_child(c)
 
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(142, 36)
+	btn.custom_minimum_size = Vector2(160, 48) if _is_mobile_ui else Vector2(142, 36)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.text = btn_text
 	btn.disabled = not enabled
+	if _is_mobile_ui:
+		ShadowUITheme.apply_button(btn, Color("#b8ecee") if enabled else ShadowUITheme.PAL_TEXT_MUTED, ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK if enabled else ShadowUITheme.PAL_BORDER_MID, 10, 6)
 	btn.pressed.connect(cb)
 	hbox.add_child(btn)
 
 
 func _make_row_panel(highlighted: bool) -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.08, 0.12, 0.17, 0.9) if highlighted else Color(0.06, 0.085, 0.12, 0.85)
-	s.border_color = Color("#4ecdc4") if highlighted else Color("#28394d")
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(0)
-	s.set_content_margin_all(10)
-	p.add_theme_stylebox_override("panel", s)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(p, 2, 12, not highlighted, ShadowUITheme.PAL_BORDER_PACK if highlighted else ShadowUITheme.PAL_BORDER_MID)
+	else:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.08, 0.12, 0.17, 0.9) if highlighted else Color(0.06, 0.085, 0.12, 0.85)
+		s.border_color = Color("#4ecdc4") if highlighted else Color("#28394d")
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(0)
+		s.set_content_margin_all(10)
+		p.add_theme_stylebox_override("panel", s)
 	return p

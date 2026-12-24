@@ -27,6 +27,8 @@ TutorialManager="*res://src/core/tutorial_manager.gd"
 SaveManager="*res://src/core/save_manager.gd"
 AudioManager="*res://src/core/audio_manager.gd"
 CombatFXManager="*res://src/core/combat_fx_manager.gd"
+MobileRuntimeProfile="*res://src/core/mobile_runtime_profile.gd"
+MobileControls="*res://scenes/ui/mobile_controls.tscn"
 
 [display]
 
@@ -34,6 +36,7 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [gui]
 
@@ -147,4 +150,7 @@ grapple_swing={
 [rendering]
 
 renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true

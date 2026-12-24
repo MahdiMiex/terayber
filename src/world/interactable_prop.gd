@@ -184,7 +184,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			if mon_frames != null:
 				var mon_sp := AnimatedSprite3D.new()
 				mon_sp.sprite_frames = mon_frames
-				mon_sp.play("idle")
+				PixelArtFactory.safe_play(mon_sp, "idle")
 				mon_sp.pixel_size = 0.020
 				mon_sp.shaded = false
 				mon_sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -387,7 +387,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			if mon_frames != null:
 				var mon := AnimatedSprite3D.new()
 				mon.sprite_frames = mon_frames
-				mon.play("idle")
+				PixelArtFactory.safe_play(mon, "idle")
 				mon.pixel_size = 0.026
 				mon.shaded = false
 				mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -533,7 +533,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			if mon_frames != null:
 				var rmon := AnimatedSprite3D.new()
 				rmon.sprite_frames = mon_frames
-				rmon.play("idle")
+				PixelArtFactory.safe_play(rmon, "idle")
 				rmon.pixel_size = 0.024
 				rmon.shaded = false
 				rmon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -623,7 +623,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			if bb_mon != null:
 				var msp := AnimatedSprite3D.new()
 				msp.sprite_frames = bb_mon
-				msp.play("idle")
+				PixelArtFactory.safe_play(msp, "idle")
 				msp.pixel_size = 0.024
 				msp.shaded = false
 				msp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -655,7 +655,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			if lmon != null:
 				var lsp := AnimatedSprite3D.new()
 				lsp.sprite_frames = lmon
-				lsp.play("idle")
+				PixelArtFactory.safe_play(lsp, "idle")
 				lsp.pixel_size = 0.026
 				lsp.shaded = false
 				lsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -695,7 +695,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			if bmon != null:
 				var bsp := AnimatedSprite3D.new()
 				bsp.sprite_frames = bmon
-				bsp.play("idle")
+				PixelArtFactory.safe_play(bsp, "idle")
 				bsp.pixel_size = 0.028
 				bsp.shaded = false
 				bsp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD

@@ -5,6 +5,14 @@ extends RefCounted
 ## and Wingman PDA's CUSTOMIZE tab (zero duplicated swatch/toggle logic).
 
 
+static func _is_mobile_platform() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return false
+	var mrp := tree.root.get_node_or_null("MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
 static func populate_into(container: VBoxContainer) -> void:
 	if container == null:
 		return
@@ -69,7 +77,7 @@ static func _add_archetype_section(container: VBoxContainer) -> void:
 		var btn := Button.new()
 		btn.name = "SelectOperative_%s" % arch_id.to_upper()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 38)
+		btn.custom_minimum_size = Vector2(0, 48 if _is_mobile_platform() else 38)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = "%s (%s)" % [str(spec["name"]), str(spec["subtitle"])]
 		btn.add_theme_font_size_override("font_size", 12)
@@ -113,7 +121,7 @@ static func _add_category_section(
 
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 32)
+		btn.custom_minimum_size = Vector2(0, 48 if _is_mobile_platform() else 32)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.disabled = not unlocked
 		var unlock_tag := str(spec.get("unlock_tag", "SORA SHOP"))
@@ -148,7 +156,7 @@ static func _add_glow_section(container: VBoxContainer) -> void:
 		var is_active := (pid == GameState.glow_preset)
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 32)
+		btn.custom_minimum_size = Vector2(0, 48 if _is_mobile_platform() else 32)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = str(spec["name"])
 		btn.add_theme_font_size_override("font_size", 11)
@@ -183,7 +191,7 @@ static func _add_companion_drone_section(container: VBoxContainer) -> void:
 	info.add_child(desc)
 
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(118, 36)
+	btn.custom_minimum_size = Vector2(138, 48) if _is_mobile_platform() else Vector2(118, 36)
 	btn.focus_mode = Control.FOCUS_NONE
 	var enabled := GameState.companion_drone_enabled
 	btn.text = "ACTIVE: ON" if enabled else "ACTIVE: OFF"
@@ -194,17 +202,41 @@ static func _add_companion_drone_section(container: VBoxContainer) -> void:
 
 static func _make_card() -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.055, 0.082, 0.122, 0.90)
-	s.border_color = Color("#283a4f")
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(0)
-	s.set_content_margin_all(9)
-	p.add_theme_stylebox_override("panel", s)
+	if _is_mobile_platform():
+		ShadowUITheme.apply_panel(p, 2, 12, true, ShadowUITheme.PAL_BORDER_MID)
+	else:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.055, 0.082, 0.122, 0.90)
+		s.border_color = Color("#283a4f")
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(0)
+		s.set_content_margin_all(9)
+		p.add_theme_stylebox_override("panel", s)
 	return p
 
 
 static func _style_swatch_button(btn: Button, swatch: Color, active: bool, unlocked: bool) -> void:
+	if _is_mobile_platform():
+		var text_col := Color("#ffffff") if active else (ShadowUITheme.PAL_TEXT_MAIN if unlocked else ShadowUITheme.PAL_TEXT_DIM)
+		ShadowUITheme.apply_button(
+			btn,
+			text_col,
+			ShadowUITheme.PAL_BORDER_PRESSED if active else ShadowUITheme.PAL_BORDER_BRIGHT,
+			ShadowUITheme.PAL_BORDER_PACK if active else ShadowUITheme.PAL_BORDER_MID,
+			22, 6, active
+		)
+		var chip := ColorRect.new()
+		chip.name = "SwatchChip"
+		chip.color = swatch if unlocked else swatch.darkened(0.55)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.anchor_left = 0.0
+		chip.anchor_right = 0.0
+		chip.anchor_top = 0.22
+		chip.anchor_bottom = 0.78
+		chip.offset_left = 8.0
+		chip.offset_right = 16.0
+		btn.add_child(chip)
+		return
 	var n := StyleBoxFlat.new()
 	n.bg_color = Color(0.09, 0.13, 0.19, 0.95) if active else Color(0.06, 0.09, 0.13, 0.90)
 	n.border_color = Color("#ffffff") if active else (swatch.darkened(0.15) if unlocked else Color("#2a323d"))

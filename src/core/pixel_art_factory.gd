@@ -196,28 +196,43 @@ static func ensure_initialized() -> void:
 	_build_surface_materials()
 
 
+static func _get_readable_rgba8_image(tex: Texture2D) -> Image:
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		return null
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+static func safe_play(sprite: AnimatedSprite3D, anim_name: String) -> void:
+	if sprite == null or sprite.sprite_frames == null:
+		return
+	if sprite.sprite_frames.has_animation(anim_name):
+		if sprite.animation != anim_name or not sprite.is_playing():
+			sprite.play(anim_name)
+	elif sprite.sprite_frames.has_animation("idle"):
+		if sprite.animation != "idle" or not sprite.is_playing():
+			sprite.play("idle")
+
+
 static func load_pbr_texture(res_path: String) -> Texture2D:
 	if _pbr_tex_cache.has(res_path):
 		return _pbr_tex_cache[res_path] as Texture2D
 
 	var tex: Texture2D = null
-	var abs_path := ProjectSettings.globalize_path(res_path)
 	if ResourceLoader.exists(res_path):
 		var loaded := ResourceLoader.load(res_path)
 		if loaded is Texture2D:
 			tex = loaded as Texture2D
 		else:
-			push_warning("PixelArtFactory: PBR resource is not Texture2D: %s (abs=%s)" % [res_path, abs_path])
+			push_warning("PixelArtFactory: PBR resource is not Texture2D: %s" % res_path)
 	else:
-		push_warning("PixelArtFactory: Missing PBR resource path: %s (abs=%s)" % [res_path, abs_path])
-	if tex == null:
-		if FileAccess.file_exists(abs_path):
-			var img := Image.load_from_file(abs_path)
-			if img != null and not img.is_empty():
-				img.generate_mipmaps()
-				tex = ImageTexture.create_from_image(img)
-		else:
-			push_warning("PixelArtFactory: PBR file missing on disk: %s" % abs_path)
+		push_warning("PixelArtFactory: Missing PBR resource path: %s" % res_path)
 	if tex != null:
 		_pbr_tex_cache[res_path] = tex
 	return tex
@@ -228,12 +243,7 @@ static func load_pack_texture(res_path: String) -> Texture2D:
 		return _tex_cache[res_path] as Texture2D
 
 	var tex: Texture2D = null
-	var abs_path := ProjectSettings.globalize_path(res_path)
-	if FileAccess.file_exists(abs_path):
-		var img := Image.load_from_file(abs_path)
-		if img != null and not img.is_empty():
-			tex = ImageTexture.create_from_image(img)
-	if tex == null and ResourceLoader.exists(res_path):
+	if ResourceLoader.exists(res_path):
 		var loaded := ResourceLoader.load(res_path)
 		if loaded is Texture2D:
 			tex = loaded as Texture2D
@@ -273,17 +283,6 @@ static func load_model_instance(model_name: String) -> Node3D:
 			if inst is Node3D:
 				return inst as Node3D
 
-	# Runtime GLTFDocument fallback if .import cache was not yet generated
-	var abs_path := ProjectSettings.globalize_path(res_path)
-	if FileAccess.file_exists(abs_path):
-		var gltf := GLTFDocument.new()
-		var state := GLTFState.new()
-		var err := gltf.append_from_file(abs_path, state)
-		if err == OK:
-			var scene := gltf.generate_scene(state)
-			if scene is Node3D:
-				return scene as Node3D
-
 	push_warning("PixelArtFactory: missing 3D model " + res_path)
 	return null
 
@@ -318,15 +317,10 @@ static func _find_mesh_part_recursive(node: Node, part_name: String) -> MeshInst
 
 static func try_load_override_texture(key: String) -> ImageTexture:
 	var res_path := OVERRIDE_DIR + key + ".png"
-	var abs_path := ProjectSettings.globalize_path(res_path)
-	if FileAccess.file_exists(abs_path):
-		var img := Image.load_from_file(abs_path)
-		if img != null and not img.is_empty():
-			return ImageTexture.create_from_image(img)
 	if ResourceLoader.exists(res_path):
 		var loaded := ResourceLoader.load(res_path)
 		if loaded is Texture2D:
-			var img := (loaded as Texture2D).get_image()
+			var img := _get_readable_rgba8_image(loaded as Texture2D)
 			if img != null and not img.is_empty():
 				return ImageTexture.create_from_image(img)
 	return null
@@ -1102,7 +1096,7 @@ static func get_tileset_patch_texture(region: Rect2i) -> ImageTexture:
 	ensure_initialized()
 	var tex := load_warped_texture("ENVIRONMENT/tileset.png")
 	if tex != null:
-		var img := tex.get_image()
+		var img := _get_readable_rgba8_image(tex)
 		if img != null and not img.is_empty():
 			return ImageTexture.create_from_image(img.get_region(region))
 	return null
@@ -1169,12 +1163,10 @@ static func _add_frame_sequence(
 
 
 static func _remap_texture_palette(tex: Texture2D, palette_map: Dictionary) -> ImageTexture:
-	var src := tex.get_image()
+	var src := _get_readable_rgba8_image(tex)
 	if src == null or src.is_empty():
 		return tex as ImageTexture
 	var img := src.duplicate() as Image
-	if img.get_format() != Image.FORMAT_RGBA8:
-		img.convert(Image.FORMAT_RGBA8)
 
 	var data := img.get_data()
 	var total := data.size()
@@ -1206,7 +1198,7 @@ static func _build_sprite_frames() -> void:
 	_build_enemy_and_boss_frames()
 	_npc_frames_map.clear()
 	_npc_sprite_paths.clear()
-	_craftpix_npcs_loaded = FileAccess.file_exists(ProjectSettings.globalize_path(PACK_TOWNSPEOPLE + "1/Idle.png"))
+	_craftpix_npcs_loaded = ResourceLoader.exists(PACK_TOWNSPEOPLE + "1/Idle.png")
 	for arch in NPC_ARCHETYPES:
 		_npc_frames_map[arch] = _create_npc_archetype_frames(arch)
 
@@ -1279,14 +1271,14 @@ static func _build_sprite_frames() -> void:
 		if sf != null and sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
 			var frame0 := sf.get_frame_texture("idle", 0)
 			if frame0 != null:
-				var base_img := frame0.get_image()
+				var base_img := _get_readable_rgba8_image(frame0)
 				if base_img != null and not base_img.is_empty():
 					_portraits[key] = _crop_head_portrait(base_img)
 
 	# Override Kairo with dedicated crisp 32x32 pixel portrait if present
 	var kairo_port_tex := load_pack_texture(COMPANION_SPRITES_DIR + "kairo_portrait.png")
 	if kairo_port_tex != null:
-		var kp_img := kairo_port_tex.get_image()
+		var kp_img := _get_readable_rgba8_image(kairo_port_tex)
 		if kp_img != null and not kp_img.is_empty():
 			_portraits["kairo"] = ImageTexture.create_from_image(kp_img)
 
@@ -1294,7 +1286,7 @@ static func _build_sprite_frames() -> void:
 	for out_p in [["homesteader_mara", "homesteader_mara_portrait.png"], ["outskirts_scout", "outskirts_scout_portrait.png"], ["hollis", "outskirts_scout_portrait.png"]]:
 		var otex := load_pack_texture(OUTSKIRTS_SPRITES_DIR + str(out_p[1]))
 		if otex != null:
-			var oimg := otex.get_image()
+			var oimg := _get_readable_rgba8_image(otex)
 			if oimg != null and not oimg.is_empty():
 				_portraits[str(out_p[0])] = ImageTexture.create_from_image(oimg)
 
@@ -1307,7 +1299,7 @@ static func _build_sprite_frames() -> void:
 	]:
 		var dtex := load_pack_texture(FACTION_D07_DIR + str(d07_p[1]))
 		if dtex != null:
-			var dimg := dtex.get_image()
+			var dimg := _get_readable_rgba8_image(dtex)
 			if dimg != null and not dimg.is_empty():
 				_portraits[str(d07_p[0])] = ImageTexture.create_from_image(dimg)
 
@@ -1320,7 +1312,7 @@ static func _build_sprite_frames() -> void:
 	]:
 		var stex := load_pack_texture(FACTION_SPIRE_DIR + str(spire_p[1]))
 		if stex != null:
-			var simg := stex.get_image()
+			var simg := _get_readable_rgba8_image(stex)
 			if simg != null and not simg.is_empty():
 				_portraits[str(spire_p[0])] = ImageTexture.create_from_image(simg)
 
@@ -1465,7 +1457,7 @@ static func _measure_strip_center_x(res_path: String, fw: int, fh: int) -> int:
 	var tex := load_pack_texture(res_path)
 	if tex == null:
 		return fw / 2
-	var img := tex.get_image()
+	var img := _get_readable_rgba8_image(tex)
 	if img == null or img.is_empty():
 		return fw / 2
 	var scan_w := mini(fw, img.get_width())
@@ -1503,11 +1495,9 @@ static func _add_craftpix_strip(
 	var tex := load_pack_texture(res_path)
 	if tex == null:
 		return
-	var img := tex.get_image()
+	var img := _get_readable_rgba8_image(tex)
 	if img == null or img.is_empty():
 		return
-	if img.get_format() != Image.FORMAT_RGBA8:
-		img.convert(Image.FORMAT_RGBA8)
 
 	var frame_w := mini(fw, img.get_width())
 	var frame_h := mini(fh, img.get_height())
@@ -1529,7 +1519,7 @@ static func _create_arthur_frames() -> SpriteFrames:
 		sf.remove_animation("default")
 
 	var biker_idle := PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_idle.png"
-	if FileAccess.file_exists(ProjectSettings.globalize_path(biker_idle)):
+	if ResourceLoader.exists(biker_idle):
 		_craftpix_arthur_loaded = true
 		var cx := _measure_strip_center_x(biker_idle, 48, 48)
 		_add_craftpix_strip(sf, "idle", biker_idle, cx, 6.0, true)
@@ -1631,7 +1621,7 @@ static func _add_spritesheet_strip(
 	if tex == null:
 		push_warning("PixelArtFactory: missing NPC spritesheet " + res_path)
 		return
-	var img := tex.get_image()
+	var img := _get_readable_rgba8_image(tex)
 	if img == null or img.is_empty():
 		return
 	var fw := mini(frame_w, img.get_width())
@@ -1729,9 +1719,9 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 		var file_stem := "archivist_lyra_miko" if arch_name == "archivist_lyra" else arch_name
 		var ch_idle := CLOUDHAVEN_SPRITES_DIR + file_stem + "_idle.png"
 		var ch_walk := CLOUDHAVEN_SPRITES_DIR + file_stem + "_walk.png"
-		if FileAccess.file_exists(ProjectSettings.globalize_path(ch_idle)):
+		if ResourceLoader.exists(ch_idle):
 			_add_spritesheet_strip(sf, "idle", ch_idle, 71, 67, 4.6, true)
-			if FileAccess.file_exists(ProjectSettings.globalize_path(ch_walk)):
+			if ResourceLoader.exists(ch_walk):
 				_add_spritesheet_strip(sf, "walk", ch_walk, 71, 67, 7.2, true)
 			else:
 				_add_spritesheet_strip(sf, "walk", ch_idle, 71, 67, 4.6, true)
@@ -1745,9 +1735,9 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 	if arch_name == "homesteader_mara" or arch_name == "outskirts_scout":
 		var out_idle := OUTSKIRTS_SPRITES_DIR + arch_name + "_idle.png"
 		var out_walk := OUTSKIRTS_SPRITES_DIR + arch_name + "_walk.png"
-		if FileAccess.file_exists(ProjectSettings.globalize_path(out_idle)):
+		if ResourceLoader.exists(out_idle):
 			_add_spritesheet_strip(sf, "idle", out_idle, 71, 67, 4.6, true)
-			if FileAccess.file_exists(ProjectSettings.globalize_path(out_walk)):
+			if ResourceLoader.exists(out_walk):
 				_add_spritesheet_strip(sf, "walk", out_walk, 71, 67, 7.2, true)
 			else:
 				_add_spritesheet_strip(sf, "walk", out_idle, 71, 67, 4.6, true)
@@ -1762,9 +1752,9 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 		var fac_dir := FACTION_SPIRE_DIR if arch_name.begins_with("spire_npc_") else FACTION_D07_DIR
 		var fac_idle := fac_dir + arch_name + "_idle.png"
 		var fac_walk := fac_dir + arch_name + "_walk.png"
-		if FileAccess.file_exists(ProjectSettings.globalize_path(fac_idle)):
+		if ResourceLoader.exists(fac_idle):
 			_add_spritesheet_strip(sf, "idle", fac_idle, 71, 67, 4.6, true)
-			if FileAccess.file_exists(ProjectSettings.globalize_path(fac_walk)):
+			if ResourceLoader.exists(fac_walk):
 				_add_spritesheet_strip(sf, "walk", fac_walk, 71, 67, 7.2, true)
 			else:
 				_add_spritesheet_strip(sf, "walk", fac_idle, 71, 67, 4.6, true)
@@ -1778,10 +1768,10 @@ static func _create_npc_archetype_frames(arch_name: String) -> SpriteFrames:
 	if not cp_paths.is_empty():
 		var cp_idle := str(cp_paths["idle"])
 		var cp_walk := str(cp_paths["walk"])
-		if FileAccess.file_exists(ProjectSettings.globalize_path(cp_idle)):
+		if ResourceLoader.exists(cp_idle):
 			var cx := _measure_strip_center_x(cp_idle, 48, 48)
 			_add_craftpix_strip(sf, "idle", cp_idle, cx, 5.2, true)
-			if FileAccess.file_exists(ProjectSettings.globalize_path(cp_walk)):
+			if ResourceLoader.exists(cp_walk):
 				_add_craftpix_strip(sf, "walk", cp_walk, cx, 7.8, true)
 			else:
 				_add_craftpix_strip(sf, "walk", cp_idle, cx, 5.2, true)
@@ -2296,8 +2286,16 @@ static func _build_craftpix_unit_frames(
 	for anim_name in anim_specs.keys():
 		var spec: Array = anim_specs[anim_name]
 		var file_path := base_dir + str(spec[0])
-		if FileAccess.file_exists(ProjectSettings.globalize_path(file_path)):
+		if ResourceLoader.exists(file_path):
 			_add_craftpix_strip(sf, str(anim_name), file_path, cx, float(spec[1]), bool(spec[2]), out_w, fw, fh)
+	if not sf.has_animation("idle") or sf.get_frame_count("idle") == 0:
+		push_warning("PixelArtFactory: craftpix unit missing idle animation at " + base_dir)
+		if _player_frames != null and _player_frames.has_animation("idle") and _player_frames.get_frame_count("idle") > 0:
+			if not sf.has_animation("idle"):
+				sf.add_animation("idle")
+			sf.set_animation_speed("idle", 5.0)
+			sf.set_animation_loop("idle", true)
+			sf.add_frame("idle", _player_frames.get_frame_texture("idle", 0))
 	return sf
 
 
@@ -2371,7 +2369,7 @@ static func _build_animated_prop_frames() -> void:
 	for ikey in ind_specs.keys():
 		var ispec: Array = ind_specs[ikey]
 		var rp := PACK_INDUSTRIAL_ZONE + "4 Animated objects/" + str(ispec[0])
-		if FileAccess.file_exists(ProjectSettings.globalize_path(rp)):
+		if ResourceLoader.exists(rp):
 			var isf := SpriteFrames.new()
 			if isf.has_animation("default"):
 				isf.remove_animation("default")

@@ -181,8 +181,9 @@ func _setup_visuals() -> void:
 
 	_active_archetype = GameState.player_archetype
 	_sprite.sprite_frames = PixelArtFactory.get_player_frames(_active_archetype)
-	_sprite.animation = "idle"
-	_sprite.play("idle")
+	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("idle"):
+		_sprite.animation = "idle"
+		_sprite.play("idle")
 	var px_sz := PixelArtFactory.get_player_pixel_size(_active_archetype)
 	var spr_h := PixelArtFactory.get_player_sprite_height(_active_archetype)
 	_sprite.pixel_size = px_sz
@@ -295,7 +296,7 @@ func _apply_customization() -> void:
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(cur_anim):
 			_sprite.play(cur_anim)
 		else:
-			_sprite.play("idle")
+			PixelArtFactory.safe_play(_sprite, "idle")
 		_sync_sprite_shader_texture()
 
 	var jp: Dictionary = GameState.JACKET_PRESETS.get(GameState.jacket_preset, GameState.JACKET_PRESETS["weathered_olive"])
@@ -939,15 +940,15 @@ func _update_animation(delta: float) -> void:
 		target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
 
 	if target_anim == "climb":
-		if _sprite.animation != "climb":
-			_sprite.play("climb")
-		if absf(velocity.y) < 0.15:
-			_sprite.pause()
-		elif not _sprite.is_playing():
-			_sprite.play("climb")
+		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("climb"):
+			if _sprite.animation != "climb":
+				_sprite.play("climb")
+			if absf(velocity.y) < 0.15:
+				_sprite.pause()
+			elif not _sprite.is_playing():
+				_sprite.play("climb")
 	else:
-		if _sprite.animation != target_anim or not _sprite.is_playing():
-			_sprite.play(target_anim)
+		PixelArtFactory.safe_play(_sprite, target_anim)
 	_sync_sprite_shader_texture()
 
 

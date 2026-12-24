@@ -74,7 +74,7 @@ func setup_bg_citizen(
 	if _patrol_span > 0.1 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
 		_sprite.play("walk")
 	else:
-		_sprite.play("idle")
+		PixelArtFactory.safe_play(_sprite, "idle")
 
 
 func _process(delta: float) -> void:
@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	if _pause_timer > 0.0:
 		_pause_timer = maxf(0.0, _pause_timer - delta)
 		if _sprite.animation != "idle":
-			_sprite.play("idle")
+			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
 	_admire_timer -= delta
@@ -93,7 +93,7 @@ func _process(delta: float) -> void:
 		_pause_timer = 1.6 + fmod(_bob_phase * 0.85, 2.2)
 		_admire_timer = 3.2 + fmod(_bob_phase * 1.25, 3.4)
 		if _sprite.animation != "idle":
-			_sprite.play("idle")
+			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
 	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):

@@ -149,12 +149,12 @@ func _process(delta: float) -> void:
 		"patrol":
 			if _pause_timer > 0.0:
 				_pause_timer = maxf(0.0, _pause_timer - delta)
-				if _sprite.animation != "idle" and _sprite.sprite_frames.has_animation("idle"):
+				if _sprite.animation != "idle" and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("idle"):
 					_sprite.play("idle")
 				return
 			position.x += _dir * move_speed * delta
 			_sprite.flip_h = _dir < 0.0
-			if _sprite.animation != "walk" and _sprite.sprite_frames.has_animation("walk"):
+			if _sprite.animation != "walk" and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
 				_sprite.play("walk")
 			if position.x >= home_pos.x + patrol_radius:
 				_dir = -1.0

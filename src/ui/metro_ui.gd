@@ -9,16 +9,48 @@ extends CanvasLayer
 var _stops_vbox: VBoxContainer
 var _status_label: Label
 var _map_canvas: Control
+var _panel: PanelContainer
+var _is_mobile_ui: bool = false
 
 
 func _ready() -> void:
 	layer = 25
 	visible = false
+	_is_mobile_ui = _detect_mobile_platform()
 	_build_ui()
+	if _is_mobile_ui:
+		_apply_mobile_safe_margins()
+		var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+		if mrp != null and mrp.has_signal("safe_area_changed") and not mrp.is_connected("safe_area_changed", _on_safe_area_changed):
+			mrp.connect("safe_area_changed", _on_safe_area_changed)
 	GameState.district_unlocked.connect(func(_id: String) -> void: _refresh())
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed"):
 		qm.connect("quests_changed", _refresh)
+
+
+func _detect_mobile_platform() -> bool:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
+func _on_safe_area_changed(_margins: Dictionary) -> void:
+	_apply_mobile_safe_margins()
+
+
+func _apply_mobile_safe_margins() -> void:
+	if not _is_mobile_ui or _panel == null:
+		return
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	var m: Dictionary = mrp.call("get_safe_margins") if (mrp != null and mrp.has_method("get_safe_margins")) else {}
+	_panel.anchor_left = 0.0
+	_panel.anchor_top = 0.0
+	_panel.anchor_right = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = maxf(float(m.get("left", 0.0)), 18.0) + 16.0
+	_panel.offset_right = -(maxf(float(m.get("right", 0.0)), 18.0) + 16.0)
+	_panel.offset_top = maxf(float(m.get("top", 0.0)), 10.0) + 12.0
+	_panel.offset_bottom = -(maxf(float(m.get("bottom", 0.0)), 14.0) + 12.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -59,17 +91,21 @@ func _build_ui() -> void:
 	root.add_child(dim)
 
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.anchor_left = 0.12
 	panel.anchor_top = 0.07
 	panel.anchor_right = 0.88
 	panel.anchor_bottom = 0.93
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.043, 0.063, 0.094, 0.95)
-	style.border_color = Color("#4ecdc4")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.set_content_margin_all(18)
-	panel.add_theme_stylebox_override("panel", style)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(panel, 1, 18, false, ShadowUITheme.PAL_BORDER_PACK)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.043, 0.063, 0.094, 0.95)
+		style.border_color = Color("#4ecdc4")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(18)
+		panel.add_theme_stylebox_override("panel", style)
 	root.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -87,8 +123,13 @@ func _build_ui() -> void:
 	top.add_child(title)
 
 	var close_btn := Button.new()
-	close_btn.text = "CLOSE [ESC]"
+	close_btn.name = "MetroCloseButton"
+	close_btn.text = "[X] CLOSE" if _is_mobile_ui else "CLOSE [ESC]"
 	close_btn.focus_mode = Control.FOCUS_NONE
+	if _is_mobile_ui:
+		close_btn.custom_minimum_size = Vector2(124, 48)
+		close_btn.add_theme_font_size_override("font_size", 14)
+		ShadowUITheme.apply_button(close_btn, Color("#ffd86b"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 12, 6)
 	close_btn.pressed.connect(close_metro)
 	top.add_child(close_btn)
 
@@ -100,13 +141,16 @@ func _build_ui() -> void:
 	# Retro-pixel schematic transit map header strip
 	var map_frame := PanelContainer.new()
 	map_frame.custom_minimum_size = Vector2(0, 108)
-	var mstyle := StyleBoxFlat.new()
-	mstyle.bg_color = Color(0.025, 0.038, 0.060, 0.96)
-	mstyle.border_color = Color("#244052")
-	mstyle.set_border_width_all(2)
-	mstyle.set_corner_radius_all(0)
-	mstyle.set_content_margin_all(8)
-	map_frame.add_theme_stylebox_override("panel", mstyle)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(map_frame, 2, 10, true, ShadowUITheme.PAL_BORDER_MID)
+	else:
+		var mstyle := StyleBoxFlat.new()
+		mstyle.bg_color = Color(0.025, 0.038, 0.060, 0.96)
+		mstyle.border_color = Color("#244052")
+		mstyle.set_border_width_all(2)
+		mstyle.set_corner_radius_all(0)
+		mstyle.set_content_margin_all(8)
+		map_frame.add_theme_stylebox_override("panel", mstyle)
 	vbox.add_child(map_frame)
 
 	_map_canvas = Control.new()
@@ -249,8 +293,10 @@ func _refresh() -> void:
 		info.add_child(d)
 
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(150, 34)
+		btn.custom_minimum_size = Vector2(164, 48) if _is_mobile_ui else Vector2(150, 34)
 		btn.focus_mode = Control.FOCUS_NONE
+		if _is_mobile_ui:
+			ShadowUITheme.apply_button(btn, Color("#b8ecee") if unlocked else ShadowUITheme.PAL_TEXT_MUTED, ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK if unlocked else ShadowUITheme.PAL_BORDER_DIM, 10, 6)
 		if not is_impl:
 			btn.text = str(spec.get("lock_tag", "NEXT UPDATE"))
 			btn.disabled = true
@@ -293,9 +339,11 @@ func _refresh() -> void:
 	wi.add_child(wd)
 
 	var wbtn := Button.new()
-	wbtn.custom_minimum_size = Vector2(150, 34)
+	wbtn.custom_minimum_size = Vector2(164, 48) if _is_mobile_ui else Vector2(150, 34)
 	wbtn.focus_mode = Control.FOCUS_NONE
 	wbtn.text = "DEPLOY WAVE"
+	if _is_mobile_ui:
+		ShadowUITheme.apply_button(wbtn, Color("#ffae52"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 10, 6)
 	wbtn.pressed.connect(func() -> void:
 		close_metro()
 		GameState.request_bounty_wave()
@@ -305,11 +353,15 @@ func _refresh() -> void:
 
 func _make_row(active: bool, upcoming_act: bool) -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.06, 0.08, 0.11, 0.90) if not upcoming_act else Color(0.075, 0.06, 0.045, 0.85)
-	s.border_color = Color("#34506b") if active else (Color("#694c2c") if upcoming_act else Color("#24303d"))
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(0)
-	s.set_content_margin_all(10)
-	p.add_theme_stylebox_override("panel", s)
+	if _is_mobile_ui:
+		var border_col := ShadowUITheme.PAL_BORDER_PACK if active else (ShadowUITheme.PAL_BORDER_DIM if not upcoming_act else Color("#8a7352"))
+		ShadowUITheme.apply_panel(p, 2, 12, true, border_col)
+	else:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.06, 0.08, 0.11, 0.90) if not upcoming_act else Color(0.075, 0.06, 0.045, 0.85)
+		s.border_color = Color("#34506b") if active else (Color("#694c2c") if upcoming_act else Color("#24303d"))
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(0)
+		s.set_content_margin_all(10)
+		p.add_theme_stylebox_override("panel", s)
 	return p

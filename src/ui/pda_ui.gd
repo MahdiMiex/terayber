@@ -18,14 +18,20 @@ var _tab_buttons: Array[Button] = []
 var _content_vbox: VBoxContainer
 var _dim: ColorRect
 var _panel: PanelContainer
+var _is_mobile_ui: bool = false
 
 
 func _ready() -> void:
 	layer = 24
 	visible = false
 	add_to_group("wingman_pda")
+	_is_mobile_ui = _detect_mobile_platform()
 	PixelArtFactory.ensure_initialized()
 	_build_ui()
+	if _is_mobile_ui:
+		var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+		if mrp != null and mrp.has_signal("safe_area_changed") and not mrp.is_connected("safe_area_changed", _on_safe_area_changed):
+			mrp.connect("safe_area_changed", _on_safe_area_changed)
 	GameState.inventory_changed.connect(_refresh)
 	GameState.stats_changed.connect(_refresh)
 	GameState.customization_changed.connect(_refresh)
@@ -36,6 +42,15 @@ func _ready() -> void:
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed"):
 		qm.connect("quests_changed", _refresh)
+
+
+func _detect_mobile_platform() -> bool:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
+func _on_safe_area_changed(_margins: Dictionary) -> void:
+	_sync_customize_preview_layout()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -87,13 +102,16 @@ func _build_ui() -> void:
 	root.add_child(_dim)
 
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.043, 0.063, 0.094, 0.94)
-	style.border_color = Color("#4ecdc4")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.set_content_margin_all(16)
-	_panel.add_theme_stylebox_override("panel", style)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(_panel, 1, 18, false, ShadowUITheme.PAL_BORDER_PACK)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.043, 0.063, 0.094, 0.94)
+		style.border_color = Color("#4ecdc4")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(16)
+		_panel.add_theme_stylebox_override("panel", style)
 	root.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
@@ -120,23 +138,33 @@ func _build_ui() -> void:
 	top.add_child(title)
 
 	var close_btn := Button.new()
-	close_btn.text = "CLOSE [TAB]"
+	close_btn.name = "PDACloseButton"
+	close_btn.text = "[X] CLOSE" if _is_mobile_ui else "CLOSE [TAB]"
 	close_btn.focus_mode = Control.FOCUS_NONE
+	if _is_mobile_ui:
+		close_btn.custom_minimum_size = Vector2(124, 48)
+		close_btn.add_theme_font_size_override("font_size", 14)
+		ShadowUITheme.apply_button(close_btn, Color("#ffd86b"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 12, 6)
 	close_btn.pressed.connect(close_pda)
 	top.add_child(close_btn)
 
 	var tabs_hbox := HBoxContainer.new()
-	tabs_hbox.add_theme_constant_override("separation", 5)
+	tabs_hbox.add_theme_constant_override("separation", 6 if _is_mobile_ui else 5)
 	vbox.add_child(tabs_hbox)
 
 	_tab_buttons.clear()
 	var tab_names := ["QUESTS", "INTEL / LORE", "INVENTORY", "UPGRADES", "CUSTOMIZE", "GUIDE"]
 	for i in range(tab_names.size()):
 		var tbtn := Button.new()
+		tbtn.name = "PDATab_%d" % i
 		tbtn.text = tab_names[i]
 		tbtn.focus_mode = Control.FOCUS_NONE
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.add_theme_font_size_override("font_size", 10)
+		if _is_mobile_ui:
+			tbtn.custom_minimum_size = Vector2(0, 48)
+			tbtn.add_theme_font_size_override("font_size", 12)
+		else:
+			tbtn.add_theme_font_size_override("font_size", 10)
 		tbtn.pressed.connect(_select_tab.bind(i))
 		tabs_hbox.add_child(tbtn)
 		_tab_buttons.append(tbtn)
@@ -169,16 +197,49 @@ func _sync_customize_preview_layout() -> void:
 	if _panel != null:
 		var vp := get_viewport()
 		var narrow := vp != null and vp.get_visible_rect().size.x < 860.0
-		if is_custom:
+		if _is_mobile_ui:
+			var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+			var m: Dictionary = mrp.call("get_safe_margins") if (mrp != null and mrp.has_method("get_safe_margins")) else {}
+			var ml := maxf(float(m.get("left", 0.0)), 18.0) + 16.0
+			var mr := maxf(float(m.get("right", 0.0)), 18.0) + 16.0
+			var mt := maxf(float(m.get("top", 0.0)), 10.0) + 12.0
+			var mb := maxf(float(m.get("bottom", 0.0)), 14.0) + 12.0
+			if is_custom and not narrow:
+				_panel.anchor_left = 0.44
+				_panel.anchor_top = 0.0
+				_panel.anchor_right = 1.0
+				_panel.anchor_bottom = 1.0
+				_panel.offset_left = 0.0
+				_panel.offset_right = -mr
+				_panel.offset_top = mt
+				_panel.offset_bottom = -mb
+			else:
+				_panel.anchor_left = 0.0
+				_panel.anchor_top = 0.0
+				_panel.anchor_right = 1.0
+				_panel.anchor_bottom = 1.0
+				_panel.offset_left = ml
+				_panel.offset_right = -mr
+				_panel.offset_top = mt
+				_panel.offset_bottom = -mb
+		elif is_custom:
 			_panel.anchor_left = 0.06 if narrow else 0.48
 			_panel.anchor_top = 0.05
 			_panel.anchor_right = 0.96 if narrow else 0.98
 			_panel.anchor_bottom = 0.95
+			_panel.offset_left = 0.0
+			_panel.offset_right = 0.0
+			_panel.offset_top = 0.0
+			_panel.offset_bottom = 0.0
 		else:
 			_panel.anchor_left = 0.04 if narrow else 0.12
 			_panel.anchor_top = 0.05 if narrow else 0.07
 			_panel.anchor_right = 0.96 if narrow else 0.88
 			_panel.anchor_bottom = 0.95 if narrow else 0.93
+			_panel.offset_left = 0.0
+			_panel.offset_right = 0.0
+			_panel.offset_top = 0.0
+			_panel.offset_bottom = 0.0
 
 
 func _refresh() -> void:
@@ -186,7 +247,18 @@ func _refresh() -> void:
 		return
 
 	for i in range(_tab_buttons.size()):
-		_tab_buttons[i].modulate = Color("#4ecdc4") if i == _current_tab else Color("#9ab0c7")
+		if _is_mobile_ui:
+			var active_tab := (i == _current_tab)
+			_tab_buttons[i].modulate = Color.WHITE
+			ShadowUITheme.apply_button(
+				_tab_buttons[i],
+				Color("#b8ecee") if active_tab else ShadowUITheme.PAL_TEXT_MUTED,
+				ShadowUITheme.PAL_BORDER_PRESSED if active_tab else ShadowUITheme.PAL_BORDER_BRIGHT,
+				ShadowUITheme.PAL_BORDER_PACK if active_tab else ShadowUITheme.PAL_BORDER_MID,
+				8, 6, active_tab
+			)
+		else:
+			_tab_buttons[i].modulate = Color("#4ecdc4") if i == _current_tab else Color("#9ab0c7")
 
 	for c in _content_vbox.get_children():
 		_content_vbox.remove_child(c)
@@ -305,6 +377,10 @@ func _refresh() -> void:
 			var stim_btn := Button.new()
 			stim_btn.text = "INJECT MED-STIM (+45 HP)"
 			stim_btn.focus_mode = Control.FOCUS_NONE
+			if _is_mobile_ui:
+				stim_btn.custom_minimum_size = Vector2(0, 48)
+				stim_btn.add_theme_font_size_override("font_size", 14)
+				ShadowUITheme.apply_button(stim_btn, Color("#8ac6c8"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_MID, 14, 8)
 			stim_btn.disabled = GameState.med_stims <= 0 or GameState.hp >= GameState.max_hp
 			stim_btn.pressed.connect(func() -> void: GameState.use_med_stim())
 			_content_vbox.add_child(stim_btn)
@@ -342,13 +418,16 @@ func _refresh() -> void:
 
 func _add_section(heading: String, body: String, body_col: Color) -> void:
 	var card := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.06, 0.09, 0.13, 0.88)
-	s.border_color = Color("#283a4f")
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(0)
-	s.set_content_margin_all(12)
-	card.add_theme_stylebox_override("panel", s)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(card, 2, 14, true, ShadowUITheme.PAL_BORDER_MID)
+	else:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.06, 0.09, 0.13, 0.88)
+		s.border_color = Color("#283a4f")
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(0)
+		s.set_content_margin_all(12)
+		card.add_theme_stylebox_override("panel", s)
 	_content_vbox.add_child(card)
 
 	var v := VBoxContainer.new()

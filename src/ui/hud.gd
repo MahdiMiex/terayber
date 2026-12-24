@@ -13,6 +13,12 @@ var _hud_margin: MarginContainer
 var _floating_layer: Control
 var _letterbox_top: ColorRect
 var _letterbox_bot: ColorRect
+var _cam_tag: Label
+var _pda_btn: Button
+var _mobile_pills_spacer: Control
+var _vitals_panel: PanelContainer
+var _top_left_stack: VBoxContainer
+var _is_mobile_hud: bool = false
 
 var _hp_segments: Array[ColorRect] = []
 var _hp_label: Label
@@ -80,6 +86,9 @@ var _debug_visible: bool = false
 
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
+var _active_interact_prompt: String = ""
+var _active_hack_prompt: String = ""
+var _last_prompt_tap_msec: int = 0
 var _callout_label: Label
 var _callout_timer: float = 0.0
 var _tutorial_panel: PanelContainer
@@ -134,11 +143,26 @@ var _companion_assist_max_cd: float = 10.0
 func _ready() -> void:
 	layer = 10
 	_last_hud_wall_usec = Time.get_ticks_usec()
+	_is_mobile_hud = _detect_mobile_platform()
 	PixelArtFactory.ensure_initialized()
 	_build_ui()
 	_connect_signals()
+	if _is_mobile_hud:
+		_apply_mobile_hud_layout()
 	_refresh_all()
 	_sync_visibility()
+
+
+func _detect_mobile_platform() -> bool:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
+func _get_mobile_safe_margins() -> Dictionary:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	if mrp != null and mrp.has_method("get_safe_margins"):
+		return mrp.call("get_safe_margins")
+	return {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 
 
 func _exit_tree() -> void:
@@ -191,6 +215,73 @@ func _connect_signals() -> void:
 	var zm := get_node_or_null("/root/ZoneManager")
 	if zm != null and zm.has_signal("zone_travel_started") and not zm.is_connected("zone_travel_started", _on_zone_travel_started):
 		zm.connect("zone_travel_started", _on_zone_travel_started)
+	if _is_mobile_hud:
+		var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+		if mrp != null and mrp.has_signal("safe_area_changed") and not mrp.is_connected("safe_area_changed", _on_mobile_safe_area_changed):
+			mrp.connect("safe_area_changed", _on_mobile_safe_area_changed)
+		var vp := get_viewport()
+		if vp != null and not vp.size_changed.is_connected(_apply_mobile_hud_layout):
+			vp.size_changed.connect(_apply_mobile_hud_layout)
+
+
+func _on_mobile_safe_area_changed(_margins: Dictionary) -> void:
+	_apply_mobile_hud_layout()
+
+
+func _apply_mobile_hud_layout() -> void:
+	if not _is_mobile_hud:
+		return
+	var margins := _get_mobile_safe_margins()
+	var pad_l := int(round(maxf(float(margins.get("left", 0.0)), 18.0) + 8.0))
+	var pad_r := int(round(maxf(float(margins.get("right", 0.0)), 18.0) + 8.0))
+	var pad_t := int(round(maxf(float(margins.get("top", 0.0)), 8.0) + 6.0))
+	var pad_b := int(round(maxf(float(margins.get("bottom", 0.0)), 14.0) + 8.0))
+
+	if _letterbox_top != null:
+		_letterbox_top.visible = false
+	if _letterbox_bot != null:
+		_letterbox_bot.visible = false
+
+	if _hud_margin != null:
+		_hud_margin.anchor_left = 0.0
+		_hud_margin.anchor_top = 0.0
+		_hud_margin.anchor_right = 1.0
+		_hud_margin.anchor_bottom = 1.0
+		_hud_margin.add_theme_constant_override("margin_left", pad_l)
+		_hud_margin.add_theme_constant_override("margin_right", pad_r)
+		_hud_margin.add_theme_constant_override("margin_top", pad_t)
+		_hud_margin.add_theme_constant_override("margin_bottom", pad_b)
+
+	# Avoid duplicate CAM/PDA pills on mobile: MobileControls owns the 48px-tall top-right pills
+	if _cam_tag != null:
+		_cam_tag.visible = false
+	if _pda_btn != null:
+		_pda_btn.visible = false
+
+	# Reserve horizontal space on the right of the top bar so objective banner never touches CAM/PDA/Pause pills
+	if _mobile_pills_spacer != null:
+		var reserved_w := 232.0
+		var mc := get_node_or_null("/root/MobileControls")
+		if mc != null and mc.has_method("get_top_right_pills_reserved_width"):
+			reserved_w = float(mc.call("get_top_right_pills_reserved_width"))
+		_mobile_pills_spacer.visible = true
+		_mobile_pills_spacer.custom_minimum_size = Vector2(reserved_w, 1.0)
+
+	# Keep objective text compact enough to never collide with top-left vitals on narrow viewports
+	if _objective_label != null:
+		var vp := get_viewport()
+		var vp_w := vp.get_visible_rect().size.x if vp != null else 1560.0
+		var max_obj_w := clampf(vp_w - 640.0, 220.0, 560.0)
+		_objective_label.custom_minimum_size = Vector2(0.0, 0.0)
+		_objective_label.clip_text = true
+		if _objective_panel != null:
+			_objective_panel.custom_minimum_size = Vector2(0.0, 0.0)
+		if vp_w < 1180.0:
+			_objective_label.custom_minimum_size = Vector2(max_obj_w, 0.0)
+			_objective_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		else:
+			_objective_label.clip_text = false
+			_objective_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 
 
 func bind_player(player: Player3D) -> void:
@@ -234,7 +325,7 @@ func _on_zone_travel_started(_zone_id: String) -> void:
 func _sync_visibility() -> void:
 	if _hud_root != null:
 		_hud_root.visible = not GameState.is_modal_open("main_menu")
-	var show_bars := not GameState.is_ui_open()
+	var show_bars := (not _is_mobile_hud) and (not GameState.is_ui_open())
 	if _letterbox_top != null:
 		_letterbox_top.visible = show_bars
 	if _letterbox_bot != null:
@@ -422,6 +513,7 @@ func _build_ui() -> void:
 	outer_vbox.add_child(top_hbox)
 
 	var top_left_stack := VBoxContainer.new()
+	_top_left_stack = top_left_stack
 	top_left_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_left_stack.add_theme_constant_override("separation", 5)
 	top_hbox.add_child(top_left_stack)
@@ -572,30 +664,41 @@ func _build_ui() -> void:
 	obj_hbox.add_child(_west_fringe_tag)
 
 	var cam_tag := Label.new()
+	_cam_tag = cam_tag
 	cam_tag.text = "[V] CAM"
 	cam_tag.add_theme_font_size_override("font_size", 11)
 	cam_tag.add_theme_color_override("font_color", Color("#e8a848"))
 	obj_hbox.add_child(cam_tag)
 
 	var pda_btn := Button.new()
+	_pda_btn = pda_btn
 	pda_btn.name = "HUDPdaButton"
 	pda_btn.text = "[TAB] PDA"
 	pda_btn.focus_mode = Control.FOCUS_NONE
 	pda_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	pda_btn.add_theme_font_size_override("font_size", 11)
-	pda_btn.add_theme_color_override("font_color", Color("#4ecdc4"))
-	var pbtn_n := StyleBoxFlat.new()
-	pbtn_n.bg_color = Color(0.06, 0.10, 0.15, 0.90)
-	pbtn_n.border_color = Color("#2e5866")
-	pbtn_n.set_border_width_all(1)
-	pbtn_n.set_content_margin_all(3)
-	pda_btn.add_theme_stylebox_override("normal", pbtn_n)
-	var pbtn_h := pbtn_n.duplicate() as StyleBoxFlat
-	pbtn_h.border_color = Color("#4ecdc4")
-	pda_btn.add_theme_stylebox_override("hover", pbtn_h)
-	pda_btn.add_theme_stylebox_override("pressed", pbtn_h)
+	if _is_mobile_hud:
+		ShadowUITheme.apply_button(pda_btn, Color("#4ecdc4"), ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_MID, 8, 4)
+	else:
+		pda_btn.add_theme_color_override("font_color", Color("#4ecdc4"))
+		var pbtn_n := StyleBoxFlat.new()
+		pbtn_n.bg_color = Color(0.06, 0.10, 0.15, 0.90)
+		pbtn_n.border_color = Color("#2e5866")
+		pbtn_n.set_border_width_all(1)
+		pbtn_n.set_content_margin_all(3)
+		pda_btn.add_theme_stylebox_override("normal", pbtn_n)
+		var pbtn_h := pbtn_n.duplicate() as StyleBoxFlat
+		pbtn_h.border_color = Color("#4ecdc4")
+		pda_btn.add_theme_stylebox_override("hover", pbtn_h)
+		pda_btn.add_theme_stylebox_override("pressed", pbtn_h)
 	pda_btn.pressed.connect(_open_pda_from_hud)
 	obj_hbox.add_child(pda_btn)
+
+	_mobile_pills_spacer = Control.new()
+	_mobile_pills_spacer.name = "MobileTopPillsSpacer"
+	_mobile_pills_spacer.visible = false
+	_mobile_pills_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hbox.add_child(_mobile_pills_spacer)
 
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -689,17 +792,27 @@ func _build_ui() -> void:
 	bot_hbox.alignment = BoxContainer.ALIGNMENT_END
 	outer_vbox.add_child(bot_hbox)
 
-	# Replaced-Style Tight Bottom-Left Tactical Vitals Cluster (Sidearm Left | Segmented HP & RAM Pips Right)
+	# Replaced-Style Tight Tactical Vitals Cluster (Desktop: Bottom-Left | Mobile: Top-Left clear of touch pad)
+	# On mobile, outer frame uses crisp SHADOW Series 9-slice border while preserving 100% of vibrant HP/RAM/Weapon/Resource colors inside.
 	var vitals_panel := PanelContainer.new()
+	_vitals_panel = vitals_panel
 	vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vp_style := StyleBoxFlat.new()
-	vp_style.bg_color = Color(0.028, 0.042, 0.068, 0.88)
-	vp_style.border_color = Color("#293b4f")
-	vp_style.set_border_width_all(2)
-	vp_style.set_corner_radius_all(0)
-	vp_style.set_content_margin_all(7)
-	vitals_panel.add_theme_stylebox_override("panel", vp_style)
-	bot_hbox.add_child(vitals_panel)
+	if _is_mobile_hud:
+		ShadowUITheme.apply_compact_panel(vitals_panel, 9, ShadowUITheme.PAL_BORDER_PACK, Color(0.028, 0.042, 0.068, 0.88), 2)
+		if _top_left_stack != null:
+			_top_left_stack.add_child(vitals_panel)
+			_top_left_stack.move_child(vitals_panel, 0)
+		else:
+			bot_hbox.add_child(vitals_panel)
+	else:
+		var vp_style := StyleBoxFlat.new()
+		vp_style.bg_color = Color(0.028, 0.042, 0.068, 0.88)
+		vp_style.border_color = Color("#293b4f")
+		vp_style.set_border_width_all(2)
+		vp_style.set_corner_radius_all(0)
+		vp_style.set_content_margin_all(7)
+		vitals_panel.add_theme_stylebox_override("panel", vp_style)
+		bot_hbox.add_child(vitals_panel)
 
 	var vitals_split := HBoxContainer.new()
 	vitals_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -860,6 +973,8 @@ func _build_ui() -> void:
 
 	_prompt_panel = _create_pixel_card(Color("#4ecdc4"), 0.88)
 	_prompt_panel.visible = false
+	if _is_mobile_hud:
+		_prompt_panel.gui_input.connect(_on_mobile_prompt_panel_gui_input)
 	prompt_vbox.add_child(_prompt_panel)
 
 	_prompt_label = Label.new()
@@ -1528,6 +1643,12 @@ func _on_notification_pushed(text: String) -> void:
 
 
 func _on_prompts_changed(inter_prompt: String, hack_prompt: String) -> void:
+	_active_interact_prompt = inter_prompt
+	_active_hack_prompt = hack_prompt
+	if _is_mobile_hud:
+		var mc := get_node_or_null("/root/MobileControls")
+		if mc != null and mc.has_method("sync_world_prompts"):
+			mc.call("sync_world_prompts", inter_prompt, hack_prompt)
 	if _prompt_panel == null or _prompt_label == null:
 		return
 	var parts: Array[String] = []
@@ -1537,9 +1658,78 @@ func _on_prompts_changed(inter_prompt: String, hack_prompt: String) -> void:
 		parts.append(hack_prompt)
 	if parts.is_empty():
 		_prompt_panel.visible = false
+		if _is_mobile_hud:
+			_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:
 		_prompt_label.text = "   //   ".join(parts)
 		_prompt_panel.visible = true
+		if _is_mobile_hud:
+			var tappable := _resolve_prompt_tap_action() != ""
+			_prompt_panel.mouse_filter = Control.MOUSE_FILTER_STOP if tappable else Control.MOUSE_FILTER_IGNORE
+
+
+func _resolve_prompt_tap_action() -> String:
+	if not _active_interact_prompt.is_empty():
+		var up := _active_interact_prompt.to_upper()
+		if up.contains("[E") or (not up.contains("[W") and not up.contains("[S]")):
+			return "interact"
+	if not _active_hack_prompt.is_empty():
+		return "hack"
+	return ""
+
+
+func _on_mobile_prompt_panel_gui_input(event: InputEvent) -> void:
+	if not _is_mobile_hud or GameState.is_ui_open():
+		return
+	var triggered := false
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			triggered = true
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			triggered = true
+	if not triggered:
+		return
+	var act := _resolve_prompt_tap_action()
+	if act.is_empty() or not InputMap.has_action(act):
+		return
+	get_viewport().set_input_as_handled()
+	trigger_mobile_prompt_tap()
+
+
+func trigger_mobile_prompt_tap() -> String:
+	if not _is_mobile_hud or GameState.is_ui_open():
+		return ""
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _last_prompt_tap_msec < 160:
+		return ""
+	var act := _resolve_prompt_tap_action()
+	if act.is_empty() or not InputMap.has_action(act):
+		return ""
+	_last_prompt_tap_msec = now_ms
+	var ev_down := InputEventAction.new()
+	ev_down.action = act
+	ev_down.pressed = true
+	ev_down.strength = 1.0
+	Input.parse_input_event(ev_down)
+	call_deferred("_release_tapped_prompt_action", act)
+	if _prompt_panel != null:
+		_prompt_panel.modulate = Color(1.25, 1.25, 1.25, 1.0)
+		var tw := create_tween()
+		tw.tween_property(_prompt_panel, "modulate", Color.WHITE, 0.14)
+	return act
+
+
+func _release_tapped_prompt_action(act: String) -> void:
+	if not InputMap.has_action(act):
+		return
+	var ev_up := InputEventAction.new()
+	ev_up.action = act
+	ev_up.pressed = false
+	ev_up.strength = 0.0
+	Input.parse_input_event(ev_up)
 
 
 func _on_combat_callout(text: String, _world_pos: Vector3, col: Color) -> void:
@@ -1870,7 +2060,14 @@ func _update_objective_waypoint(delta: float) -> void:
 	_waypoint_panel.reset_size()
 	var psize := _waypoint_panel.get_combined_minimum_size()
 	var edge_y := clampf(vp_size.y * 0.24, 96.0, 210.0)
-	var edge_x := 14.0 if side == "left" else maxf(14.0, vp_size.x - psize.x - 14.0)
+	var safe_l := 14.0
+	var safe_r := 14.0
+	if _is_mobile_hud:
+		var m := _get_mobile_safe_margins()
+		safe_l = maxf(float(m.get("left", 0.0)), 18.0) + 8.0
+		safe_r = maxf(float(m.get("right", 0.0)), 18.0) + 8.0
+		edge_y = clampf(vp_size.y * 0.28, 128.0, 220.0)
+	var edge_x := safe_l if side == "left" else maxf(safe_l, vp_size.x - psize.x - safe_r)
 	_waypoint_panel.position = Vector2(edge_x, edge_y)
 	var hud_duck := clampf(1.0 - clampf((_boss_intro_bar_ratio - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)
 	_waypoint_panel.modulate.a = _waypoint_alpha * hud_duck
@@ -2534,10 +2731,10 @@ func _update_grapple_reticle(delta: float) -> void:
 
 	if _grapple_hint_label != null and _grapple_hint_panel != null:
 		if latched:
-			_grapple_hint_label.text = "[A/D] PUMP  ·  [RELEASE / SPACE] LAUNCH"
+			_grapple_hint_label.text = "L/R PUMP  ·  TAP [LAUNCH]" if _is_mobile_hud else "[A/D] PUMP  ·  [RELEASE / SPACE] LAUNCH"
 			_grapple_hint_panel.modulate.a = 0.72
 		else:
-			_grapple_hint_label.text = "[F / RMB / HOLD SPACE] SWING"
+			_grapple_hint_label.text = "TAP [SWING] TO GRAPPLE" if _is_mobile_hud else "[F / RMB / HOLD SPACE] SWING"
 			_grapple_hint_panel.modulate.a = 0.96
 		var pill_sz := _grapple_hint_panel.get_combined_minimum_size()
 		_grapple_hint_panel.size = pill_sz

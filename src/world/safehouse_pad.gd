@@ -197,7 +197,7 @@ func _spawn_station_model() -> void:
 			if mon_frames != null:
 				var mon := AnimatedSprite3D.new()
 				mon.sprite_frames = mon_frames
-				mon.play("idle")
+				PixelArtFactory.safe_play(mon, "idle")
 				mon.pixel_size = 0.035
 				mon.shaded = false
 				mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -221,7 +221,7 @@ func _spawn_station_model() -> void:
 			if mon_frames != null:
 				var mon := AnimatedSprite3D.new()
 				mon.sprite_frames = mon_frames
-				mon.play("idle")
+				PixelArtFactory.safe_play(mon, "idle")
 				mon.pixel_size = 0.034
 				mon.shaded = false
 				mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -252,7 +252,7 @@ func _spawn_station_model() -> void:
 			if turret_frames != null:
 				_turret_sprite = AnimatedSprite3D.new()
 				_turret_sprite.sprite_frames = turret_frames
-				_turret_sprite.play("idle")
+				PixelArtFactory.safe_play(_turret_sprite, "idle")
 				_turret_sprite.pixel_size = 0.044
 				_turret_sprite.shaded = true
 				_turret_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS

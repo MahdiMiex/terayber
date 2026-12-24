@@ -200,19 +200,27 @@ func rebuild_content() -> void:
 	craft_card.add_child(craft_lbl)
 
 
+func _is_mobile_ui() -> bool:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	return mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+
+
 func _add_section_card(title_text: String, accent: Color) -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.048, 0.072, 0.11, 0.92)
-	style.border_color = Color("#283b50")
-	style.border_width_left = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.border_width_top = 2
-	style.set_corner_radius_all(0)
-	style.set_content_margin_all(10)
-	card.add_theme_stylebox_override("panel", style)
+	if _is_mobile_ui():
+		ShadowUITheme.apply_panel(card, 2, 12, true, ShadowUITheme.PAL_BORDER_MID)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.048, 0.072, 0.11, 0.92)
+		style.border_color = Color("#283b50")
+		style.border_width_left = 2
+		style.border_width_right = 2
+		style.border_width_bottom = 2
+		style.border_width_top = 2
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(10)
+		card.add_theme_stylebox_override("panel", style)
 	add_child(card)
 
 	var vbox := VBoxContainer.new()
@@ -245,16 +253,20 @@ func _add_key_row(parent: VBoxContainer, key_text: String, desc_text: String, ba
 	var badge := PanelContainer.new()
 	badge.custom_minimum_size = Vector2(174, 24)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bstyle := StyleBoxFlat.new()
-	bstyle.bg_color = Color(0.07, 0.105, 0.155, 0.96)
-	bstyle.border_color = badge_col * Color(0.75, 0.75, 0.75, 1.0)
-	bstyle.set_border_width_all(1)
-	bstyle.set_corner_radius_all(0)
-	bstyle.content_margin_left = 6
-	bstyle.content_margin_right = 6
-	bstyle.content_margin_top = 3
-	bstyle.content_margin_bottom = 3
-	badge.add_theme_stylebox_override("panel", bstyle)
+	if _is_mobile_ui():
+		badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		badge.add_theme_stylebox_override("panel", ShadowUITheme.get_compact_frame_style(ShadowUITheme.PAL_BG_BTN_NORMAL, ShadowUITheme.PAL_BORDER_MID, 8, 4, 1, 0))
+	else:
+		var bstyle := StyleBoxFlat.new()
+		bstyle.bg_color = Color(0.07, 0.105, 0.155, 0.96)
+		bstyle.border_color = badge_col * Color(0.75, 0.75, 0.75, 1.0)
+		bstyle.set_border_width_all(1)
+		bstyle.set_corner_radius_all(0)
+		bstyle.content_margin_left = 6
+		bstyle.content_margin_right = 6
+		bstyle.content_margin_top = 3
+		bstyle.content_margin_bottom = 3
+		badge.add_theme_stylebox_override("panel", bstyle)
 	row.add_child(badge)
 
 	var klbl := Label.new()

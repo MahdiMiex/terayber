@@ -818,5 +818,5 @@ func _update_sprite_visuals(delta: float) -> void:
 	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(target_anim):
 		if _sprite.animation != target_anim:
 			_sprite.play(target_anim)
-	elif _sprite.animation != "idle":
+	elif _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("idle") and _sprite.animation != "idle":
 		_sprite.play("idle")

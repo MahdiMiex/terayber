@@ -181,12 +181,9 @@ func build_sanctuary() -> Vector3:
 func _load_cloudhaven_pbr_tex(filename: String) -> Texture2D:
 	var path := CLOUDHAVEN_TEX_DIR + filename
 	if ResourceLoader.exists(path):
-		var res := load(path)
+		var res := ResourceLoader.load(path)
 		if res is Texture2D:
 			return res as Texture2D
-	var img := Image.load_from_file(ProjectSettings.globalize_path(path))
-	if img != null and not img.is_empty():
-		return ImageTexture.create_from_image(img)
 	return null
 
 

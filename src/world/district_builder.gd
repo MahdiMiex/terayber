@@ -3571,10 +3571,10 @@ func _spawn_bunker_industrial_props() -> void:
 		var asp := AnimatedSprite3D.new()
 		asp.name = "BunkerAnim_%s_%d" % [str(al["key"]), a_i]
 		asp.sprite_frames = sf
-		asp.play("idle")
+		PixelArtFactory.safe_play(asp, "idle")
 		asp.pixel_size = float(al["px"])
 		asp.centered = true
-		var ft := sf.get_frame_texture("idle", 0)
+		var ft: Texture2D = sf.get_frame_texture("idle", 0) if (sf.has_animation("idle") and sf.get_frame_count("idle") > 0) else null
 		if ft != null:
 			asp.offset = Vector2(0.0, float(ft.get_height()) * 0.5)
 		PixelArtFactory.apply_harmonized_sprite_shader(asp, {"saturation_mult": 0.85, "cast_shadow": false})
@@ -3823,7 +3823,7 @@ func _build_clinic_interior() -> void:
 		var mon := AnimatedSprite3D.new()
 		mon.name = "ClinicDiagScreen"
 		mon.sprite_frames = mon_frames
-		mon.play("idle")
+		PixelArtFactory.safe_play(mon, "idle")
 		mon.pixel_size = 0.032
 		mon.shaded = false
 		mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -4911,7 +4911,7 @@ func _spawn_animated_sign(prop_key: String, pos: Vector3, px_size: float) -> Ani
 	sp.name = "Sign_" + prop_key
 	if sf != null:
 		sp.sprite_frames = sf
-		sp.play("idle")
+		PixelArtFactory.safe_play(sp, "idle")
 	sp.pixel_size = px_size
 	sp.shaded = false
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -5100,7 +5100,7 @@ func _spawn_rooftop_monitor_desk(pos: Vector3) -> void:
 		var roof_mon := AnimatedSprite3D.new()
 		roof_mon.name = "RoofMonitor"
 		roof_mon.sprite_frames = mon_frames
-		roof_mon.play("idle")
+		PixelArtFactory.safe_play(roof_mon, "idle")
 		roof_mon.pixel_size = 0.022
 		roof_mon.shaded = false
 		roof_mon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD

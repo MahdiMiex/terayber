@@ -18,6 +18,7 @@ var _credits_clip: Control
 var _credits_label: Label
 var _credits_scroll_x: float = 0.0
 var _active_choice: String = "broadcast"
+var _is_mobile_ui: bool = false
 
 const CREDITS_LINE: String = "SECTOR ZERO  //  A CYBERPUNK 2.5D ACTION-RPG   •   ACT 1: PROTOCOL BLACKOUT   •   ACT 2: PROTOCOL LAZARUS   •   ACT 3: PROTOCOL ZERO   •   SYNDICATE SPIRE & BIO-LAB   •   THANK YOU FOR PLAYING SECTOR ZERO!   •   "
 
@@ -25,6 +26,8 @@ const CREDITS_LINE: String = "SECTOR ZERO  //  A CYBERPUNK 2.5D ACTION-RPG   •
 func _ready() -> void:
 	layer = 35
 	visible = false
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	_is_mobile_ui = mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
 	_build_ui()
 
 
@@ -117,13 +120,16 @@ func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "EndingPanel"
 	panel.custom_minimum_size = Vector2(780, 490)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.036, 0.052, 0.082, 0.96)
-	style.border_color = Color("#58eef8")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.set_content_margin_all(24)
-	panel.add_theme_stylebox_override("panel", style)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_panel(panel, 1, 24, false, ShadowUITheme.PAL_BORDER_PACK)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.036, 0.052, 0.082, 0.96)
+		style.border_color = Color("#58eef8")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(0)
+		style.set_content_margin_all(24)
+		panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -218,32 +224,38 @@ func _build_ui() -> void:
 
 func _make_subcard(border_col: Color) -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.055, 0.080, 0.118, 0.90)
-	s.border_color = border_col
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(0)
-	s.set_content_margin_all(10)
-	p.add_theme_stylebox_override("panel", s)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_compact_panel(p, 10, ShadowUITheme.PAL_BORDER_MID, ShadowUITheme.PAL_BG_DARK, 2)
+	else:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.055, 0.080, 0.118, 0.90)
+		s.border_color = border_col
+		s.set_border_width_all(1)
+		s.set_corner_radius_all(0)
+		s.set_content_margin_all(10)
+		p.add_theme_stylebox_override("panel", s)
 	return p
 
 
 func _make_action_button(label_text: String, accent: Color) -> Button:
 	var btn := Button.new()
 	btn.text = "[ %s ]" % label_text
-	btn.custom_minimum_size = Vector2(260, 42)
+	btn.custom_minimum_size = Vector2(270, 50) if _is_mobile_ui else Vector2(260, 42)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.add_theme_font_size_override("font_size", 14)
-	btn.add_theme_color_override("font_color", accent)
-	var n := StyleBoxFlat.new()
-	n.bg_color = Color(0.07, 0.105, 0.155, 0.95)
-	n.border_color = accent.darkened(0.25)
-	n.set_border_width_all(2)
-	n.set_corner_radius_all(0)
-	btn.add_theme_stylebox_override("normal", n)
-	var h := n.duplicate() as StyleBoxFlat
-	h.bg_color = Color(0.11, 0.17, 0.24, 0.98)
-	h.border_color = accent
-	btn.add_theme_stylebox_override("hover", h)
-	btn.add_theme_stylebox_override("pressed", h)
+	if _is_mobile_ui:
+		ShadowUITheme.apply_button(btn, accent, ShadowUITheme.PAL_BORDER_BRIGHT, ShadowUITheme.PAL_BORDER_PACK, 14, 8)
+	else:
+		btn.add_theme_color_override("font_color", accent)
+		var n := StyleBoxFlat.new()
+		n.bg_color = Color(0.07, 0.105, 0.155, 0.95)
+		n.border_color = accent.darkened(0.25)
+		n.set_border_width_all(2)
+		n.set_corner_radius_all(0)
+		btn.add_theme_stylebox_override("normal", n)
+		var h := n.duplicate() as StyleBoxFlat
+		h.bg_color = Color(0.11, 0.17, 0.24, 0.98)
+		h.border_color = accent
+		btn.add_theme_stylebox_override("hover", h)
+		btn.add_theme_stylebox_override("pressed", h)
 	return btn

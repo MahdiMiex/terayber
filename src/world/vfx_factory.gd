@@ -17,12 +17,16 @@ static var _spark_mat: StandardMaterial3D
 static func get_soft_smoke_texture() -> ImageTexture:
 	if _smoke_tex != null:
 		return _smoke_tex
-	var abs_path := ProjectSettings.globalize_path(SMOKE_PNG_PATH)
-	if FileAccess.file_exists(abs_path):
-		var loaded := Image.load_from_file(abs_path)
-		if loaded != null and not loaded.is_empty() and loaded.get_width() == 64 and loaded.get_height() == 64:
-			_smoke_tex = ImageTexture.create_from_image(loaded)
-			return _smoke_tex
+	if ResourceLoader.exists(SMOKE_PNG_PATH):
+		var res := ResourceLoader.load(SMOKE_PNG_PATH)
+		if res is Texture2D:
+			var loaded := (res as Texture2D).get_image()
+			if loaded != null and not loaded.is_empty():
+				if loaded.is_compressed():
+					loaded.decompress()
+				if loaded.get_width() == 64 and loaded.get_height() == 64:
+					_smoke_tex = ImageTexture.create_from_image(loaded)
+					return _smoke_tex
 	var img := generate_soft_smoke_image(64)
 	_smoke_tex = ImageTexture.create_from_image(img)
 	return _smoke_tex

@@ -132,7 +132,7 @@ func _build_visuals(opts: Dictionary) -> void:
 	_sprite = AnimatedSprite3D.new()
 	_sprite.name = "AnimatedSprite3D"
 	_sprite.sprite_frames = PixelArtFactory.get_npc_frames(npc_id, _variant_idx, npc_archetype)
-	_sprite.play("idle")
+	PixelArtFactory.safe_play(_sprite, "idle")
 	var px_sz := PixelArtFactory.get_npc_pixel_size(npc_archetype, _sprite.sprite_frames)
 	var spr_h := PixelArtFactory.get_sprite_frame_height(_sprite.sprite_frames)
 	_sprite.pixel_size = px_sz
@@ -219,13 +219,13 @@ func _process(delta: float) -> void:
 
 	if not is_ambient_citizen or _patrol_radius <= 0.1 or GameState.is_ui_open():
 		if _sprite != null and _sprite.animation != "idle":
-			_sprite.play("idle")
+			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
 	if _pause_timer > 0.0:
 		_pause_timer = maxf(0.0, _pause_timer - delta)
 		if _sprite != null and _sprite.animation != "idle":
-			_sprite.play("idle")
+			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
 	# Natural mid-stroll admiration/workstation inspection pause (never robotic pacing)
@@ -235,7 +235,7 @@ func _process(delta: float) -> void:
 		_pause_timer = _pause_min + fmod(_admire_seed * 1.25, _pause_span)
 		_next_admire_timer = _walk_interval_min + fmod(_admire_seed * 1.73, _walk_interval_span)
 		if _sprite != null and _sprite.animation != "idle":
-			_sprite.play("idle")
+			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
 	# Smooth ease-out near patrol endpoints so strolling feels natural, never robotic
