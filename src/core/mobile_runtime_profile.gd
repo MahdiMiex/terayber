@@ -9,8 +9,8 @@ extends Node
 ## - Reconstructs PC visual atmosphere using fast mobile-native equivalents (exponential fog +
 ##   aerial perspective, warm bounce ambient, fast glow levels 2-4, box-projected UPDATE_ONCE
 ##   ReflectionProbes + wet-asphalt Fresnel sheen, and grass/wheat root-base fake contact AO).
-## - Batches static world MeshInstance3D nodes by shared material & 40m spatial X-chunks into
-##   combined ArrayMesh batches (MobileStaticBatcher) for massive draw-call reduction with zero visual change.
+## - Leaves all original MeshInstance3D nodes, materials, textures, and visual/light layers
+##   100% untouched for exact PC visual fidelity (no runtime mesh batching or layer partitioning).
 ## - Keeps crisp single-cascade orthogonal DirectionalLight3D shadows (1024px, 55m) while disabling
 ##   positional shadow atlas (0px) and shadow_enabled on OmniLight3D/SpotLight3D.
 ## - Uses incremental sky radiance baking (`PROCESS_MODE_INCREMENTAL`, `RADIANCE_SIZE_64`) to eliminate
@@ -359,7 +359,7 @@ func _prepare_scene_for_mobile(scene: Node) -> void:
 	_tracked_farm_chunks.clear()
 	_tracked_ids.clear()
 
-	_last_batch_stats = MobileStaticBatcher.batch_scene(scene)
+	_last_batch_stats.clear()
 	_configure_scene_environment_and_sun(scene)
 	_inject_mobile_reflection_probes(scene)
 	_index_subtree(scene)
@@ -504,17 +504,10 @@ func _register_single_node(node: Node) -> void:
 		light.shadow_enabled = false
 		_tracked_ids[nid] = true
 		if _is_player_or_camera_descendant(light):
-			light.light_cull_mask = 1 | 2 | 4 | 8
 			_always_on_lights.append(light)
 		else:
-			_assign_mobile_light_cull_mask(light)
 			_tracked_lights.append(light)
 		return
-
-	if node is VisualInstance3D and not (node is Light3D) and not (node is ReflectionProbe) and not (node is GPUParticlesCollision3D):
-		var vi := node as VisualInstance3D
-		if vi.layers == 1 and not _is_mobile_batch_node(vi):
-			_assign_mobile_visual_layers(vi)
 
 	if node is GPUParticles3D or node is CPUParticles3D:
 		var p3 := node as Node3D
@@ -535,77 +528,6 @@ func _register_single_node(node: Node) -> void:
 		mmi.extra_cull_margin = maxf(mmi.extra_cull_margin, 2.5)
 		_tracked_ids[nid] = true
 		_tracked_farm_chunks.append(mmi)
-
-
-func _is_mobile_batch_node(node: Node) -> bool:
-	var p := node.get_parent()
-	return p != null and p.name == MobileStaticBatcher.BATCH_ROOT_NAME
-
-
-func _is_npc_descendant(node: Node) -> bool:
-	var cur := node.get_parent()
-	while cur != null:
-		if cur is NPCContact or cur is BackgroundCitizen:
-			return true
-		cur = cur.get_parent()
-	return false
-
-
-func _is_dynamic_actor_or_prop(node: Node) -> bool:
-	var cur: Node = node
-	while cur != null:
-		if (
-			cur is Player3D
-			or cur is Companion3D
-			or cur is CharacterBody3D
-			or cur is RigidBody3D
-			or cur is NPCContact
-			or cur is BackgroundCitizen
-			or cur.is_in_group("enemies")
-			or cur.is_in_group("interactables")
-			or cur.is_in_group("player")
-			or cur.is_in_group("companions")
-		):
-			return true
-		cur = cur.get_parent()
-	return false
-
-
-func _assign_mobile_light_cull_mask(light: Light3D) -> void:
-	# Partition Forward Mobile positional lights into non-overlapping visual layer zones
-	# so underground, midground, and tiny NPC-rim lights never exhaust Forward Mobile's
-	# 8-light-per-mesh limit on surface storefronts and wet asphalt:
-	#   Bit 1 (1): Surface street corridor lights (Y >= -1.5, Z > -8.5)
-	#   Bit 2 (2): Underground / interior lights (Y < -1.5)
-	#   Bit 3 (4): Tiny NPC rim lights (NPCRimLight)
-	#   Bit 4 (8): Midground / backdrop lights (Y >= -1.5, Z <= -8.5)
-	if light.name == "NPCRimLight" or (light.light_energy <= 0.16 and _is_npc_descendant(light)):
-		light.light_cull_mask = 4
-		return
-	var lp := light.global_position
-	if lp.y < -1.5:
-		light.light_cull_mask = 2
-	elif lp.z <= -8.5:
-		light.light_cull_mask = 8
-	else:
-		light.light_cull_mask = 1
-
-
-func _assign_mobile_visual_layers(vi: VisualInstance3D) -> void:
-	if _is_npc_descendant(vi):
-		vi.layers = 1 | 2 | 4
-		return
-	if _is_dynamic_actor_or_prop(vi):
-		vi.layers = 1 | 2
-		return
-	# Static unbatched geometry (e.g. single-instance walls/floors/props) gets exact zone layer
-	var wp := vi.global_position
-	if wp.y < -1.2:
-		vi.layers = 2
-	elif wp.z <= -8.5:
-		vi.layers = 8
-	else:
-		vi.layers = 1
 
 
 func _is_player_or_camera_descendant(node: Node) -> bool:
