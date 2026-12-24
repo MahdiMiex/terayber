@@ -111,6 +111,15 @@ var _wp_label: Label
 var _waypoint_alpha: float = 0.0
 var _waypoint_pulse: float = 0.0
 var _last_waypoint_state: Dictionary = {}
+var _cached_waypoint_data: Dictionary = {}
+var _waypoint_scan_timer: float = 0.0
+var _speech_scan_timer: float = 0.0
+var _cached_bark_npc: NPCContact = null
+var _cached_bark_text: String = ""
+var _cached_kairo_node: Node3D = null
+var _kairo_lookup_timer: float = 0.0
+
+const HUD_SCAN_INTERVAL_SEC: float = 0.09
 
 var _player_ref: Player3D
 var _floating_items: Array[Dictionary] = []
@@ -408,8 +417,8 @@ func _process(delta: float) -> void:
 
 	_update_floating_texts(delta)
 	_update_grapple_reticle(delta)
-	_update_citizen_speech_bubbles()
-	_update_companion_bark_bubble()
+	_update_citizen_speech_bubbles(delta)
+	_update_companion_bark_bubble(delta)
 
 
 func _update_floating_texts(delta: float) -> void:
@@ -800,8 +809,15 @@ func _build_ui() -> void:
 	if _is_mobile_hud:
 		ShadowUITheme.apply_compact_panel(vitals_panel, 9, ShadowUITheme.PAL_BORDER_PACK, Color(0.028, 0.042, 0.068, 0.88), 2)
 		if _top_left_stack != null:
+			# Reserve clean 20px top-left safe-area slot for MobileFPSOverlay pill (mobile ONLY)
+			var fps_spacer := Control.new()
+			fps_spacer.name = "MobileFPSSpacer"
+			fps_spacer.custom_minimum_size = Vector2(72.0, 20.0)
+			fps_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_top_left_stack.add_child(fps_spacer)
+			_top_left_stack.move_child(fps_spacer, 0)
 			_top_left_stack.add_child(vitals_panel)
-			_top_left_stack.move_child(vitals_panel, 0)
+			_top_left_stack.move_child(vitals_panel, 1)
 		else:
 			bot_hbox.add_child(vitals_panel)
 	else:
@@ -1364,7 +1380,7 @@ func reset_boss_intro_history() -> void:
 	cancel_boss_intro()
 
 
-func _update_citizen_speech_bubbles() -> void:
+func _update_citizen_speech_bubbles(delta: float = 0.0) -> void:
 	if _floating_layer == null or _player_ref == null or DisplayServer.get_name() == "headless":
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -1373,31 +1389,42 @@ func _update_citizen_speech_bubbles() -> void:
 			_ambient_tooltip.visible = false
 		return
 
-	# Max 1 compact single-line ambient tooltip visible at a time (nearest ambient or barking named NPC within 4.8m)
-	var best_npc: NPCContact = null
-	var best_txt := ""
-	var best_dist := 4.801
-	var bark_nodes: Array = []
-	bark_nodes.append_array(get_tree().get_nodes_in_group("ambient_citizens"))
-	bark_nodes.append_array(get_tree().get_nodes_in_group("named_npcs"))
-	for node in bark_nodes:
-		var npc := node as NPCContact
-		if npc == null or not is_instance_valid(npc):
-			continue
-		var txt := npc.get_ambient_bubble_text().strip_edges()
-		if txt.is_empty():
-			continue
-		if absf(npc.global_position.y - _player_ref.global_position.y) > 2.4:
-			continue
-		var dist := Vector2(npc.global_position.x - _player_ref.global_position.x, npc.global_position.z - _player_ref.global_position.z).length()
-		if dist <= 4.8 and dist < best_dist:
-			var wpos_chk := npc.global_position + Vector3(0.0, 2.22, 0.0)
-			if not cam.is_position_behind(wpos_chk):
-				best_dist = dist
-				best_npc = npc
-				best_txt = txt
+	# Throttle group tree scan to ~11 Hz while smoothly tracking screen projection every frame
+	_speech_scan_timer -= delta
+	if _speech_scan_timer <= 0.0 or _cached_bark_npc == null or not is_instance_valid(_cached_bark_npc):
+		_speech_scan_timer = HUD_SCAN_INTERVAL_SEC
+		var best_npc: NPCContact = null
+		var best_txt := ""
+		var best_dist := 4.801
+		var bark_nodes: Array = []
+		bark_nodes.append_array(get_tree().get_nodes_in_group("ambient_citizens"))
+		bark_nodes.append_array(get_tree().get_nodes_in_group("named_npcs"))
+		for node in bark_nodes:
+			var npc := node as NPCContact
+			if npc == null or not is_instance_valid(npc):
+				continue
+			var txt := npc.get_ambient_bubble_text().strip_edges()
+			if txt.is_empty():
+				continue
+			if absf(npc.global_position.y - _player_ref.global_position.y) > 2.4:
+				continue
+			var dist := Vector2(npc.global_position.x - _player_ref.global_position.x, npc.global_position.z - _player_ref.global_position.z).length()
+			if dist <= 4.8 and dist < best_dist:
+				var wpos_chk := npc.global_position + Vector3(0.0, 2.22, 0.0)
+				if not cam.is_position_behind(wpos_chk):
+					best_dist = dist
+					best_npc = npc
+					best_txt = txt
+		_cached_bark_npc = best_npc
+		_cached_bark_text = best_txt
 
-	if best_npc == null:
+	if _cached_bark_npc == null or not is_instance_valid(_cached_bark_npc) or _cached_bark_text.is_empty():
+		if _ambient_tooltip != null:
+			_ambient_tooltip.visible = false
+		return
+
+	var wpos := _cached_bark_npc.global_position + Vector3(0.0, 2.22, 0.0)
+	if cam.is_position_behind(wpos):
 		if _ambient_tooltip != null:
 			_ambient_tooltip.visible = false
 		return
@@ -1421,14 +1448,13 @@ func _update_citizen_speech_bubbles() -> void:
 		_ambient_tooltip.add_child(_ambient_tooltip_lbl)
 		_floating_layer.add_child(_ambient_tooltip)
 
-	_ambient_tooltip_lbl.text = best_txt
-	var wpos := best_npc.global_position + Vector3(0.0, 2.22, 0.0)
+	_ambient_tooltip_lbl.text = _cached_bark_text
 	var spos := cam.unproject_position(wpos)
 	_ambient_tooltip.position = spos - Vector2(_ambient_tooltip.size.x * 0.5, _ambient_tooltip.size.y + 4.0)
 	_ambient_tooltip.visible = true
 
 
-func _update_companion_bark_bubble() -> void:
+func _update_companion_bark_bubble(delta: float = 0.0) -> void:
 	if _floating_layer == null or DisplayServer.get_name() == "headless":
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -1436,7 +1462,11 @@ func _update_companion_bark_bubble() -> void:
 		if _companion_bark_tooltip != null:
 			_companion_bark_tooltip.visible = false
 		return
-	var kairo := get_tree().get_first_node_in_group("companion_kairo") as Node3D
+	_kairo_lookup_timer -= delta
+	if _cached_kairo_node == null or not is_instance_valid(_cached_kairo_node) or _kairo_lookup_timer <= 0.0:
+		_kairo_lookup_timer = 0.50
+		_cached_kairo_node = get_tree().get_first_node_in_group("companion_kairo") as Node3D
+	var kairo := _cached_kairo_node
 	if kairo == null or not is_instance_valid(kairo) or not kairo.has_method("get_active_bark_text"):
 		if _companion_bark_tooltip != null:
 			_companion_bark_tooltip.visible = false
@@ -1616,6 +1646,7 @@ func _refresh_inventory() -> void:
 
 
 func _on_quests_changed() -> void:
+	_waypoint_scan_timer = 0.0
 	_on_quest_updated(GameState.quest_stage, GameState.get_objective_text())
 
 
@@ -1628,6 +1659,7 @@ func _open_pda_from_hud() -> void:
 
 
 func _on_quest_updated(_stage: int, objective_text: String) -> void:
+	_waypoint_scan_timer = 0.0
 	_sync_act3_badge()
 	if _objective_label != null:
 		_objective_label.text = objective_text
@@ -2003,7 +2035,11 @@ func _update_objective_waypoint(delta: float) -> void:
 		_last_waypoint_state = {"visible": false, "reason": "ui_open_or_no_player"}
 		return
 
-	var wp := resolve_active_waypoint()
+	_waypoint_scan_timer -= delta
+	if _waypoint_scan_timer <= 0.0 or _cached_waypoint_data.is_empty():
+		_waypoint_scan_timer = HUD_SCAN_INTERVAL_SEC
+		_cached_waypoint_data = resolve_active_waypoint()
+	var wp := _cached_waypoint_data
 	if not bool(wp.get("valid", false)):
 		_waypoint_alpha = lerpf(_waypoint_alpha, 0.0, 1.0 - exp(-10.0 * delta))
 		var duck_invalid := clampf(1.0 - clampf((_boss_intro_bar_ratio - 0.02) / 0.055, 0.0, 1.0), 0.0, 1.0)

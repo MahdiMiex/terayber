@@ -864,6 +864,9 @@ func _spawn_sculpted_sakura_tree(t_name: String, pos: Vector3, tree_h: float, ma
 		root.add_child(card)
 
 
+const FARM_CHUNK_SPAN_X: float = 32.0
+
+
 func _spawn_wheat_multimesh_batch(
 	batch_name: String,
 	quad_size: Vector2,
@@ -875,19 +878,50 @@ func _spawn_wheat_multimesh_batch(
 		return null
 	var qm := QuadMesh.new()
 	qm.size = quad_size
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = qm
-	mm.instance_count = transforms.size()
-	for i in range(transforms.size()):
-		mm.set_instance_transform(i, transforms[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = batch_name
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mmi)
-	return mmi
+
+	# Split wide farm foliage batches into ~32m X-chunks with tight AABBs so frustum culling
+	# and MobileRuntimeProfile's off-screen culler skip off-screen farm chunks completely.
+	var chunk_buckets: Dictionary = {}
+	for xf in transforms:
+		var cid: int = int(floor(xf.origin.x / FARM_CHUNK_SPAN_X))
+		if not chunk_buckets.has(cid):
+			chunk_buckets[cid] = []
+		(chunk_buckets[cid] as Array).append(xf)
+
+	var chunk_keys := chunk_buckets.keys()
+	chunk_keys.sort()
+	var pad_x := maxf(quad_size.x, quad_size.y) * 1.25
+	var first_mmi: MultiMeshInstance3D = null
+	var multi_chunk := chunk_keys.size() > 1
+
+	for cid_var in chunk_keys:
+		var cid: int = int(cid_var)
+		var bucket: Array = chunk_buckets[cid]
+		if bucket.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = qm
+		mm.instance_count = bucket.size()
+		var min_x := INF
+		var max_x := -INF
+		for i in range(bucket.size()):
+			var t: Transform3D = bucket[i] as Transform3D
+			mm.set_instance_transform(i, t)
+			min_x = minf(min_x, t.origin.x)
+			max_x = maxf(max_x, t.origin.x)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = ("%s_Chunk_%d" % [batch_name, cid]) if multi_chunk else batch_name
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.add_to_group("farm_foliage_chunks")
+		mmi.set_meta("chunk_min_x", min_x - pad_x)
+		mmi.set_meta("chunk_max_x", max_x + pad_x)
+		parent.add_child(mmi)
+		if first_mmi == null:
+			first_mmi = mmi
+	return first_mmi
 
 
 func _build_western_perimeter_signposting() -> void:

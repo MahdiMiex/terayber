@@ -54,6 +54,11 @@ const POND_CLAMP_MAX_X: float = 160.0
 const DOJO_CLAMP_MIN_X: float = 230.0
 const DOJO_CLAMP_MAX_X: float = 282.0
 
+# Shared quantized mesh & texture caches (dramatically speeds up Cloudhaven scene build & cuts GPU buffers)
+static var _pbr_tex_cache: Dictionary = {}
+static var _box_mesh_cache: Dictionary = {}
+static var _cyl_mesh_cache: Dictionary = {}
+
 var _world_root: Node3D
 var _props_root: Node3D
 var _entities_root: Node3D
@@ -179,12 +184,47 @@ func build_sanctuary() -> Vector3:
 
 
 func _load_cloudhaven_pbr_tex(filename: String) -> Texture2D:
+	if _pbr_tex_cache.has(filename):
+		return _pbr_tex_cache[filename] as Texture2D
 	var path := CLOUDHAVEN_TEX_DIR + filename
 	if ResourceLoader.exists(path):
 		var res := ResourceLoader.load(path)
 		if res is Texture2D:
+			_pbr_tex_cache[filename] = res as Texture2D
 			return res as Texture2D
 	return null
+
+
+static func _get_cached_box_mesh(sz: Vector3) -> BoxMesh:
+	var key := Vector3i(
+		maxi(1, roundi(sz.x * 100.0)),
+		maxi(1, roundi(sz.y * 100.0)),
+		maxi(1, roundi(sz.z * 100.0))
+	)
+	if _box_mesh_cache.has(key):
+		return _box_mesh_cache[key] as BoxMesh
+	var bm := BoxMesh.new()
+	bm.size = Vector3(float(key.x) * 0.01, float(key.y) * 0.01, float(key.z) * 0.01)
+	_box_mesh_cache[key] = bm
+	return bm
+
+
+static func _get_cached_cyl_mesh(top_rad: float, bot_rad: float, height: float, radial_segs: int = 10) -> CylinderMesh:
+	var key := "%d_%d_%d_%d" % [
+		maxi(0, roundi(top_rad * 100.0)),
+		maxi(0, roundi(bot_rad * 100.0)),
+		maxi(1, roundi(height * 100.0)),
+		radial_segs
+	]
+	if _cyl_mesh_cache.has(key):
+		return _cyl_mesh_cache[key] as CylinderMesh
+	var cm := CylinderMesh.new()
+	cm.top_radius = float(maxi(0, roundi(top_rad * 100.0))) * 0.01
+	cm.bottom_radius = float(maxi(0, roundi(bot_rad * 100.0))) * 0.01
+	cm.height = float(maxi(1, roundi(height * 100.0))) * 0.01
+	cm.radial_segments = radial_segs
+	_cyl_mesh_cache[key] = cm
+	return cm
 
 
 func _make_pbr_stone_mat(
@@ -3508,9 +3548,7 @@ func _create_visual_box(bname: String, sz: Vector3, pos: Vector3, mat: Material,
 	var host := parent if parent != null else _world_root
 	var mi := MeshInstance3D.new()
 	mi.name = bname
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
+	mi.mesh = _get_cached_box_mesh(sz)
 	mi.material_override = mat
 	mi.position = pos
 	host.add_child(mi)
@@ -3524,12 +3562,7 @@ func _create_tapered_cyl(
 	var host := parent if parent != null else _world_root
 	var mi := MeshInstance3D.new()
 	mi.name = cname
-	var cm := CylinderMesh.new()
-	cm.top_radius = top_rad
-	cm.bottom_radius = bot_rad
-	cm.height = height
-	cm.radial_segments = 10
-	mi.mesh = cm
+	mi.mesh = _get_cached_cyl_mesh(top_rad, bot_rad, height, 10)
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg

@@ -8,6 +8,7 @@ uniform vec4 tip_color : source_color = vec4(0.46, 0.39, 0.18, 1.0);
 uniform float wind_speed : hint_range(0.2, 4.0) = 1.35;
 uniform float sway_amount : hint_range(0.0, 0.35) = 0.09;
 uniform float alpha_cut : hint_range(0.1, 0.9) = 0.45;
+uniform float mobile_root_ao_strength : hint_range(0.0, 1.0) = 0.0;
 
 varying float v_height_t;
 
@@ -22,11 +23,11 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(grass_tex, UV);
-	if (tex.a < alpha_cut) {
-		discard;
-	}
+	ALPHA = tex.a;
+	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
+	float mobile_contact_ao = mix(1.0, mix(0.32, 1.0, smoothstep(0.0, 0.40, v_height_t)), mobile_root_ao_strength);
 	vec3 grad_col = mix(base_color.rgb, tip_color.rgb, pow(v_height_t, 1.05));
-	ALBEDO = tex.rgb * grad_col;
+	ALBEDO = tex.rgb * grad_col * mobile_contact_ao;
 	ROUGHNESS = 0.88;
 	METALLIC = 0.0;
 	BACKLIGHT = tip_color.rgb * 0.28 * v_height_t;

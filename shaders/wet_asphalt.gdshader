@@ -27,6 +27,7 @@ uniform float puddle_threshold : hint_range(0.30, 0.75) = 0.47;
 uniform float puddle_roughness : hint_range(0.02, 0.14) = 0.05;
 uniform float damp_roughness : hint_range(0.50, 0.92) = 0.72;
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.05;
+uniform float mobile_wet_reflection_boost : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -160,9 +161,18 @@ void fragment() {
 	float ny = dot(view_grad, normalize(BINORMAL + vec3(0.0, 1e-5, 0.0)));
 
 	ALBEDO = final_albedo;
-	ROUGHNESS = final_rough;
-	METALLIC = mix(0.03, 0.16, total_wet_pool);
-	SPECULAR = mix(0.45, 0.95, total_wet_pool);
+	ROUGHNESS = mix(final_rough, max(0.03, final_rough * 0.80), mobile_wet_reflection_boost * total_wet_pool);
+	METALLIC = mix(0.03, mix(0.16, 0.24, mobile_wet_reflection_boost), total_wet_pool);
+	SPECULAR = mix(0.45, mix(0.95, 1.0, mobile_wet_reflection_boost), total_wet_pool);
+	if (mobile_wet_reflection_boost > 0.001) {
+		// Subtle mobile-only wet-puddle grazing Fresnel sheen complementing box-projected ReflectionProbes
+		float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float fresnel = pow(1.0 - ndv, 3.6);
+		float shimmer = 0.88 + 0.12 * sin(wp.x * 2.4 + TIME * 1.8) * cos(wp.y * 3.1 - TIME * 1.4);
+		float neon_band = 0.5 + 0.5 * sin(wp.x * 0.24 + 0.6);
+		vec3 neon_bounce = mix(vec3(0.07, 0.24, 0.36), vec3(0.32, 0.12, 0.28), neon_band * 0.55);
+		EMISSION = neon_bounce * total_wet_pool * (0.04 + fresnel * 0.16) * shimmer * mobile_wet_reflection_boost;
+	}
 	NORMAL_MAP = vec3(clamp(nx * 0.48 + 0.5, 0.05, 0.95), clamp(ny * 0.48 + 0.5, 0.05, 0.95), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 }

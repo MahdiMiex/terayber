@@ -18,6 +18,7 @@ uniform float alpha_cut : hint_range(0.1, 0.9) = 0.40;
 uniform float dark_foreground_factor : hint_range(0.25, 1.25) = 1.0;
 uniform float preserve_tex_color : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_shadow_strength : hint_range(0.0, 0.55) = 0.24;
+uniform float mobile_root_ao_strength : hint_range(0.0, 1.0) = 0.0;
 
 // Real-time interactive stalk parting + directional stride wake around Player & Kairo
 uniform vec3 player_world_pos = vec3(9999.0, 0.0, 9999.0);
@@ -109,18 +110,18 @@ void vertex() {
 	world_disp += total_push;
 	v_part_factor = clamp(length(push_p.xz + push_c.xz) * 1.5, 0.0, 1.0);
 
-	vec3 local_disp = (inverse(MODEL_MATRIX) * vec4(world_disp, 0.0)).xyz;
+	vec3 local_disp = inverse(mat3(MODEL_MATRIX)) * world_disp;
 	VERTEX += local_disp;
 }
 
 void fragment() {
 	vec4 tex = texture(wheat_tex, UV);
-	if (tex.a < alpha_cut) {
-		discard;
-	}
+	ALPHA = tex.a;
+	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 
 	// Deep warm umber-shadowed stalk bases -> rich golden-amber mid -> luminous backlit golden-cream tips
 	float root_ao = mix(0.46, 1.0, smoothstep(0.0, 0.44, v_height_t));
+	float mobile_contact_ao = mix(1.0, mix(0.30, 1.0, smoothstep(0.0, 0.38, v_height_t)), mobile_root_ao_strength);
 	vec3 grad_low = mix(base_color.rgb, mid_color.rgb, smoothstep(0.04, 0.56, v_height_t));
 	vec3 grad_col = mix(grad_low, tip_color.rgb, smoothstep(0.42, 0.96, v_height_t));
 	// Stronger wave trough/crest contrast so wind waves visibly roll across the valley
@@ -132,7 +133,7 @@ void fragment() {
 
 	vec3 tinted = tex.rgb * grad_col * root_ao;
 	vec3 natural = tex.rgb * mix(vec3(0.44, 0.39, 0.34), vec3(1.18, 1.08, 0.84), smoothstep(0.0, 0.92, v_height_t));
-	vec3 final_col = mix(tinted, natural, preserve_tex_color) * wave_boost * cloud_mult * part_glint * dark_foreground_factor;
+	vec3 final_col = mix(tinted, natural, preserve_tex_color) * wave_boost * cloud_mult * part_glint * dark_foreground_factor * mobile_contact_ao;
 
 	ALBEDO = final_col;
 	ROUGHNESS = mix(0.92, 0.74, smoothstep(0.35, 0.95, v_height_t));

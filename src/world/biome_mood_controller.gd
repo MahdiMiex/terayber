@@ -21,12 +21,14 @@ var _active_biome_id: String = "city"
 var _current: Dictionary = {}
 var _current_quat: Quaternion = Quaternion.IDENTITY
 var _initialized: bool = false
+var _is_mobile_active: bool = false
 
 const BLEND_SPEED: float = 3.2
 const OUTSKIRTS_BLEND_WEST_X: float = -52.0
 const OUTSKIRTS_BLEND_EAST_X: float = -22.0
 
 static var _profiles: Dictionary = {}
+static var _mobile_profiles: Dictionary = {}
 
 
 func _init() -> void:
@@ -175,15 +177,69 @@ static func _ensure_profiles() -> void:
 		},
 	}
 
+	# Mobile-only atmosphere parity overrides (compensates for unsupported Volumetric Fog & SSIL
+	# on Godot's Mobile renderer using exponential fog + aerial perspective + warm golden bounce).
+	# NEVER used on Desktop PC!
+	_mobile_profiles = {}
+	for k in _profiles.keys():
+		_mobile_profiles[k] = (_profiles[k] as Dictionary).duplicate()
+
+	# Last Harvest Fringe (Farm): warm golden-amber sunset haze + aerial perspective + golden bounce
+	# Note: keep fog_height_density = 0.0 on Mobile (Godot 4.3 Forward Mobile height-fog floods below fog_height).
+	_mobile_profiles["outskirts"]["fog_light_color"] = Color("#e08b42")
+	_mobile_profiles["outskirts"]["fog_light_energy"] = 1.05
+	_mobile_profiles["outskirts"]["fog_density"] = 0.0062
+	_mobile_profiles["outskirts"]["fog_height"] = 0.0
+	_mobile_profiles["outskirts"]["fog_height_density"] = 0.0
+	_mobile_profiles["outskirts"]["fog_aerial_perspective"] = 0.65
+	_mobile_profiles["outskirts"]["fog_sun_scatter"] = 0.28
+	_mobile_profiles["outskirts"]["fog_sky_affect"] = 0.24
+	_mobile_profiles["outskirts"]["ambient_light_color"] = Color("#5a4146")
+	_mobile_profiles["outskirts"]["ambient_light_energy"] = 0.58
+	_mobile_profiles["outskirts"]["ambient_light_sky_contribution"] = 0.32
+
+	# Rainy Neon-Noir City: rich cool atmospheric fog + gentle bounce fill (zero height-fog soup)
+	_mobile_profiles["city"]["fog_light_color"] = Color("#182c42")
+	_mobile_profiles["city"]["fog_light_energy"] = 0.90
+	_mobile_profiles["city"]["fog_density"] = 0.0095
+	_mobile_profiles["city"]["fog_height"] = 0.0
+	_mobile_profiles["city"]["fog_height_density"] = 0.0
+	_mobile_profiles["city"]["fog_aerial_perspective"] = 0.30
+	_mobile_profiles["city"]["fog_sun_scatter"] = 0.0
+	_mobile_profiles["city"]["ambient_light_color"] = Color("#223852")
+	_mobile_profiles["city"]["ambient_light_energy"] = 0.62
+	_mobile_profiles["city"]["ambient_light_sky_contribution"] = 0.45
+
+	# Subterranean / Interiors: mild ambient & depth-fog compensation for missing SSIL/volumetric fog
+	for int_id in ["bunker", "tmart", "clinic"]:
+		_mobile_profiles[int_id]["fog_light_energy"] = 0.90
+		_mobile_profiles[int_id]["fog_height"] = 0.0
+		_mobile_profiles[int_id]["fog_height_density"] = 0.0
+		_mobile_profiles[int_id]["fog_aerial_perspective"] = 0.0
+		_mobile_profiles[int_id]["fog_sun_scatter"] = 0.0
+		_mobile_profiles[int_id]["fog_density"] = float(_profiles[int_id]["fog_density"])
+		_mobile_profiles[int_id]["ambient_light_energy"] = float(_profiles[int_id]["ambient_light_energy"]) + 0.10
+
 
 func setup(p_world_env: WorldEnvironment, p_dir_light: DirectionalLight3D, p_target: Node3D) -> void:
 	_ensure_profiles()
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	_is_mobile_active = mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
 	world_env = p_world_env
 	dir_light = p_dir_light
 	target = p_target
 	_refresh_material_refs()
 	var start_pos := target.global_position if target != null else Vector3(-12.0, 4.0, -0.3)
 	snap_to_pos(start_pos)
+
+
+func apply_mobile_profile_now() -> void:
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	_is_mobile_active = mrp != null and mrp.has_method("is_mobile_platform") and bool(mrp.call("is_mobile_platform"))
+	if not _is_mobile_active:
+		return
+	var pos := target.global_position if target != null else Vector3(-12.0, 4.0, -0.3)
+	snap_to_pos(pos)
 
 
 func _refresh_material_refs() -> void:
@@ -212,14 +268,15 @@ func resolve_biome_id(pos: Vector3) -> String:
 
 func compute_target_profile(pos: Vector3) -> Dictionary:
 	_ensure_profiles()
+	var prof_src: Dictionary = _mobile_profiles if _is_mobile_active else _profiles
 	_active_biome_id = resolve_biome_id(pos)
 	if _active_biome_id == "bunker" or _active_biome_id == "tmart" or _active_biome_id == "clinic":
-		return (_profiles[_active_biome_id] as Dictionary).duplicate()
+		return (prof_src[_active_biome_id] as Dictionary).duplicate()
 
 	# Smooth spatial dusk blend as the player walks between Golden-Hour Outskirts and Rainy City
 	var t_city := clampf((pos.x - OUTSKIRTS_BLEND_WEST_X) / (OUTSKIRTS_BLEND_EAST_X - OUTSKIRTS_BLEND_WEST_X), 0.0, 1.0)
 	t_city = t_city * t_city * (3.0 - 2.0 * t_city)
-	return _lerp_profile(_profiles["outskirts"], _profiles["city"], t_city)
+	return _lerp_profile(prof_src["outskirts"], prof_src["city"], t_city)
 
 
 func snap_to_pos(pos: Vector3) -> void:
@@ -266,12 +323,28 @@ static func _lerp_profile(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 func _apply_current() -> void:
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
-		env.fog_light_color = _current.get("fog_light_color", env.fog_light_color)
-		env.fog_density = float(_current.get("fog_density", env.fog_density))
-		env.fog_height_density = float(_current.get("fog_height_density", env.fog_height_density))
-		env.fog_sky_affect = float(_current.get("fog_sky_affect", env.fog_sky_affect))
-		env.volumetric_fog_albedo = _current.get("volumetric_fog_albedo", env.volumetric_fog_albedo)
-		env.volumetric_fog_density = float(_current.get("volumetric_fog_density", env.volumetric_fog_density))
+		if _is_mobile_active:
+			# CRITICAL (Godot 4.3): set fog_mode ONLY if needed and strictly BEFORE fog_density,
+			# because Environment::set_fog_mode() resets fog_density to 1.0!
+			env.fog_enabled = true
+			if env.fog_mode != Environment.FOG_MODE_EXPONENTIAL:
+				env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+			env.fog_light_color = _current.get("fog_light_color", env.fog_light_color)
+			env.fog_light_energy = float(_current.get("fog_light_energy", env.fog_light_energy))
+			env.fog_density = float(_current.get("fog_density", env.fog_density))
+			env.fog_height = float(_current.get("fog_height", 0.0))
+			env.fog_height_density = float(_current.get("fog_height_density", 0.0))
+			env.fog_aerial_perspective = float(_current.get("fog_aerial_perspective", 0.30))
+			env.fog_sun_scatter = float(_current.get("fog_sun_scatter", 0.0))
+			env.fog_sky_affect = float(_current.get("fog_sky_affect", env.fog_sky_affect))
+			env.volumetric_fog_enabled = false
+		else:
+			env.fog_light_color = _current.get("fog_light_color", env.fog_light_color)
+			env.fog_density = float(_current.get("fog_density", env.fog_density))
+			env.fog_height_density = float(_current.get("fog_height_density", env.fog_height_density))
+			env.fog_sky_affect = float(_current.get("fog_sky_affect", env.fog_sky_affect))
+			env.volumetric_fog_albedo = _current.get("volumetric_fog_albedo", env.volumetric_fog_albedo)
+			env.volumetric_fog_density = float(_current.get("volumetric_fog_density", env.volumetric_fog_density))
 		env.ambient_light_color = _current.get("ambient_light_color", env.ambient_light_color)
 		env.ambient_light_energy = float(_current.get("ambient_light_energy", env.ambient_light_energy))
 		env.ambient_light_sky_contribution = float(_current.get("ambient_light_sky_contribution", 0.45))

@@ -205,10 +205,85 @@ var _train_player: AudioStreamPlayer
 var _train_stream: AudioStreamWAV
 var _sanctuary_stream: AudioStreamWAV
 var _active_fade_rgb: Color = Color(0.012, 0.018, 0.032, 0.0)
+var _fade_tween: Tween = null
+var _threaded_scene_path: String = ""
+var _threaded_fade_done: bool = false
+var _fade_watchdog_timer: float = 0.0
+
+const FADE_WATCHDOG_MAX_SEC: float = 4.5
 
 
 func _ready() -> void:
+	set_process(false)
 	_ensure_fade_overlay()
+
+
+func _process(delta: float) -> void:
+	if not _threaded_scene_path.is_empty():
+		_fade_watchdog_timer += delta
+		var status := ResourceLoader.load_threaded_get_status(_threaded_scene_path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			if _threaded_fade_done:
+				_commit_threaded_scene()
+		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE or _fade_watchdog_timer >= FADE_WATCHDOG_MAX_SEC:
+			var fallback_path := _threaded_scene_path
+			_threaded_scene_path = ""
+			_threaded_fade_done = false
+			_fade_watchdog_timer = 0.0
+			_finish_external_scene_switch(fallback_path, null)
+		return
+
+	var fade_stuck := (_fade_rect != null and is_instance_valid(_fade_rect) and _fade_rect.color.a > 0.01)
+	if _transitioning or fade_stuck:
+		_fade_watchdog_timer += delta
+		var tween_running := _fade_tween != null and is_instance_valid(_fade_tween) and _fade_tween.is_running()
+		if not pending_spawn_zone_id.is_empty() and _fade_watchdog_timer >= 1.25:
+			complete_pending_scene_spawn()
+		elif (not tween_running and _fade_watchdog_timer >= 0.45) or _fade_watchdog_timer >= 2.6:
+			_transitioning = false
+			var gs := get_node_or_null("/root/GameState")
+			if gs != null:
+				gs.portal_transitioning = false
+			if _fade_rect != null and is_instance_valid(_fade_rect):
+				_fade_rect.color.a = 0.0
+			_fade_watchdog_timer = 0.0
+			set_process(false)
+	else:
+		_fade_watchdog_timer = 0.0
+		set_process(false)
+
+
+func _kill_fade_tween() -> void:
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+	_fade_tween = null
+
+
+func _commit_threaded_scene() -> void:
+	var scene_path := _threaded_scene_path
+	if scene_path.is_empty():
+		return
+	var packed := ResourceLoader.load_threaded_get(scene_path) as PackedScene
+	_threaded_scene_path = ""
+	_threaded_fade_done = false
+	_fade_watchdog_timer = 0.0
+	_finish_external_scene_switch(scene_path, packed)
+
+
+func _finish_external_scene_switch(scene_path: String, packed: PackedScene) -> void:
+	_transitioning = false
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.portal_transitioning = false
+	_fade_watchdog_timer = 0.0
+	set_process(true)
+	var tree := get_tree()
+	if tree == null:
+		return
+	if packed != null:
+		tree.change_scene_to_packed(packed)
+	else:
+		tree.change_scene_to_file(scene_path)
 
 
 func reset_zones() -> void:
@@ -217,6 +292,11 @@ func reset_zones() -> void:
 	current_zone_scene = "res://scenes/main.tscn"
 	pending_spawn_zone_id = ""
 	_transitioning = false
+	_threaded_scene_path = ""
+	_threaded_fade_done = false
+	_fade_watchdog_timer = 0.0
+	_kill_fade_tween()
+	set_process(false)
 	if _fade_rect != null:
 		_fade_rect.color.a = 0.0
 
@@ -343,8 +423,12 @@ func travel_to_zone(zone_id: String, force_instant: bool = false) -> bool:
 	if gs != null:
 		gs.portal_transitioning = true
 	_ensure_fade_overlay()
+	_kill_fade_tween()
+	_fade_watchdog_timer = 0.0
+	set_process(true)
 
 	var tw := create_tween()
+	_fade_tween = tw
 	tw.tween_property(_fade_rect, "color:a", 1.0, 0.16)
 	tw.tween_callback(func() -> void:
 		_apply_local_teleport(zone_id, target_pos, gs)
@@ -355,6 +439,9 @@ func travel_to_zone(zone_id: String, force_instant: bool = false) -> bool:
 		_transitioning = false
 		if gs != null:
 			gs.portal_transitioning = false
+		if _fade_rect != null and is_instance_valid(_fade_rect):
+			_fade_rect.color.a = 0.0
+		_fade_watchdog_timer = 0.0
 		zone_travel_completed.emit(zone_id)
 	)
 	return true
@@ -374,12 +461,22 @@ func complete_pending_scene_spawn() -> void:
 	var target_pos := get_spawn_position(zid)
 	_apply_local_teleport(zid, target_pos, gs)
 	_transitioning = false
-	if _fade_rect != null:
+	_kill_fade_tween()
+	_fade_watchdog_timer = 0.0
+	if _fade_rect != null and is_instance_valid(_fade_rect):
 		if DisplayServer.get_name() == "headless":
 			_fade_rect.color.a = 0.0
+			set_process(false)
 		else:
+			set_process(true)
 			var tw := create_tween()
-			tw.tween_property(_fade_rect, "color:a", 0.0, 0.22)
+			_fade_tween = tw
+			tw.tween_property(_fade_rect, "color:a", 0.0, 0.20)
+			tw.finished.connect(func() -> void:
+				if _fade_rect != null and is_instance_valid(_fade_rect):
+					_fade_rect.color.a = 0.0
+				_fade_watchdog_timer = 0.0
+			)
 	zone_travel_completed.emit(zid)
 
 
@@ -389,21 +486,36 @@ func _transition_to_external_scene(scene_path: String, force_instant: bool = fal
 	if gs != null:
 		gs.portal_transitioning = true
 	_ensure_fade_overlay()
+	_kill_fade_tween()
 	if force_instant or DisplayServer.get_name() == "headless":
 		_transitioning = false
+		_threaded_scene_path = ""
+		_threaded_fade_done = false
+		_fade_watchdog_timer = 0.0
+		set_process(false)
 		if gs != null:
 			gs.portal_transitioning = false
 		if _fade_rect != null:
 			_fade_rect.color.a = 0.0
 		get_tree().change_scene_to_file(scene_path)
 		return
+
+	# Begin background threaded scene loading immediately during fade-out to prevent mobile hitches/freezes
+	var req_err := ResourceLoader.load_threaded_request(scene_path, "PackedScene")
+	_threaded_scene_path = scene_path if req_err == OK else ""
+	_threaded_fade_done = false
+	_fade_watchdog_timer = 0.0
+	set_process(true)
+
 	var tw := create_tween()
-	tw.tween_property(_fade_rect, "color:a", 1.0, 0.20)
+	_fade_tween = tw
+	tw.tween_property(_fade_rect, "color:a", 1.0, 0.18)
 	tw.tween_callback(func() -> void:
-		_transitioning = false
-		if gs != null:
-			gs.portal_transitioning = false
-		get_tree().change_scene_to_file(scene_path)
+		_threaded_fade_done = true
+		if _threaded_scene_path.is_empty():
+			_finish_external_scene_switch(scene_path, null)
+		elif ResourceLoader.load_threaded_get_status(_threaded_scene_path) == ResourceLoader.THREAD_LOAD_LOADED:
+			_commit_threaded_scene()
 	)
 
 

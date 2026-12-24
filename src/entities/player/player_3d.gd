@@ -129,6 +129,8 @@ var _pending_kairo_session_prompt: bool = false
 var _kairo_prompt_delay: float = 0.0
 var _nearest_interactable: Node3D
 var _nearest_hackable: Node3D
+var _prompt_scan_timer: float = 0.0
+const PROMPT_SCAN_INTERVAL_SEC: float = 0.08
 var _dust_mesh: QuadMesh
 var _dust_mat: StandardMaterial3D
 var _chaff_mesh: QuadMesh
@@ -358,6 +360,7 @@ func teleport_to(pos: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_airborne_peak_y = pos.y
 	_cleanup_pass_through_exceptions(true)
+	_prompt_scan_timer = 0.0
 	GameState.update_player_district(global_position)
 	if _companion_kairo != null and is_instance_valid(_companion_kairo) and GameState.companion_kairo_following:
 		_companion_kairo.warp_near_player(false)
@@ -542,6 +545,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if ally != null:
 				ally.try_trigger_assist()
 	elif event.is_action_pressed("interact"):
+		_scan_nearby_prompts()
 		if _climbing_ladder == null and _nearby_ladder != null and _nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55) and _nearby_ladder.can_climb_down(global_position):
 			_start_climbing(_nearby_ladder, true)
 			_notify_tutorial_action("interact")
@@ -550,6 +554,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_nearest_interactable.call("interact", self)
 				_notify_tutorial_action("interact")
 	elif event.is_action_pressed("hack"):
+		_scan_nearby_prompts()
 		if _nearest_hackable != null and is_instance_valid(_nearest_hackable):
 			if _nearest_hackable.has_method("try_hack"):
 				_nearest_hackable.call("try_hack", self)
@@ -758,7 +763,10 @@ func _physics_process(delta: float) -> void:
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
 	_update_contact_shadow()
-	_scan_nearby_prompts()
+	_prompt_scan_timer -= delta
+	if _prompt_scan_timer <= 0.0:
+		_prompt_scan_timer = PROMPT_SCAN_INTERVAL_SEC
+		_scan_nearby_prompts()
 	_update_animation(delta)
 
 
@@ -1299,7 +1307,10 @@ func _process_ladder_climb(delta: float) -> void:
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
 	_update_contact_shadow()
-	_scan_nearby_prompts()
+	_prompt_scan_timer -= delta
+	if _prompt_scan_timer <= 0.0:
+		_prompt_scan_timer = PROMPT_SCAN_INTERVAL_SEC
+		_scan_nearby_prompts()
 	_update_animation(delta)
 
 
@@ -1736,7 +1747,10 @@ func _process_swing(delta: float) -> void:
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
 	_update_contact_shadow()
-	_scan_nearby_prompts()
+	_prompt_scan_timer -= delta
+	if _prompt_scan_timer <= 0.0:
+		_prompt_scan_timer = PROMPT_SCAN_INTERVAL_SEC
+		_scan_nearby_prompts()
 	_update_animation(delta)
 
 
@@ -1959,7 +1973,10 @@ func _process_boom_mantle(delta: float) -> void:
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
 	_update_contact_shadow()
-	_scan_nearby_prompts()
+	_prompt_scan_timer -= delta
+	if _prompt_scan_timer <= 0.0:
+		_prompt_scan_timer = PROMPT_SCAN_INTERVAL_SEC
+		_scan_nearby_prompts()
 	_update_animation(delta)
 
 
