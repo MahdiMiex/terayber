@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/ui/main_menu.gd" id="1_main_menu"]
 [ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="2_noir_sky"]
@@ -10,7 +10,7 @@ shader_parameter/mid_color = Color(0.0627451, 0.133333, 0.211765, 1)
 shader_parameter/zenith_color = Color(0.0313726, 0.0745098, 0.133333, 1)
 shader_parameter/smog_tint = Color(0.133333, 0.254902, 0.372549, 1)
 shader_parameter/searchlight_color = Color(0.360784, 0.65098, 0.811765, 1)
-shader_parameter/searchlight_strength = 0.12
+shader_parameter/searchlight_strength = 0.10
 shader_parameter/sky_energy_multiplier = 0.94
 
 [sub_resource type="Sky" id="Sky_menu"]
@@ -22,40 +22,50 @@ sky = SubResource("Sky_menu")
 ambient_light_source = 3
 ambient_light_color = Color(0.113725, 0.196078, 0.290196, 1)
 ambient_light_sky_contribution = 0.45
-ambient_light_energy = 0.52
+ambient_light_energy = 0.54
 tonemap_mode = 3
 tonemap_exposure = 1.08
 ssr_enabled = true
 ssr_max_steps = 64
-ssr_fade_in = 0.06
+ssr_fade_in = 0.05
 ssr_fade_out = 2.0
-ssr_depth_tolerance = 0.25
+ssr_depth_tolerance = 0.22
 ssao_enabled = true
 ssao_radius = 1.2
-ssao_intensity = 1.5
+ssao_intensity = 1.6
+ssil_enabled = true
+ssil_radius = 4.5
+ssil_intensity = 0.65
 glow_enabled = true
-glow_intensity = 0.28
-glow_bloom = 0.06
-glow_hdr_threshold = 1.2
+glow_intensity = 0.26
+glow_bloom = 0.055
+glow_hdr_threshold = 1.22
 fog_enabled = true
 fog_mode = 0
 fog_light_color = Color(0.0862745, 0.156863, 0.235294, 1)
-fog_light_energy = 0.9
-fog_density = 0.012
-fog_sky_affect = 0.25
+fog_light_energy = 0.92
+fog_density = 0.011
+fog_sky_affect = 0.24
 fog_height = 8.0
 fog_height_density = 0.035
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.008
+volumetric_fog_density = 0.011
 volumetric_fog_albedo = Color(0.419608, 0.639216, 0.780392, 1)
 volumetric_fog_emission = Color(0, 0, 0, 1)
 volumetric_fog_emission_energy = 0.0
-volumetric_fog_anisotropy = 0.65
-volumetric_fog_length = 64.0
+volumetric_fog_anisotropy = 0.68
+volumetric_fog_length = 68.0
 volumetric_fog_sky_affect = 0.0
 adjustment_enabled = true
 adjustment_contrast = 1.05
-adjustment_saturation = 0.97
+adjustment_saturation = 0.98
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_menu"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 34.0
+dof_blur_far_transition = 28.0
+dof_blur_near_enabled = false
+dof_blur_amount = 0.055
 
 [node name="MainMenu" type="Node3D"]
 script = ExtResource("1_main_menu")
@@ -64,17 +74,18 @@ script = ExtResource("1_main_menu")
 environment = SubResource("Environment_menu")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.882948, -0.314102, 0.348486, 0, 0.743145, 0.669131, -0.469472, 0.590808, -0.656158, 16, 24, -18)
+transform = Transform3D(-0.882948, -0.314102, 0.348486, 0, 0.743145, 0.669131, -0.469472, 0.590808, -0.656158, 20, 28, -22)
 light_color = Color(0.498039, 0.658824, 0.831373, 1)
 light_energy = 0.36
 light_volumetric_fog_energy = 0.0
 shadow_enabled = true
 shadow_bias = 0.05
-directional_shadow_max_distance = 72.0
+directional_shadow_max_distance = 85.0
 
 [node name="MenuCamera" type="Camera3D" parent="."]
-transform = Transform3D(0.97237, -0.017066, -0.232818, 0, 0.997314, -0.073238, 0.233445, 0.071215, 0.969758, -1.4, 3.35, 11.6)
-fov = 44.0
+transform = Transform3D(0.65, 0, -0.76, 0, 1, 0, 0.76, 0, 0.65, 24.9, 1.82, 5.55)
+attributes = SubResource("CameraAttributesPractical_menu")
+fov = 45.0
 far = 220.0
 
 [node name="BackdropRoot" type="Node3D" parent="."]

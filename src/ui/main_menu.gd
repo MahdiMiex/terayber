@@ -2,7 +2,8 @@ class_name MainMenuScene
 extends Node3D
 
 ## Atmospheric PC Forward+ Main Menu for SECTOR ZERO.
-## Features a lightweight live 3D District 01 neon alley & rain backdrop,
+## Features the real live 3D District 01 PBR neon rain alley backdrop (wet_asphalt & weathered_wall
+## shaders, street props, volumetric fog, layered heavy rain, puddle splashes, and rising alley steam),
 ## clean cyberpunk/neon-noir typography, full keyboard & mouse navigation,
 ## Continue / New Game (with overwrite confirmation) / Settings / Quit flows,
 ## persistent settings in user://settings.cfg, and smooth fade/audio transitions.
@@ -13,7 +14,7 @@ const GAMEPLAY_SCENE_PATH: String = "res://scenes/main.tscn"
 const FONT_DISPLAY: FontFile = preload("res://assets/fonts/ChakraPetch-SemiBold.ttf")
 const FONT_PIXEL: FontFile = preload("res://assets/fonts/Silkscreen-Regular.ttf")
 const FONT_PIXEL_BOLD: FontFile = preload("res://assets/fonts/Silkscreen-Bold.ttf")
-const SKYLINE_BACKDROP_SCRIPT := preload("res://src/world/skyline_backdrop_builder.gd")
+const DISTRICT_BUILDER_SCRIPT := preload("res://src/world/district_builder.gd")
 
 const COL_CYAN := Color("#4ecdc4")
 const COL_CYAN_BRIGHT := Color("#88f2ea")
@@ -41,11 +42,14 @@ const DEFAULT_SETTINGS: Dictionary = {
 @onready var _backdrop_root: Node3D = $BackdropRoot
 @onready var _ui_layer: CanvasLayer = $MenuUI
 
-var _skyline_backdrop: SkylineBackdropBuilder = null
-var _cam_base_pos: Vector3 = Vector3(-1.4, 3.35, 11.6)
-var _cam_base_rot_deg: Vector3 = Vector3(-4.2, -13.5, 0.0)
+var _district_builder: DistrictBuilder = null
+var _cam_base_pos: Vector3 = Vector3(24.9, 1.82, 5.55)
+var _cam_look_target: Vector3 = Vector3(14.8, 2.55, -6.8)
+var _cam_base_basis: Basis = Basis.IDENTITY
+var _mouse_parallax_target: Vector2 = Vector2.ZERO
+var _mouse_parallax_current: Vector2 = Vector2.ZERO
 var _anim_time: float = 0.0
-var _neon_pulse_mats: Array[Dictionary] = []
+var _accent_pulse_lights: Array[Dictionary] = []
 
 var _settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var _settings_path_override: String = ""
@@ -123,25 +127,52 @@ func _enable_hover_sfx() -> void:
 func _process(delta: float) -> void:
 	_anim_time += delta
 	if _camera != null:
-		var sway_x := sin(_anim_time * 0.24) * 0.38
-		var sway_y := cos(_anim_time * 0.19) * 0.10
-		var sway_yaw := sin(_anim_time * 0.17) * 0.75
-		_camera.position = _cam_base_pos + Vector3(sway_x, sway_y, 0.0)
-		_camera.rotation_degrees = _cam_base_rot_deg + Vector3(0.0, sway_yaw, 0.0)
+		# Smoothly track subtle mouse parallax (normalized -1..+1 around viewport center)
+		var vp := get_viewport()
+		if vp != null and DisplayServer.get_name() != "headless":
+			var vp_sz := vp.get_visible_rect().size
+			if vp_sz.x > 1.0 and vp_sz.y > 1.0:
+				var mpos := vp.get_mouse_position()
+				if mpos.x >= 0.0 and mpos.y >= 0.0 and mpos.x <= vp_sz.x and mpos.y <= vp_sz.y:
+					var nx := clampf((mpos.x / vp_sz.x) * 2.0 - 1.0, -1.0, 1.0)
+					var ny := clampf((mpos.y / vp_sz.y) * 2.0 - 1.0, -1.0, 1.0)
+					_mouse_parallax_target = Vector2(nx, ny)
+		var par_blend := 1.0 - exp(-3.2 * delta)
+		_mouse_parallax_current = _mouse_parallax_current.lerp(_mouse_parallax_target, par_blend)
 
-	if _skyline_backdrop != null:
-		var cam_x := _camera.global_position.x if _camera != null else 0.0
-		_skyline_backdrop.update_fx(delta, cam_x)
+		# Subtle multi-frequency cinematic breathing sway + damped mouse parallax
+		var cam_right := _cam_base_basis.x
+		var cam_up := Vector3.UP
+		var cam_fwd := -_cam_base_basis.z
+		var sway_lat := sin(_anim_time * 0.22) * 0.26 + sin(_anim_time * 0.41 + 1.1) * 0.07
+		var sway_vert := cos(_anim_time * 0.18 + 0.4) * 0.09 + sin(_anim_time * 0.35) * 0.03
+		var sway_depth := sin(_anim_time * 0.14 + 2.2) * 0.16
 
-	for item in _neon_pulse_mats:
-		var mat := item["mat"] as StandardMaterial3D
-		if mat == null:
+		var parallax_lat := _mouse_parallax_current.x * 0.28
+		var parallax_vert := -_mouse_parallax_current.y * 0.14
+		var cam_pos := (
+			_cam_base_pos
+			+ cam_right * (sway_lat + parallax_lat)
+			+ cam_up * (sway_vert + parallax_vert)
+			+ cam_fwd * sway_depth
+		)
+		var look_pos := (
+			_cam_look_target
+			+ cam_right * (sin(_anim_time * 0.16 + 0.7) * 0.22 - _mouse_parallax_current.x * 0.26)
+			+ cam_up * (cos(_anim_time * 0.15) * 0.08 + _mouse_parallax_current.y * 0.14)
+		)
+		_camera.position = cam_pos
+		_camera.look_at(look_pos, Vector3.UP)
+
+	for item in _accent_pulse_lights:
+		var light := item["light"] as Light3D
+		if light == null or not is_instance_valid(light):
 			continue
 		var base_e: float = float(item["base"])
 		var amp: float = float(item["amp"])
 		var freq: float = float(item["freq"])
 		var phase: float = float(item["phase"])
-		mat.emission_energy_multiplier = base_e + sin(_anim_time * freq + phase) * amp
+		light.light_energy = base_e + sin(_anim_time * freq + phase) * amp
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -441,7 +472,7 @@ func quit_game() -> void:
 
 
 # ==============================================================================
-# LIVE 3D BACKDROP: DISTRICT 01 NEON ALLEY & RAIN DIORAMA
+# LIVE 3D BACKDROP: REAL DISTRICT 01 PBR STREET, LAYERED RAIN & VOLUMETRIC STEAM
 # ==============================================================================
 
 func _build_3d_backdrop() -> void:
@@ -449,189 +480,265 @@ func _build_3d_backdrop() -> void:
 		return
 	for child in _backdrop_root.get_children():
 		child.queue_free()
-	_neon_pulse_mats.clear()
+	_accent_pulse_lights.clear()
+	_district_builder = null
 
+	# 1. Configure Forward+ WorldEnvironment & low-angle hero Camera3D with subtle far DOF
 	if _camera != null:
-		_camera.fov = 44.0
+		_camera.fov = 45.0
 		_camera.near = 0.1
 		_camera.far = 220.0
 		_camera.position = _cam_base_pos
-		_camera.rotation_degrees = _cam_base_rot_deg
+		_camera.look_at(_cam_look_target, Vector3.UP)
+		_cam_base_basis = _camera.basis
 		_camera.current = true
+		if not (_camera.attributes is CameraAttributesPractical):
+			var attrs := CameraAttributesPractical.new()
+			attrs.dof_blur_far_enabled = true
+			attrs.dof_blur_far_distance = 34.0
+			attrs.dof_blur_far_transition = 28.0
+			attrs.dof_blur_near_enabled = false
+			attrs.dof_blur_amount = 0.055
+			_camera.attributes = attrs
 
-	# 1. Wet reflective District 01 asphalt alley deck
-	var asphalt := MeshInstance3D.new()
-	asphalt.name = "WetAlleyAsphalt"
-	var road_mesh := BoxMesh.new()
-	road_mesh.size = Vector3(54.0, 0.4, 24.0)
-	asphalt.mesh = road_mesh
-	asphalt.material_override = PixelArtFactory.get_bg_asphalt_material()
-	asphalt.position = Vector3(4.0, -0.2, -3.5)
-	_backdrop_root.add_child(asphalt)
+	# 2. Instance the REAL live District 01 environment (wet_asphalt & weathered_wall PBR shaders,
+	#    brick/concrete facades, awnings, neon blade signs, streetlamps, burning oil drums,
+	#    receding lantern alleys, background traffic, elevated metro viaduct, and megacity skyline)
+	_district_builder = DISTRICT_BUILDER_SCRIPT.new() as DistrictBuilder
+	_district_builder.name = "District01LiveBackdrop"
+	_backdrop_root.add_child(_district_builder)
+	_district_builder.build_main_menu_backdrop()
 
-	# Sidewalk curb & raised drainage lip
-	var mat_concrete := _make_pbr_mat(Color("#1d2633"), 0.82, 0.12)
-	var mat_dark_metal := _make_pbr_mat(Color("#141d29"), 0.52, 0.62)
-	var mat_facade_a := _make_pbr_mat(Color("#182332"), 0.78, 0.18)
-	var mat_facade_b := _make_pbr_mat(Color("#121b28"), 0.84, 0.14)
+	# 3. Subtle cinematic volumetric rim/puddle accent lights boosting SSR wet-asphalt reflections
+	#    and carving soft neon halos through Forward+ volumetric fog without blowing out glow
+	_add_volumetric_accent_light(
+		_backdrop_root, "MenuCyanBladeFogLight", Vector3(24.6, 4.4, -1.65),
+		Color("#4adbd4"), 2.1, 13.5, 0.78, 0.16, 1.25, 0.0
+	)
+	_add_volumetric_accent_light(
+		_backdrop_root, "MenuAmberLampFogLight", Vector3(21.4, 4.8, -2.05),
+		Color("#ffaa4c"), 2.5, 16.0, 0.92, 0.18, 0.92, 1.4
+	)
+	_add_volumetric_accent_light(
+		_backdrop_root, "MenuCrimsonSignFogLight", Vector3(17.1, 4.6, -1.45),
+		Color("#e65864"), 2.1, 14.0, 0.72, 0.14, 1.55, 2.7
+	)
+	_add_volumetric_accent_light(
+		_backdrop_root, "MenuAlleyDepthGlow", Vector3(21.2, 3.4, -6.8),
+		Color("#ff9c46"), 2.0, 14.5, 0.88, 0.15, 0.85, 2.1
+	)
+	_add_volumetric_accent_light(
+		_backdrop_root, "MenuWetRoadCyanSheen", Vector3(18.8, 1.25, 1.15),
+		Color("#4ec8d4"), 1.20, 13.5, 0.35, 0.08, 0.75, 0.8
+	)
 
-	_add_box(_backdrop_root, "AlleyCurb", Vector3(52.0, 0.28, 3.2), Vector3(4.0, 0.14, -7.8), mat_concrete)
-	_add_box(_backdrop_root, "ForegroundRailBase", Vector3(14.0, 1.15, 0.55), Vector3(-6.8, 0.57, 4.4), mat_dark_metal)
-	_add_box(_backdrop_root, "ForegroundRailTop", Vector3(14.2, 0.08, 0.14), Vector3(-6.8, 1.48, 4.4), mat_dark_metal)
+	# 4. Rising neon-lit alley steam/mist plumes drifting from wet foreground & midground grates
+	_build_lit_alley_steam_vfx(_backdrop_root)
 
-	# 2. Left dark foreground framing silhouette (creates clean negative space behind menu)
-	_add_box(_backdrop_root, "LeftAlleyTower", Vector3(8.5, 19.0, 10.5), Vector3(-11.2, 9.5, -2.5), mat_facade_b)
-	_add_box(_backdrop_root, "LeftCanopyOverhang", Vector3(4.2, 0.45, 5.2), Vector3(-6.4, 4.8, -4.0), mat_dark_metal)
-	_add_box(_backdrop_root, "LeftPipeA", Vector3(0.18, 16.0, 0.18), Vector3(-6.8, 8.0, 1.2), mat_dark_metal)
-	_add_box(_backdrop_root, "LeftPipeB", Vector3(0.12, 16.0, 0.12), Vector3(-6.5, 8.0, 1.3), mat_dark_metal)
-
-	# 3. Right / Midground District 01 neon-lit alley facade & noodle/fixer shopfront
-	_add_box(_backdrop_root, "MidAlleyBlockA", Vector3(9.6, 10.6, 6.8), Vector3(7.6, 5.3, -12.2), mat_facade_a)
-	_add_box(_backdrop_root, "MidAlleyBlockB", Vector3(8.4, 9.2, 6.2), Vector3(16.4, 4.6, -11.6), mat_facade_b)
-	_add_box(_backdrop_root, "MidAlleyRoofTrim", Vector3(10.0, 0.28, 7.1), Vector3(7.6, 10.65, -12.2), mat_dark_metal)
-	_add_box(_backdrop_root, "MidAlleyAwning", Vector3(8.4, 0.30, 3.0), Vector3(7.4, 3.55, -7.8), mat_dark_metal)
-	_add_box(_backdrop_root, "MidAlleyCatwalk", Vector3(15.5, 0.26, 2.0), Vector3(11.4, 6.8, -8.2), mat_dark_metal)
-	_add_box(_backdrop_root, "CatwalkRail", Vector3(15.5, 0.07, 0.08), Vector3(11.4, 7.75, -7.25), mat_dark_metal)
-
-	# Recessed glowing shopfront windows (balanced warm amber & cool cyan neon-noir)
-	var mat_warm_win := _make_emissive_mat(Color("#c98b44"), Color("#e89a42"), 1.15)
-	var mat_cyan_neon := _make_emissive_mat(Color("#5ce6dc"), Color("#4ecdc4"), 2.1)
-	var mat_amber_neon := _make_emissive_mat(Color("#f2ae58"), Color("#e89a3c"), 1.85)
-	var mat_crimson_accent := _make_emissive_mat(Color("#d95562"), Color("#d94858"), 1.75)
-
-	_neon_pulse_mats.append({"mat": mat_cyan_neon, "base": 2.05, "amp": 0.22, "freq": 1.35, "phase": 0.0})
-	_neon_pulse_mats.append({"mat": mat_amber_neon, "base": 1.80, "amp": 0.18, "freq": 0.95, "phase": 1.7})
-
-	# Shopfront glass bay + warm noodle counter glow
-	_add_box(_backdrop_root, "ShopWindowMain", Vector3(4.6, 2.05, 0.14), Vector3(7.0, 1.48, -8.75), mat_warm_win)
-	_add_box(_backdrop_root, "ShopCounterSilhouette", Vector3(4.5, 0.72, 0.20), Vector3(7.0, 0.78, -8.66), mat_dark_metal)
-	_add_box(_backdrop_root, "ShopShutterTrim", Vector3(5.0, 0.24, 0.28), Vector3(7.0, 2.62, -8.66), mat_dark_metal)
-	for mullion_x in [5.4, 7.0, 8.6]:
-		_add_box(_backdrop_root, "WindowMullion_%d" % int(mullion_x * 10), Vector3(0.11, 2.15, 0.24), Vector3(mullion_x, 1.48, -8.64), mat_dark_metal)
-
-	# Vertical & horizontal balanced neon signage on alley facade
-	_add_box(_backdrop_root, "NeonSignBackingCyan", Vector3(0.95, 4.4, 0.26), Vector3(2.9, 6.2, -8.4), mat_dark_metal)
-	_add_box(_backdrop_root, "NeonTubeCyanA", Vector3(0.13, 3.9, 0.13), Vector3(2.65, 6.2, -8.24), mat_cyan_neon)
-	_add_box(_backdrop_root, "NeonTubeCyanB", Vector3(0.13, 3.0, 0.13), Vector3(3.12, 5.8, -8.24), mat_cyan_neon)
-
-	_add_box(_backdrop_root, "NeonSignBackingAmber", Vector3(4.2, 0.76, 0.24), Vector3(7.4, 4.15, -6.35), mat_dark_metal)
-	_add_box(_backdrop_root, "NeonBarAmberTop", Vector3(3.8, 0.11, 0.11), Vector3(7.4, 4.33, -6.22), mat_amber_neon)
-	_add_box(_backdrop_root, "NeonBarAmberBot", Vector3(3.2, 0.10, 0.11), Vector3(7.4, 3.96, -6.22), mat_cyan_neon)
-
-	_add_box(_backdrop_root, "NeonSignFarBacking", Vector3(1.05, 3.6, 0.24), Vector3(13.2, 5.6, -8.1), mat_dark_metal)
-	_add_box(_backdrop_root, "NeonStripCrimson", Vector3(0.13, 3.0, 0.12), Vector3(13.2, 5.6, -7.94), mat_crimson_accent)
-
-	# Upper window strip accents (muted twilight interior glow)
-	for wx in [5.2, 7.6, 10.0]:
-		_add_box(_backdrop_root, "UpperWindow_%d" % int(wx * 10), Vector3(1.45, 0.80, 0.12), Vector3(wx, 8.6, -8.78), mat_cyan_neon if int(wx) % 2 == 0 else mat_warm_win)
-
-	# 4. Streetlamp + moody neon/sodium light pools reflecting off wet asphalt
-	_add_box(_backdrop_root, "StreetLampPole", Vector3(0.16, 6.4, 0.16), Vector3(-2.6, 3.2, -5.2), mat_dark_metal)
-	_add_box(_backdrop_root, "StreetLampArm", Vector3(1.6, 0.11, 0.13), Vector3(-1.85, 6.32, -5.2), mat_dark_metal)
-	_add_box(_backdrop_root, "StreetLampHead", Vector3(0.54, 0.13, 0.22), Vector3(-1.15, 6.23, -5.2), mat_cyan_neon)
-
-	_add_omni_light(_backdrop_root, "StreetLampPool", Vector3(-1.15, 5.6, -4.6), Color("#66d8e0"), 2.4, 15.0)
-	_add_omni_light(_backdrop_root, "CyanSignLight", Vector3(2.9, 5.2, -5.6), Color("#58dce0"), 2.8, 16.0)
-	_add_omni_light(_backdrop_root, "AmberShopLight", Vector3(7.0, 2.4, -5.8), Color("#ffaa4c"), 2.8, 15.0)
-	_add_omni_light(_backdrop_root, "CrimsonAlleyFill", Vector3(13.2, 5.2, -5.8), Color("#e25565"), 1.9, 14.0)
-	_add_omni_light(_backdrop_root, "WetRoadBounce", Vector3(4.5, 1.8, 1.5), Color("#4f9cb8"), 1.45, 18.0)
-
-	# 5. Distant Megacity Skyline + Elevated Cyber-Metro Viaduct (lightweight narrow span)
-	_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
-	_skyline_backdrop.build_skyline_layers(_backdrop_root, {
-		"x_min": -32.0,
-		"x_max": 48.0,
-		"haze_color": Color("#16283c"),
-		"mist_color": Color("#1a3148"),
-		"seed_offset": 7,
-		"include_smoke": true,
-	})
-	_skyline_backdrop.build_elevated_metro_viaduct(_backdrop_root, {
-		"x_min": -44.0,
-		"x_max": 58.0,
-		"start_x": -40.0,
-		"end_x": 52.0,
-		"y_level": 10.2,
-		"z_pos": -20.4,
-		"add_west_portal": false,
-		"trains": [
-			{
-				"name": "MenuMetroTrain",
-				"dir": 1.0,
-				"speed": 13.5,
-				"initial_x": -34.0,
-				"cooldown_min": 6.5,
-				"cooldown_max": 9.5,
-			}
-		],
-	})
-
-	# 6. Rising grate steam + angled falling neon-noir rain & wet splash rings
-	var steam := VfxFactory.create_steam_particles("sewer_grate")
-	steam.position = Vector3(4.4, 0.08, -2.6)
-	_backdrop_root.add_child(steam)
-
-	var steam_far := VfxFactory.create_steam_particles("noodle_steam")
-	steam_far.position = Vector3(7.4, 1.05, -5.8)
-	_backdrop_root.add_child(steam_far)
-
+	# 5. Heavy, realistic multi-layered wind-driven rain + wet asphalt puddle splash ripples
 	_build_menu_rain_vfx(_backdrop_root)
+
+
+func _add_volumetric_accent_light(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	col: Color,
+	energy: float,
+	rng: float,
+	vol_energy: float,
+	pulse_amp: float,
+	pulse_freq: float,
+	pulse_phase: float
+) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.name = node_name
+	light.position = pos
+	light.light_color = col
+	light.light_energy = energy
+	light.light_volumetric_fog_energy = vol_energy
+	light.omni_range = rng
+	light.omni_attenuation = 1.4
+	light.shadow_enabled = false
+	parent.add_child(light)
+	if pulse_amp > 0.001:
+		_accent_pulse_lights.append({
+			"light": light,
+			"base": energy,
+			"amp": pulse_amp,
+			"freq": pulse_freq,
+			"phase": pulse_phase,
+		})
+	return light
+
+
+func _build_lit_alley_steam_vfx(parent: Node3D) -> void:
+	var is_headless := (DisplayServer.get_name() == "headless")
+	var steam_specs := [
+		# Cyan-lit steam plume tucked deeper near BayB TECH blade sign (keeps bottom-right footer crisp)
+		{"name": "MenuSteam_FgCyan", "pos": Vector3(24.4, 0.10, -2.55), "tint": Color(0.50, 0.86, 0.92, 0.16), "mid": Color(0.36, 0.66, 0.78, 0.09), "amt": 20, "size": 1.20, "scale_end": 2.30},
+		# Warm amber streetlamp-lit alley mist rising in AlleyGap1 mouth
+		{"name": "MenuSteam_AlleyAmber", "pos": Vector3(20.8, 0.12, -3.50), "tint": Color(0.98, 0.78, 0.54, 0.20), "mid": Color(0.74, 0.66, 0.64, 0.10), "amt": 24, "size": 1.40, "scale_end": 2.65},
+		# Soft crimson/warm mist drifting past ShopBayA PAWN facade & burning drum
+		{"name": "MenuSteam_ShopWarm", "pos": Vector3(15.6, 0.12, -1.85), "tint": Color(0.94, 0.70, 0.56, 0.17), "mid": Color(0.66, 0.64, 0.76, 0.09), "amt": 20, "size": 1.22, "scale_end": 2.35},
+		# Low drifting wet-street haze mid-alley catching neon puddle reflections
+		{"name": "MenuSteam_RoadMist", "pos": Vector3(18.8, 0.06, -0.55), "tint": Color(0.58, 0.78, 0.90, 0.12), "mid": Color(0.42, 0.62, 0.78, 0.06), "amt": 16, "size": 1.45, "scale_end": 2.65},
+	]
+	for spec in steam_specs:
+		var steam := VfxFactory.create_steam_particles("sewer_grate")
+		steam.name = str(spec["name"])
+		steam.position = spec["pos"] as Vector3
+		steam.amount = int(spec["amt"])
+		steam.lifetime = 3.2
+		steam.preprocess = 2.4
+		steam.emitting = not is_headless
+		steam.visible = not is_headless
+		steam.visibility_aabb = AABB(Vector3(-5.0, -1.0, -5.0), Vector3(10.0, 9.0, 10.0))
+
+		var proc := (steam.process_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
+		proc.emission_box_extents = Vector3(0.55, 0.06, 0.42)
+		proc.direction = Vector3(-0.18, 1.0, 0.08)
+		proc.spread = 22.0
+		proc.initial_velocity_min = 0.42
+		proc.initial_velocity_max = 0.82
+		proc.gravity = Vector3(-0.18, 0.16, 0.06)
+		proc.damping_min = 0.24
+		proc.damping_max = 0.42
+		var g := Gradient.new()
+		var peak_col: Color = spec["tint"] as Color
+		var mid_col: Color = spec["mid"] as Color
+		g.offsets = PackedFloat32Array([0.0, 0.20, 0.62, 1.0])
+		g.colors = PackedColorArray([
+			Color(peak_col.r, peak_col.g, peak_col.b, 0.0),
+			peak_col,
+			mid_col,
+			Color(mid_col.r, mid_col.g, mid_col.b, 0.0),
+		])
+		var gt := GradientTexture1D.new()
+		gt.gradient = g
+		proc.color_ramp = gt
+		var sc := Curve.new()
+		var sc_end: float = float(spec["scale_end"])
+		sc.min_value = 0.0
+		sc.max_value = maxf(2.4, sc_end + 0.3)
+		sc.add_point(Vector2(0.0, 0.55))
+		sc.add_point(Vector2(0.4, lerpf(0.55, sc_end, 0.50)))
+		sc.add_point(Vector2(1.0, sc_end))
+		var sct := CurveTexture.new()
+		sct.curve = sc
+		proc.scale_curve = sct
+		steam.process_material = proc
+
+		var qm := QuadMesh.new()
+		var qsz: float = float(spec["size"])
+		qm.size = Vector2(qsz, qsz)
+		qm.material = VfxFactory.get_soft_smoke_material(Color.WHITE)
+		steam.draw_pass_1 = qm
+		parent.add_child(steam)
 
 
 func _build_menu_rain_vfx(parent: Node3D) -> void:
 	var is_headless := (DisplayServer.get_name() == "headless")
+	var rain_root := Node3D.new()
+	rain_root.name = "MenuLayeredRainFX"
+	parent.add_child(rain_root)
 
-	var rain := GPUParticles3D.new()
-	rain.name = "MenuRainStreaks"
-	rain.amount = 420
-	rain.lifetime = 0.72
-	rain.preprocess = 0.75
-	rain.emitting = not is_headless
-	rain.visible = not is_headless
-	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rain.visibility_aabb = AABB(Vector3(-24, -14, -18), Vector3(48, 28, 36))
+	# Shared clipped rain streak shader so raindrops never poke below wet asphalt Y=0.02
+	var rain_shader := Shader.new()
+	rain_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
-	var proc := ParticleProcessMaterial.new()
-	proc.particle_flag_align_y = true
-	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(18.0, 0.8, 9.0)
-	proc.direction = Vector3(-0.22, -0.97, 0.0)
-	proc.spread = 1.5
-	proc.initial_velocity_min = 21.0
-	proc.initial_velocity_max = 26.0
-	proc.gravity = Vector3.ZERO
-	rain.process_material = proc
+uniform vec4 albedo_color : source_color = vec4(0.76, 0.90, 1.0, 0.36);
+uniform float floor_clip_y = 0.02;
 
-	var streak := BoxMesh.new()
-	streak.size = Vector3(0.012, 0.36, 0.012)
-	var streak_mat := StandardMaterial3D.new()
-	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	streak_mat.albedo_color = Color(0.72, 0.89, 0.98, 0.30)
-	streak.material = streak_mat
-	rain.draw_pass_1 = streak
-	rain.position = Vector3(4.5, 13.5, -1.5)
-	parent.add_child(rain)
+varying vec3 v_world_pos;
 
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	if (v_world_pos.y < floor_clip_y) {
+		discard;
+	}
+	// Taper streak softly toward top & bottom ends for crisp natural raindrop motion blur
+	float v_fade = sin(UV.y * 3.14159265);
+	ALBEDO = albedo_color.rgb;
+	ALPHA = albedo_color.a * clamp(v_fade * 1.25, 0.0, 1.0);
+}
+"""
+
+	# Layer 1: Dense fine background rain sheet spanning the alley & receding side-streets
+	_spawn_rain_layer(
+		rain_root, "RainSheetBackground", rain_shader,
+		Vector3(16.5, 13.5, -7.2), Vector3(18.0, 1.4, 8.5),
+		1400, 0.78, Vector3(-0.18, -0.98, 0.05), 20.0, 25.0,
+		Vector3(0.008, 0.62, 0.008), Color(0.68, 0.85, 0.97, 0.18),
+		not is_headless
+	)
+
+	# Layer 2: Dense midground hero street rain catching streetlamps & neon facade light
+	_spawn_rain_layer(
+		rain_root, "RainCurtainMidground", rain_shader,
+		Vector3(19.0, 12.2, -1.8), Vector3(12.5, 1.2, 4.6),
+		1200, 0.64, Vector3(-0.21, -0.97, 0.06), 23.0, 28.0,
+		Vector3(0.006, 0.54, 0.006), Color(0.76, 0.91, 1.0, 0.24),
+		not is_headless
+	)
+
+	# Layer 3: Sleek sharper foreground rain streaks angled with wind (cleanly ahead of camera lens)
+	_spawn_rain_layer(
+		rain_root, "RainStreaksForeground", rain_shader,
+		Vector3(21.2, 10.2, 1.2), Vector3(6.8, 0.9, 2.2),
+		640, 0.48, Vector3(-0.24, -0.96, 0.08), 26.0, 32.0,
+		Vector3(0.0045, 0.48, 0.0045), Color(0.84, 0.95, 1.0, 0.28),
+		not is_headless
+	)
+
+	# Layer 4A: Active expanding raindrop ripple rings across foreground & midground wet asphalt puddles
 	var splashes := GPUParticles3D.new()
-	splashes.name = "MenuRainSplashes"
-	splashes.amount = 110
-	splashes.lifetime = 0.28
+	splashes.name = "MenuRainPuddleRipples"
+	splashes.amount = 340
+	splashes.lifetime = 0.34
+	splashes.preprocess = 0.40
 	splashes.emitting = not is_headless
 	splashes.visible = not is_headless
 	splashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	splashes.visibility_aabb = AABB(Vector3(-20, -2, -12), Vector3(40, 4, 24))
+	splashes.visibility_aabb = AABB(Vector3(-22, -2, -10), Vector3(44, 4, 20))
 
 	var s_proc := ParticleProcessMaterial.new()
 	s_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	s_proc.emission_box_extents = Vector3(14.0, 0.02, 5.5)
+	s_proc.emission_box_extents = Vector3(11.5, 0.01, 4.4)
 	s_proc.direction = Vector3(0.0, 1.0, 0.0)
-	s_proc.spread = 6.0
-	s_proc.initial_velocity_min = 0.01
-	s_proc.initial_velocity_max = 0.02
+	s_proc.spread = 4.0
+	s_proc.initial_velocity_min = 0.005
+	s_proc.initial_velocity_max = 0.015
 	s_proc.gravity = Vector3.ZERO
-	s_proc.scale_min = 0.65
-	s_proc.scale_max = 1.25
+	s_proc.scale_min = 0.55
+	s_proc.scale_max = 1.15
+
+	var ripple_curve := Curve.new()
+	ripple_curve.min_value = 0.0
+	ripple_curve.max_value = 1.5
+	ripple_curve.add_point(Vector2(0.0, 0.25))
+	ripple_curve.add_point(Vector2(0.45, 0.95))
+	ripple_curve.add_point(Vector2(1.0, 1.40))
+	var ripple_ct := CurveTexture.new()
+	ripple_ct.curve = ripple_curve
+	s_proc.scale_curve = ripple_ct
+
+	var ripple_grad := Gradient.new()
+	ripple_grad.offsets = PackedFloat32Array([0.0, 0.18, 0.65, 1.0])
+	ripple_grad.colors = PackedColorArray([
+		Color(0.85, 0.95, 1.0, 0.0),
+		Color(0.80, 0.93, 1.0, 0.34),
+		Color(0.70, 0.87, 0.98, 0.16),
+		Color(0.66, 0.85, 0.96, 0.0),
+	])
+	var ripple_gt := GradientTexture1D.new()
+	ripple_gt.gradient = ripple_grad
+	s_proc.color_ramp = ripple_gt
 	splashes.process_material = s_proc
 
 	var quad := QuadMesh.new()
@@ -640,56 +747,106 @@ func _build_menu_rain_vfx(parent: Node3D) -> void:
 	var splash_mat := StandardMaterial3D.new()
 	splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	splash_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	splash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	splash_mat.vertex_color_use_as_albedo = true
+	splash_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	splash_mat.albedo_texture = PixelArtFactory.get_rain_splash_ring_texture()
-	splash_mat.albedo_color = Color(0.74, 0.90, 1.0, 0.32)
+	splash_mat.albedo_color = Color(0.86, 0.95, 1.0, 0.78)
 	quad.material = splash_mat
 	splashes.draw_pass_1 = quad
-	splashes.position = Vector3(4.5, 0.04, -1.0)
-	parent.add_child(splashes)
+	splashes.position = Vector3(18.8, 0.022, 0.65)
+	rain_root.add_child(splashes)
+
+	# Layer 4B: Soft micro-droplet spray bouncing off wet foreground asphalt puddles
+	var micro_splash := GPUParticles3D.new()
+	micro_splash.name = "MenuRainMicroSplashes"
+	micro_splash.amount = 240
+	micro_splash.lifetime = 0.22
+	micro_splash.preprocess = 0.30
+	micro_splash.emitting = not is_headless
+	micro_splash.visible = not is_headless
+	micro_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	micro_splash.visibility_aabb = AABB(Vector3(-16, -1, -8), Vector3(32, 4, 16))
+
+	var ms_proc := ParticleProcessMaterial.new()
+	ms_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	ms_proc.emission_box_extents = Vector3(9.5, 0.01, 3.6)
+	ms_proc.direction = Vector3(-0.08, 1.0, 0.0)
+	ms_proc.spread = 38.0
+	ms_proc.initial_velocity_min = 0.65
+	ms_proc.initial_velocity_max = 1.35
+	ms_proc.gravity = Vector3(0.0, -9.8, 0.0)
+	ms_proc.scale_min = 0.55
+	ms_proc.scale_max = 1.10
+	ms_proc.color_ramp = ripple_gt
+	micro_splash.process_material = ms_proc
+
+	var ms_quad := QuadMesh.new()
+	ms_quad.size = Vector2(0.045, 0.065)
+	var ms_mat := StandardMaterial3D.new()
+	ms_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ms_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ms_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	ms_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	ms_mat.vertex_color_use_as_albedo = true
+	ms_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	ms_mat.albedo_texture = VfxFactory.get_soft_spark_texture()
+	ms_mat.albedo_color = Color(0.80, 0.93, 1.0, 0.52)
+	ms_quad.material = ms_mat
+	micro_splash.draw_pass_1 = ms_quad
+	micro_splash.position = Vector3(19.6, 0.025, 1.05)
+	rain_root.add_child(micro_splash)
 
 
-func _make_pbr_mat(col: Color, rough: float, metal: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = rough
-	m.metallic = metal
-	return m
+func _spawn_rain_layer(
+	parent: Node3D,
+	node_name: String,
+	rain_shader: Shader,
+	pos: Vector3,
+	box_extents: Vector3,
+	amount: int,
+	lifetime: float,
+	dir: Vector3,
+	vel_min: float,
+	vel_max: float,
+	streak_size: Vector3,
+	col: Color,
+	active: bool
+) -> GPUParticles3D:
+	var rain := GPUParticles3D.new()
+	rain.name = node_name
+	rain.amount = amount
+	rain.lifetime = lifetime
+	rain.preprocess = lifetime * 1.15
+	rain.emitting = active
+	rain.visible = active
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rain.visibility_aabb = AABB(-box_extents - Vector3(6.0, 18.0, 6.0), box_extents * 2.0 + Vector3(12.0, 22.0, 12.0))
 
+	var proc := ParticleProcessMaterial.new()
+	proc.particle_flag_align_y = true
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = box_extents
+	proc.direction = dir.normalized()
+	proc.spread = 2.6
+	proc.initial_velocity_min = vel_min
+	proc.initial_velocity_max = vel_max
+	proc.scale_min = 0.72
+	proc.scale_max = 1.28
+	proc.gravity = Vector3.ZERO
+	rain.process_material = proc
 
-func _make_emissive_mat(albedo: Color, emit_col: Color, energy: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = albedo
-	m.roughness = 0.35
-	m.emission_enabled = true
-	m.emission = emit_col
-	m.emission_energy_multiplier = energy
-	return m
-
-
-func _add_box(parent: Node3D, node_name: String, sz: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = node_name
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
-
-
-func _add_omni_light(parent: Node3D, node_name: String, pos: Vector3, col: Color, energy: float, rng: float) -> OmniLight3D:
-	var light := OmniLight3D.new()
-	light.name = node_name
-	light.position = pos
-	light.light_color = col
-	light.light_energy = energy
-	light.omni_range = rng
-	light.omni_attenuation = 1.45
-	light.shadow_enabled = false
-	parent.add_child(light)
-	return light
+	var streak := BoxMesh.new()
+	streak.size = streak_size
+	var smat := ShaderMaterial.new()
+	smat.shader = rain_shader
+	smat.set_shader_parameter("albedo_color", col)
+	smat.set_shader_parameter("floor_clip_y", 0.02)
+	streak.material = smat
+	rain.draw_pass_1 = streak
+	rain.position = pos
+	parent.add_child(rain)
+	return rain
 
 
 # ==============================================================================
@@ -708,7 +865,7 @@ func _build_ui() -> void:
 	_main_menu_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_ui_layer.add_child(_main_menu_root)
 
-	# 1. Atmospheric left-biased dark gradient + subtle vignette shader (keeps right 3D alley crisp!)
+	# 1. Smooth left-side dark gradient scrim + subtle edge vignette (keeps right two-thirds crisp & vibrant!)
 	var vignette := ColorRect.new()
 	vignette.name = "AtmosphereVignette"
 	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -719,15 +876,15 @@ shader_type canvas_item;
 
 void fragment() {
 	vec2 uv = UV;
-	// Subtle dark left rail for crisp typography readability
-	float left_grad = smoothstep(0.58, 0.0, uv.x) * 0.66;
-	// Subtle edge vignette
-	vec2 d = (uv - vec2(0.52, 0.48)) * vec2(1.45, 1.35);
-	float radial = smoothstep(0.45, 1.25, length(d)) * 0.48;
-	// Slight bottom bar shading for footer legibility
-	float bot_grad = smoothstep(0.84, 1.0, uv.y) * 0.36;
-	float alpha = clamp(max(left_grad, radial) + bot_grad * 0.5, 0.0, 0.84);
-	COLOR = vec4(0.022, 0.036, 0.062, alpha);
+	// Smooth dark left-side scrim behind the menu rail for 100% crisp typography
+	float left_grad = smoothstep(0.50, 0.0, uv.x) * 0.78;
+	// Very gentle outer-edge vignette without dulling the hero right two-thirds alley
+	vec2 d = (uv - vec2(0.58, 0.48)) * vec2(1.32, 1.30);
+	float radial = smoothstep(0.58, 1.32, length(d)) * 0.36;
+	// Subtle bottom bar shading for footer legibility across bright wet street reflections
+	float bot_grad = smoothstep(0.84, 1.0, uv.y) * 0.54;
+	float alpha = clamp(max(left_grad, radial) + bot_grad * 0.62, 0.0, 0.88);
+	COLOR = vec4(0.018, 0.030, 0.052, alpha);
 }
 """
 	var vig_mat := ShaderMaterial.new()
@@ -872,7 +1029,10 @@ void fragment() {
 	nav_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav_hint.add_theme_font_override("font", FONT_DISPLAY)
 	nav_hint.add_theme_font_size_override("font_size", 12)
-	nav_hint.add_theme_color_override("font_color", COL_TEXT_SUB.darkened(0.22))
+	nav_hint.add_theme_color_override("font_color", COL_TEXT_SUB.darkened(0.08))
+	nav_hint.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.04, 0.85))
+	nav_hint.add_theme_constant_override("shadow_offset_x", 0)
+	nav_hint.add_theme_constant_override("shadow_offset_y", 1)
 	footer.add_child(nav_hint)
 
 	var build_lbl := Label.new()
@@ -881,7 +1041,10 @@ void fragment() {
 	build_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	build_lbl.add_theme_font_override("font", FONT_DISPLAY)
 	build_lbl.add_theme_font_size_override("font_size", 12)
-	build_lbl.add_theme_color_override("font_color", COL_TEXT_SUB.darkened(0.22))
+	build_lbl.add_theme_color_override("font_color", COL_TEXT_SUB.darkened(0.08))
+	build_lbl.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.04, 0.85))
+	build_lbl.add_theme_constant_override("shadow_offset_x", 0)
+	build_lbl.add_theme_constant_override("shadow_offset_y", 1)
 	footer.add_child(build_lbl)
 
 	# 3. Settings Overlay Modal

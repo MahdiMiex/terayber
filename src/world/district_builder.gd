@@ -86,10 +86,12 @@ var _streetlamp_records: Array[Dictionary] = []
 var _foreground_buildings: Array[Dictionary] = []
 var _metro_rumble_stream: AudioStreamWAV = null
 var _skyline_backdrop: SkylineBackdropBuilder = null
+var _menu_showcase_mode: bool = false
 
 
 func build_district() -> Vector3:
 	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = false
 
 	for child in get_children():
 		remove_child(child)
@@ -187,6 +189,103 @@ func build_district() -> Vector3:
 	_sync_metro_lock_bars()
 
 	return Vector3(-12.0, 4.05, -0.3)
+
+
+func build_main_menu_backdrop() -> void:
+	## Builds the real live District 01 urban environment (wet_asphalt & weathered_wall PBR shaders,
+	## Rooftop Safehouse, Neon Rain Alley, Underpass Bridge, Night Market Strip, Background Promenade,
+	## Traffic, Elevated Metro Viaduct, and Megacity Skyline) in pure cinematic showcase mode:
+	## NO enemies, NO interactive gameplay prompts/HUD/NPC markers, NO Outskirts/interiors.
+	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = true
+
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+	_rooftop_pilot_lights.clear()
+	_rooftop_bulb_mats.clear()
+	_rooftop_monitor_mats.clear()
+	_rooftop_monitor_lights.clear()
+	_metro_lock_bars.clear()
+	_fire_lights.clear()
+	_emergency_lights.clear()
+	_beacon_mats.clear()
+	_hover_traffic.clear()
+	_underpass_traffic.clear()
+	_bg_traffic.clear()
+	_rooftop_fans.clear()
+	_windmill_rotors.clear()
+	_perimeter_beacons.clear()
+	_outskirts_pollen_emitters.clear()
+	_field_bird_flocks.clear()
+	_scarecrow_sleeves.clear()
+	_interactive_wheat_mats.clear()
+	_cached_player = null
+	_cached_kairo = null
+	_bunker_drip_emitters.clear()
+	_tmart_crt_mats.clear()
+	_market_mara_node = null
+	_rooftop_mara_node = null
+	_kairo_recruit_npc = null
+	_shaft_hatch_bodies.clear()
+	_cargo_gate = null
+	_cargo_searchlight = null
+	_elevated_clearances.clear()
+	_streetlamp_records.clear()
+	_foreground_buildings.clear()
+	if _skyline_backdrop == null:
+		_skyline_backdrop = SKYLINE_BACKDROP_SCRIPT.new()
+	_skyline_backdrop.clear()
+
+	_world_root = Node3D.new()
+	_world_root.name = "Architecture"
+	add_child(_world_root)
+
+	_props_root = Node3D.new()
+	_props_root.name = "PropsAndPads"
+	add_child(_props_root)
+
+	_entities_root = Node3D.new()
+	_entities_root.name = "Entities"
+	add_child(_entities_root)
+
+	_backdrop_root = Node3D.new()
+	_backdrop_root.name = "ParallaxBackdrop"
+	add_child(_backdrop_root)
+
+	# Real District 01 wet asphalt road & raised concrete sidewalk (Asphalt019 + Concrete034 PBR)
+	_create_visual_box("StreetAsphaltFrontW", Vector3(72.5, 1.0, 3.85), Vector3(8.25, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
+	_create_visual_box("StreetAsphaltFrontE", Vector3(110.0, 1.0, 3.85), Vector3(106.5, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
+
+	# Seamless foreground wet-asphalt extension toward camera (+Z = 3.60 .. 13.60) so low-angle shots
+	# never expose a floor edge while preserving wet_asphalt.gdshader puddles and SSR reflections.
+	var fg_road_ext := _create_visual_box("MenuWetAsphaltForegroundExt", Vector3(190.0, 1.0, 10.0), Vector3(60.0, -0.502, 8.60), PixelArtFactory.get_bg_asphalt_material())
+	fg_road_ext.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var back_spans := [
+		[-28.0, 44.5],
+		[51.5, 162.0],
+	]
+	for idx in range(back_spans.size()):
+		var x0 := float(back_spans[idx][0])
+		var x1 := float(back_spans[idx][1])
+		_create_visual_box("StreetAsphaltBack_%d" % idx, Vector3(x1 - x0, 1.0, 2.95), Vector3((x0 + x1) * 0.5, -0.5, -1.725), PixelArtFactory.get_asphalt_material())
+
+	for idx in range(2):
+		var sx0 := -28.0 if idx == 0 else 51.5
+		var sx1 := 44.5 if idx == 0 else 162.0
+		var sw := sx1 - sx0
+		var scx := (sx0 + sx1) * 0.5
+		_create_visual_box("BackSidewalk_%d" % idx, Vector3(sw, 0.12, 1.1), Vector3(scx, 0.06, -2.65), PixelArtFactory.get_concrete_material())
+
+	_spawn_underpass_bridge_and_sunken_road()
+	_build_district_1_rooftop()
+	_build_district_2_neon_alley()
+	_build_district_3_night_market()
+	_build_midground_city_layer()
+	_build_background_promenade_life()
+	_build_parallax_megacity()
 
 
 func _register_zone_spawn_markers() -> void:
@@ -701,23 +800,25 @@ func _build_district_1_rooftop() -> void:
 	_rooftop_pilot_lights.append(shelter_fill)
 
 	# Rooftop [E] WARDROBE / MIRROR locker
-	var wardrobe := _spawn_prop(InteractableProp.PropKind.WARDROBE_LOCKER, Vector3(-25.2, 4.0, -1.25), {"title": "Wardrobe"})
-	wardrobe.wardrobe_requested.connect(func() -> void: wardrobe_requested.emit())
+	if not _menu_showcase_mode:
+		var wardrobe := _spawn_prop(InteractableProp.PropKind.WARDROBE_LOCKER, Vector3(-25.2, 4.0, -1.25), {"title": "Wardrobe"})
+		if wardrobe != null:
+			wardrobe.wardrobe_requested.connect(func() -> void: wardrobe_requested.emit())
 
-	# 4 Safehouse Build/Upgrade Pads
-	var pad_coords := [
-		{"id": "power_generator", "x": -20.5},
-		{"id": "workbench",       "x": -14.5},
-		{"id": "ripperdoc_rig",   "x": -8.5},
-		{"id": "defense_turret",  "x": -2.5}
-	]
-	for p in pad_coords:
-		var pad := SafehousePad.new()
-		pad.name = "SafehousePad_" + str(p["id"])
-		_props_root.add_child(pad)
-		var cb := Callable(self, "_relocate_mara_to_rooftop") if str(p["id"]) == "ripperdoc_rig" else Callable()
-		pad.setup_pad(str(p["id"]), Vector3(float(p["x"]), 4.0, -0.45), cb)
-		pad.pad_interacted.connect(func(sid: String) -> void: safehouse_pad_requested.emit(sid))
+		# 4 Safehouse Build/Upgrade Pads
+		var pad_coords := [
+			{"id": "power_generator", "x": -20.5},
+			{"id": "workbench",       "x": -14.5},
+			{"id": "ripperdoc_rig",   "x": -8.5},
+			{"id": "defense_turret",  "x": -2.5}
+		]
+		for p in pad_coords:
+			var pad := SafehousePad.new()
+			pad.name = "SafehousePad_" + str(p["id"])
+			_props_root.add_child(pad)
+			var cb := Callable(self, "_relocate_mara_to_rooftop") if str(p["id"]) == "ripperdoc_rig" else Callable()
+			pad.setup_pad(str(p["id"]), Vector3(float(p["x"]), 4.0, -0.45), cb)
+			pad.pad_interacted.connect(func(sid: String) -> void: safehouse_pad_requested.emit(sid))
 
 	# Rooftop Metro Fast-Travel Lift Terminal
 	_spawn_metro_terminal("safehouse", Vector3(1.1, 4.0, -1.35))
@@ -3074,12 +3175,13 @@ func _build_district_2_neon_alley() -> void:
 	_spawn_hanging_lantern_wire("LanternSpan_Alley1", Vector3(21.4, 5.15, -7.8), 82.0, 1.25)
 	_spawn_lantern_string("AlleyLanternAcross1", Vector3(18.0, 4.75, -3.2), Vector3(24.9, 4.75, -4.6), 6, 0.42, _world_root)
 	_spawn_parked_scooter("Scooter_Alley1", Vector3(19.2, 0.0, -2.06), Color("#8c3832"), 1.0)
-	_spawn_ladder(22.0, UNDERGROUND_Y, 0.0, -0.95, {
-		"style": Ladder3D.LadderStyle.SEWER_HATCH,
-		"title": "SEWER HATCH",
-		"is_shaft": true,
-		"pass_through_body": _shaft_hatch_bodies.get(22, null)
-	})
+	if not _menu_showcase_mode:
+		_spawn_ladder(22.0, UNDERGROUND_Y, 0.0, -0.95, {
+			"style": Ladder3D.LadderStyle.SEWER_HATCH,
+			"title": "SEWER HATCH",
+			"is_shaft": true,
+			"pass_through_body": _shaft_hatch_bodies.get(22, null)
+		})
 
 	# Bay B: Warehouse & Dispatch Bay (X = 25.0..35.5) — weathered brutalist concrete facade
 	_build_facade_with_bays("BayB", 25.0, 35.5, 6.2, -2.45, PixelArtFactory.get_concrete_material(), PixelArtFactory.get_metal_material(), [
@@ -3141,13 +3243,13 @@ func _build_district_2_neon_alley() -> void:
 		"bubble_text": "Laser gantry ahead — hack with [Q] or climb high.",
 		"talk_line": "SpireCorp locked down that laser gate. Bypass it on the catwalk or burn 2 RAM with [Q]."
 	})
-	if not GameState.companion_kairo_recruited:
+	if not _menu_showcase_mode and not GameState.companion_kairo_recruited:
 		_kairo_recruit_npc = _spawn_npc("kairo", "Kairo", "Rogue Street-Ronin", Vector3(36.0, 0.0, -2.45), {
 			"flip_h": true,
 			"archetype": "kairo",
 			"rim_color": Color("#ffbe62")
 		})
-	if not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
+	if not _menu_showcase_mode and not GameState.companion_recruited_changed.is_connected(_on_companion_recruited_changed):
 		GameState.companion_recruited_changed.connect(_on_companion_recruited_changed)
 
 	# Props, Dumpster, Grounded Balcony & Catwalk, Fire Escape, Security Gate & Relay Power Cell Vault
@@ -3214,8 +3316,9 @@ func _build_district_3_night_market() -> void:
 		"enter_interior": true,
 		"accent_color": Color("#43f0b8")
 	})
-	clinic_portal.name = "ClinicEntrancePortal"
-	clinic_portal.portal_requested.connect(func(tp: Vector3, enter_int: bool) -> void: portal_requested.emit(tp, enter_int))
+	if clinic_portal != null:
+		clinic_portal.name = "ClinicEntrancePortal"
+		clinic_portal.portal_requested.connect(func(tp: Vector3, enter_int: bool) -> void: portal_requested.emit(tp, enter_int))
 
 	# 2. Recessed Ramen & Dumpling Bar Alley (X = 62.5..70.5, open to background street & viaduct)
 	_spawn_receding_alley_gap("MarketNoodleAlley", 62.5, 70.5, -4.80, -20.0, false)
@@ -3436,7 +3539,7 @@ func _build_district_3_night_market() -> void:
 
 	# Named NPCs: Sora (Vendor at X=64.2) & Dr. Mara (inside Clinic until Ripperdoc Rig built!)
 	_spawn_npc("sora", "Sora", "Night Market Vendor", Vector3(64.2, 0.0, -1.15), {"flip_h": false, "archetype": "vendor_sora"})
-	if GameState.stations.get("ripperdoc_rig", false):
+	if not _menu_showcase_mode and GameState.stations.get("ripperdoc_rig", false):
 		_relocate_mara_to_rooftop(Vector3(-6.95, 4.0, -0.45))
 
 	# Distinct Ambient Street Citizens across expanded Night Market (no adjacent duplicate archetypes)
@@ -4751,6 +4854,23 @@ func _spawn_shipping_container(pos: Vector3, tint: Color) -> void:
 
 
 func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary = {}) -> InteractableProp:
+	if _menu_showcase_mode:
+		# Spawn pure visual street props without interactive triggers, quest markers, or HUD prompts
+		if kind == InteractableProp.PropKind.PUSH_CRATE:
+			# Keep the hero foreground alley street clear around X=24.5 so wet asphalt SSR shines
+			if absf(pos.x - 24.5) > 2.0:
+				var dumpster := PixelArtFactory.load_model_instance("alley_dumpster")
+				if dumpster != null:
+					dumpster.name = "MenuShowcaseDumpster"
+					dumpster.position = pos
+					_props_root.add_child(dumpster)
+		elif kind == InteractableProp.PropKind.LOOT_CRATE:
+			var crate := PixelArtFactory.load_model_instance("loot_crate")
+			if crate != null:
+				crate.name = "MenuShowcaseCrate"
+				crate.position = pos
+				_props_root.add_child(crate)
+		return null
 	var prop := InteractableProp.new()
 	_props_root.add_child(prop)
 	prop.setup_prop(kind, pos, opts)
@@ -4758,12 +4878,17 @@ func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary
 
 
 func _spawn_metro_terminal(station_id: String, pos: Vector3) -> void:
+	if _menu_showcase_mode:
+		return
 	var term := _spawn_prop(InteractableProp.PropKind.METRO_TERMINAL, pos, {"station_id": station_id})
-	term.name = "MetroTerminal_" + station_id
-	term.metro_requested.connect(func(sid: String) -> void: metro_requested.emit(sid))
+	if term != null:
+		term.name = "MetroTerminal_" + station_id
+		term.metro_requested.connect(func(sid: String) -> void: metro_requested.emit(sid))
 
 
 func _spawn_npc(id_str: String, p_name: String, role: String, pos: Vector3, opts: Dictionary = {}) -> NPCContact:
+	if _menu_showcase_mode:
+		return null
 	var npc := NPC_CONTACT_SCRIPT.new()
 	npc.name = "NPC_" + id_str
 	_entities_root.add_child(npc)
@@ -4791,6 +4916,8 @@ func _sanitize_enemy_spawn_pos(pos: Vector3) -> Vector3:
 
 
 func _spawn_enforcer(pos: Vector3, archetype: String = "bat_brawler") -> EnemyEnforcer:
+	if _menu_showcase_mode:
+		return null
 	var safe_pos := _sanitize_enemy_spawn_pos(pos)
 	var enf := ENEMY_ENFORCER_SCRIPT.new()
 	enf.enemy_archetype = archetype
@@ -4800,6 +4927,8 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "bat_brawler") -> EnemyEn
 
 
 func _spawn_boss(pos: Vector3, variant: String = "juggernaut") -> EnemyBoss:
+	if _menu_showcase_mode:
+		return null
 	var safe_pos := _sanitize_enemy_spawn_pos(pos)
 	var boss := ENEMY_BOSS_SCRIPT.new()
 	boss.boss_variant = variant
@@ -4810,6 +4939,8 @@ func _spawn_boss(pos: Vector3, variant: String = "juggernaut") -> EnemyBoss:
 
 
 func _spawn_drone(pos: Vector3) -> EnemyDrone:
+	if _menu_showcase_mode:
+		return null
 	var safe_pos := _sanitize_enemy_spawn_pos(pos)
 	var drone := ENEMY_DRONE_SCRIPT.new()
 	drone.position = safe_pos
@@ -4932,8 +5063,8 @@ func _spawn_industrial_streetlamp(base_pos: Vector3, light_col: Color) -> void:
 		var hx: float = heads[idx]
 		var spot := SpotLight3D.new()
 		spot.light_color = light_col
-		spot.light_energy = 7.8
-		spot.light_volumetric_fog_energy = 0.45
+		spot.light_energy = 8.4 if _menu_showcase_mode else 7.8
+		spot.light_volumetric_fog_energy = 0.85 if _menu_showcase_mode else 0.45
 		spot.spot_range = 16.5
 		spot.spot_angle = 62.0
 		spot.spot_attenuation = 1.15
@@ -6510,15 +6641,15 @@ func _spawn_monorail_viaduct(y_level: float, z_pos: float) -> void:
 		"y_level": y_level,
 		"z_pos": z_pos,
 		"add_west_portal": true,
-		"rumble_stream": _get_metro_rumble_stream(),
+		"rumble_stream": null if _menu_showcase_mode else _get_metro_rumble_stream(),
 		"trains": [
 			{
-				"x0": -36.0,
+				"x0": 4.0 if _menu_showcase_mode else -36.0,
 				"dir": 1.0,
-				"spd": 26.0,
+				"spd": 18.0 if _menu_showcase_mode else 26.0,
 				"z_off": 0.48,
-				"cooldown_min": 11.0,
-				"cooldown_max": 13.5,
+				"cooldown_min": 10.5 if _menu_showcase_mode else 11.0,
+				"cooldown_max": 12.5 if _menu_showcase_mode else 13.5,
 				"initial_cooldown": 0.0,
 			},
 		],
