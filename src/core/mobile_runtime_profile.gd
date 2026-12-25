@@ -29,10 +29,24 @@ const MOBILE_RENDER_SCALE_MAX: float = 0.85
 const CULL_INTERVAL_SEC: float = 0.10
 const FPS_UPDATE_INTERVAL_SEC: float = 0.25
 
-const LIGHT_ENABLE_DX: float = 48.0
-const LIGHT_DISABLE_DX: float = 52.0
-const LIGHT_ENABLE_DY: float = 18.0
-const LIGHT_DISABLE_DY: float = 22.0
+const LIGHT_ENABLE_DX: float = 30.0
+const LIGHT_DISABLE_DX: float = 32.0
+const LIGHT_ENABLE_DY: float = 8.5
+const LIGHT_DISABLE_DY: float = 10.0
+
+const D01_ROAD_SLICE_THRESHOLD_X: float = 14.0
+const D01_ROAD_SLICE_MAX_SEG_X: float = 4.5
+const D01_MICRO_RIM_LIGHT_NAMES: PackedStringArray = [
+	"NPCRimLight",
+	"PlayerRimLight",
+	"ShoulderLight",
+	"KairoAccentLight",
+]
+const D01_WORLD_UV_SLICE_SHADERS: PackedStringArray = [
+	"res://shaders/wet_asphalt.gdshader",
+	"res://shaders/weathered_wall.gdshader",
+	"res://shaders/pbr_outskirts_ground.gdshader",
+]
 
 const PARTICLE_ENABLE_DX: float = 40.0
 const PARTICLE_DISABLE_DX: float = 44.0
@@ -63,10 +77,12 @@ var _fps_label: Label = null
 var _fps_timer: float = 0.0
 
 var _tracked_scene_id: int = 0
+var _current_scene_name: String = ""
 var _scene_setup_pending: bool = false
 var _cull_warmup_frames: int = 0
 var _cull_timer: float = 0.0
 var _mobile_shaders_applied: bool = false
+var _last_d01_slice_stats: Dictionary = {}
 
 var _tracked_lights: Array[Light3D] = []
 var _always_on_lights: Array[Light3D] = []
@@ -359,7 +375,11 @@ func _prepare_scene_for_mobile(scene: Node) -> void:
 	_tracked_farm_chunks.clear()
 	_tracked_ids.clear()
 
+	_current_scene_name = scene.name
 	_last_batch_stats.clear()
+	_last_d01_slice_stats.clear()
+	if _current_scene_name == "Main":
+		_last_d01_slice_stats = _slice_district_01_road_slabs(scene)
 	_configure_scene_environment_and_sun(scene)
 	_inject_mobile_reflection_probes(scene)
 	_index_subtree(scene)
@@ -503,6 +523,16 @@ func _register_single_node(node: Node) -> void:
 		# Huge Mali-G68 win: kill all positional shadow maps while keeping light color/energy intact!
 		light.shadow_enabled = false
 		_tracked_ids[nid] = true
+		# Prevent imperceptible 0.08-0.14 energy sprite rim/accent OmniLights from stealing
+		# gl_compatibility's strict 8-light-per-mesh slots from primary street lamps & storefront lights.
+		if D01_MICRO_RIM_LIGHT_NAMES.has(light.name):
+			light.visible = false
+			light.set_meta("_mobile_micro_rim_disabled", true)
+			return
+		# In District 01 (Main), tighten oversized light radii on mobile gl_compatibility so
+		# distant alley/bg/underpass/adjacent-block lights never overflow the 8-light-per-mesh limit.
+		if _current_scene_name == "Main" and not _is_player_or_camera_descendant(light):
+			_tighten_d01_mobile_light_range(light)
 		if _is_player_or_camera_descendant(light):
 			_always_on_lights.append(light)
 		else:
@@ -528,6 +558,30 @@ func _register_single_node(node: Node) -> void:
 		mmi.extra_cull_margin = maxf(mmi.extra_cull_margin, 2.5)
 		_tracked_ids[nid] = true
 		_tracked_farm_chunks.append(mmi)
+
+
+func _tighten_d01_mobile_light_range(light: Light3D) -> void:
+	var p := light.global_position
+	var pname: String = str(light.get_parent().name) if light.get_parent() != null else ""
+	if light is SpotLight3D:
+		var sl := light as SpotLight3D
+		if pname.begins_with("Streetlamp_"):
+			sl.spot_range = minf(sl.spot_range, 11.5)
+	elif light is OmniLight3D:
+		var ol := light as OmniLight3D
+		if p.z < -9.0:
+			# Far background street lamps: keep background street lit, prevent bleed through buildings
+			ol.omni_range = minf(ol.omni_range, 7.6)
+		elif p.z < -4.0:
+			# Rear alley / sunken underpass / lantern spans: keep alleys lit, prevent front-road slot theft
+			ol.omni_range = minf(ol.omni_range, 5.4)
+		elif light.name == "SidewalkWarmSpill":
+			ol.omni_range = minf(ol.omni_range, 5.8)
+		elif p.y >= 4.5:
+			# Elevated gantry / underpass / rooftop lights
+			ol.omni_range = minf(ol.omni_range, 6.2)
+		elif ol.omni_range > 6.5 and not pname.begins_with("Recessed"):
+			ol.omni_range = minf(ol.omni_range, 6.2)
 
 
 func _is_player_or_camera_descendant(node: Node) -> bool:
@@ -608,12 +662,21 @@ func _run_distance_cull() -> void:
 		var lp := l.global_position
 		var dx := absf(lp.x - cam_x)
 		var dy := absf(lp.y - cam_y)
+		# Keep District 01 underground bunker/sewer lights (Y < -1.1, Z > -3.5) and downward
+		# BunkerShaftSpot_* lights isolated from surface street lamps so they never steal
+		# gl_compatibility's 8-light-per-mesh slots.
+		var blocked_by_floor := false
+		if _current_scene_name == "Main":
+			if cam_y >= 0.2 and ((lp.y < -1.1 and lp.z > -3.5) or l.name.begins_with("Bunker")):
+				blocked_by_floor = true
+			elif cam_y < -1.2 and lp.y > -0.5:
+				blocked_by_floor = true
 		if was_culled:
-			if dx <= LIGHT_ENABLE_DX and dy <= LIGHT_ENABLE_DY:
+			if not blocked_by_floor and dx <= LIGHT_ENABLE_DX and dy <= LIGHT_ENABLE_DY:
 				l.visible = true
 				l.set_meta("_mobile_culled", false)
 		else:
-			if l.visible and (dx > LIGHT_DISABLE_DX or dy > LIGHT_DISABLE_DY):
+			if l.visible and (blocked_by_floor or dx > LIGHT_DISABLE_DX or dy > LIGHT_DISABLE_DY):
 				l.visible = false
 				l.set_meta("_mobile_culled", true)
 		li -= 1
@@ -746,7 +809,103 @@ func get_mobile_diagnostics() -> Dictionary:
 		"visible_actors": vis_actors,
 		"total_actors": _tracked_ambient_actors.size(),
 		"batch_stats": _last_batch_stats.duplicate(),
+		"d01_slice_stats": _last_d01_slice_stats.duplicate(),
 	}
+
+
+func _slice_district_01_road_slabs(scene: Node) -> Dictionary:
+	## Slices ONLY long horizontal road/sidewalk BoxMesh slabs (size.x > 14m) in District 01
+	## into <= 12m visual X-segments keeping their exact original world-space Material & UV tiling
+	## (leaving all StaticBody3D / CollisionShape3D physics colliders 100% untouched).
+	## Eliminates gl_compatibility's 8-light-per-mesh dropout and random dry/dark asphalt patches.
+	var candidates: Array[MeshInstance3D] = []
+	var stack: Array[Node] = [scene]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if _is_sliceable_d01_road_slab(mi):
+				candidates.append(mi)
+		for child in n.get_children():
+			stack.append(child)
+
+	var slabs_sliced := 0
+	var segments_created := 0
+	for mi in candidates:
+		if not is_instance_valid(mi) or mi.get_parent() == null:
+			continue
+		var bm := mi.mesh as BoxMesh
+		if bm == null:
+			continue
+		var total_w := bm.size.x
+		var seg_count := int(ceil(total_w / D01_ROAD_SLICE_MAX_SEG_X))
+		if seg_count < 2:
+			continue
+		var seg_w := total_w / float(seg_count)
+		var seg_mesh := BoxMesh.new()
+		seg_mesh.size = Vector3(seg_w, bm.size.y, bm.size.z)
+
+		var parent := mi.get_parent()
+		var base_pos := mi.position
+		var x_start := -total_w * 0.5
+		for i in range(seg_count):
+			var seg := MeshInstance3D.new()
+			seg.name = "%s_Slice_%d" % [mi.name, i]
+			seg.mesh = seg_mesh
+			seg.material_override = mi.material_override
+			seg.cast_shadow = mi.cast_shadow
+			seg.layers = mi.layers
+			seg.gi_mode = mi.gi_mode
+			seg.extra_cull_margin = mi.extra_cull_margin
+			seg.position = Vector3(base_pos.x + x_start + seg_w * (float(i) + 0.5), base_pos.y, base_pos.z)
+			seg.set_meta("_mobile_road_slice", true)
+			parent.add_child(seg)
+			segments_created += 1
+
+		mi.visible = false
+		mi.set_meta("_mobile_sliced_source", true)
+		slabs_sliced += 1
+
+	return {
+		"slabs_sliced": slabs_sliced,
+		"segments_created": segments_created,
+	}
+
+
+func _is_sliceable_d01_road_slab(mi: MeshInstance3D) -> bool:
+	if mi == null or not mi.visible or mi.get_parent() == null:
+		return false
+	if mi.get_child_count() > 0:
+		return false
+	if mi.has_meta("_mobile_road_slice") or mi.has_meta("_mobile_sliced_source"):
+		return false
+	if not (mi.mesh is BoxMesh):
+		return false
+	var bm := mi.mesh as BoxMesh
+	if bm.size.x <= D01_ROAD_SLICE_THRESHOLD_X:
+		return false
+	# Strictly horizontal road / sidewalk / floor slabs
+	if bm.size.y > 1.5 or bm.size.z < 0.8:
+		return false
+	if not mi.rotation.is_equal_approx(Vector3.ZERO) or not mi.scale.is_equal_approx(Vector3.ONE):
+		return false
+	var mat := mi.material_override
+	if not (mat is ShaderMaterial):
+		return false
+	var sh := (mat as ShaderMaterial).shader
+	if sh == null or not D01_WORLD_UV_SLICE_SHADERS.has(sh.resource_path):
+		return false
+	var tag := (mi.name + " " + mi.get_parent().name).to_lower()
+	return (
+		tag.contains("asphalt")
+		or tag.contains("sidewalk")
+		or tag.contains("promenade")
+		or tag.contains("outskirtsground")
+		or tag.contains("outskirtsterrain")
+		or tag.contains("sewerfloor")
+		or tag.contains("tmartfloor")
+		or tag.contains("_floor")
+	)
 
 
 func _has_cli_flag(flag: String) -> bool:

@@ -87,6 +87,7 @@ var _varken_boss: EnemyBoss = null
 var _varken_lockout_notified: bool = false
 var _fx_time: float = 0.0
 var _crackle_audio_cooldown: float = 0.0
+var _mobile_multimesh_stats: Dictionary = {}
 
 
 func build_district() -> Vector3:
@@ -158,6 +159,10 @@ func build_district() -> Vector3:
 	_build_ocean_and_ships_vista()
 	_register_zone_spawn_markers()
 	_cache_schedule_board_rows()
+	_mobile_multimesh_stats.clear()
+	var mrp := get_node_or_null("/root/MobileRuntimeProfile")
+	if mrp != null and bool(mrp.get("is_mobile_active")):
+		_mobile_multimesh_stats = _optimize_d07_mobile_multimesh()
 
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_signal("quests_changed") and not qm.is_connected("quests_changed", _on_quests_changed):
@@ -2042,3 +2047,423 @@ func _make_emissive_mat(albedo: Color, emit_col: Color, energy: float) -> Standa
 	mat.emission_energy_multiplier = energy
 	mat.roughness = 0.42
 	return mat
+
+
+func get_mobile_multimesh_stats() -> Dictionary:
+	return _mobile_multimesh_stats.duplicate()
+
+
+# ==============================================================================
+# MOBILE-ONLY MULTIMESH INSTANCING (gl_compatibility CPU DRAW-CALL REDUCTION)
+# ==============================================================================
+
+const _D07_METRIC_SCALED_BOX_SHADERS: PackedStringArray = [
+	"res://shaders/d07_harbor_crane_metal.gdshader",
+	"res://shaders/d07_bridge_steel.gdshader",
+	"res://shaders/weathered_wall.gdshader",
+	"res://shaders/d07_harbor_concrete.gdshader",
+	"res://shaders/d07_harbor_catwalk.gdshader",
+]
+const _D07_EXACT_MESH_SHADERS: PackedStringArray = [
+	"res://shaders/d07_harbor_container.gdshader",
+	"res://shaders/d07_ship_hull.gdshader",
+]
+const _D07_MMI_CHUNK_X: float = 96.0
+
+
+func _optimize_d07_mobile_multimesh() -> Dictionary:
+	## Converts repeated identical static geometry in District 07 into spatially chunked
+	## MultiMeshInstance3D batches using the EXACT original Mesh & Material (ZERO shader edits,
+	## ZERO vertex-color replacement, ZERO texture corruption).
+	## Also batches static children of each bobbing CargoShip into ship-local MultiMeshInstance3D
+	## nodes parented directly to that ship so bobbing animation remains 100% identical.
+	var anim_roots := _collect_d07_animated_root_ids()
+	var ship_roots: Dictionary = {}
+	for bs in _bobbing_ships:
+		if bs is Dictionary and bs.get("node") is Node3D:
+			var sn := bs["node"] as Node3D
+			ship_roots[sn.get_instance_id()] = sn
+
+	var animated_mat_ids: Dictionary = {}
+	for m in _arc_mats:
+		if m != null:
+			animated_mat_ids[m.get_instance_id()] = true
+	for m in _beacon_mats:
+		if m != null:
+			animated_mat_ids[m.get_instance_id()] = true
+	for m in _amber_beacon_mats:
+		if m != null:
+			animated_mat_ids[m.get_instance_id()] = true
+	for m in _buoy_mats:
+		if m != null:
+			animated_mat_ids[m.get_instance_id()] = true
+	if _spire_lift_seal_mat != null:
+		animated_mat_ids[_spire_lift_seal_mat.get_instance_id()] = true
+
+	var before_mi := 0
+	var buckets: Dictionary = {} # key -> {mesh, mat, cast_shadow, layers, parent_node, items: Array}
+	var unit_boxes: Dictionary = {}
+	var unit_cyls: Dictionary = {}
+	var unit_sphs: Dictionary = {}
+
+	var builder_inv := global_transform.affine_inverse()
+	var ship_inv_cache: Dictionary = {}
+	for sid in ship_roots.keys():
+		ship_inv_cache[sid] = (ship_roots[sid] as Node3D).global_transform.affine_inverse()
+
+	var stack: Array = [[self, false, 0]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node = item[0]
+		var is_anim: bool = item[1]
+		var ship_id: int = item[2]
+		var nid := n.get_instance_id()
+
+		if ship_roots.has(nid):
+			ship_id = nid
+		elif anim_roots.has(nid) or n is InteractableProp:
+			is_anim = true
+
+		if n is MeshInstance3D:
+			before_mi += 1
+			var mi := n as MeshInstance3D
+			if not is_anim and _is_d07_multimesh_candidate(mi):
+				var entry := _classify_d07_multimesh_entry(
+					mi,
+					ship_id,
+					ship_roots,
+					builder_inv,
+					ship_inv_cache,
+					animated_mat_ids,
+					unit_boxes,
+					unit_cyls,
+					unit_sphs
+				)
+				if not entry.is_empty():
+					var bkey: String = str(entry["key"])
+					if not buckets.has(bkey):
+						buckets[bkey] = {
+							"mesh": entry["mesh"],
+							"mat": entry["mat"],
+							"cast_shadow": mi.cast_shadow,
+							"layers": mi.layers,
+							"gi_mode": mi.gi_mode,
+							"parent_node": entry["parent_node"],
+							"items": [],
+						}
+					(buckets[bkey]["items"] as Array).append({
+						"mi": mi,
+						"xform": entry["xform"],
+					})
+
+		for child in n.get_children():
+			stack.append([child, is_anim, ship_id])
+
+	var mmi_root := Node3D.new()
+	mmi_root.name = "D07MobileMultiMeshes"
+	add_child(mmi_root)
+
+	var mmi_created := 0
+	var meshes_instanced := 0
+	var to_cleanup: Array[MeshInstance3D] = []
+
+	for bkey in buckets.keys():
+		var b: Dictionary = buckets[bkey]
+		var items: Array = b["items"]
+		if items.size() < 2:
+			continue
+
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = b["mesh"] as Mesh
+		mm.instance_count = items.size()
+		for i in range(items.size()):
+			var it: Dictionary = items[i]
+			mm.set_instance_transform(i, it["xform"] as Transform3D)
+			to_cleanup.append(it["mi"] as MeshInstance3D)
+
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "D07MMI_%d" % mmi_created
+		mmi.multimesh = mm
+		mmi.material_override = b["mat"] as Material
+		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+		mmi.layers = int(b["layers"])
+		mmi.gi_mode = int(b["gi_mode"]) as GeometryInstance3D.GIMode
+
+		var target_parent := b["parent_node"] as Node3D
+		if target_parent == null:
+			target_parent = mmi_root
+		target_parent.add_child(mmi)
+
+		mmi_created += 1
+		meshes_instanced += items.size()
+
+	# Clean up converted MeshInstance3D nodes safely (deepest children first so parents with
+	# converted children can also be freed; any node still holding unbatched children keeps its node
+	# with mesh = null so children remain visible and attached).
+	to_cleanup.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool:
+		return a.get_path().get_name_count() > b.get_path().get_name_count()
+	)
+	var freed_count := 0
+	for mi in to_cleanup:
+		if not is_instance_valid(mi):
+			continue
+		if mi.get_child_count() == 0 and mi.get_parent() != null:
+			mi.get_parent().remove_child(mi)
+			mi.queue_free()
+			freed_count += 1
+		else:
+			mi.mesh = null
+
+	var after_mi := before_mi - freed_count
+	return {
+		"before_mesh_instances": before_mi,
+		"after_mesh_instances": after_mi,
+		"multimesh_nodes": mmi_created,
+		"meshes_instanced": meshes_instanced,
+		"nodes_freed": freed_count,
+	}
+
+
+func _collect_d07_animated_root_ids() -> Dictionary:
+	var ids: Dictionary = {}
+	if _entities_root != null:
+		ids[_entities_root.get_instance_id()] = true
+	for n in _spinning_fans:
+		if n != null:
+			ids[n.get_instance_id()] = true
+	for n in _radars:
+		if n != null:
+			ids[n.get_instance_id()] = true
+	for n in _lighthouse_pivots:
+		if n != null:
+			ids[n.get_instance_id()] = true
+	for n in _arc_filaments:
+		if n != null:
+			ids[n.get_instance_id()] = true
+	for arr in [
+		_electrical_faults,
+		_welder_bays,
+		_swinging_hooks,
+		_steam_valves,
+		_moving_vessels,
+		_bridge_traffic,
+		_drifting_clouds,
+		_buoys,
+		_seagulls,
+		_perched_seagulls,
+		_air_traffic,
+		_schedule_board_rows,
+	]:
+		for d in arr:
+			if d is Dictionary:
+				for v in (d as Dictionary).values():
+					if v is Node:
+						ids[(v as Node).get_instance_id()] = true
+	return ids
+
+
+func _is_d07_multimesh_candidate(mi: MeshInstance3D) -> bool:
+	if not mi.visible or mi.mesh == null or mi.material_override == null:
+		return false
+	if mi.is_in_group("d07_schedule_board_rows") or mi.is_in_group("d07_front_quay_wall"):
+		return false
+	if mi.global_transform.basis.determinant() <= 0.00001:
+		return false
+	return mi.mesh is BoxMesh or mi.mesh is CylinderMesh or mi.mesh is SphereMesh
+
+
+func _classify_d07_multimesh_entry(
+	mi: MeshInstance3D,
+	ship_id: int,
+	ship_roots: Dictionary,
+	builder_inv: Transform3D,
+	ship_inv_cache: Dictionary,
+	animated_mat_ids: Dictionary,
+	unit_boxes: Dictionary,
+	unit_cyls: Dictionary,
+	unit_sphs: Dictionary
+) -> Dictionary:
+	var mat := mi.material_override
+	var m := mi.mesh
+	var base_xform: Transform3D = (
+		(ship_inv_cache[ship_id] as Transform3D) * mi.global_transform
+		if ship_id != 0
+		else builder_inv * mi.global_transform
+	)
+	var parent_node: Node3D = ship_roots[ship_id] as Node3D if ship_id != 0 else null
+	var spatial_tag: String = (
+		"ship:%d" % ship_id
+		if ship_id != 0
+		else "cx:%d" % int(floor(mi.global_position.x / _D07_MMI_CHUNK_X))
+	)
+	var common_suffix := "|%s|cs=%d|ly=%d|gi=%d" % [spatial_tag, mi.cast_shadow, mi.layers, mi.gi_mode]
+
+	# Case 1: Untextured StandardMaterial3D (bolts, drain bars, rungs, railings, pilings, rocks, etc.)
+	if mat is StandardMaterial3D:
+		var sm := mat as StandardMaterial3D
+		if _std_mat_has_any_texture(sm):
+			return {}
+		var is_anim_mat := animated_mat_ids.has(sm.get_instance_id())
+		var mat_key := (
+			"StdID:%d" % sm.get_instance_id()
+			if is_anim_mat
+			else "Std:%s|r=%.2f|m=%.2f|tr=%d|sm=%d|c=%d|e=%d:%s:%.2f" % [
+				sm.albedo_color.to_html(true),
+				sm.roughness,
+				sm.metallic,
+				sm.transparency,
+				sm.shading_mode,
+				sm.cull_mode,
+				int(sm.emission_enabled),
+				sm.emission.to_html(false) if sm.emission_enabled else "",
+				sm.emission_energy_multiplier if sm.emission_enabled else 0.0,
+			]
+		)
+		if m is BoxMesh:
+			var bm := m as BoxMesh
+			if bm.size.x > 40.0 or bm.subdivide_width > 0 or bm.subdivide_height > 0 or bm.subdivide_depth > 0:
+				return {}
+			var ub: BoxMesh = unit_boxes.get("unit", null)
+			if ub == null:
+				ub = BoxMesh.new()
+				ub.size = Vector3.ONE
+				unit_boxes["unit"] = ub
+			var inst_xform := base_xform * Transform3D(Basis.from_scale(bm.size), Vector3.ZERO)
+			return {
+				"key": "UBox|" + mat_key + common_suffix,
+				"mesh": ub,
+				"mat": mat,
+				"xform": inst_xform,
+				"parent_node": parent_node,
+			}
+		if m is CylinderMesh:
+			var cm := m as CylinderMesh
+			if is_equal_approx(cm.top_radius, cm.bottom_radius) and cm.rings == 1 and cm.cap_top and cm.cap_bottom:
+				var seg_key := cm.radial_segments
+				var uc: CylinderMesh = unit_cyls.get(seg_key, null)
+				if uc == null:
+					uc = CylinderMesh.new()
+					uc.top_radius = 1.0
+					uc.bottom_radius = 1.0
+					uc.height = 1.0
+					uc.radial_segments = seg_key
+					uc.rings = 1
+					unit_cyls[seg_key] = uc
+				var r := cm.top_radius
+				var inst_xform := base_xform * Transform3D(Basis.from_scale(Vector3(r, cm.height, r)), Vector3.ZERO)
+				return {
+					"key": "UCyl(%d)|" % seg_key + mat_key + common_suffix,
+					"mesh": uc,
+					"mat": mat,
+					"xform": inst_xform,
+					"parent_node": parent_node,
+				}
+			var ec_key := "ECyl(%.3f,%.3f,%.3f,%d,%d)|" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments, cm.rings]
+			return {
+				"key": ec_key + mat_key + common_suffix,
+				"mesh": m,
+				"mat": mat,
+				"xform": base_xform,
+				"parent_node": parent_node,
+			}
+		if m is SphereMesh:
+			var spm := m as SphereMesh
+			if is_equal_approx(spm.height, spm.radius * 2.0):
+				var skey := "%d_%d" % [spm.radial_segments, spm.rings]
+				var us: SphereMesh = unit_sphs.get(skey, null)
+				if us == null:
+					us = SphereMesh.new()
+					us.radius = 1.0
+					us.height = 2.0
+					us.radial_segments = spm.radial_segments
+					us.rings = spm.rings
+					unit_sphs[skey] = us
+				var rad := spm.radius
+				var inst_xform := base_xform * Transform3D(Basis.from_scale(Vector3(rad, rad, rad)), Vector3.ZERO)
+				return {
+					"key": "USph(%s)|" % skey + mat_key + common_suffix,
+					"mesh": us,
+					"mat": mat,
+					"xform": inst_xform,
+					"parent_node": parent_node,
+				}
+		return {}
+
+	# Case 2: Safe D07 ShaderMaterials (exact original ShaderMaterial preserved!)
+	if mat is ShaderMaterial:
+		var shm := mat as ShaderMaterial
+		if shm.shader == null:
+			return {}
+		var spath := shm.shader.resource_path
+		var smat_key := "Shd:%d" % shm.get_instance_id()
+
+		# Shipping containers & ship hull parts: strictly EXACT mesh size (scale = 1,1,1) for 100% identical UVs/stencils!
+		if _D07_EXACT_MESH_SHADERS.has(spath):
+			if m is BoxMesh:
+				var bm := m as BoxMesh
+				if bm.size.x > 40.0:
+					return {}
+				var ekey := "EBox(%.3f,%.3f,%.3f)|" % [bm.size.x, bm.size.y, bm.size.z]
+				return {
+					"key": ekey + smat_key + common_suffix,
+					"mesh": m,
+					"mat": mat,
+					"xform": base_xform,
+					"parent_node": parent_node,
+				}
+			if m is CylinderMesh:
+				var cm := m as CylinderMesh
+				var eckey := "ECylEx(%.3f,%.3f,%.3f,%d)|" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments]
+				return {
+					"key": eckey + smat_key + common_suffix,
+					"mesh": m,
+					"mat": mat,
+					"xform": base_xform,
+					"parent_node": parent_node,
+				}
+			return {}
+
+		# Metric-scaled world/object-space PBR shaders (crane metal, bridge steel, concrete, catwalk, wall)
+		if _D07_METRIC_SCALED_BOX_SHADERS.has(spath):
+			if m is BoxMesh:
+				var bm := m as BoxMesh
+				if bm.size.x > 40.0 or bm.subdivide_width > 0 or bm.subdivide_height > 0 or bm.subdivide_depth > 0:
+					return {}
+				var ub: BoxMesh = unit_boxes.get("unit", null)
+				if ub == null:
+					ub = BoxMesh.new()
+					ub.size = Vector3.ONE
+					unit_boxes["unit"] = ub
+				var inst_xform := base_xform * Transform3D(Basis.from_scale(bm.size), Vector3.ZERO)
+				return {
+					"key": "UBoxShd|" + smat_key + common_suffix,
+					"mesh": ub,
+					"mat": mat,
+					"xform": inst_xform,
+					"parent_node": parent_node,
+				}
+			if m is CylinderMesh:
+				var cm := m as CylinderMesh
+				var ec_key := "ECylShd(%.3f,%.3f,%.3f,%d)|" % [cm.top_radius, cm.bottom_radius, cm.height, cm.radial_segments]
+				return {
+					"key": ec_key + smat_key + common_suffix,
+					"mesh": m,
+					"mat": mat,
+					"xform": base_xform,
+					"parent_node": parent_node,
+				}
+	return {}
+
+
+func _std_mat_has_any_texture(sm: StandardMaterial3D) -> bool:
+	return (
+		sm.albedo_texture != null
+		or sm.normal_texture != null
+		or sm.roughness_texture != null
+		or sm.metallic_texture != null
+		or sm.emission_texture != null
+		or sm.ao_texture != null
+		or sm.heightmap_texture != null
+		or sm.detail_albedo != null
+	)
