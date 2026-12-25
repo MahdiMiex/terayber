@@ -1,8 +1,9 @@
 class_name Player3D
 extends CharacterBody3D
 
-## Grounded 2.5D Cyberpunk Protagonist using AnimatedSprite3D + SpriteFrames (32px/m),
-## footstep dust puffs, dodge afterimages, squash/stretch landing, crate pushing, and tactical combat.
+## Full 3D Third-Person Cyberpunk Protagonist using articulated PlayerRig3D (no flat 2D sprite),
+## camera-relative WASD depth movement, smooth 3D facing rotation, safe district Z-bounds,
+## procedural 3D animations, footstep dust puffs, 3D dodge afterimages, and tactical combat.
 
 signal nearby_prompts_changed(interact_prompt: String, hack_prompt: String)
 signal grapple_target_changed(anchor: Node3D, is_swinging: bool)
@@ -43,12 +44,12 @@ const GRAPPLE_CHEST_Y: float = 1.15
 const BOOM_MANTLE_GRACE_Y: float = 1.35
 const HERO_LANDING_MIN_DROP_Y: float = 5.5
 
-const Z_MIN: float = -1.75
-const Z_MAX: float = 1.05
-const INTERACT_RANGE: float = 2.4
-const HACK_RANGE: float = 6.0
+const Z_MIN: float = -1.90
+const Z_MAX: float = 3.05
+const INTERACT_RANGE: float = 2.6
+const HACK_RANGE: float = 6.2
 
-const PALETTE_SWAP_SHADER := preload("res://shaders/pixel_palette_swap.gdshader")
+const PLAYER_RIG_3D_SCRIPT := preload("res://src/entities/player/player_rig_3d.gd")
 const COMPANION_3D_SCRIPT := preload("res://src/entities/companion/companion_3d.gd")
 
 var health: HealthComponent
@@ -56,6 +57,11 @@ var combat: CombatComponent
 var camera_rig: Node3D
 
 var _facing_dir: int = 1
+var _facing_yaw: float = deg_to_rad(-54.0)
+var _target_facing_yaw: float = deg_to_rad(-54.0)
+var _facing_vec: Vector3 = Vector3(0.809, 0.0, -0.588)
+var _turn_rate: float = 0.0
+var _cached_scene_kind: String = ""
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _hurt_timer: float = 0.0
@@ -115,8 +121,7 @@ var _grapple_core_mat: StandardMaterial3D = null
 var _wind_streak_mesh: QuadMesh = null
 var _wind_streak_mat: StandardMaterial3D = null
 
-var _sprite: AnimatedSprite3D
-var _palette_mat: ShaderMaterial
+var _rig: PlayerRig3D
 var _contact_shadow: MeshInstance3D
 var _shadow_ray: RayCast3D
 var _active_archetype: String = ""
@@ -140,8 +145,8 @@ var _gold_dust_mat: StandardMaterial3D
 
 func _ready() -> void:
 	PixelArtFactory.ensure_initialized()
-	collision_layer = 2       # Player
-	collision_mask = 1 | 16   # Terrain + PropSolid
+	collision_layer = 2            # Player
+	collision_mask = 1 | 16 | 32   # Terrain + PropSolid + DepthBounds
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.35
 
@@ -175,41 +180,21 @@ func _setup_collision() -> void:
 
 
 func _setup_visuals() -> void:
-	_sprite = get_node_or_null("AnimatedSprite3D") as AnimatedSprite3D
-	if _sprite == null:
-		_sprite = AnimatedSprite3D.new()
-		_sprite.name = "AnimatedSprite3D"
-		add_child(_sprite)
+	# Remove any legacy flat 2D AnimatedSprite3D so the player is 100% articulated 3D geometry
+	var legacy_spr := get_node_or_null("AnimatedSprite3D")
+	if legacy_spr != null:
+		legacy_spr.queue_free()
 
+	_rig = get_node_or_null("PlayerRig3D") as PlayerRig3D
+	if _rig == null:
+		_rig = PLAYER_RIG_3D_SCRIPT.new() as PlayerRig3D
+		_rig.name = "PlayerRig3D"
+		add_child(_rig)
+	_rig.position = Vector3.ZERO
+	_rig.rotation = Vector3(0.0, _facing_yaw, 0.0)
 	_active_archetype = GameState.player_archetype
-	_sprite.sprite_frames = PixelArtFactory.get_player_frames(_active_archetype)
-	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("idle"):
-		_sprite.animation = "idle"
-		_sprite.play("idle")
-	var px_sz := PixelArtFactory.get_player_pixel_size(_active_archetype)
-	var spr_h := PixelArtFactory.get_player_sprite_height(_active_archetype)
-	_sprite.pixel_size = px_sz
-	_sprite.shaded = true
-	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sprite.centered = true
-	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
 
-	_palette_mat = ShaderMaterial.new()
-	_palette_mat.shader = PALETTE_SWAP_SHADER
-	_palette_mat.set_shader_parameter("enable_palette_swap", 1.0)
-	_palette_mat.set_shader_parameter("saturation_mult", 0.80)
-	_palette_mat.set_shader_parameter("rim_strength", 0.28)
-	_palette_mat.set_shader_parameter("wrap_backlight", 0.48)
-	_sprite.material_override = _palette_mat
-	if not _sprite.frame_changed.is_connected(_sync_sprite_shader_texture):
-		_sprite.frame_changed.connect(_sync_sprite_shader_texture)
-	if not _sprite.animation_changed.is_connected(_sync_sprite_shader_texture):
-		_sprite.animation_changed.connect(_sync_sprite_shader_texture)
-	_sync_sprite_shader_texture()
-
-	_contact_shadow = PixelArtFactory.create_contact_shadow_mesh(0.42, 0.22)
+	_contact_shadow = PixelArtFactory.create_contact_shadow_mesh(0.46, 0.42)
 	add_child(_contact_shadow)
 	_shadow_ray = RayCast3D.new()
 	_shadow_ray.name = "ContactShadowRay"
@@ -223,11 +208,11 @@ func _setup_visuals() -> void:
 		_shoulder_light = OmniLight3D.new()
 		_shoulder_light.name = "ShoulderLight"
 		add_child(_shoulder_light)
-	_shoulder_light.position = Vector3(0.0, 1.45, 0.55)
+	_shoulder_light.position = Vector3(0.0, 1.48, 0.45)
 	_shoulder_light.light_color = Color("#ffe0b8")
-	_shoulder_light.light_energy = 0.10
+	_shoulder_light.light_energy = 0.14
 	_shoulder_light.light_volumetric_fog_energy = 0.0
-	_shoulder_light.omni_range = 2.4
+	_shoulder_light.omni_range = 2.6
 	_shoulder_light.omni_attenuation = 1.45
 	_shoulder_light.shadow_enabled = false
 
@@ -237,10 +222,10 @@ func _setup_visuals() -> void:
 		rim_light.name = "PlayerRimLight"
 		add_child(rim_light)
 	rim_light.position = Vector3(0.0, 2.05, -0.42)
-	rim_light.light_color = Color("#ffcf94")
-	rim_light.light_energy = 0.08
+	rim_light.light_color = Color("#86e8ff")
+	rim_light.light_energy = 0.12
 	rim_light.light_volumetric_fog_energy = 0.0
-	rim_light.omni_range = 2.2
+	rim_light.omni_range = 2.4
 	rim_light.shadow_enabled = false
 
 	_setup_companion_drone()
@@ -270,78 +255,11 @@ func _setup_companion_drone() -> void:
 	_companion_drone.add_child(_companion_drone_light)
 
 
-func _sync_sprite_shader_texture() -> void:
-	if _sprite == null or _palette_mat == null or _sprite.sprite_frames == null:
-		return
-	var anim := _sprite.animation
-	if not _sprite.sprite_frames.has_animation(anim):
-		return
-	var count := _sprite.sprite_frames.get_frame_count(anim)
-	if count <= 0:
-		return
-	var frame_idx := clampi(_sprite.frame, 0, count - 1)
-	var tex := _sprite.sprite_frames.get_frame_texture(anim, frame_idx)
-	if tex != null:
-		_palette_mat.set_shader_parameter("sprite_texture", tex)
-
-
 func _apply_customization() -> void:
-	var arch := GameState.player_archetype
-	if _sprite != null and arch != _active_archetype:
-		_active_archetype = arch
-		var cur_anim := _sprite.animation
-		_sprite.sprite_frames = PixelArtFactory.get_player_frames(arch)
-		var px_sz := PixelArtFactory.get_player_pixel_size(arch)
-		var spr_h := PixelArtFactory.get_player_sprite_height(arch)
-		_sprite.pixel_size = px_sz
-		_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
-		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(cur_anim):
-			_sprite.play(cur_anim)
-		else:
-			PixelArtFactory.safe_play(_sprite, "idle")
-		_sync_sprite_shader_texture()
-
-	var jp: Dictionary = GameState.JACKET_PRESETS.get(GameState.jacket_preset, GameState.JACKET_PRESETS["weathered_olive"])
-	var hp: Dictionary = GameState.HAIR_PRESETS.get(GameState.hair_preset, GameState.HAIR_PRESETS["neon_violet"])
-	var tp: Dictionary = GameState.TRIM_PRESETS.get(GameState.trim_preset, GameState.TRIM_PRESETS["synth_lavender"])
+	_active_archetype = GameState.player_archetype
 	var glow_col: Color = GameState.get_active_glow_color(false)
-
-	if _palette_mat != null:
-		if arch == "arthur":
-			if PixelArtFactory.is_craftpix_arthur_active():
-				# Preserve 1 Biker's dark #38002c outline ink; remap jacket, navy sleeves/pants, hair & tech accent cleanly
-				_palette_mat.set_shader_parameter("src_jacket_primary", Color("#e6336a"))
-				_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#222a5c"))
-				_palette_mat.set_shader_parameter("src_hair_primary", Color("#683c34"))
-				_palette_mat.set_shader_parameter("src_hair_secondary", Color("#4e2c26"))
-				_palette_mat.set_shader_parameter("src_trim_primary", Color("#663b93"))
-				_palette_mat.set_shader_parameter("src_trim_secondary", Color("#2c5b6d"))
-				_palette_mat.set_shader_parameter("src_glow_color", Color("#158968"))
-			else:
-				_palette_mat.set_shader_parameter("src_jacket_primary", Color("#9c5c2a"))
-				_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#6b3b16"))
-				_palette_mat.set_shader_parameter("src_hair_primary", Color("#574b5e"))
-				_palette_mat.set_shader_parameter("src_hair_secondary", Color("#372e3d"))
-				_palette_mat.set_shader_parameter("src_trim_primary", Color("#d93b36"))
-				_palette_mat.set_shader_parameter("src_trim_secondary", Color("#8a1e1c"))
-				_palette_mat.set_shader_parameter("src_glow_color", Color("#ff2245"))
-		else:
-			_palette_mat.set_shader_parameter("src_jacket_primary", Color("#ffd800"))
-			_palette_mat.set_shader_parameter("src_jacket_secondary", Color("#ec7809"))
-			_palette_mat.set_shader_parameter("src_hair_primary", Color("#c51aea"))
-			_palette_mat.set_shader_parameter("src_hair_secondary", Color("#93278f"))
-			_palette_mat.set_shader_parameter("src_trim_primary", Color("#fcfcfc"))
-			_palette_mat.set_shader_parameter("src_trim_secondary", Color("#a096d1"))
-			_palette_mat.set_shader_parameter("src_glow_color", Color("#ff2245"))
-
-		_palette_mat.set_shader_parameter("jacket_primary", jp["primary"])
-		_palette_mat.set_shader_parameter("jacket_secondary", jp["secondary"])
-		_palette_mat.set_shader_parameter("hair_primary", hp["primary"])
-		_palette_mat.set_shader_parameter("hair_secondary", hp["secondary"])
-		_palette_mat.set_shader_parameter("trim_primary", tp["primary"])
-		_palette_mat.set_shader_parameter("trim_secondary", tp["secondary"])
-		_palette_mat.set_shader_parameter("glow_color", glow_col)
-
+	if _rig != null:
+		_rig.apply_customization()
 	if _companion_drone != null:
 		_companion_drone.visible = GameState.companion_drone_enabled
 	if _companion_drone_sprite != null:
@@ -458,7 +376,7 @@ func _setup_components() -> void:
 	health.name = "HealthComponent"
 	health.sync_with_game_state = true
 	add_child(health)
-	health.set_flash_sprite(_sprite)
+	health.set_flash_rig(_rig)
 	health.damaged.connect(func(_amt: float, _src: Node3D) -> void:
 		_hurt_timer = 0.22
 		var am := get_node_or_null("/root/AudioManager")
@@ -517,6 +435,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack"):
 		if _active_swing_anchor != null:
 			return
+		var aim_wish := _get_camera_relative_wish_dir()
+		if aim_wish.length_squared() > 0.04:
+			face_direction_3d(aim_wish, true)
+		elif camera_rig != null and camera_rig.has_method("get_move_basis_xz"):
+			var basis_xz: Dictionary = camera_rig.call("get_move_basis_xz")
+			face_direction_3d(basis_xz["forward"] as Vector3, false)
 		combat.try_attack(_facing_dir)
 	elif event.is_action_pressed("parry"):
 		if _active_swing_anchor != null:
@@ -527,8 +451,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _active_swing_anchor != null:
 			_release_swing(true)
 			return
-		var mx := int(signf(Input.get_axis("move_left", "move_right")))
-		if combat.try_dodge(mx if mx != 0 else _facing_dir):
+		var wish_3d := _get_camera_relative_wish_dir()
+		var dodge_vec := wish_3d.normalized() if wish_3d.length_squared() > 0.04 else _facing_vec
+		var mx := (1 if dodge_vec.x >= 0.0 else -1) if absf(dodge_vec.x) > 0.05 else _facing_dir
+		if combat.try_dodge(mx, dodge_vec):
+			face_direction_3d(dodge_vec, true)
 			_notify_tutorial_action("dodge")
 			_dodge_ghosts_spawned = 0
 			_was_dodging = true
@@ -538,6 +465,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("shoot"):
 		if _active_swing_anchor != null:
 			return
+		if camera_rig != null and camera_rig.has_method("get_move_basis_xz"):
+			var basis_xz: Dictionary = camera_rig.call("get_move_basis_xz")
+			face_direction_3d(basis_xz["forward"] as Vector3, true)
 		combat.try_shoot(_facing_dir)
 	elif event.is_action_pressed("companion_assist"):
 		if GameState.companion_kairo_following:
@@ -546,8 +476,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				ally.try_trigger_assist()
 	elif event.is_action_pressed("interact"):
 		_scan_nearby_prompts()
-		if _climbing_ladder == null and _nearby_ladder != null and _nearby_ladder.is_shaft and global_position.y >= (_nearby_ladder.top_y - 0.55) and _nearby_ladder.can_climb_down(global_position):
-			_start_climbing(_nearby_ladder, true)
+		if _climbing_ladder == null and _nearby_ladder != null and (_nearby_ladder.can_climb_up(global_position) or _nearby_ladder.can_climb_down(global_position)):
+			var start_desc := _nearby_ladder.can_climb_down(global_position) and global_position.y >= (_nearby_ladder.top_y - 0.55)
+			_start_climbing(_nearby_ladder, start_desc)
 			_notify_tutorial_action("interact")
 		elif _nearest_interactable != null and is_instance_valid(_nearest_interactable):
 			if _nearest_interactable.has_method("interact"):
@@ -631,7 +562,7 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
 	var move_x := Input.get_axis("move_left", "move_right")
-	var move_z := Input.get_axis("move_depth_in", "move_depth_out")
+	var wish_3d := _get_camera_relative_wish_dir()
 
 	# Mid-air [Space] Hold effortless Spider-Man grapple latch when airborne near a locked crane hook!
 	if not is_on_floor() and _locked_swing_anchor != null and is_instance_valid(_locked_swing_anchor):
@@ -640,29 +571,27 @@ func _physics_process(delta: float) -> void:
 			_process_swing(delta)
 			return
 
+	# In 3D third-person, only auto-grab a ladder if directly aligned at the ladder rail and pushing straight into it (-Z)
 	if _nearby_ladder != null and _ladder_regrab_timer <= 0.0 and not combat.is_dodging():
-		var want_up := Input.is_action_pressed("move_depth_in")
-		var want_down := Input.is_action_pressed("move_depth_out")
-		if want_up and _nearby_ladder.can_climb_up(global_position):
-			_start_climbing(_nearby_ladder, false)
-			_process_ladder_climb(delta)
-			return
-		elif want_down and _nearby_ladder.can_climb_down(global_position):
-			_start_climbing(_nearby_ladder, true)
-			_process_ladder_climb(delta)
-			return
+		var close_to_rail := absf(global_position.x - _nearby_ladder.global_position.x) <= 0.65 and absf(global_position.z - _nearby_ladder.climb_z) <= 0.60
+		if close_to_rail and wish_3d.z < -0.68:
+			if _nearby_ladder.can_climb_up(global_position):
+				_start_climbing(_nearby_ladder, false)
+				_process_ladder_climb(delta)
+				return
+			elif _nearby_ladder.can_climb_down(global_position) and global_position.y >= (_nearby_ladder.top_y - 0.55):
+				_start_climbing(_nearby_ladder, true)
+				_process_ladder_climb(delta)
+				return
 
 	if combat.is_dodging():
 		var dodge_t := combat.get_dodge_progress()
-		var speed_curve := 13.6 * (1.0 - 0.58 * dodge_t * dodge_t)
-		velocity.x = float(combat.get_dodge_dir()) * speed_curve
-		velocity.z = 0.0
-		_facing_dir = combat.get_dodge_dir()
-		var dive_arc := sin(clampf(dodge_t, 0.0, 1.0) * PI)
-		if _sprite != null:
-			_sprite.rotation_degrees.z = -26.0 * float(_facing_dir) * dive_arc
-			_sprite.scale = Vector3(1.0 + 0.20 * dive_arc, 1.0 - 0.16 * dive_arc, 1.0)
-		# Spawn 3 staggered cyan-tinted pixel-art afterimage ghosts inside the dive-dodge i-frame window
+		var speed_curve := 13.4 * (1.0 - 0.56 * dodge_t * dodge_t)
+		var dvec: Vector3 = combat.get_dodge_dir_3d()
+		velocity.x = dvec.x * speed_curve
+		velocity.z = dvec.z * speed_curve
+		face_direction_3d(dvec, false)
+		# Spawn 3 staggered 3D cyan holographic afterimages inside the dive-dodge i-frame window
 		var ghost_marks := [0.06, 0.28, 0.52]
 		while _dodge_ghosts_spawned < ghost_marks.size() and combat.is_dodge_invulnerable() and dodge_t >= float(ghost_marks[_dodge_ghosts_spawned]):
 			_spawn_dodge_afterimage(_dodge_ghosts_spawned)
@@ -672,45 +601,49 @@ func _physics_process(delta: float) -> void:
 		if _was_dodging:
 			_was_dodging = false
 			_spawn_dodge_spray(global_position, _facing_dir, false)
-			if _sprite != null:
-				_sprite.scale = Vector3(1.16, 0.85, 1.0)
+			if _rig != null:
+				_rig.trigger_squash_stretch(Vector3(1.12, 0.88, 1.12))
 		if combat.is_lunging():
 			combat.tick_lunge(delta)
 		else:
-			var moving_now := absf(move_x) > 0.05
+			var wish_len := wish_3d.length()
+			var moving_now := wish_len > 0.06
 			var preserve_swing_glide := (not is_on_floor()) and _swing_air_momentum_timer > 0.0
 			if moving_now:
-				var new_dir := 1 if move_x > 0.0 else -1
-				if is_on_floor() and (not _was_moving or new_dir != _facing_dir):
+				var wish_dir := wish_3d / wish_len
+				var speed_mult := minf(wish_len, 1.0)
+				if is_on_floor() and not _was_moving:
 					_spawn_dust_puff(global_position, 4)
-				_facing_dir = new_dir
+				if not combat.is_attacking() and not combat.is_parrying():
+					face_direction_3d(wish_dir, false)
 				var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-				var speed := MOVE_SPEED
+				var speed := MOVE_SPEED * speed_mult
 				if Input.is_action_pressed("interact") and _is_near_push_crate():
 					speed = 3.6
-					_nearest_interactable.call("push_step", signf(move_x), delta)
-				if preserve_swing_glide and (velocity.x * move_x > 0.0) and absf(velocity.x) > speed:
-					# Preserve thrilling post-swing forward flight speed instead of clamping down to MOVE_SPEED!
-					velocity.x = move_toward(velocity.x, move_x * speed, 3.2 * delta)
+					_nearest_interactable.call("push_step", signf(wish_dir.x) if absf(wish_dir.x) > 0.15 else float(_facing_dir), delta)
+				var target_vx := wish_dir.x * speed
+				var target_vz := wish_dir.z * speed
+				if preserve_swing_glide and (velocity.x * wish_dir.x > 0.0) and absf(velocity.x) > speed:
+					velocity.x = move_toward(velocity.x, target_vx, 3.2 * delta)
+					velocity.z = move_toward(velocity.z, target_vz, accel * delta)
 				else:
-					velocity.x = move_toward(velocity.x, move_x * speed, accel * delta)
+					var hvel := Vector2(velocity.x, velocity.z).move_toward(Vector2(target_vx, target_vz), accel * delta)
+					velocity.x = hvel.x
+					velocity.z = hvel.y
 			else:
 				var decel := GROUND_DECEL if is_on_floor() else (3.6 if preserve_swing_glide else AIR_DECEL)
-				velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+				var hvel := Vector2(velocity.x, velocity.z).move_toward(Vector2.ZERO, decel * delta)
+				velocity.x = hvel.x
+				velocity.z = hvel.y
 			_was_moving = moving_now
-
-			if absf(move_z) > 0.05:
-				velocity.z = move_toward(velocity.z, move_z * DEPTH_SPEED, GROUND_ACCEL * delta)
-			else:
-				velocity.z = move_toward(velocity.z, 0.0, GROUND_DECEL * delta)
 
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not combat.is_dodging():
 		velocity.y = sqrt(2.0 * GRAVITY_UP * JUMP_HEIGHT)
 		_jump_buffer_timer = 0.0
 		_coyote_timer = 0.0
 		_spawn_dust_puff(global_position, 5)
-		if _sprite != null:
-			_sprite.scale = Vector3(0.88, 1.12, 1.0)
+		if _rig != null:
+			_rig.trigger_squash_stretch(Vector3(0.90, 1.12, 0.90))
 
 	if Input.is_action_just_released("jump") and velocity.y > 0.0 and _swing_air_momentum_timer <= 0.0:
 		velocity.y *= 0.45
@@ -720,7 +653,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = maxf(velocity.y - g * delta, -MAX_FALL_SPEED)
 
 	move_and_slide()
-	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+	var z_bounds := _get_safe_z_bounds()
+	global_position.z = clampf(global_position.z, z_bounds.x, z_bounds.y)
 
 	# Forgiving 1.35m crane boom-lip mantle when approaching the lip of an elevated deck mid-air!
 	if not is_on_floor() and _try_start_boom_lip_mantle(move_x):
@@ -734,8 +668,8 @@ func _physics_process(delta: float) -> void:
 				_trigger_hero_landing_roll(fall_drop)
 			else:
 				_spawn_dust_puff(global_position, 6)
-				if _sprite != null:
-					_sprite.scale = Vector3(1.12, 0.88, 1.0)
+				if _rig != null:
+					_rig.trigger_squash_stretch(Vector3(1.12, 0.88, 1.12))
 				if _airborne_time >= LANDING_MIN_AIRBORNE_SEC and _footstep_cooldown <= 0.0:
 					_footstep_cooldown = FOOTSTEP_MIN_COOLDOWN
 					var am_land := get_node_or_null("/root/AudioManager")
@@ -892,72 +826,117 @@ func _scan_nearby_prompts() -> void:
 
 
 func _update_animation(delta: float) -> void:
-	if _sprite == null:
+	if _rig == null:
 		return
 
-	_sprite.flip_h = _facing_dir < 0
-	if combat == null or not combat.is_dodging():
-		if _active_swing_anchor != null:
-			_sprite.scale = _sprite.scale.lerp(Vector3(0.95, 1.07, 1.0), 1.0 - exp(-12.0 * delta))
-			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, _swing_tilt_deg, 1.0 - exp(-15.0 * delta))
-		elif _hero_land_timer > 0.0:
-			var roll_t := clampf(_hero_land_timer / 0.28, 0.0, 1.0)
-			var roll_arc := sin(roll_t * PI)
-			_sprite.scale = _sprite.scale.lerp(Vector3(1.18, 0.78, 1.0), 1.0 - exp(-18.0 * delta))
-			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, -24.0 * float(_hero_land_dir) * roll_arc, 1.0 - exp(-22.0 * delta))
-		else:
-			_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
-			var target_tilt := (-10.0 * float(_facing_dir)) if (combat != null and (combat.is_lunging() or combat.is_attacking())) else 0.0
-			if not is_on_floor() and _swing_air_momentum_timer > 0.0:
-				target_tilt = clampf(-velocity.x * 1.1, -18.0, 18.0)
-			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-20.0 * delta))
+	# Smoothly rotate 3D articulated character toward target yaw
+	var prev_yaw := _facing_yaw
+	var turn_speed := 18.0 if (combat != null and (combat.is_attacking() or combat.is_dodging())) else 14.0
+	_facing_yaw = lerp_angle(_facing_yaw, _target_facing_yaw, 1.0 - exp(-turn_speed * delta))
+	_turn_rate = wrapf(_facing_yaw - prev_yaw, -PI, PI) / maxf(delta, 0.001)
+	_facing_vec = Vector3(-sin(_facing_yaw), 0.0, -cos(_facing_yaw)).normalized()
+	if absf(_facing_vec.x) > 0.08:
+		_facing_dir = 1 if _facing_vec.x >= 0.0 else -1
+	_rig.rotation = Vector3(0.0, _facing_yaw, 0.0)
 
-	var target_anim := "idle"
-	if _hurt_timer > 0.0:
-		target_anim = "hurt"
-	elif _active_swing_anchor != null:
-		target_anim = "jump"
-	elif _mantle_timer > 0.0:
-		target_anim = "jump"
-	elif _hero_land_timer > 0.0 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("dodge"):
-		target_anim = "dodge"
-	elif _climbing_ladder != null:
-		target_anim = "climb"
-	elif combat != null:
-		if combat.is_dodging():
-			target_anim = "dodge"
-		elif combat.is_shooting():
-			target_anim = "shoot"
-		elif combat.is_parrying():
-			target_anim = "parry"
-		elif combat.is_attacking():
-			target_anim = "attack"
-		elif not is_on_floor():
-			if velocity.y < -0.5 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("fall"):
-				target_anim = "fall"
-			else:
-				target_anim = "jump"
-		elif Vector2(velocity.x, velocity.z).length() > 0.35:
-			target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
-	elif not is_on_floor():
-		if velocity.y < -0.5 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("fall"):
-			target_anim = "fall"
-		else:
-			target_anim = "jump"
-	elif Vector2(velocity.x, velocity.z).length() > 0.35:
-		target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	var state := {
+		"horiz_speed": horiz_speed,
+		"vel_y": velocity.y,
+		"on_floor": is_on_floor(),
+		"dodging": combat != null and combat.is_dodging(),
+		"dodge_progress": combat.get_dodge_progress() if combat != null else 0.0,
+		"attacking": combat != null and combat.is_attacking(),
+		"attack_progress": combat.get_attack_progress() if combat != null else 0.0,
+		"combo_step": combat.get_last_attack_step() if combat != null else 0,
+		"parrying": combat != null and combat.is_parrying(),
+		"shooting": combat != null and combat.is_shooting(),
+		"climbing": _climbing_ladder != null,
+		"swinging": _active_swing_anchor != null,
+		"swing_tilt_deg": _swing_tilt_deg,
+		"hurt": _hurt_timer > 0.0,
+		"hero_land_t": clampf(_hero_land_timer / 0.28, 0.0, 1.0),
+		"turn_rate": _turn_rate,
+	}
+	_rig.update_procedural_anim(delta, state)
 
-	if target_anim == "climb":
-		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("climb"):
-			if _sprite.animation != "climb":
-				_sprite.play("climb")
-			if absf(velocity.y) < 0.15:
-				_sprite.pause()
-			elif not _sprite.is_playing():
-				_sprite.play("climb")
+
+func _get_camera_relative_wish_dir() -> Vector3:
+	var in_x := Input.get_axis("move_left", "move_right")
+	var in_fwd := Input.get_axis("move_depth_out", "move_depth_in")
+	if absf(in_x) < 0.04 and absf(in_fwd) < 0.04:
+		return Vector3.ZERO
+	var cam_fwd := Vector3(0.0, 0.0, -1.0)
+	var cam_right := Vector3(1.0, 0.0, 0.0)
+	if camera_rig != null and camera_rig.has_method("get_move_basis_xz"):
+		var basis_xz: Dictionary = camera_rig.call("get_move_basis_xz")
+		cam_fwd = basis_xz["forward"] as Vector3
+		cam_right = basis_xz["right"] as Vector3
+	var wish := cam_right * in_x + cam_fwd * in_fwd
+	wish.y = 0.0
+	if wish.length() > 1.0:
+		wish = wish.normalized()
+	return wish
+
+
+func _resolve_scene_kind() -> String:
+	if not _cached_scene_kind.is_empty():
+		return _cached_scene_kind
+	var p := get_parent()
+	if p != null:
+		if p.name == "District07":
+			_cached_scene_kind = "district_07"
+			return _cached_scene_kind
+		elif p.name == "EdenSanctuary":
+			_cached_scene_kind = "eden_sanctuary"
+			return _cached_scene_kind
+		elif p.name == "SyndicateSpire":
+			_cached_scene_kind = "syndicate_spire"
+			return _cached_scene_kind
+	var sp := ""
+	if get_tree() != null and get_tree().current_scene != null:
+		sp = str(get_tree().current_scene.scene_file_path).to_lower()
+	if sp.ends_with("district_07.tscn"):
+		_cached_scene_kind = "district_07"
+	elif sp.ends_with("eden_sanctuary.tscn"):
+		_cached_scene_kind = "eden_sanctuary"
+	elif sp.ends_with("syndicate_spire.tscn"):
+		_cached_scene_kind = "syndicate_spire"
 	else:
-		PixelArtFactory.safe_play(_sprite, target_anim)
-	_sync_sprite_shader_texture()
+		_cached_scene_kind = "main"
+	return _cached_scene_kind
+
+
+func _get_safe_z_bounds() -> Vector2:
+	# Returns Vector2(z_min, z_max) safe walkable depth bounds per district & elevation
+	var kind := _resolve_scene_kind()
+	var pos := global_position
+	match kind:
+		"district_07":
+			if pos.y >= 2.2:
+				return Vector2(-1.55, 0.85)
+			return Vector2(-1.80, 2.85)
+		"eden_sanctuary":
+			if pos.x >= 16.5 and pos.x <= 27.5 and pos.y < 3.0:
+				return Vector2(-1.50, 1.50)
+			return Vector2(-1.80, 2.85)
+		"syndicate_spire":
+			if pos.y >= 2.2:
+				return Vector2(-1.65, 0.15)
+			return Vector2(-1.85, 2.85)
+		_:
+			# District 01 (main.tscn): Rooftop, Underground, Clinic, T-Mart, Outskirts, Street
+			if pos.y <= -28.0:
+				return Vector2(-1.75, 2.15)
+			if pos.y <= -15.0:
+				return Vector2(-1.70, 2.05)
+			if pos.y < -1.5:
+				return Vector2(-1.70, 2.05)
+			if pos.y >= 1.8 and pos.x <= 8.5:
+				return Vector2(-1.65, 0.92)
+			if pos.x < -28.0:
+				return Vector2(-1.90, 3.40)
+			return Vector2(-1.85, 3.05)
 
 
 func _get_vfx_host() -> Node:
@@ -1118,49 +1097,9 @@ func _spawn_dodge_spray(world_pos: Vector3, dir: int, takeoff: bool) -> void:
 
 func _spawn_dodge_afterimage(ghost_idx: int = 0) -> void:
 	var scene_root := _get_vfx_host()
-	if _sprite == null or scene_root == null:
+	if _rig == null or scene_root == null:
 		return
-	var sf := _sprite.sprite_frames
-	if sf == null:
-		return
-	var anim := _sprite.animation
-	if not sf.has_animation(anim):
-		return
-	var fcount := sf.get_frame_count(anim)
-	if fcount <= 0:
-		return
-	var tex := sf.get_frame_texture(anim, clampi(_sprite.frame, 0, fcount - 1))
-	if tex == null:
-		return
-
-	var ghost := Sprite3D.new()
-	ghost.name = "DodgeAfterimage_%d" % ghost_idx
-	ghost.add_to_group("dodge_afterimages")
-	ghost.add_to_group("combat_vfx")
-	ghost.texture = tex
-	ghost.pixel_size = PixelArtFactory.get_player_pixel_size(_active_archetype)
-	ghost.flip_h = _sprite.flip_h
-	ghost.rotation_degrees = _sprite.rotation_degrees
-	ghost.scale = _sprite.scale
-	ghost.shaded = false
-	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ghost.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	# Crisp translucent cyan-tinted pixel-art ghost (alpha 0.42 -> 0.0 over 0.22s, zero bloom blowout)
-	ghost.modulate = Color(0.42, 0.93, 1.0, 0.42)
-	var cfx := get_node_or_null("/root/CombatFXManager")
-	if cfx != null and cfx.has_method("create_cyan_afterimage_material"):
-		ghost.material_override = cfx.call("create_cyan_afterimage_material", tex, 0.42)
-	scene_root.add_child(ghost)
-	var trail_back := 0.14 + float(ghost_idx) * 0.06
-	var z_back := 0.06 + float(ghost_idx) * 0.015
-	ghost.global_position = _sprite.global_position - Vector3(float(_facing_dir) * trail_back, 0.0, z_back)
-
-	if cfx != null and cfx.has_method("register_fade_ghost"):
-		cfx.call("register_fade_ghost", ghost, 0.42, 0.22)
-	else:
-		var tw := ghost.create_tween()
-		tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
-		tw.finished.connect(ghost.queue_free)
+	_rig.spawn_3d_dodge_afterimage(scene_root, ghost_idx)
 
 
 func is_climbing() -> bool:
@@ -1220,8 +1159,8 @@ func _stop_climbing(jump_off: bool = false, move_x: float = 0.0) -> void:
 		velocity.y = sqrt(2.0 * GRAVITY_UP * JUMP_HEIGHT) * 0.85
 		velocity.x = move_x * MOVE_SPEED
 		_spawn_dust_puff(global_position, 4)
-		if _sprite != null:
-			_sprite.scale = Vector3(0.88, 1.12, 1.0)
+		if _rig != null:
+			_rig.trigger_squash_stretch(Vector3(0.90, 1.12, 0.90))
 	_cleanup_pass_through_exceptions(false)
 
 
@@ -1282,15 +1221,16 @@ func _process_ladder_climb(delta: float) -> void:
 			_update_animation(delta)
 			return
 
-	# Smoothly center onto ladder rails without fighting Z bounds
+	var z_bounds := _get_safe_z_bounds()
 	var target_x := lad.global_position.x
-	var target_z := clampf(lad.climb_z, Z_MIN, Z_MAX)
+	var target_z := clampf(lad.climb_z, z_bounds.x, z_bounds.y)
 	global_position.x = lerpf(global_position.x, target_x, 1.0 - exp(-12.0 * delta))
 	global_position.z = lerpf(global_position.z, target_z, 1.0 - exp(-12.0 * delta))
+	face_direction_3d(Vector3(0.0, 0.0, -1.0), false)
 
 	velocity = Vector3(0.0, climb_in * CLIMB_SPEED, 0.0)
 	move_and_slide()
-	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+	global_position.z = clampf(global_position.z, z_bounds.x, z_bounds.y)
 
 	# Auto step-off at top onto upper platform
 	if global_position.y >= (lad.top_y + 0.03) and climb_in >= 0.0:
@@ -1321,6 +1261,34 @@ func get_facing_dir() -> int:
 func set_facing_dir(dir: int) -> void:
 	if dir != 0:
 		_facing_dir = 1 if dir > 0 else -1
+		face_direction_3d(Vector3(float(_facing_dir), 0.0, 0.0), false)
+
+
+func face_direction_3d(dir_3d: Vector3, snap: bool = false) -> void:
+	var flat := Vector3(dir_3d.x, 0.0, dir_3d.z)
+	if flat.length_squared() < 0.0004:
+		return
+	flat = flat.normalized()
+	_target_facing_yaw = atan2(-flat.x, -flat.z)
+	if snap:
+		_facing_yaw = _target_facing_yaw
+		_facing_vec = flat
+		if _rig != null:
+			_rig.rotation = Vector3(0.0, _facing_yaw, 0.0)
+	if absf(flat.x) > 0.08:
+		_facing_dir = 1 if flat.x >= 0.0 else -1
+
+
+func get_facing_yaw() -> float:
+	return _facing_yaw
+
+
+func get_facing_vector_3d() -> Vector3:
+	return _facing_vec
+
+
+func get_rig_3d() -> PlayerRig3D:
+	return _rig
 
 
 func _notify_tutorial_action(action_tag: String) -> void:
@@ -1646,8 +1614,8 @@ func _start_swing(anchor: Node3D, trigger_mode: String) -> void:
 		_grapple_cable_root.visible = true
 	_spawn_grapple_latch_flash(_swing_anchor_pos)
 	_spawn_grapple_latch_flash(_get_grapple_hand_world_pos(), 0.55)
-	if _sprite != null:
-		_sprite.scale = Vector3(0.90, 1.14, 1.0)
+	if _rig != null:
+		_rig.trigger_squash_stretch(Vector3(0.92, 1.12, 0.92))
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_grapple_latch"):
@@ -1720,7 +1688,8 @@ func _process_swing(delta: float) -> void:
 	velocity = Vector3(vel_2d.x, vel_2d.y, vel_z)
 
 	move_and_slide()
-	global_position.z = clampf(global_position.z, Z_MIN, Z_MAX)
+	var swing_zb := _get_safe_z_bounds()
+	global_position.z = clampf(global_position.z, swing_zb.x, swing_zb.y)
 
 	# Update tangential velocity gently from actual motion if a solid wall blocked the arc
 	if is_on_wall():
@@ -1734,9 +1703,10 @@ func _process_swing(delta: float) -> void:
 		if am != null and am.has_method("play_swing_whoosh"):
 			am.call("play_swing_whoosh", clampf(absf(_swing_tangential_vel) / 14.0, 0.7, 1.5), -9.5)
 
-	# Smoothly face swing direction & compute dynamic Spider-Man sprite lean angle
+	# Smoothly face swing direction & compute dynamic Spider-Man lean angle
 	if absf(velocity.x) > 0.85:
 		_facing_dir = 1 if velocity.x > 0.0 else -1
+		face_direction_3d(Vector3(float(_facing_dir), 0.0, 0.0), false)
 	var rope_angle_deg := rad_to_deg(atan2(r_hat.x, -r_hat.y))
 	_swing_tilt_deg = clampf(rope_angle_deg * 0.45 - clampf(_swing_tangential_vel * 0.85, -16.0, 16.0), -34.0, 34.0)
 
@@ -1785,8 +1755,8 @@ func _release_swing(with_boost: bool = true) -> void:
 		_facing_dir = 1 if launch_dir >= 0.0 else -1
 		_swing_air_momentum_timer = 0.90
 		_airborne_peak_y = global_position.y
-		if _sprite != null:
-			_sprite.scale = Vector3(0.88, 1.15, 1.0)
+		if _rig != null:
+			_rig.trigger_squash_stretch(Vector3(0.90, 1.14, 0.90))
 		_spawn_wind_streaks(global_position + Vector3(0.0, 1.0, 0.0), velocity)
 		var am := get_node_or_null("/root/AudioManager")
 		if am != null and am.has_method("play_swing_whoosh"):
@@ -1807,6 +1777,8 @@ func _cancel_swing_clean() -> void:
 
 
 func _get_grapple_hand_world_pos() -> Vector3:
+	if _rig != null:
+		return _rig.get_left_hand_world_pos()
 	return global_position + Vector3(float(_facing_dir) * 0.24, 1.32, 0.08)
 
 
@@ -1968,8 +1940,8 @@ func _process_boom_mantle(delta: float) -> void:
 		_airborne_time = 0.0
 		_airborne_peak_y = global_position.y
 		_was_on_floor = true
-		if _sprite != null:
-			_sprite.scale = Vector3(1.10, 0.90, 1.0)
+		if _rig != null:
+			_rig.trigger_squash_stretch(Vector3(1.10, 0.90, 1.10))
 	GameState.update_player_district(global_position)
 	_update_companion_drone(delta)
 	_update_contact_shadow()
@@ -1987,8 +1959,8 @@ func _trigger_hero_landing_roll(fall_drop: float) -> void:
 	velocity.x = float(_hero_land_dir) * maxf(absf(velocity.x) * 0.55, 3.6)
 	_spawn_dust_puff(global_position, 14)
 	_spawn_dodge_spray(global_position, _hero_land_dir, false)
-	if _sprite != null:
-		_sprite.scale = Vector3(1.24, 0.74, 1.0)
+	if _rig != null:
+		_rig.trigger_squash_stretch(Vector3(1.22, 0.76, 1.22))
 	if camera_rig != null and camera_rig.has_method("add_shake"):
 		var shake_amt := clampf(0.14 + (fall_drop - HERO_LANDING_MIN_DROP_Y) * 0.012, 0.16, 0.28)
 		camera_rig.call("add_shake", shake_amt, Vector2(0.0, -1.0))

@@ -633,16 +633,22 @@ func _make_painted_foliage_card_mat(
 # PART 2: 375m MULTI-ELEVATION PROMENADE & CLIMBABLE GRAND STAIRWAYS
 # ==============================================================================
 func _build_corridor_bounds_and_multi_elevation_promenade() -> void:
-	# Playable 2.5D corridor bounds spanning X = -15..+362, Y = -6..+36
+	# Playable 3D corridor bounds (invisible Z-planes on layer 32 so SpringArm3D ignores them!)
 	var bounds := StaticBody3D.new()
 	bounds.name = "DepthBounds"
-	bounds.collision_layer = 1
+	bounds.collision_layer = 32
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
-	_add_collider_box(bounds, Vector3(382.0, 44.0, 0.4), Vector3(173.5, 14.0, -2.02))
-	_add_collider_box(bounds, Vector3(382.0, 44.0, 0.4), Vector3(173.5, 14.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.2, 44.0, 6.0), Vector3(WORLD_MIN_X - 0.6, 14.0, -0.4))
-	_add_collider_box(bounds, Vector3(1.2, 44.0, 6.0), Vector3(WORLD_MAX_X + 0.6, 14.0, -0.4))
+	_add_collider_box(bounds, Vector3(382.0, 44.0, 0.4), Vector3(173.5, 14.0, -2.12))
+	_add_collider_box(bounds, Vector3(382.0, 44.0, 0.4), Vector3(173.5, 14.0, 3.25))
+
+	var x_bounds := StaticBody3D.new()
+	x_bounds.name = "EdenEndBounds"
+	x_bounds.collision_layer = 1
+	x_bounds.collision_mask = 0
+	_world_root.add_child(x_bounds)
+	_add_collider_box(x_bounds, Vector3(1.2, 44.0, 10.0), Vector3(WORLD_MIN_X - 0.6, 14.0, 0.5))
+	_add_collider_box(x_bounds, Vector3(1.2, 44.0, 10.0), Vector3(WORLD_MAX_X + 0.6, 14.0, 0.5))
 
 	# 1. LOWER PROMENADE (Y = 0.0): X = -26..+17.5 (West) & X = +26.5..+168.4 (East)
 	_create_solid_block("SkyPromenadeLowerWest", Vector3(43.5, 1.2, 6.3), Vector3(-4.25, -0.6, 0.70), _stone_promenade_mat)

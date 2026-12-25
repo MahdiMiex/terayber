@@ -545,17 +545,23 @@ func _on_station_built(station_id: String) -> void:
 
 
 func _build_depth_corridor_and_road() -> void:
+	# World X end-bulkheads stay on Terrain layer 1; invisible Z corridor planes sit on layer 32
+	# so Third-Person SpringArm3D (mask 1|16) collides only with real 3D walls/terrain!
 	var bounds := StaticBody3D.new()
 	bounds.name = "DepthBounds"
-	bounds.collision_layer = 1
+	bounds.collision_layer = 32
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
+	_add_collider_box(bounds, Vector3(388.0, 26.0, 0.4), Vector3(27.5, 5.0, -2.18))
+	_add_collider_box(bounds, Vector3(388.0, 26.0, 0.4), Vector3(27.5, 5.0, 3.65))
 
-	# Corridor spans X: -165.0 .. +220.0 (385m total width centered at X=+27.5) and Y: -8 .. +18
-	_add_collider_box(bounds, Vector3(388.0, 26.0, 0.4), Vector3(27.5, 5.0, -2.02))
-	_add_collider_box(bounds, Vector3(388.0, 26.0, 0.4), Vector3(27.5, 5.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(-165.6, 5.0, -0.4))
-	_add_collider_box(bounds, Vector3(1.2, 26.0, 6.0), Vector3(220.6, 5.0, -0.4))
+	var x_bounds := StaticBody3D.new()
+	x_bounds.name = "WorldEndBounds"
+	x_bounds.collision_layer = 1
+	x_bounds.collision_mask = 0
+	_world_root.add_child(x_bounds)
+	_add_collider_box(x_bounds, Vector3(1.2, 26.0, 10.0), Vector3(-165.6, 5.0, 0.6))
+	_add_collider_box(x_bounds, Vector3(1.2, 26.0, 10.0), Vector3(220.6, 5.0, 0.6))
 
 	# Biome 1 Golden-Hour Outskirts ground using real Ground037 PBR maps (X: -182 .. -28)
 	var out_mat := PixelArtFactory.get_outskirts_ground_material()
@@ -4089,11 +4095,11 @@ func _build_clinic_interior() -> void:
 
 	var clinic_bounds := StaticBody3D.new()
 	clinic_bounds.name = "ClinicDepthBounds"
-	clinic_bounds.collision_layer = 1
+	clinic_bounds.collision_layer = 32
 	clinic_bounds.collision_mask = 0
 	_world_root.add_child(clinic_bounds)
-	_add_collider_box(clinic_bounds, Vector3(14.0, 6.0, 0.4), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, -2.02))
-	_add_collider_box(clinic_bounds, Vector3(14.0, 6.0, 0.4), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, 1.25))
+	_add_collider_box(clinic_bounds, Vector3(14.0, 6.0, 0.4), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, -2.05))
+	_add_collider_box(clinic_bounds, Vector3(14.0, 6.0, 0.4), Vector3(60.0, CLINIC_INTERIOR_Y + 2.5, 2.45))
 
 	# Warm tungsten overhead lamp + subtle muted cyan monitor glow
 	var lamp_mat := _make_emissive_mat(Color("#ffd7a3"), Color("#ffb870"), 1.35)
@@ -4198,11 +4204,11 @@ func _build_biome_4_tmart_interior() -> void:
 
 	var tmart_bounds := StaticBody3D.new()
 	tmart_bounds.name = "TMartDepthBounds"
-	tmart_bounds.collision_layer = 1
+	tmart_bounds.collision_layer = 32
 	tmart_bounds.collision_mask = 0
 	_world_root.add_child(tmart_bounds)
-	_add_collider_box(tmart_bounds, Vector3(46.0, 14.0, 0.4), Vector3(144.0, floor_y + 6.0, -2.02))
-	_add_collider_box(tmart_bounds, Vector3(46.0, 14.0, 0.4), Vector3(144.0, floor_y + 6.0, 1.25))
+	_add_collider_box(tmart_bounds, Vector3(46.0, 14.0, 0.4), Vector3(144.0, floor_y + 6.0, -2.10))
+	_add_collider_box(tmart_bounds, Vector3(46.0, 14.0, 0.4), Vector3(144.0, floor_y + 6.0, 2.55))
 
 	# High Exposed Steel Roof Rafters & Skylight Openings (3 dusty moonlight shafts vs flickering warm bulbs)
 	var roof_y := floor_y + 10.6

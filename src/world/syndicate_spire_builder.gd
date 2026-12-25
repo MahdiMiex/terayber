@@ -614,16 +614,22 @@ func _build_deck_and_bounds() -> void:
 	_build_overhead_conduit_run(240.0, 306.0, 7.25, -4.35, false)
 	_build_overhead_conduit_run(310.0, 382.0, 7.35, -4.60, true)
 
-	# Depth corridor walls & west/east physical bulkheads
+	# Depth corridor walls (invisible Z-planes on layer 32 so SpringArm3D ignores them!) & west/east physical bulkheads
 	var bounds := StaticBody3D.new()
 	bounds.name = "SpireDepthBounds"
-	bounds.collision_layer = 1
+	bounds.collision_layer = 32
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
-	_add_collider_box(bounds, Vector3(410.0, 14.0, 0.4), Vector3(185.0, 6.0, -2.02))
-	_add_collider_box(bounds, Vector3(410.0, 14.0, 0.4), Vector3(185.0, 6.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.0, 14.0, 8.0), Vector3(WORLD_MIN_X - 0.5, 6.0, -0.3))
-	_add_collider_box(bounds, Vector3(1.0, 14.0, 8.0), Vector3(WORLD_MAX_X + 0.5, 6.0, -0.3))
+	_add_collider_box(bounds, Vector3(410.0, 14.0, 0.4), Vector3(185.0, 6.0, -2.15))
+	_add_collider_box(bounds, Vector3(410.0, 14.0, 0.4), Vector3(185.0, 6.0, 3.25))
+
+	var x_bounds := StaticBody3D.new()
+	x_bounds.name = "SpireEndBounds"
+	x_bounds.collision_layer = 1
+	x_bounds.collision_mask = 0
+	_world_root.add_child(x_bounds)
+	_add_collider_box(x_bounds, Vector3(1.0, 14.0, 10.0), Vector3(WORLD_MIN_X - 0.5, 6.0, 0.5))
+	_add_collider_box(x_bounds, Vector3(1.0, 14.0, 10.0), Vector3(WORLD_MAX_X + 0.5, 6.0, 0.5))
 
 	_create_visual_box("SpireWestBulkhead", Vector3(1.6, 10.2, 9.2), Vector3(WORLD_MIN_X - 0.8, 5.0, -3.2), _bulkhead_mat_clinical)
 	_create_visual_box("SpireEastBulkhead", Vector3(1.6, 10.2, 9.2), Vector3(WORLD_MAX_X + 0.8, 5.0, -3.2), _bulkhead_mat_core)

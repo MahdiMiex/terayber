@@ -17,6 +17,7 @@ var damage_multiplier: float = 1.0
 var invulnerable_timer: float = 0.0
 var stun_timer: float = 0.0
 var flash_target: SpriteBase3D
+var flash_rig_target: Node3D
 
 var _flash_timer: float = 0.0
 var _base_modulate: Color = Color.WHITE
@@ -55,6 +56,8 @@ func _process(delta: float) -> void:
 				flash_target.modulate = _base_modulate
 				if flash_target.material_override is ShaderMaterial:
 					(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.0)
+			if flash_rig_target != null and is_instance_valid(flash_rig_target) and flash_rig_target.has_method("set_hit_flash"):
+				flash_rig_target.call("set_hit_flash", 0.0)
 
 	if invulnerable_timer <= 0.0 and stun_timer <= 0.0 and _flash_timer <= 0.0:
 		set_process(false)
@@ -66,15 +69,24 @@ func set_flash_sprite(sprite: SpriteBase3D) -> void:
 		_base_modulate = flash_target.modulate
 
 
+func set_flash_rig(rig: Node3D) -> void:
+	flash_rig_target = rig
+
+
 func trigger_subtle_flash(flash_strength: float = 0.25, duration: float = 0.07) -> void:
-	if flash_target == null or not is_instance_valid(flash_target):
+	var has_sprite := flash_target != null and is_instance_valid(flash_target)
+	var has_rig := flash_rig_target != null and is_instance_valid(flash_rig_target) and flash_rig_target.has_method("set_hit_flash")
+	if not has_sprite and not has_rig:
 		return
 	var clamped_strength := clampf(flash_strength, 0.0, 0.42)
 	current_hit_flash = clamped_strength
-	if flash_target.material_override is ShaderMaterial:
-		(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", clamped_strength)
-	else:
-		flash_target.modulate = Color(1.12, 0.78, 0.78, 1.0)
+	if has_sprite:
+		if flash_target.material_override is ShaderMaterial:
+			(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", clamped_strength)
+		else:
+			flash_target.modulate = Color(1.12, 0.78, 0.78, 1.0)
+	if has_rig:
+		flash_rig_target.call("set_hit_flash", clamped_strength)
 	_flash_timer = maxf(_flash_timer, clampf(duration, 0.01, 0.08))
 	set_process(true)
 
@@ -96,6 +108,11 @@ func take_damage(amount: float, source: Node3D = null) -> bool:
 			(flash_target.material_override as ShaderMaterial).set_shader_parameter("hit_flash_amount", 0.38)
 		else:
 			flash_target.modulate = Color(1.15, 0.72, 0.72, 1.0)
+		_flash_timer = 0.08
+		set_process(true)
+	if flash_rig_target != null and is_instance_valid(flash_rig_target) and flash_rig_target.has_method("set_hit_flash"):
+		current_hit_flash = 0.38
+		flash_rig_target.call("set_hit_flash", 0.38)
 		_flash_timer = 0.08
 		set_process(true)
 

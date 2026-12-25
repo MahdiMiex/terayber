@@ -782,16 +782,22 @@ func _build_concrete_quay_and_bounds() -> void:
 		_create_visual_box("QuayCleatBase_%d" % bx, Vector3(0.42, 0.08, 0.18), Vector3(fx + 5.5, SIDEWALK_Y + 0.04, -5.56), cleat_iron)
 		_create_cylinder("QuayCleatHorn_%d" % bx, 0.048, 0.56, Vector3(fx + 5.5, SIDEWALK_Y + 0.14, -5.56), Vector3(0.0, 0.0, 90.0), cleat_iron)
 
-	# Expanded 2.5D depth corridor walls (Y = -2 .. +42 so running/swinging on 6-7 story Y=+19.2m booms stays bounded!)
+	# Expanded 3D depth corridor walls (invisible Z-planes on layer 32 so SpringArm3D ignores them!)
 	var bounds := StaticBody3D.new()
 	bounds.name = "D07DepthBounds"
-	bounds.collision_layer = 1
+	bounds.collision_layer = 32
 	bounds.collision_mask = 0
 	_world_root.add_child(bounds)
-	_add_collider_box(bounds, Vector3(416.0, 44.0, 0.4), Vector3(187.0, 20.0, -2.02))
-	_add_collider_box(bounds, Vector3(416.0, 44.0, 0.4), Vector3(187.0, 20.0, 1.25))
-	_add_collider_box(bounds, Vector3(1.0, 44.0, 8.0), Vector3(WORLD_MIN_X - 0.5, 20.0, -0.3))
-	_add_collider_box(bounds, Vector3(1.0, 44.0, 8.0), Vector3(WORLD_MAX_X + 0.5, 20.0, -0.3))
+	_add_collider_box(bounds, Vector3(416.0, 44.0, 0.4), Vector3(187.0, 20.0, -2.12))
+	_add_collider_box(bounds, Vector3(416.0, 44.0, 0.4), Vector3(187.0, 20.0, 3.25))
+
+	var x_bounds := StaticBody3D.new()
+	x_bounds.name = "D07EndBounds"
+	x_bounds.collision_layer = 1
+	x_bounds.collision_mask = 0
+	_world_root.add_child(x_bounds)
+	_add_collider_box(x_bounds, Vector3(1.0, 44.0, 10.0), Vector3(WORLD_MIN_X - 0.5, 20.0, 0.5))
+	_add_collider_box(x_bounds, Vector3(1.0, 44.0, 10.0), Vector3(WORLD_MAX_X + 0.5, 20.0, 0.5))
 
 	# West harbor concrete customs bulkhead (strictly Z <= +1.2)
 	_create_visual_box("D07WestEndBulkhead", Vector3(1.4, 6.2, 5.4), Vector3(WORLD_MIN_X - 0.7, 3.1, -1.8), _mat_quay_wall)

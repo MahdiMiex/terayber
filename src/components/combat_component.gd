@@ -42,9 +42,11 @@ var health_component: HealthComponent
 var camera_rig: Node3D
 
 var combo_step: int = 0
+var _last_attack_step: int = 0
 var _combo_reset_timer: float = 0.0
 var _attack_cooldown_timer: float = 0.0
 var _attack_anim_timer: float = 0.0
+var _attack_anim_duration: float = 0.26
 
 var _parry_active_timer: float = 0.0
 var _parry_cooldown_timer: float = 0.0
@@ -53,6 +55,7 @@ var _dodge_timer: float = 0.0
 var _dodge_iframes_timer: float = 0.0
 var _dodge_cooldown_timer: float = 0.0
 var _dodge_dir: int = 1
+var _dodge_dir_3d: Vector3 = Vector3.RIGHT
 
 var _lunge_timer: float = 0.0
 var _lunge_target: Node3D = null
@@ -143,6 +146,16 @@ func is_attacking() -> bool:
 	return _attack_anim_timer > 0.0
 
 
+func get_attack_progress() -> float:
+	if _attack_anim_timer <= 0.0:
+		return 1.0
+	return clampf(1.0 - (_attack_anim_timer / maxf(0.05, _attack_anim_duration)), 0.0, 1.0)
+
+
+func get_last_attack_step() -> int:
+	return _last_attack_step
+
+
 func is_shooting() -> bool:
 	return _shoot_anim_timer > 0.0
 
@@ -151,9 +164,23 @@ func get_dodge_dir() -> int:
 	return _dodge_dir
 
 
+func get_dodge_dir_3d() -> Vector3:
+	return _dodge_dir_3d
+
+
+func _get_player_forward_3d(fallback_dir: int) -> Vector3:
+	if player != null and player.has_method("get_facing_vector_3d"):
+		var v: Vector3 = player.call("get_facing_vector_3d")
+		v.y = 0.0
+		if v.length_squared() > 0.001:
+			return v.normalized()
+	return Vector3(float(1 if fallback_dir >= 0 else -1), 0.0, 0.0)
+
+
 func _find_magnetic_target(facing_dir: int, max_range: float, require_parry_window: bool) -> Node3D:
 	if player == null or get_tree() == null:
 		return null
+	var fwd := _get_player_forward_3d(facing_dir)
 	var best: Node3D = null
 	var best_dist := INF
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
@@ -167,13 +194,16 @@ func _find_magnetic_target(facing_dir: int, max_range: float, require_parry_wind
 				continue
 
 		var delta_pos := enemy.global_position - player.global_position
-		if absf(delta_pos.y) > MELEE_RANGE_Y + 0.25 or absf(delta_pos.z) > MELEE_RANGE_Z + 0.15:
+		if absf(delta_pos.y) > MELEE_RANGE_Y + 0.35:
 			continue
-		if not require_parry_window and (delta_pos.x * float(facing_dir)) < -0.65:
+		var horiz := Vector3(delta_pos.x, 0.0, delta_pos.z)
+		var d_h := horiz.length()
+		if d_h > max_range:
 			continue
-		var d_x := absf(delta_pos.x)
-		if d_x <= max_range and d_x < best_dist:
-			best_dist = d_x
+		if not require_parry_window and d_h > 0.65 and horiz.normalized().dot(fwd) < -0.15:
+			continue
+		if d_h < best_dist:
+			best_dist = d_h
 			best = enemy
 	return best
 
@@ -188,22 +218,24 @@ func tick_lunge(delta: float) -> void:
 		_finish_pending_lunge()
 		return
 
-	var dx := target.global_position.x - player.global_position.x
-	var dir := 1 if dx >= 0.0 else -1
+	var to_t := target.global_position - player.global_position
+	var horiz := Vector3(to_t.x, 0.0, to_t.z)
+	var dist_h := horiz.length()
+	var dir_3d := horiz.normalized() if dist_h > 0.01 else _get_player_forward_3d(_lunge_dir)
+	var dir := 1 if dir_3d.x >= 0.0 else -1
 	_lunge_dir = dir
-	if player.has_method("set_facing_dir"):
+	if player.has_method("face_direction_3d"):
+		player.call("face_direction_3d", dir_3d, true)
+	elif player.has_method("set_facing_dir"):
 		player.call("set_facing_dir", dir)
 
-	var desired_x := target.global_position.x - float(dir) * LUNGE_STOP_DISTANCE
-	var gap := desired_x - player.global_position.x
-	var spd := clampf(absf(gap) / maxf(delta, 0.014), 14.0, 38.0)
-	player.velocity.x = signf(gap) * spd if absf(gap) > 0.08 else 0.0
-	var dz := target.global_position.z - player.global_position.z
-	player.velocity.z = clampf(dz * 14.0, -5.0, 5.0)
+	var gap := maxf(0.0, dist_h - LUNGE_STOP_DISTANCE)
+	var spd := clampf(gap / maxf(delta, 0.014), 14.0, 36.0) if gap > 0.08 else 0.0
+	player.velocity.x = dir_3d.x * spd
+	player.velocity.z = dir_3d.z * spd
 
-	var dist_x := absf(dx)
 	var stop_thresh := 1.48 if _pending_parry_target != null else (MELEE_RANGE_X * 0.88)
-	if dist_x <= stop_thresh or _lunge_timer <= 0.0:
+	if dist_h <= stop_thresh or _lunge_timer <= 0.0:
 		_finish_pending_lunge()
 
 
@@ -230,7 +262,10 @@ func try_attack(facing_dir: int) -> bool:
 		return false
 
 	_attack_cooldown_timer = ATTACK_COOLDOWN
-	_attack_anim_timer = 0.26
+	var current_step := combo_step
+	_last_attack_step = current_step
+	_attack_anim_duration = 0.30 if current_step == 2 else 0.26
+	_attack_anim_timer = _attack_anim_duration
 	_combo_reset_timer = COMBO_RESET_TIME
 
 	var dmg := COMBO_DAMAGES[combo_step] + float(GameState.melee_upgrade_level) * 6.0
@@ -239,42 +274,72 @@ func try_attack(facing_dir: int) -> bool:
 	if GameState.sora_weapon_upgraded:
 		dmg += 5.0
 	var kb_mult := 1.0 + float(GameState.melee_upgrade_level) * 0.18
-	var current_step := combo_step
 	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
 	_play_combat_sfx("melee_swing", -3.0, 0.07, 1.0 + float(current_step) * 0.05)
 
+	var fwd_3d := _get_player_forward_3d(facing_dir)
 	var target := _find_magnetic_target(facing_dir, MAGNETIC_LUNGE_RANGE, false)
 	if target != null:
-		var gap_x := absf(target.global_position.x - player.global_position.x)
-		var lunge_dir := 1 if target.global_position.x >= player.global_position.x else -1
-		if player.has_method("set_facing_dir"):
+		var to_t := target.global_position - player.global_position
+		var horiz := Vector3(to_t.x, 0.0, to_t.z)
+		var gap_h := horiz.length()
+		var dir_3d := horiz.normalized() if gap_h > 0.01 else fwd_3d
+		var lunge_dir := 1 if dir_3d.x >= 0.0 else -1
+		if player.has_method("face_direction_3d"):
+			player.call("face_direction_3d", dir_3d, true)
+		elif player.has_method("set_facing_dir"):
 			player.call("set_facing_dir", lunge_dir)
-		if gap_x > 1.45 and _has_safe_ground_ahead(lunge_dir, minf(gap_x - 0.85, 1.65)):
-			# Smooth fast Arkham/Replaced magnetic lunge closing gap up to 4.5m (clamped safely to walkable ground/catwalks)
+		if gap_h > 1.45 and _has_safe_ground_ahead_3d(dir_3d, minf(gap_h - 0.85, 1.65)):
 			_lunge_target = target
 			_lunge_dir = lunge_dir
-			_lunge_timer = clampf(gap_x / 36.0, 0.045, 0.11)
+			_lunge_timer = clampf(gap_h / 36.0, 0.045, 0.11)
 			_pending_melee_active = true
 			_pending_melee_step = current_step
 			_pending_melee_dmg = dmg
 			_pending_melee_kb_mult = kb_mult
 			_pending_parry_target = null
-			player.velocity.x = float(lunge_dir) * 26.0
+			player.velocity.x = dir_3d.x * 24.0
+			player.velocity.z = dir_3d.z * 24.0
 			action_triggered.emit("attack")
 			return true
 		facing_dir = lunge_dir
-		# Subtle ~0.7m close-quarters melee step-in lunge when enemy is within 2.6m in front of player
-		if gap_x <= STEP_IN_LUNGE_RANGE and gap_x > 0.72 and _has_safe_ground_ahead(lunge_dir, STEP_IN_LUNGE_DIST):
-			var step_dx := minf(STEP_IN_LUNGE_DIST, maxf(0.0, gap_x - 0.82))
-			player.velocity.x = float(lunge_dir) * clampf(step_dx * 11.5, 4.8, 8.6)
+		fwd_3d = dir_3d
+		if gap_h <= STEP_IN_LUNGE_RANGE and gap_h > 0.72 and _has_safe_ground_ahead_3d(dir_3d, STEP_IN_LUNGE_DIST):
+			var step_d := minf(STEP_IN_LUNGE_DIST, maxf(0.0, gap_h - 0.82))
+			var step_spd := clampf(step_d * 11.5, 4.4, 8.2)
+			player.velocity.x = dir_3d.x * step_spd
+			player.velocity.z = dir_3d.z * step_spd
 		else:
-			player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
+			var push_spd := 3.8 if current_step < 2 else 5.4
+			player.velocity.x = dir_3d.x * push_spd
+			player.velocity.z = dir_3d.z * push_spd
 	else:
-		player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
+		var push_spd := 3.8 if current_step < 2 else 5.4
+		player.velocity.x = fwd_3d.x * push_spd
+		player.velocity.z = fwd_3d.z * push_spd
 
 	_resolve_melee_hits(facing_dir, current_step, dmg, kb_mult, target)
 	action_triggered.emit("attack")
 	return true
+
+
+func _has_safe_ground_ahead_3d(dir_3d: Vector3, dist: float) -> bool:
+	if player == null or player.get_world_3d() == null:
+		return true
+	if not player.is_on_floor():
+		return true
+	var space := player.get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var flat := Vector3(dir_3d.x, 0.0, dir_3d.z)
+	if flat.length_squared() < 0.001:
+		return true
+	flat = flat.normalized()
+	var probe_start := player.global_position + flat * dist + Vector3(0.0, 0.35, 0.0)
+	var probe_end := probe_start + Vector3(0.0, -1.65, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(probe_start, probe_end, 1 | 16)
+	var hit := space.intersect_ray(query)
+	return not hit.is_empty()
 
 
 func _has_safe_ground_ahead(dir: int, dist: float) -> bool:
@@ -312,13 +377,7 @@ func get_last_cancel_kind() -> String:
 func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult: float, locked_target: Node3D = null) -> void:
 	if player == null or get_tree() == null:
 		return
-	var cfx := get_node_or_null("/root/CombatFXManager")
-	var arc_origin := player.global_position + Vector3(0.0, 1.06, 0.06)
-	if cfx != null and cfx.has_method("spawn_melee_slash_arc"):
-		cfx.call("spawn_melee_slash_arc", arc_origin, facing_dir, current_step, false)
-	else:
-		SlashArcVFX.spawn_slash_arc(_get_vfx_host(), arc_origin, facing_dir, current_step, false)
-
+	var fwd_3d := _get_player_forward_3d(facing_dir)
 	var hit_any := false
 	var heavy_hit := (current_step == 2)
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
@@ -329,14 +388,20 @@ func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult
 			continue
 
 		var delta_pos := enemy.global_position - player.global_position
-		if enemy != locked_target and (delta_pos.x * float(facing_dir)) < -0.50:
+		if absf(delta_pos.y) > MELEE_RANGE_Y:
 			continue
-		var reach_x := MELEE_RANGE_X + (0.45 if enemy == locked_target else 0.0)
-		if absf(delta_pos.x) > reach_x or absf(delta_pos.y) > MELEE_RANGE_Y or absf(delta_pos.z) > MELEE_RANGE_Z:
+		var horiz := Vector3(delta_pos.x, 0.0, delta_pos.z)
+		var dist_h := horiz.length()
+		var reach := MELEE_RANGE_X + (0.45 if enemy == locked_target else 0.0)
+		if dist_h > reach:
+			continue
+		if enemy != locked_target and dist_h > 0.55 and horiz.normalized().dot(fwd_3d) < -0.10:
 			continue
 
 		if enemy.has_method("receive_player_hit"):
-			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.8 if current_step == 2 else 2.8) * kb_mult, 1.5, 0.0))
+			var kb_dir := horiz.normalized() if dist_h > 0.05 else fwd_3d
+			var kb_mag := (4.8 if current_step == 2 else 2.8) * kb_mult
+			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(kb_dir.x * kb_mag, 1.5, kb_dir.z * kb_mag))
 			hit_any = true
 			GameState.add_sidearm_energy(20.0)
 			var is_stunned := int(enemy.get("state")) == EnemyBase.AIState.STUNNED
@@ -409,7 +474,7 @@ func _execute_parry_counter(enemy: Node3D, facing_dir: int) -> void:
 	combat_callout.emit("PARRY COUNTER!", enemy_pos + Vector3(0, 2.3, 0), Color("#ffe24a"))
 
 
-func try_dodge(move_dir: int) -> bool:
+func try_dodge(move_dir: int, move_dir_3d: Vector3 = Vector3.ZERO) -> bool:
 	if _dodge_cooldown_timer > 0.0 or player == null:
 		return false
 	if GameState.active_tutorial_kind == "dodge":
@@ -417,7 +482,12 @@ func try_dodge(move_dir: int) -> bool:
 
 	# Replaced-style Dodge-Cancel: immediately cancel melee swing/lunge/recovery into Dive-Dodge
 	cancel_melee_for_defense("dodge_cancel")
-	_dodge_dir = move_dir if move_dir != 0 else 1
+	var flat := Vector3(move_dir_3d.x, 0.0, move_dir_3d.z)
+	if flat.length_squared() > 0.01:
+		_dodge_dir_3d = flat.normalized()
+	else:
+		_dodge_dir_3d = _get_player_forward_3d(move_dir)
+	_dodge_dir = (1 if _dodge_dir_3d.x >= 0.0 else -1) if absf(_dodge_dir_3d.x) > 0.05 else (move_dir if move_dir != 0 else 1)
 	_dodge_timer = DODGE_DURATION
 	_dodge_iframes_timer = DODGE_IFRAMES
 	_dodge_cooldown_timer = DODGE_COOLDOWN * (0.75 if GameState.mara_reflex_installed else 1.0)
@@ -436,22 +506,23 @@ func try_shoot(facing_dir: int) -> bool:
 	var best_enemy: Node3D = null
 	var best_dist := INF
 
+	var fwd_3d := _get_player_forward_3d(facing_dir)
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := enemy_node as Node3D
 		if enemy == null or not is_instance_valid(enemy):
 			continue
 		if enemy.has_method("is_alive") and not enemy.call("is_alive"):
 			continue
-		var dx := enemy.global_position.x - player.global_position.x
-		var dy := absf(enemy.global_position.y - player.global_position.y)
-		var dz := absf(enemy.global_position.z - player.global_position.z)
-		if (dx * float(facing_dir)) < -0.35:
+		var delta_pos := enemy.global_position - player.global_position
+		var horiz := Vector3(delta_pos.x, 0.0, delta_pos.z)
+		var d_h := horiz.length()
+		if d_h > SIDEARM_RANGE or absf(delta_pos.y) > 2.6:
 			continue
-		if absf(dx) <= SIDEARM_RANGE and dy <= 2.4 and dz <= 1.7:
-			var d := absf(dx)
-			if d < best_dist:
-				best_dist = d
-				best_enemy = enemy
+		if d_h > 0.35 and horiz.normalized().dot(fwd_3d) < 0.35:
+			continue
+		if d_h < best_dist:
+			best_dist = d_h
+			best_enemy = enemy
 
 	if not GameState.consume_sidearm_charge():
 		return false
@@ -460,8 +531,8 @@ func try_shoot(facing_dir: int) -> bool:
 	_play_combat_sfx("gun_fire", -1.2, 0.05)
 	action_triggered.emit("shoot")
 
-	var muzzle := player.global_position + Vector3(float(facing_dir) * 0.58, 1.24, 0.10)
-	var end_pos := muzzle + Vector3(float(facing_dir) * SIDEARM_RANGE, 0.0, 0.0)
+	var muzzle := player.global_position + fwd_3d * 0.58 + Vector3(0.0, 1.28, 0.0)
+	var end_pos := muzzle + fwd_3d * SIDEARM_RANGE
 
 	if best_enemy != null:
 		end_pos = best_enemy.global_position + Vector3(0.0, 1.02, 0.08)
