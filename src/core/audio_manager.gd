@@ -167,6 +167,10 @@ func _resolve_cfg_path_override() -> void:
 	if not env_path.is_empty():
 		_cfg_path_override = env_path
 		return
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--isolated-save":
+			_cfg_path_override = HEADLESS_AUDIO_CFG_PATH
+			return
 	if DisplayServer.get_name() == "headless" and OS.get_environment("SECTOR_ZERO_ALLOW_LIVE_AUDIO_CFG") != "1":
 		_cfg_path_override = HEADLESS_AUDIO_CFG_PATH
 
@@ -480,6 +484,8 @@ func resolve_music_for_scene(scene_path: String, boss_active: bool = false) -> S
 
 func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> String:
 	var p := scene_path.to_lower()
+	if p.contains("main_menu"):
+		return "city_rain"
 	if p.contains("eden_sanctuary"):
 		return "eden_nature"
 	if p.contains("syndicate_spire"):
@@ -540,6 +546,24 @@ func on_player_respawned() -> void:
 		_boss_combat_active = false
 		_active_boss_name = ""
 		_sync_scene_audio_context()
+
+
+func on_return_to_main_menu() -> void:
+	_boss_combat_active = false
+	_active_boss_name = ""
+	_rain_bunker_muffle = 0.0
+	_wheat_rustle_level = 0.0
+	_wheat_rustle_burst = 0.0
+	_wheat_stride_pulse = 0.0
+	_wheat_rustle_vol_db = SILENCE_DB
+	if _wheat_rustle_player != null and _wheat_rustle_player.playing:
+		_wheat_rustle_player.stop()
+	if _footstep_player != null and _footstep_player.playing:
+		_footstep_player.stop()
+	_cached_player = null
+	_cached_metro_trains.clear()
+	_configured_train_rumbles.clear()
+	_context_sync_timer = 0.0
 
 
 func _on_boss_status_changed(active: bool, hp: float, _max_hp: float, boss_name: String) -> void:

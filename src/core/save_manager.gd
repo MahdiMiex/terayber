@@ -182,6 +182,21 @@ func reset_campaign_save() -> bool:
 	return save_data()
 
 
+func has_valid_save_file() -> bool:
+	var path := get_active_save_path()
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+	if text.strip_edges().is_empty():
+		return false
+	var parsed: Variant = JSON.parse_string(text)
+	return parsed is Dictionary and not (parsed as Dictionary).is_empty()
+
+
 func has_campaign_progress() -> bool:
 	if GameState == null:
 		return false

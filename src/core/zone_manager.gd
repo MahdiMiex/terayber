@@ -208,6 +208,7 @@ var _active_fade_rgb: Color = Color(0.012, 0.018, 0.032, 0.0)
 var _fade_tween: Tween = null
 var _threaded_scene_path: String = ""
 var _threaded_fade_done: bool = false
+var _pending_fade_in: bool = false
 var _fade_watchdog_timer: float = 0.0
 
 const FADE_WATCHDOG_MAX_SEC: float = 4.5
@@ -234,13 +235,16 @@ func _process(delta: float) -> void:
 		return
 
 	var fade_stuck := (_fade_rect != null and is_instance_valid(_fade_rect) and _fade_rect.color.a > 0.01)
-	if _transitioning or fade_stuck:
+	if _transitioning or _pending_fade_in or fade_stuck:
 		_fade_watchdog_timer += delta
 		var tween_running := _fade_tween != null and is_instance_valid(_fade_tween) and _fade_tween.is_running()
 		if not pending_spawn_zone_id.is_empty() and _fade_watchdog_timer >= 1.25:
 			complete_pending_scene_spawn()
+		elif _pending_fade_in and not tween_running and _fade_watchdog_timer >= 0.65:
+			complete_scene_fade_in(0.28)
 		elif (not tween_running and _fade_watchdog_timer >= 0.45) or _fade_watchdog_timer >= 2.6:
 			_transitioning = false
+			_pending_fade_in = false
 			var gs := get_node_or_null("/root/GameState")
 			if gs != null:
 				gs.portal_transitioning = false
@@ -294,6 +298,7 @@ func reset_zones() -> void:
 	_transitioning = false
 	_threaded_scene_path = ""
 	_threaded_fade_done = false
+	_pending_fade_in = false
 	_fade_watchdog_timer = 0.0
 	_kill_fade_tween()
 	set_process(false)
@@ -542,6 +547,85 @@ func _apply_local_teleport(zone_id: String, target_pos: Vector3, gs: Node) -> vo
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null and sm.has_method("save_data"):
 		sm.call("save_data")
+
+
+func transition_to_scene(scene_path: String, fade_out_sec: float = 0.25) -> void:
+	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	tree.paused = false
+	_transitioning = true
+	_pending_fade_in = true
+	_threaded_scene_path = ""
+	_threaded_fade_done = false
+	_fade_watchdog_timer = 0.0
+	_active_fade_rgb = Color(0.012, 0.018, 0.032, 0.0)
+	_ensure_fade_overlay()
+	_kill_fade_tween()
+	if _fade_rect != null:
+		_fade_rect.color = Color(_active_fade_rgb.r, _active_fade_rgb.g, _active_fade_rgb.b, _fade_rect.color.a)
+
+	if DisplayServer.get_name() == "headless" or fade_out_sec <= 0.0:
+		_transitioning = false
+		_pending_fade_in = false
+		set_process(false)
+		if _fade_rect != null:
+			_fade_rect.color.a = 0.0
+		tree.change_scene_to_file(scene_path)
+		return
+
+	set_process(true)
+	var tw := create_tween()
+	_fade_tween = tw
+	tw.tween_property(_fade_rect, "color:a", 1.0, fade_out_sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		_transitioning = false
+		_fade_watchdog_timer = 0.0
+		var t := get_tree()
+		if t != null:
+			t.change_scene_to_file(scene_path)
+	)
+
+
+func complete_scene_fade_in(fade_in_sec: float = 0.35) -> void:
+	_pending_fade_in = false
+	_transitioning = false
+	_fade_watchdog_timer = 0.0
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.portal_transitioning = false
+	if _fade_rect == null or not is_instance_valid(_fade_rect):
+		set_process(false)
+		return
+	if DisplayServer.get_name() == "headless" or fade_in_sec <= 0.0 or _fade_rect.color.a <= 0.01:
+		_kill_fade_tween()
+		_fade_rect.color.a = 0.0
+		set_process(false)
+		return
+	_kill_fade_tween()
+	set_process(true)
+	var tw := create_tween()
+	_fade_tween = tw
+	tw.tween_property(_fade_rect, "color:a", 0.0, fade_in_sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.finished.connect(func() -> void:
+		if _fade_rect != null and is_instance_valid(_fade_rect):
+			_fade_rect.color.a = 0.0
+		_fade_watchdog_timer = 0.0
+		set_process(false)
+	)
+
+
+func return_to_main_menu(fade_out_sec: float = 0.24) -> void:
+	pending_spawn_zone_id = ""
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("prepare_return_to_main_menu"):
+		gs.call("prepare_return_to_main_menu")
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("on_return_to_main_menu"):
+		am.call("on_return_to_main_menu")
+	transition_to_scene("res://scenes/main_menu.tscn", fade_out_sec)
 
 
 func _ensure_fade_overlay() -> void:

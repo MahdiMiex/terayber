@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/world/district_builder.gd" id="1_district"]
 [ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
@@ -7,7 +7,6 @@
 [ext_resource type="Script" path="res://src/ui/dialogue_ui.gd" id="5_dialogue"]
 [ext_resource type="Script" path="res://src/ui/safehouse_ui.gd" id="6_safehouse"]
 [ext_resource type="Script" path="res://src/ui/pda_ui.gd" id="7_pda"]
-[ext_resource type="Script" path="res://src/ui/main_menu_ui.gd" id="8_menu"]
 [ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="9_wardrobe"]
 [ext_resource type="Script" path="res://src/ui/metro_ui.gd" id="10_metro"]
 [ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="11_sky_shader"]
@@ -29,7 +28,6 @@ var _biome_mood: BiomeMoodController = null
 @onready var dialogue_ui: DialogueUI = $DialogueUI
 @onready var safehouse_ui: SafehouseUI = $SafehouseUI
 @onready var pda_ui: WingmanPDAUI = $WingmanPDAUI
-@onready var main_menu_ui: MainMenuUI = $MainMenuUI
 @onready var wardrobe_ui: WardrobeUI = $WardrobeUI
 @onready var metro_ui: MetroUI = $MetroUI
 @onready var pause_menu_ui: PauseMenuUI = $PauseMenuUI
@@ -119,6 +117,11 @@ func _ready() -> void:
 		dir_light.rotation_degrees = Vector3(-42.0, 152.0, 0.0)
 
 	var spawn_pos := district_builder.build_district()
+	GameState.set_interior_active(false)
+	GameState.set_modal_open(\"pause_menu\", false)
+	GameState.portal_transitioning = false
+	Engine.time_scale = 1.0
+	GameState.start_game_from_menu()
 	var zm := get_node_or_null(\"/root/ZoneManager\")
 	if zm != null:
 		zm.set(\"current_zone_scene\", \"res://scenes/main.tscn\")
@@ -143,7 +146,13 @@ func _ready() -> void:
 	GameState.fast_travel_requested.connect(_on_fast_travel_requested)
 	if pause_menu_ui != null:
 		pause_menu_ui.debug_overlay_requested.connect(hud.toggle_debug_overlay)
-		pause_menu_ui.main_menu_requested.connect(main_menu_ui.open_menu)
+		pause_menu_ui.main_menu_requested.connect(_on_return_main_menu)
+
+	if zm != null:
+		if not str(zm.get(\"pending_spawn_zone_id\")).is_empty() and zm.has_method(\"complete_pending_scene_spawn\"):
+			zm.call_deferred(\"complete_pending_scene_spawn\")
+		elif zm.has_method(\"complete_scene_fade_in\"):
+			zm.call_deferred(\"complete_scene_fade_in\", 0.35)
 
 	var fade_layer := CanvasLayer.new()
 	fade_layer.name = \"PortalFadeLayer\"
@@ -219,6 +228,17 @@ func _on_portal_requested(target_pos: Vector3, enter_interior: bool) -> void:
 	tw.finished.connect(func() -> void:
 		GameState.portal_transitioning = false
 	)
+
+
+func _on_return_main_menu() -> void:
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null and zm.has_method(\"return_to_main_menu\"):
+		zm.call(\"return_to_main_menu\")
+		return
+	if GameState != null and GameState.has_method(\"prepare_return_to_main_menu\"):
+		GameState.call(\"prepare_return_to_main_menu\")
+	if get_tree() != null:
+		get_tree().change_scene_to_file(\"res://scenes/main_menu.tscn\")
 "
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
@@ -313,9 +333,6 @@ script = ExtResource("6_safehouse")
 
 [node name="WingmanPDAUI" type="CanvasLayer" parent="."]
 script = ExtResource("7_pda")
-
-[node name="MainMenuUI" type="CanvasLayer" parent="."]
-script = ExtResource("8_menu")
 
 [node name="WardrobeUI" type="CanvasLayer" parent="."]
 script = ExtResource("9_wardrobe")

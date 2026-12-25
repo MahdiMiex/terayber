@@ -1137,6 +1137,30 @@ func is_modal_open(modal_id: String) -> bool:
 	return _open_modals.has(modal_id)
 
 
+func clear_all_modals() -> void:
+	var was_open := is_ui_open()
+	_open_modals.clear()
+	portal_transitioning = false
+	player_invulnerable = false
+	_modal_grace_timer = 0.0
+	if was_open:
+		ui_modal_state_changed.emit(false)
+
+
+func prepare_return_to_main_menu() -> void:
+	Engine.time_scale = 1.0
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("reset_time_scale_immediately"):
+		cfx.call("reset_time_scale_immediately")
+	if not active_tutorial_kind.is_empty():
+		active_tutorial_kind = ""
+		_tutorial_token += 1
+		combat_tutorial_changed.emit("", false)
+	in_interior = false
+	current_interior_id = ""
+	clear_all_modals()
+
+
 func start_game_from_menu() -> void:
 	set_modal_open("main_menu", false)
 	game_started.emit()

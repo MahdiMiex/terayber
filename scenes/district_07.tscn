@@ -115,9 +115,14 @@ func _on_portal_requested(target_pos: Vector3, _enter_interior: bool) -> void:
 
 func _on_return_main_menu() -> void:
 	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null and zm.has_method(\"return_to_main_menu\"):
+		zm.call(\"return_to_main_menu\")
+		return
 	if zm != null:
 		zm.set(\"pending_spawn_zone_id\", \"\")
-	get_tree().change_scene_to_file(\"res://scenes/main.tscn\")
+	if GameState != null and GameState.has_method(\"prepare_return_to_main_menu\"):
+		GameState.call(\"prepare_return_to_main_menu\")
+	get_tree().change_scene_to_file(\"res://scenes/main_menu.tscn\")
 "
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_d07_sky"]
