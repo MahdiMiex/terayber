@@ -464,6 +464,10 @@ func _get_active_scene_path() -> String:
 		var sp := get_tree().current_scene.scene_file_path
 		if not sp.is_empty():
 			return sp
+	else:
+		var boot_scene := str(ProjectSettings.get_setting("application/run/main_scene", ""))
+		if boot_scene.to_lower().ends_with("intro.tscn"):
+			return boot_scene
 	var zm := get_node_or_null("/root/ZoneManager")
 	if zm != null:
 		return str(zm.get("current_zone_scene"))
@@ -604,6 +608,25 @@ func _sync_scene_audio_context() -> void:
 		_metro_cache_refresh_timer = 0.0
 		_metro_poll_timer = 0.0
 		_metro_passby_cooldown = 1.5
+
+	# Keep background music & city ambience silent during the launch intro sequence
+	# so the MIEX synth hum and intro video audio play cleanly without overlap.
+	if scene_path.to_lower().ends_with("/intro.tscn") or scene_path.to_lower().ends_with("intro.tscn"):
+		if not _current_music_id.is_empty() or not _current_ambience_id.is_empty():
+			_current_music_id = ""
+			_current_ambience_id = ""
+			for i in range(_music_decks.size()):
+				_music_weights[i] = 0.0
+				_music_decks[i].volume_db = SILENCE_DB
+				if _music_decks[i].playing:
+					_music_decks[i].stop()
+			for i in range(_amb_decks.size()):
+				_amb_weights[i] = 0.0
+				_amb_deck_ids[i] = ""
+				_amb_decks[i].volume_db = SILENCE_DB
+				if _amb_decks[i].playing:
+					_amb_decks[i].stop()
+		return
 
 	var desired_music := resolve_music_for_scene(scene_path, _boss_combat_active)
 	if desired_music != _current_music_id:
@@ -1064,6 +1087,10 @@ func play_swing_whoosh(speed_ratio: float = 1.0, volume_db: float = -8.5) -> boo
 	return _play_procedural_sfx("swing_whoosh", volume_db, 0.04, pitch)
 
 
+func play_intro_miex_hum(volume_db: float = -7.5) -> bool:
+	return _play_procedural_sfx("intro_miex_hum", volume_db, 0.0, 1.0)
+
+
 func _play_procedural_sfx(
 	sfx_id: String,
 	volume_db: float = -5.0,
@@ -1115,6 +1142,8 @@ func _get_or_build_procedural_sfx(sfx_id: String) -> AudioStreamWAV:
 		stream = _synth_grapple_latch_wav()
 	elif sfx_id == "swing_whoosh":
 		stream = _synth_swing_whoosh_wav()
+	elif sfx_id == "intro_miex_hum":
+		stream = _synth_intro_miex_hum_wav()
 	if stream != null:
 		_procedural_sfx_cache[sfx_id] = stream
 	return stream
@@ -1186,6 +1215,59 @@ func _synth_swing_whoosh_wav() -> AudioStreamWAV:
 		var bp := lp2 - hp_prev * 0.72
 		hp_prev = lerpf(hp_prev, lp2, 0.04)
 		var s := clampf(bp * env * 2.2, -1.0, 1.0)
+		var v := int(round(s * 32767.0))
+		pcm[i * 2] = v & 0xFF
+		pcm[i * 2 + 1] = (v >> 8) & 0xFF
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm
+	return wav
+
+
+func _synth_intro_miex_hum_wav() -> AudioStreamWAV:
+	## Subtle, moody low cyberpunk analog synth hum (~1.45s) for the minimalist MIEX credit card.
+	var sample_rate := 22050
+	var dur := 1.45
+	var count := int(round(float(sample_rate) * dur))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var ph_sub := 0.0
+	var ph_fifth := 0.0
+	var ph_oct := 0.0
+	var ph_detune := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(sample_rate)
+		var u := clampf(t / dur, 0.0, 1.0)
+		var attack := clampf(t / 0.36, 0.0, 1.0)
+		attack = attack * attack * (3.0 - 2.0 * attack)
+		var release := 1.0
+		if t > 0.88:
+			var r_t := clampf((t - 0.88) / (dur - 0.88), 0.0, 1.0)
+			release = 1.0 - (r_t * r_t * (3.0 - 2.0 * r_t))
+		var env := attack * release
+
+		# Slight subtle pitch drift for warm analog synth texture
+		var drift := 1.0 + 0.0025 * sin(TAU * 0.9 * t)
+		ph_sub += TAU * (55.0 * drift) / float(sample_rate)
+		ph_fifth += TAU * (82.41 * drift) / float(sample_rate)
+		ph_oct += TAU * (110.0 * drift) / float(sample_rate)
+		ph_detune += TAU * (110.55 * drift) / float(sample_rate)
+
+		var raw_sig := (
+			sin(ph_sub) * 0.56
+			+ sin(ph_fifth) * 0.22
+			+ sin(ph_oct) * 0.14
+			+ sin(ph_detune) * 0.12
+		)
+		# Gentle low-pass smoothing that opens slightly around mid-card
+		var lpf_alpha := lerpf(0.08, 0.22, sin(PI * u))
+		lp = lerpf(lp, raw_sig, lpf_alpha)
+		var s := clampf(lp * env * 0.82, -1.0, 1.0)
 		var v := int(round(s * 32767.0))
 		pcm[i * 2] = v & 0xFF
 		pcm[i * 2 + 1] = (v >> 8) & 0xFF
