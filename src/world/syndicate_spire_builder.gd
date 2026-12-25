@@ -99,10 +99,12 @@ var _mainframe_dais_light: OmniLight3D = null
 var _phase2_intensity: float = 0.0
 var _fx_time: float = 0.0
 var _current_core_blend: float = -1.0
+var _menu_showcase_mode: bool = false
 
 
 func build_spire() -> Vector3:
 	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = false
 
 	for child in get_children():
 		remove_child(child)
@@ -162,6 +164,68 @@ func build_spire() -> Vector3:
 	_register_zone_spawn_markers()
 
 	return Vector3(1.8, 0.05, -0.3)
+
+
+func build_main_menu_backdrop() -> void:
+	## Builds the live Syndicate Spire in pure cinematic showcase mode:
+	## NO enemies, NO interactive prompts/NPC markers, NO story notifications/audio leaks.
+	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = true
+
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+	_blast_gates.clear()
+	_service_drones.clear()
+	_aviation_beacons.clear()
+	_turbines.clear()
+	_abyss_elevators.clear()
+	_core_rings.clear()
+	_core_column_node = null
+	_core_plasma_mat = null
+	_plasma_arcs.clear()
+	_warning_beams.clear()
+	_timed_lasers.clear()
+	_cryo_specimens.clear()
+	_surgical_arms.clear()
+	_holo_spinners.clear()
+	_holo_projectors.clear()
+	_kairo_story_triggers.clear()
+	_core_pulse_lights.clear()
+	_cryo_lights.clear()
+	_mainframe_accent_mats.clear()
+	_vault_gate = null
+	_vault_relays_disabled = false
+	_boss_ref = null
+	_mainframe_ref = null
+	_mainframe_dais_light = null
+	_phase2_intensity = 0.0
+	_current_core_blend = -1.0
+
+	_world_root = Node3D.new()
+	_world_root.name = "Architecture"
+	add_child(_world_root)
+
+	_props_root = Node3D.new()
+	_props_root.name = "Props"
+	add_child(_props_root)
+
+	_entities_root = Node3D.new()
+	_entities_root.name = "Entities"
+	add_child(_entities_root)
+
+	_backdrop_root = Node3D.new()
+	_backdrop_root.name = "SpireBackdrop"
+	add_child(_backdrop_root)
+
+	_init_materials()
+	_build_deck_and_bounds()
+	_build_subzone_1_atrium()
+	_build_subzone_2_biolab()
+	_build_subzone_3_server_spire()
+	_build_subzone_4_tactical_gallery()
+	_build_subzone_5_reactor_core()
 
 
 func _bind_spire_pbr_set(sm: ShaderMaterial, stem: String) -> void:
@@ -463,8 +527,9 @@ func _process(delta: float) -> void:
 	_update_holo_elements(delta, player_x)
 	_update_turbines_and_core(delta)
 	_update_timed_lasers(delta, player)
-	_update_core_lighting(delta, player_x)
-	_update_kairo_story_triggers(player_x)
+	if not _menu_showcase_mode:
+		_update_core_lighting(delta, player_x)
+		_update_kairo_story_triggers(player_x)
 
 
 func _get_player() -> Node3D:
@@ -644,14 +709,16 @@ func _build_subzone_1_atrium() -> void:
 		"title": "Spire Lift A3 (To District 07)",
 		"target_zone_id": "act2_district07"
 	})
-	lift_ret.name = "SpireLiftA3Return"
+	if lift_ret != null:
+		lift_ret.name = "SpireLiftA3Return"
 
 	# Full Sector Metro Transit Terminal at X = -8.5
 	var metro_term := _spawn_prop(InteractableProp.PropKind.METRO_TERMINAL, Vector3(-8.5, 0.0, -0.88), {
 		"station_id": "act3_syndicate_spire"
 	})
-	metro_term.name = "SpireReturnMetroTerminal"
-	metro_term.metro_requested.connect(func(sid: String) -> void: metro_requested.emit(sid))
+	if metro_term != null:
+		metro_term.name = "SpireReturnMetroTerminal"
+		metro_term.metro_requested.connect(func(sid: String) -> void: metro_requested.emit(sid))
 
 	# Lore Terminal & Starter Supply Cache
 	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(12.5, 0.0, -1.28), {
@@ -678,7 +745,8 @@ func _build_subzone_1_atrium() -> void:
 
 	# First Atrium Aegis Patrol before Blast Gate #1
 	var en1 := _spawn_enforcer(Vector3(53.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	en1.set_patrol_bounds(46.0, 61.0, -1.6, 0.85)
+	if en1 != null:
+		en1.set_patrol_bounds(46.0, 61.0, -1.6, 0.85)
 
 	# Heavy Hydraulic Blast Gate #1 at X = +64.0
 	_spawn_blast_gate("gate_1", 64.0, "circular_iris", true, true)
@@ -973,7 +1041,8 @@ func _build_subzone_2_biolab() -> void:
 		"flip_h": true,
 		"rim_color": Color("#76f6ff")
 	})
-	elena.name = "DrElenaVance"
+	if elena != null:
+		elena.name = "DrElenaVance"
 
 	# Flanking Elevated Bio-Lab Catwalks (West: X = 73..91, East: X = 119..145 — leaving X = 91..119 WIDE OPEN for PROJECT LAZARUS!)
 	var lip_m := _make_emissive_mat(Color("#7cf8ff"), Color("#42e4ff"), 1.05)
@@ -1038,20 +1107,26 @@ func _build_subzone_2_biolab() -> void:
 
 	# Bio-Lab Combat Encounters (strictly clear of X = 94..114 around PROJECT LAZARUS & Dr. Elena Vance!)
 	var b1 := _spawn_enforcer(Vector3(79.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	b1.set_patrol_bounds(70.0, 91.5, -1.6, 0.85)
+	if b1 != null:
+		b1.set_patrol_bounds(70.0, 91.5, -1.6, 0.85)
 	var b2 := _spawn_enforcer(Vector3(82.0, CATWALK_Y, -0.75), "spire_specops", "AEGIS SPEC-OPS")
-	b2.set_patrol_bounds(74.8, 89.2, -1.55, -0.05)
-	b2.add_to_group("spire_catwalk_enemies")
+	if b2 != null:
+		b2.set_patrol_bounds(74.8, 89.2, -1.55, -0.05)
+		b2.add_to_group("spire_catwalk_enemies")
 
 	var b3 := _spawn_enforcer(Vector3(121.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	b3.set_patrol_bounds(115.5, 134.0, -1.6, 0.85)
+	if b3 != null:
+		b3.set_patrol_bounds(115.5, 134.0, -1.6, 0.85)
 	var b4 := _spawn_enforcer(Vector3(132.0, CATWALK_Y, -0.75), "spire_specops", "AEGIS SPEC-OPS")
-	b4.set_patrol_bounds(120.8, 143.2, -1.55, -0.05)
-	b4.add_to_group("spire_catwalk_enemies")
+	if b4 != null:
+		b4.set_patrol_bounds(120.8, 143.2, -1.55, -0.05)
+		b4.add_to_group("spire_catwalk_enemies")
 	var b5 := _spawn_enforcer(Vector3(145.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	b5.set_patrol_bounds(135.0, 152.0, -1.6, 0.85)
+	if b5 != null:
+		b5.set_patrol_bounds(135.0, 152.0, -1.6, 0.85)
 	var bd1 := _spawn_drone(Vector3(136.5, 2.25, -0.3))
-	bd1.set_patrol_bounds(122.0, 151.0, -1.5, 0.8)
+	if bd1 != null:
+		bd1.set_patrol_bounds(122.0, 151.0, -1.5, 0.8)
 
 
 func _build_elena_observation_alcove(x_pos: float) -> void:
@@ -1266,20 +1341,23 @@ func _build_subzone_3_server_spire() -> void:
 	var override_term := _spawn_prop(InteractableProp.PropKind.BIOLAB_OVERRIDE, Vector3(206.0, 0.0, -1.15), {
 		"title": "Neural Override Console", "ram_cost": 1
 	})
-	override_term.name = "SpireNeuralOverrideConsole"
-	override_term.biolab_override_activated.connect(_on_neural_override_activated)
+	if override_term != null:
+		override_term.name = "SpireNeuralOverrideConsole"
+		override_term.biolab_override_activated.connect(_on_neural_override_activated)
 
 	# Laser Bridge Security Grid (disabled either by Vault Laser Relay at X=197 or Neural Override Console at X=206!)
 	_vault_gate = _spawn_prop(InteractableProp.PropKind.HACKABLE_GATE, Vector3(213.0, 0.0, 0.0), {
 		"ram_cost": 1
 	})
-	_vault_gate.name = "SpireLaserVaultGantry"
+	if _vault_gate != null:
+		_vault_gate.name = "SpireLaserVaultGantry"
 
 	var vault_relay := _spawn_prop(InteractableProp.PropKind.JUNCTION_BOX, Vector3(197.0, 0.0, -1.25), {
 		"ram_cost": 1, "action_label": "HACK BRIDGE LASER RELAY"
 	})
-	vault_relay.name = "SpireLaserVaultRelay"
-	vault_relay.junction_hacked.connect(_on_vault_relay_hacked)
+	if vault_relay != null:
+		vault_relay.name = "SpireLaserVaultRelay"
+		vault_relay.junction_hacked.connect(_on_vault_relay_hacked)
 
 	_spawn_timed_laser_barrier(220.0, 0.0)
 	_spawn_timed_laser_barrier(229.0, 1.9)
@@ -1290,21 +1368,28 @@ func _build_subzone_3_server_spire() -> void:
 
 	# Sub-Zone 3 Combat: Introduces Aegis Hard-Light Shieldbearer Elite!
 	var s1 := _spawn_enforcer(Vector3(163.5, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	s1.set_patrol_bounds(156.5, 173.0, -1.6, 0.85)
+	if s1 != null:
+		s1.set_patrol_bounds(156.5, 173.0, -1.6, 0.85)
 	var s2 := _spawn_enforcer(Vector3(179.0, 0.0, -0.3), "spire_aegis_shieldbearer", "AEGIS SHIELDBEARER")
-	s2.set_patrol_bounds(172.0, 194.0, -1.6, 0.85)
+	if s2 != null:
+		s2.set_patrol_bounds(172.0, 194.0, -1.6, 0.85)
 	var s3 := _spawn_enforcer(Vector3(186.0, CATWALK_Y, -0.75), "spire_specops", "AEGIS SPEC-OPS")
-	s3.set_patrol_bounds(174.0, 196.5, -1.55, -0.05)
-	s3.add_to_group("spire_catwalk_enemies")
+	if s3 != null:
+		s3.set_patrol_bounds(174.0, 196.5, -1.55, -0.05)
+		s3.add_to_group("spire_catwalk_enemies")
 	var sd1 := _spawn_drone(Vector3(195.0, 2.35, -0.3))
-	sd1.set_patrol_bounds(178.0, 212.0, -1.5, 0.8)
+	if sd1 != null:
+		sd1.set_patrol_bounds(178.0, 212.0, -1.5, 0.8)
 	var s4 := _spawn_enforcer(Vector3(212.0, CATWALK_Y, -0.75), "spire_specops", "AEGIS SPEC-OPS")
-	s4.set_patrol_bounds(201.5, 224.0, -1.55, -0.05)
-	s4.add_to_group("spire_catwalk_enemies")
+	if s4 != null:
+		s4.set_patrol_bounds(201.5, 224.0, -1.55, -0.05)
+		s4.add_to_group("spire_catwalk_enemies")
 	var s5 := _spawn_enforcer(Vector3(217.0, 0.0, -0.3), "spire_aegis_shieldbearer", "AEGIS SHIELDBEARER")
-	s5.set_patrol_bounds(208.0, 234.0, -1.6, 0.85)
+	if s5 != null:
+		s5.set_patrol_bounds(208.0, 234.0, -1.6, 0.85)
 	var sd2 := _spawn_drone(Vector3(231.0, 2.25, -0.3))
-	sd2.set_patrol_bounds(218.0, 235.5, -1.5, 0.8)
+	if sd2 != null:
+		sd2.set_patrol_bounds(218.0, 235.5, -1.5, 0.8)
 
 	# Heavy Hydraulic Blast Gate #2 at X = +238.0 (unlocked by Neural Override Console at X = +206.0!)
 	var qm := get_node_or_null("/root/QuestManager")
@@ -1400,15 +1485,20 @@ func _build_subzone_4_tactical_gallery() -> void:
 
 	# Aegis Elite Squad Ambush (strictly clamped <= 304.5 inside Sub-Zone 4!)
 	var g1 := _spawn_enforcer(Vector3(255.0, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	g1.set_patrol_bounds(244.0, 268.0, -1.6, 0.85)
+	if g1 != null:
+		g1.set_patrol_bounds(244.0, 268.0, -1.6, 0.85)
 	var g2 := _spawn_enforcer(Vector3(274.5, 0.0, -0.3), "spire_aegis_shieldbearer", "AEGIS SHIELDBEARER")
-	g2.set_patrol_bounds(264.0, 288.0, -1.6, 0.85)
+	if g2 != null:
+		g2.set_patrol_bounds(264.0, 288.0, -1.6, 0.85)
 	var gd1 := _spawn_drone(Vector3(284.5, 2.25, -0.3))
-	gd1.set_patrol_bounds(268.0, 302.0, -1.5, 0.8)
+	if gd1 != null:
+		gd1.set_patrol_bounds(268.0, 302.0, -1.5, 0.8)
 	var g3 := _spawn_enforcer(Vector3(292.5, 0.0, -0.3), "spire_aegis_shieldbearer", "AEGIS SHIELDBEARER")
-	g3.set_patrol_bounds(282.0, 304.0, -1.6, 0.85)
+	if g3 != null:
+		g3.set_patrol_bounds(282.0, 304.0, -1.6, 0.85)
 	var g4 := _spawn_enforcer(Vector3(297.5, 0.0, -0.3), "spire_specops", "AEGIS SPEC-OPS")
-	g4.set_patrol_bounds(286.0, 304.5, -1.6, 0.85)
+	if g4 != null:
+		g4.set_patrol_bounds(286.0, 304.5, -1.6, 0.85)
 
 	# Colossal Armored Reactor Blast Vault (#3) at X = +308.0
 	_spawn_blast_gate("gate_3", 308.0, "hex_vault", true, true)
@@ -1743,18 +1833,20 @@ func _build_subzone_5_reactor_core() -> void:
 	var mainframe := _spawn_prop(InteractableProp.PropKind.LAZARUS_MAINFRAME, Vector3(372.0, 0.0, -1.10), {
 		"title": "Lazarus Mainframe Core"
 	})
-	mainframe.name = "LazarusMainframeCoreTerminal"
-	mainframe.lazarus_mainframe_requested.connect(func() -> void: lazarus_mainframe_requested.emit())
-	_mainframe_ref = mainframe
+	if mainframe != null:
+		mainframe.name = "LazarusMainframeCoreTerminal"
+		mainframe.lazarus_mainframe_requested.connect(func() -> void: lazarus_mainframe_requested.emit())
+		_mainframe_ref = mainframe
 
 	# Final Boss: DIRECTOR VEX // LAZARUS PRIME (X = +352.0)
 	# Strictly dormant at X <= 304, activates ONLY at X >= 316.0, strictly clamped inside [320.0, 376.0]!
-	if not GameState.lazarus_prime_defeated:
+	if not _menu_showcase_mode and not GameState.lazarus_prime_defeated:
 		_boss_ref = _spawn_boss(Vector3(352.0, 0.0, -0.25), "lazarus_prime", "DIRECTOR VEX // LAZARUS PRIME")
-		_boss_ref.configure_arena_containment(VEX_TRIGGER_MIN_X, VEX_ARENA_MIN_X, VEX_ARENA_MAX_X)
-		_boss_ref.phase2_triggered.connect(_on_boss_phase2_triggered)
-		if _boss_ref.health != null:
-			_boss_ref.health.died.connect(_on_vex_defeated)
+		if _boss_ref != null:
+			_boss_ref.configure_arena_containment(VEX_TRIGGER_MIN_X, VEX_ARENA_MIN_X, VEX_ARENA_MAX_X)
+			_boss_ref.phase2_triggered.connect(_on_boss_phase2_triggered)
+			if _boss_ref.health != null:
+				_boss_ref.health.died.connect(_on_vex_defeated)
 
 	_refresh_mainframe_sanctum_visuals()
 
@@ -2405,7 +2497,7 @@ func _update_blast_gates(delta: float, player_x: float) -> void:
 	for gate_id in _blast_gates.keys():
 		var g: Dictionary = _blast_gates[gate_id]
 		var gx := float(g["x"])
-		if bool(g["unlocked"]) and not bool(g["is_open"]):
+		if not _menu_showcase_mode and bool(g["unlocked"]) and not bool(g["is_open"]):
 			if bool(g["auto_proximity"]) and absf(player_x - gx) <= 7.4:
 				g["is_open"] = true
 				_trigger_gate_open_fx(g)
@@ -2479,7 +2571,7 @@ func _update_holo_elements(delta: float, player_x: float) -> void:
 			bust.position.y = 1.75 + sin(_fx_time * 2.2 + float(hp["x"]) * 0.1) * 0.06
 		if is_instance_valid(ring):
 			ring.rotation.y -= delta * 1.4
-		if not bool(hp["triggered"]) and not GameState.is_ui_open() and player_x >= float(hp["trigger_x"]):
+		if not _menu_showcase_mode and not bool(hp["triggered"]) and not GameState.is_ui_open() and player_x >= float(hp["trigger_x"]):
 			hp["triggered"] = true
 			GameState.push_notification(str(hp["line"]))
 			var am := get_node_or_null("/root/AudioManager")
@@ -2864,6 +2956,8 @@ func _spawn_ladder(world_x: float, bottom_y: float, top_y: float, climb_z: float
 
 
 func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary = {}) -> InteractableProp:
+	if _menu_showcase_mode:
+		return null
 	var prop := InteractableProp.new()
 	_props_root.add_child(prop)
 	prop.setup_prop(kind, pos, opts)
@@ -2871,6 +2965,8 @@ func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary
 
 
 func _spawn_named_npc(id: String, npc_name: String, role: String, pos: Vector3, opts: Dictionary = {}) -> NPCContact:
+	if _menu_showcase_mode:
+		return null
 	var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
 	var cfg := opts.duplicate(true)
 	cfg["ambient"] = false
@@ -2890,6 +2986,8 @@ func _spawn_named_npc(id: String, npc_name: String, role: String, pos: Vector3, 
 
 
 func _spawn_spire_personnel(id: String, npc_name: String, role: String, pos: Vector3, opts: Dictionary = {}) -> NPCContact:
+	if _menu_showcase_mode:
+		return null
 	var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
 	var cfg := opts.duplicate(true)
 	cfg["ambient"] = true
@@ -2913,6 +3011,8 @@ func _spawn_spire_personnel(id: String, npc_name: String, role: String, pos: Vec
 
 
 func _spawn_enforcer(pos: Vector3, archetype: String = "spire_specops", title: String = "AEGIS SPEC-OPS") -> EnemyEnforcer:
+	if _menu_showcase_mode:
+		return null
 	var en := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
 	en.enemy_archetype = archetype
 	en.enemy_title = title
@@ -2923,6 +3023,8 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "spire_specops", title: S
 
 
 func _spawn_drone(pos: Vector3) -> EnemyDrone:
+	if _menu_showcase_mode:
+		return null
 	var dr := ENEMY_DRONE_SCRIPT.new() as EnemyDrone
 	dr.enemy_archetype = "spire_sentry_drone"
 	dr.enemy_title = "AEGIS SENTRY ORB"
@@ -2932,6 +3034,8 @@ func _spawn_drone(pos: Vector3) -> EnemyDrone:
 
 
 func _spawn_boss(pos: Vector3, variant_id: String, title: String) -> EnemyBoss:
+	if _menu_showcase_mode:
+		return null
 	var boss := ENEMY_BOSS_SCRIPT.new() as EnemyBoss
 	boss.name = "DirectorVexLazarusPrime"
 	boss.boss_variant = variant_id

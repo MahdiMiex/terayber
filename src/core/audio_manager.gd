@@ -111,6 +111,7 @@ var _amb_deck_ids: Array[String] = ["", ""]
 var _amb_active_deck: int = 0
 var _amb_weights: Array[float] = [0.0, 0.0]
 var _current_ambience_id: String = ""
+var _menu_ambience_override: String = ""
 var _rain_bunker_muffle: float = 0.0
 
 var _sfx_pool: Array[AudioStreamPlayer] = []
@@ -485,6 +486,8 @@ func resolve_music_for_scene(scene_path: String, boss_active: bool = false) -> S
 func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> String:
 	var p := scene_path.to_lower()
 	if p.contains("main_menu"):
+		if not _menu_ambience_override.is_empty() and AMBIENCE_TRACKS.has(_menu_ambience_override):
+			return _menu_ambience_override
 		return "city_rain"
 	if p.contains("eden_sanctuary"):
 		return "eden_nature"
@@ -548,6 +551,19 @@ func on_player_respawned() -> void:
 		_sync_scene_audio_context()
 
 
+func set_menu_ambience_override(amb_id: String) -> void:
+	_menu_ambience_override = amb_id if AMBIENCE_TRACKS.has(amb_id) else ""
+	_context_sync_timer = 0.0
+	_sync_scene_audio_context()
+
+
+func clear_menu_ambience_override() -> void:
+	if not _menu_ambience_override.is_empty():
+		_menu_ambience_override = ""
+		_context_sync_timer = 0.0
+		_sync_scene_audio_context()
+
+
 func on_return_to_main_menu() -> void:
 	_boss_combat_active = false
 	_active_boss_name = ""
@@ -576,6 +592,8 @@ func _on_boss_status_changed(active: bool, hp: float, _max_hp: float, boss_name:
 
 func _sync_scene_audio_context() -> void:
 	var scene_path := _get_active_scene_path()
+	if not scene_path.to_lower().contains("main_menu") and not _menu_ambience_override.is_empty():
+		_menu_ambience_override = ""
 	if scene_path != _last_scene_path:
 		_last_scene_path = scene_path
 		_boss_combat_active = false

@@ -121,10 +121,12 @@ var _swaying_lanterns: Array[Dictionary] = []
 var _shrine_holo_pivot: Node3D = null
 var _pulse_waves: Array[Dictionary] = []
 var _fx_time: float = 0.0
+var _menu_showcase_mode: bool = false
 
 
 func build_sanctuary() -> Vector3:
 	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = false
 
 	for child in get_children():
 		remove_child(child)
@@ -181,6 +183,64 @@ func build_sanctuary() -> Vector3:
 	_register_spawn_markers()
 
 	return Vector3(-3.2, 0.05, -0.3)
+
+
+func build_main_menu_backdrop() -> void:
+	## Builds the live Cloudhaven Sky-Citadel in pure cinematic showcase mode:
+	## NO enemies, NO interactive gameplay prompts/NPC markers, keeps folklore creatures & sky-city weather.
+	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = true
+
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+	_drifting_clouds.clear()
+	_mist_wisps.clear()
+	_sky_lanterns.clear()
+	_floating_ofuda.clear()
+	_spirit_orbs.clear()
+	_dojo_banners.clear()
+	_splash_rings.clear()
+	_swaying_lanterns.clear()
+	_pulse_waves.clear()
+	_shrine_holo_pivot = null
+	_fx_time = 0.0
+
+	_world_root = Node3D.new()
+	_world_root.name = "Architecture"
+	add_child(_world_root)
+
+	_props_root = Node3D.new()
+	_props_root.name = "Props"
+	add_child(_props_root)
+
+	_entities_root = Node3D.new()
+	_entities_root.name = "Entities"
+	add_child(_entities_root)
+
+	_creatures_root = Node3D.new()
+	_creatures_root.name = "FolkloreCreatures"
+	add_child(_creatures_root)
+
+	_backdrop_root = Node3D.new()
+	_backdrop_root.name = "SanctuaryBackdrop"
+	add_child(_backdrop_root)
+
+	_vfx_root = Node3D.new()
+	_vfx_root.name = "SanctuaryVFX"
+	add_child(_vfx_root)
+
+	_init_materials()
+	_build_corridor_bounds_and_multi_elevation_promenade()
+	_build_retaining_wall_details()
+	_build_six_megacity_depth_layers()
+	_build_district_1_lower_lantern_market()
+	_build_district_2_spirit_pond_and_grand_stairway()
+	_build_district_3_upper_citadel_and_celestial_dojo()
+	_build_district_4_summit_pagoda_and_sakura_skytree()
+	_build_folklore_creatures()
+	_build_twilight_sky_city_weather()
 
 
 func _load_cloudhaven_pbr_tex(filename: String) -> Texture2D:
@@ -1656,15 +1716,16 @@ func _build_district_1_lower_lantern_market() -> void:
 	_spawn_machiya_townhouse("Machiya_MarketEast", Vector3(102.0, 0.0, -6.4), 10.6, 2, "masks", true)
 
 	_build_lyra_shrine_kiosk(Vector3(64.0, 0.0, -3.35))
-	var lyra := NPC_CONTACT_SCRIPT.new() as NPCContact
-	lyra.name = "NPC_ArchivistLyra"
-	_entities_root.add_child(lyra)
-	lyra.setup_npc("lyra", "Archivist Lyra", "Cloudhaven Shrine Archivist", Vector3(64.0, 0.0, -1.15), {
-		"archetype": "archivist_lyra",
-		"flip_h": true,
-		"rim_color": Color("#fff0d1")
-	})
-	lyra.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
+	if not _menu_showcase_mode:
+		var lyra := NPC_CONTACT_SCRIPT.new() as NPCContact
+		lyra.name = "NPC_ArchivistLyra"
+		_entities_root.add_child(lyra)
+		lyra.setup_npc("lyra", "Archivist Lyra", "Cloudhaven Shrine Archivist", Vector3(64.0, 0.0, -1.15), {
+			"archetype": "archivist_lyra",
+			"flip_h": true,
+			"rim_color": Color("#fff0d1")
+		})
+		lyra.dialogue_requested.connect(func(n: Node3D) -> void: npc_dialogue_requested.emit(n))
 
 	_build_grand_sky_bathhouse(Vector3(81.5, 0.0, -6.1))
 	_build_waterfall_cliff_complex()
@@ -3393,6 +3454,8 @@ func _on_altar_pulsed(world_pos: Vector3, newly_blessed: bool) -> void:
 
 
 func _spawn_prop(kind: InteractableProp.PropKind, world_pos: Vector3, opts: Dictionary = {}) -> InteractableProp:
+	if _menu_showcase_mode:
+		return null
 	var prop := InteractableProp.new()
 	_props_root.add_child(prop)
 	prop.setup_prop(kind, world_pos, opts)

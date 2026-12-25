@@ -88,10 +88,12 @@ var _varken_lockout_notified: bool = false
 var _fx_time: float = 0.0
 var _crackle_audio_cooldown: float = 0.0
 var _mobile_multimesh_stats: Dictionary = {}
+var _menu_showcase_mode: bool = false
 
 
 func build_district() -> Vector3:
 	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = false
 
 	for child in get_children():
 		remove_child(child)
@@ -169,6 +171,80 @@ func build_district() -> Vector3:
 		qm.connect("quests_changed", _on_quests_changed)
 
 	return Vector3(-3.0, 0.05, -0.3)
+
+
+func build_main_menu_backdrop() -> void:
+	## Builds the live District 07 Sunrise Container Harbor in pure cinematic showcase mode:
+	## NO enemies, NO interactive gameplay prompts/NPC markers, NO QuestManager hooks or SFX leaks.
+	PixelArtFactory.ensure_initialized()
+	_menu_showcase_mode = true
+
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+	_fire_lights.clear()
+	_flicker_lights.clear()
+	_arc_lights.clear()
+	_arc_mats.clear()
+	_beacon_mats.clear()
+	_amber_beacon_mats.clear()
+	_buoy_mats.clear()
+	_spinning_fans.clear()
+	_radars.clear()
+	_lighthouse_pivots.clear()
+	_arc_filaments.clear()
+	_electrical_faults.clear()
+	_welder_bays.clear()
+	_swinging_hooks.clear()
+	_steam_valves.clear()
+	_bobbing_ships.clear()
+	_moving_vessels.clear()
+	_bridge_traffic.clear()
+	_drifting_clouds.clear()
+	_buoys.clear()
+	_seagulls.clear()
+	_perched_seagulls.clear()
+	_air_traffic.clear()
+	_schedule_board_rows.clear()
+	_cached_player = null
+	_slum_gate = null
+	_spire_lift_seal_mat = null
+	_spire_lift_status_light = null
+	_varken_boss = null
+	_varken_lockout_notified = false
+	_crackle_audio_cooldown = 0.0
+
+	_init_harbor_pbr_materials()
+
+	_world_root = Node3D.new()
+	_world_root.name = "Architecture"
+	add_child(_world_root)
+
+	_props_root = Node3D.new()
+	_props_root.name = "Props"
+	add_child(_props_root)
+
+	_entities_root = Node3D.new()
+	_entities_root.name = "Entities"
+	add_child(_entities_root)
+
+	_backdrop_root = Node3D.new()
+	_backdrop_root.name = "ParallaxBackdrop"
+	add_child(_backdrop_root)
+
+	_build_concrete_quay_and_bounds()
+	_build_berth_01_arrival_and_customs()
+	_build_berth_02_03_container_canyon_and_market()
+	_build_berth_04_heavy_lift_and_substations()
+	_build_berth_05_pierhead_arena_and_spire_lift()
+	_build_towering_crane_skyline_and_swing_anchors()
+	_populate_bustling_pier_corridor_vignettes()
+	_build_harbor_lights_and_power_grid()
+	_build_harbor_sunrise_atmosphere()
+	_build_ocean_and_ships_vista()
+	_cache_schedule_board_rows()
+	_mobile_multimesh_stats.clear()
 
 
 func _init_harbor_pbr_materials() -> void:
@@ -281,6 +357,8 @@ func _refresh_spire_lift_visuals() -> void:
 
 
 func _check_varken_deployment() -> void:
+	if _menu_showcase_mode:
+		return
 	if GameState.varken_defeated or (_varken_boss != null and is_instance_valid(_varken_boss)):
 		return
 	var qm := get_node_or_null("/root/QuestManager")
@@ -408,7 +486,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(lt) and lt.visible:
 			lt.light_energy = (3.2 + 1.2 * absf(jitter)) if bursting else 0.10
 		var was_b := bool(fault.get("was_bursting", false))
-		if bursting and not was_b and _crackle_audio_cooldown <= 0.0 and player_pos != Vector3.INF:
+		if not _menu_showcase_mode and bursting and not was_b and _crackle_audio_cooldown <= 0.0 and player_pos != Vector3.INF:
 			if absf(player_pos.x - fpos.x) <= 13.5:
 				var am := get_node_or_null("/root/AudioManager")
 				if am != null and am.has_method("play_sfx"):
@@ -948,8 +1026,9 @@ func _build_berth_01_arrival_and_customs() -> void:
 	var metro_term := _spawn_prop(InteractableProp.PropKind.METRO_TERMINAL, Vector3(0.0, 0.0, -0.92), {
 		"station_id": "act2_district07"
 	})
-	metro_term.name = "D07ReturnMetroTerminal"
-	metro_term.metro_requested.connect(func(sid: String) -> void: metro_requested.emit(sid))
+	if metro_term != null:
+		metro_term.name = "D07ReturnMetroTerminal"
+		metro_term.metro_requested.connect(func(sid: String) -> void: metro_requested.emit(sid))
 
 	# Starter Lore Terminal & Supply Cache (preserved positions!)
 	_spawn_prop(InteractableProp.PropKind.LORE_TERMINAL, Vector3(9.5, 0.0, -1.25), {
@@ -1114,12 +1193,14 @@ func _build_berth_02_03_container_canyon_and_market() -> void:
 	})
 
 	_slum_gate = _spawn_prop(InteractableProp.PropKind.HACKABLE_GATE, Vector3(132.0, 0.0, 0.0), {"ram_cost": 2})
-	_slum_gate.name = "D07SlumLaserGantry"
+	if _slum_gate != null:
+		_slum_gate.name = "D07SlumLaserGantry"
 	var catwalk_relay := _spawn_prop(InteractableProp.PropKind.JUNCTION_BOX, Vector3(118.0, CONT_DECK_Y, -0.98), {
 		"ram_cost": 1, "action_label": "HACK YARD RELAY"
 	})
-	catwalk_relay.name = "D07CatwalkSecurityRelay"
-	catwalk_relay.junction_hacked.connect(_on_catwalk_relay_hacked)
+	if catwalk_relay != null:
+		catwalk_relay.name = "D07CatwalkSecurityRelay"
+		catwalk_relay.junction_hacked.connect(_on_catwalk_relay_hacked)
 
 	# Ambient Port Workers & Patrols
 	_spawn_npc("d07_noodle_patron", "Pier Foreman", "Port Dockworker", Vector3(67.8, SIDEWALK_Y, -2.50), {
@@ -1237,15 +1318,17 @@ func _build_berth_04_heavy_lift_and_substations() -> void:
 	var blackbox := _spawn_prop(InteractableProp.PropKind.CONVOY_BLACKBOX, Vector3(185.0, 0.0, -1.18), {
 		"title": "Convoy Lazarus-07 Blackbox"
 	})
-	blackbox.name = "D07ConvoyBlackboxTerminal"
+	if blackbox != null:
+		blackbox.name = "D07ConvoyBlackboxTerminal"
 
 	var siphon_1 := _spawn_prop(InteractableProp.PropKind.SIPHON_RELAY, Vector3(192.0, 0.0, -1.18), {
 		"title": "Harbor Power Relay #1",
 		"quest_item_id": "d07_siphon_1",
 		"ram_cost": 0
 	})
-	siphon_1.name = "D07SiphonRelay1"
-	siphon_1.siphon_relay_sabotaged.connect(func(_rid: String, _p: Vector3) -> void: _check_varken_deployment())
+	if siphon_1 != null:
+		siphon_1.name = "D07SiphonRelay1"
+		siphon_1.siphon_relay_sabotaged.connect(func(_rid: String, _p: Vector3) -> void: _check_varken_deployment())
 
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(171.0, 0.0, -1.25), {
 		"title": "Convoy Escort Crate", "scrap": 24, "credits": 70, "stims": 1
@@ -1265,8 +1348,9 @@ func _build_berth_04_heavy_lift_and_substations() -> void:
 		"quest_item_id": "d07_siphon_2",
 		"ram_cost": 0
 	})
-	siphon_2.name = "D07SiphonRelay2"
-	siphon_2.siphon_relay_sabotaged.connect(func(_rid: String, _p: Vector3) -> void: _check_varken_deployment())
+	if siphon_2 != null:
+		siphon_2.name = "D07SiphonRelay2"
+		siphon_2.siphon_relay_sabotaged.connect(func(_rid: String, _p: Vector3) -> void: _check_varken_deployment())
 
 	# Berth 04 Raider & Drone Patrols
 	_spawn_enforcer(Vector3(168.0, 0.0, -0.3), "d07_marauder", "BERTH 03 RAIDER")
@@ -1344,7 +1428,8 @@ func _build_berth_05_pierhead_arena_and_spire_lift() -> void:
 	var spire_lift := _spawn_prop(InteractableProp.PropKind.SPIRE_LIFT, Vector3(372.0, 0.0, -1.15), {
 		"title": "SPIRE LIFT A3"
 	})
-	spire_lift.name = "D07SpireLiftConsole"
+	if spire_lift != null:
+		spire_lift.name = "D07SpireLiftConsole"
 
 	_spawn_prop(InteractableProp.PropKind.LOOT_CRATE, Vector3(367.5, 0.0, -1.25), {
 		"title": "Dockyard Terminal Vault", "scrap": 30, "credits": 100, "chips": 2, "stims": 1
@@ -1913,6 +1998,8 @@ func _spawn_ladder(world_x: float, bottom_y: float, top_y: float, climb_z: float
 
 
 func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary = {}) -> InteractableProp:
+	if _menu_showcase_mode:
+		return null
 	var prop := InteractableProp.new()
 	_props_root.add_child(prop)
 	prop.setup_prop(kind, pos, opts)
@@ -1920,6 +2007,8 @@ func _spawn_prop(kind: InteractableProp.PropKind, pos: Vector3, opts: Dictionary
 
 
 func _spawn_npc(id: String, npc_name: String, role: String, pos: Vector3, opts: Dictionary = {}) -> NPCContact:
+	if _menu_showcase_mode:
+		return null
 	var npc := NPC_CONTACT_SCRIPT.new() as NPCContact
 	_entities_root.add_child(npc)
 	npc.setup_npc(id, npc_name, role, pos, opts)
@@ -1939,6 +2028,8 @@ func _spawn_bg_citizen(pos: Vector3, variant_idx: int, with_umbrella: bool, opts
 
 
 func _spawn_enforcer(pos: Vector3, archetype: String = "d07_marauder", title: String = "DOCKYARD RAIDER") -> EnemyEnforcer:
+	if _menu_showcase_mode:
+		return null
 	var en := ENEMY_ENFORCER_SCRIPT.new() as EnemyEnforcer
 	en.enemy_archetype = archetype
 	en.enemy_title = title
@@ -1955,6 +2046,8 @@ func _spawn_enforcer(pos: Vector3, archetype: String = "d07_marauder", title: St
 
 
 func _spawn_drone(pos: Vector3) -> EnemyDrone:
+	if _menu_showcase_mode:
+		return null
 	var dr := ENEMY_DRONE_SCRIPT.new() as EnemyDrone
 	dr.enemy_archetype = "d07_industrial_drone"
 	dr.enemy_title = "HARBOR WELDER DRONE"
@@ -1964,6 +2057,8 @@ func _spawn_drone(pos: Vector3) -> EnemyDrone:
 
 
 func _spawn_boss(pos: Vector3, variant_id: String, title: String) -> EnemyBoss:
+	if _menu_showcase_mode:
+		return null
 	var boss := ENEMY_BOSS_SCRIPT.new() as EnemyBoss
 	boss.name = "ExoCommanderVarken"
 	boss.boss_variant = variant_id

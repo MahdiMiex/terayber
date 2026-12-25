@@ -87,11 +87,13 @@ var _foreground_buildings: Array[Dictionary] = []
 var _metro_rumble_stream: AudioStreamWAV = null
 var _skyline_backdrop: SkylineBackdropBuilder = null
 var _menu_showcase_mode: bool = false
+var _menu_showcase_zone: String = ""
 
 
 func build_district() -> Vector3:
 	PixelArtFactory.ensure_initialized()
 	_menu_showcase_mode = false
+	_menu_showcase_zone = ""
 
 	for child in get_children():
 		remove_child(child)
@@ -191,13 +193,13 @@ func build_district() -> Vector3:
 	return Vector3(-12.0, 4.05, -0.3)
 
 
-func build_main_menu_backdrop() -> void:
-	## Builds the real live District 01 urban environment (wet_asphalt & weathered_wall PBR shaders,
-	## Rooftop Safehouse, Neon Rain Alley, Underpass Bridge, Night Market Strip, Background Promenade,
-	## Traffic, Elevated Metro Viaduct, and Megacity Skyline) in pure cinematic showcase mode:
-	## NO enemies, NO interactive gameplay prompts/HUD/NPC markers, NO Outskirts/interiors.
+func build_main_menu_backdrop(zone_mode: String = "d01_streets") -> void:
+	## Builds a live District 01 / Sewer / Outskirts environment in pure cinematic showcase mode:
+	## NO enemies, NO interactive gameplay prompts/HUD/NPC markers, NO QuestManager/GameState hooks.
+	## zone_mode: "d01_streets" | "d01_sewer" | "outskirts"
 	PixelArtFactory.ensure_initialized()
 	_menu_showcase_mode = true
+	_menu_showcase_zone = zone_mode
 
 	for child in get_children():
 		remove_child(child)
@@ -220,7 +222,20 @@ func build_main_menu_backdrop() -> void:
 	_outskirts_pollen_emitters.clear()
 	_field_bird_flocks.clear()
 	_scarecrow_sleeves.clear()
-	_interactive_wheat_mats.clear()
+	_interactive_wheat_mats = PixelArtFactory.get_all_interactive_wheat_materials() if zone_mode == "outskirts" else ([] as Array[ShaderMaterial])
+	_wheat_last_player_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_last_comp_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_player_vel_smooth = Vector2.ZERO
+	_wheat_comp_vel_smooth = Vector2.ZERO
+	_wheat_wake_boost = 0.0
+	_wheat_interact_active = false
+	_wheat_sent_player_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_sent_player_vel = Vector2.ZERO
+	_wheat_sent_player_spd = -1.0
+	_wheat_sent_wake_boost = -1.0
+	_wheat_sent_comp_pos = Vector3(9999.0, 0.0, 9999.0)
+	_wheat_sent_comp_vel = Vector2.ZERO
+	_wheat_sent_comp_spd = -1.0
 	_cached_player = null
 	_cached_kairo = null
 	_bunker_drip_emitters.clear()
@@ -254,18 +269,42 @@ func build_main_menu_backdrop() -> void:
 	_backdrop_root.name = "ParallaxBackdrop"
 	add_child(_backdrop_root)
 
-	# Real District 01 wet asphalt road & raised concrete sidewalk (Asphalt019 + Concrete034 PBR)
-	_create_visual_box("StreetAsphaltFrontW", Vector3(72.5, 1.0, 3.85), Vector3(8.25, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
-	_create_visual_box("StreetAsphaltFrontE", Vector3(110.0, 1.0, 3.85), Vector3(106.5, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
+	if zone_mode == "d01_sewer":
+		_build_underground_sewers()
+		# Enclose foreground ceiling & right-side concrete tunnel wall so menu cameras sit inside a full 3D tunnel
+		var bunker_conc := PixelArtFactory.get_bunker_concrete_material()
+		var fg_ceil := _create_visual_box("MenuSewerCeilExt", Vector3(150.0, 0.42, 3.0), Vector3(92.0, -1.22, 2.85), bunker_conc)
+		fg_ceil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fg_wall := _create_visual_box("MenuSewerFrontWall", Vector3(150.0, 5.4, 0.8), Vector3(92.0, -3.0, 2.95), bunker_conc)
+		fg_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for ax in range(20, 166, 6):
+			var fcol := _create_visual_box("MenuSewerFrontCol_%d" % ax, Vector3(0.55, 4.3, 0.45), Vector3(float(ax), -3.35, 2.45), bunker_conc)
+			fcol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
 
-	# Seamless foreground wet-asphalt extension toward camera (+Z = 3.60 .. 13.60) so low-angle shots
-	# never expose a floor edge while preserving wet_asphalt.gdshader puddles and SSR reflections.
-	var fg_road_ext := _create_visual_box("MenuWetAsphaltForegroundExt", Vector3(190.0, 1.0, 10.0), Vector3(60.0, -0.502, 8.60), PixelArtFactory.get_bg_asphalt_material())
+	if zone_mode == "outskirts":
+		var out_mat := PixelArtFactory.get_outskirts_ground_material()
+		_create_visual_box("OutskirtsGroundFront", Vector3(230.0, 1.0, 9.2), Vector3(-67.0, -0.5, 4.35), out_mat)
+		_create_visual_box("OutskirtsGroundBack", Vector3(230.0, 1.0, 2.95), Vector3(-67.0, -0.5, -1.725), out_mat)
+		var out_north := _create_visual_box("OutskirtsTerrainNorth", Vector3(270.0, 0.5, 66.0), Vector3(-95.0, -0.29, -36.1), out_mat, _backdrop_root)
+		out_north.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var out_south := _create_visual_box("OutskirtsTerrainSouth", Vector3(260.0, 0.5, 14.0), Vector3(-95.0, -0.25, 13.2), out_mat, _backdrop_root)
+		out_south.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_build_biome_1_outskirts()
+		_build_parallax_megacity()
+		return
+
+	# Default: "d01_streets" — full District 01 wet-asphalt streets, Neon Alley, Night Market, Cargo Yard & Metro Plaza
+	_create_visual_box("StreetAsphaltFrontW", Vector3(72.5, 1.0, 3.85), Vector3(8.25, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
+	_create_visual_box("StreetAsphaltFrontE", Vector3(180.5, 1.0, 3.85), Vector3(141.75, -0.5, 1.675), PixelArtFactory.get_asphalt_material())
+
+	# Seamless foreground wet-asphalt extension toward camera (+Z = 3.60 .. 13.60) across full District 01 span
+	var fg_road_ext := _create_visual_box("MenuWetAsphaltForegroundExt", Vector3(264.0, 1.0, 10.0), Vector3(102.0, -0.502, 8.60), PixelArtFactory.get_bg_asphalt_material())
 	fg_road_ext.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var back_spans := [
 		[-28.0, 44.5],
-		[51.5, 162.0],
+		[51.5, 232.0],
 	]
 	for idx in range(back_spans.size()):
 		var x0 := float(back_spans[idx][0])
@@ -274,7 +313,7 @@ func build_main_menu_backdrop() -> void:
 
 	for idx in range(2):
 		var sx0 := -28.0 if idx == 0 else 51.5
-		var sx1 := 44.5 if idx == 0 else 162.0
+		var sx1 := 44.5 if idx == 0 else 232.0
 		var sw := sx1 - sx0
 		var scx := (sx0 + sx1) * 0.5
 		_create_visual_box("BackSidewalk_%d" % idx, Vector3(sw, 0.12, 1.1), Vector3(scx, 0.06, -2.65), PixelArtFactory.get_concrete_material())
@@ -283,6 +322,8 @@ func build_main_menu_backdrop() -> void:
 	_build_district_1_rooftop()
 	_build_district_2_neon_alley()
 	_build_district_3_night_market()
+	_build_district_4_cargo_yard()
+	_build_district_5_boss_plaza()
 	_build_midground_city_layer()
 	_build_background_promenade_life()
 	_build_parallax_megacity()
@@ -451,8 +492,8 @@ func _process(delta: float) -> void:
 	if _cached_player == null or not is_instance_valid(_cached_player) or not _cached_player.is_inside_tree():
 		_cached_player = get_tree().get_first_node_in_group("player") as Node3D if get_tree() != null else null
 	var pl_node := _cached_player
-	var in_bunker_depth := (pl_node != null and pl_node.global_position.y < -2.5)
-	var in_outskirts_sun := (pl_node != null and pl_node.global_position.x < -28.0 and pl_node.global_position.y > -2.0 and not GameState.in_interior)
+	var in_bunker_depth := (_menu_showcase_mode and _menu_showcase_zone == "d01_sewer") or (pl_node != null and pl_node.global_position.y < -2.5)
+	var in_outskirts_sun := (_menu_showcase_mode and _menu_showcase_zone == "outskirts") or (pl_node != null and pl_node.global_position.x < -28.0 and pl_node.global_position.y > -2.0 and not GameState.in_interior)
 
 	# Real-time interactive golden wheat & wildflower parting around Player & Kairo
 	_update_interactive_wheat_uniforms(delta, pl_node, in_outskirts_sun)
@@ -3617,8 +3658,9 @@ func _build_district_4_cargo_yard() -> void:
 		"enter_interior": true,
 		"accent_color": Color("#ff5e6c")
 	})
-	tmart_portal.name = "TMartEntrancePortal"
-	tmart_portal.portal_requested.connect(func(tp: Vector3, enter_int: bool) -> void: portal_requested.emit(tp, enter_int))
+	if tmart_portal != null:
+		tmart_portal.name = "TMartEntrancePortal"
+		tmart_portal.portal_requested.connect(func(tp: Vector3, enter_int: bool) -> void: portal_requested.emit(tp, enter_int))
 	_spawn_receding_alley_gap("CargoYardGapW", 129.0, 138.0, -2.48, -20.0, false)
 	_spawn_receding_alley_gap("CargoYardGapE", 150.0, 165.0, -2.48, -20.0, true)
 	_spawn_hanging_lantern_wire("LanternSpan_CargoW", Vector3(133.8, 5.35, -7.8), 83.0, 1.25)
@@ -3978,8 +4020,9 @@ func _build_underground_sewers() -> void:
 	var junction := _spawn_prop(InteractableProp.PropKind.JUNCTION_BOX, Vector3(138.5, UNDERGROUND_Y, -1.25), {
 		"ram_cost": 1, "action_label": "HACK STREET RELAY"
 	})
-	junction.name = "UndergroundJunctionBox"
-	junction.junction_hacked.connect(_on_underground_junction_hacked)
+	if junction != null:
+		junction.name = "UndergroundJunctionBox"
+		junction.junction_hacked.connect(_on_underground_junction_hacked)
 
 	# Heavy Bunker Patrols (kept well clear of X=22, 68, 152 ladder landings)
 	_spawn_enforcer(Vector3(38.5, UNDERGROUND_Y, -0.3), "bat_brawler")
