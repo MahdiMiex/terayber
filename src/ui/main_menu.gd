@@ -3,14 +3,18 @@ extends Node3D
 
 ## Atmospheric PC Forward+ Main Menu for SECTOR ZERO.
 ## Features a random multi-zone / multi-vantage live 3D Forward+ backdrop pool across all 6 major
-## areas (District 01 Neon Streets with toned-down rain & wet-asphalt SSR, District 01 Underground
-## Sewer/Bunker, Last Harvest Fringe Golden-Sunset Outskirts, District 07 Sunrise Harbor,
-## Cloudhaven Sky-Citadel Sanctuary, and Syndicate Spire), dynamic location tag, clean cyberpunk/
-## neon-noir typography, full keyboard & mouse navigation, Continue / New Game / Settings / Quit
-## flows, persistent settings in user://settings.cfg, and smooth fade/audio transitions.
+## areas (30 curated vantage points — 5 distinct angles per area across District 01 Neon Streets,
+## District 01 Underground Sewer/Bunker, Last Harvest Fringe Golden-Sunset Outskirts, District 07
+## Sunrise Harbor, Cloudhaven Sky-Citadel Sanctuary, and Syndicate Spire), dynamic location tag,
+## smooth ~25s idle auto-cycle transitions, clean cyberpunk/neon-noir typography, full keyboard &
+## mouse navigation, Continue / New Game / Settings / Quit flows, persistent settings in
+## user://settings.cfg, and smooth fade/audio transitions.
 
 const SETTINGS_CFG_PATH: String = "user://settings.cfg"
 const GAMEPLAY_SCENE_PATH: String = "res://scenes/main.tscn"
+const IDLE_CYCLE_SECONDS: float = 25.0
+const IDLE_CYCLE_FADE_OUT_SEC: float = 0.55
+const IDLE_CYCLE_FADE_IN_SEC: float = 0.65
 
 const FONT_DISPLAY: FontFile = preload("res://assets/fonts/ChakraPetch-SemiBold.ttf")
 const FONT_PIXEL: FontFile = preload("res://assets/fonts/Silkscreen-Regular.ttf")
@@ -77,8 +81,14 @@ var _settings_path_override: String = ""
 var _syncing_settings_ui: bool = false
 var _suppress_hover_sfx: bool = true
 var _transitioning: bool = false
+var _idle_cycle_enabled: bool = true
+var _idle_cycle_interval: float = IDLE_CYCLE_SECONDS
+var _idle_cycle_timer: float = 0.0
+var _backdrop_cycling: bool = false
+var _cycle_tween: Tween = null
 
 # UI nodes
+var _backdrop_cycle_fade_rect: ColorRect = null
 var _intro_fade_rect: ColorRect = null
 var _main_menu_root: Control = null
 var _vignette_mat: ShaderMaterial = null
@@ -117,6 +127,8 @@ func _ready() -> void:
 		GameState.set_modal_open("main_menu", true)
 
 	load_user_settings()
+	_idle_cycle_enabled = _resolve_backdrop_override().is_empty()
+	_idle_cycle_timer = 0.0
 	_build_ui()
 	_build_3d_backdrop()
 	_refresh_save_state()
@@ -144,6 +156,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _cycle_tween != null and _cycle_tween.is_valid():
+		_cycle_tween.kill()
+	_cycle_tween = null
+	_backdrop_cycling = false
 	_accent_pulse_lights.clear()
 	_active_builder_node = null
 	_district_builder = null
@@ -206,6 +222,23 @@ func _process(delta: float) -> void:
 		var freq: float = float(item["freq"])
 		var phase: float = float(item["phase"])
 		light.light_energy = base_e + sin(_anim_time * freq + phase) * amp
+
+	if _idle_cycle_enabled and not _transitioning and not _backdrop_cycling:
+		if is_settings_open() or is_confirm_modal_open():
+			_idle_cycle_timer = 0.0
+		else:
+			_idle_cycle_timer += delta
+			if _idle_cycle_timer >= _idle_cycle_interval:
+				cycle_to_next_backdrop_smooth()
+
+
+func _input(event: InputEvent) -> void:
+	if _transitioning:
+		return
+	if (event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo) \
+			or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) \
+			or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed):
+		_idle_cycle_timer = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -386,6 +419,7 @@ func continue_game() -> void:
 	if _transitioning or not has_valid_save():
 		return
 	_transitioning = true
+	_cancel_backdrop_cycle(false)
 	_play_confirm_sfx()
 	var sm := get_node_or_null("/root/SaveManager")
 	if sm != null and sm.has_method("load_data"):
@@ -412,6 +446,7 @@ func start_fresh_new_game() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
+	_cancel_backdrop_cycle(false)
 	if _confirm_overlay != null:
 		_confirm_overlay.visible = false
 	_play_confirm_sfx()
@@ -443,6 +478,8 @@ func _transition_to_gameplay() -> void:
 func open_settings() -> void:
 	if _transitioning or _settings_overlay == null:
 		return
+	_cancel_backdrop_cycle(true)
+	_idle_cycle_timer = 0.0
 	_play_click_sfx()
 	_sync_settings_ui()
 	_settings_overlay.visible = true
@@ -473,6 +510,8 @@ func is_settings_open() -> bool:
 func open_new_game_confirm() -> void:
 	if _confirm_overlay == null:
 		return
+	_cancel_backdrop_cycle(true)
+	_idle_cycle_timer = 0.0
 	_confirm_overlay.visible = true
 	if _settings_overlay != null:
 		_settings_overlay.visible = false
@@ -501,6 +540,7 @@ func quit_game() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
+	_cancel_backdrop_cycle(false)
 	_play_click_sfx()
 	save_user_settings()
 	if get_tree() != null:
@@ -508,13 +548,13 @@ func quit_game() -> void:
 
 
 # ==============================================================================
-# LIVE 3D MULTI-ZONE / MULTI-VANTAGE BACKDROP POOL (6 AREAS × 2-3 SPOTS EACH)
+# LIVE 3D MULTI-ZONE / MULTI-VANTAGE BACKDROP POOL (6 AREAS × 5 SPOTS = 30 TOTAL)
 # ==============================================================================
 
 func get_backdrop_pool() -> Array[Dictionary]:
 	return [
 		# ----------------------------------------------------------------------
-		# 1. DISTRICT 01 — NEON STREETS (3 distinct street/market/plaza spots; toned-down rain)
+		# 1. DISTRICT 01 — NEON STREETS (5 distinct street/alley/rooftop/market/plaza spots; toned-down rain)
 		# ----------------------------------------------------------------------
 		{
 			"id": "d01_neon_alley",
@@ -599,8 +639,61 @@ func get_backdrop_pool() -> Array[Dictionary]:
 				{"name": "MenuPlazaWetSheen", "pos": Vector3(187.0, 1.20, 1.35), "col": Color("#56d6dc"), "e": 1.20, "r": 14.0, "ve": 0.30, "amp": 0.08, "freq": 0.75, "ph": 2.9},
 			],
 		},
+		{
+			"id": "d01_rooftop_overlook",
+			"zone": "d01_streets",
+			"location_tag": "// DISTRICT 01  ·  ROOFTOP OVERLOOK",
+			"tag_color": COL_CYAN,
+			"ambience": "city_rain",
+			"cam_pos": Vector3(4.2, 5.95, 3.80),
+			"cam_look": Vector3(21.5, 2.35, -6.40),
+			"fov": 45.0,
+			"far": 240.0,
+			"dof_dist": 42.0,
+			"dof_trans": 32.0,
+			"dof_amt": 0.046,
+			"sway_scale": 0.85,
+			"scrim_strength": 0.78,
+			"rain_center_x": 14.5,
+			"steam_specs": [
+				{"name": "MenuSteam_RoofAlley", "pos": Vector3(11.4, 0.12, -2.35), "tint": Color(0.96, 0.76, 0.52, 0.17), "mid": Color(0.68, 0.62, 0.64, 0.08), "amt": 20, "size": 1.30, "scale_end": 2.40},
+				{"name": "MenuSteam_RoofGap", "pos": Vector3(21.0, 0.12, -3.20), "tint": Color(0.50, 0.86, 0.92, 0.16), "mid": Color(0.36, 0.64, 0.78, 0.08), "amt": 20, "size": 1.35, "scale_end": 2.45},
+			],
+			"accent_lights": [
+				{"name": "MenuRoofKaelAmber", "pos": Vector3(13.8, 4.8, -1.35), "col": Color("#ffaa4c"), "e": 2.3, "r": 16.5, "ve": 0.85, "amp": 0.15, "freq": 0.92, "ph": 0.4},
+				{"name": "MenuRoofBladeCrimson", "pos": Vector3(18.0, 5.3, -1.65), "col": Color("#e85a68"), "e": 2.1, "r": 15.0, "ve": 0.76, "amp": 0.16, "freq": 1.40, "ph": 1.7},
+				{"name": "MenuRoofCyanStreet", "pos": Vector3(24.2, 3.6, -1.40), "col": Color("#4ecdc4"), "e": 2.0, "r": 16.0, "ve": 0.78, "amp": 0.14, "freq": 1.08, "ph": 2.6},
+			],
+		},
+		{
+			"id": "d01_izakaya_alley",
+			"zone": "d01_streets",
+			"location_tag": "// DISTRICT 01  ·  IZAKAYA ALLEY",
+			"tag_color": COL_CORAL,
+			"ambience": "city_rain",
+			"cam_pos": Vector3(114.2, 1.52, 3.65),
+			"cam_look": Vector3(124.2, 2.45, -5.80),
+			"fov": 46.0,
+			"far": 220.0,
+			"dof_dist": 30.0,
+			"dof_trans": 24.0,
+			"dof_amt": 0.052,
+			"sway_scale": 0.78,
+			"scrim_strength": 0.78,
+			"rain_center_x": 122.0,
+			"steam_specs": [
+				{"name": "MenuSteam_IzakayaCurb", "pos": Vector3(118.4, 0.10, -2.15), "tint": Color(0.98, 0.62, 0.56, 0.18), "mid": Color(0.68, 0.48, 0.58, 0.08), "amt": 20, "size": 1.22, "scale_end": 2.30},
+				{"name": "MenuSteam_YakitoriGrill", "pos": Vector3(123.6, 0.16, -4.10), "tint": Color(1.0, 0.78, 0.52, 0.20), "mid": Color(0.76, 0.60, 0.54, 0.09), "amt": 24, "size": 1.38, "scale_end": 2.55},
+				{"name": "MenuSteam_GantryGrate", "pos": Vector3(127.6, 0.10, -2.10), "tint": Color(0.50, 0.86, 0.90, 0.16), "mid": Color(0.36, 0.64, 0.76, 0.07), "amt": 18, "size": 1.24, "scale_end": 2.30},
+			],
+			"accent_lights": [
+				{"name": "MenuIzakayaBarGlow", "pos": Vector3(119.2, 4.2, -1.65), "col": Color("#ff625c"), "e": 2.3, "r": 14.5, "ve": 0.82, "amp": 0.16, "freq": 1.32, "ph": 0.5},
+				{"name": "MenuYakitoriAmberGlow", "pos": Vector3(123.8, 3.8, -4.20), "col": Color("#ffaa48"), "e": 2.4, "r": 15.5, "ve": 0.90, "amp": 0.18, "freq": 0.96, "ph": 1.6},
+				{"name": "MenuIzakayaWetCyan", "pos": Vector3(122.4, 1.15, 0.95), "col": Color("#4ecdc4"), "e": 1.20, "r": 13.0, "ve": 0.34, "amp": 0.08, "freq": 0.82, "ph": 2.4},
+			],
+		},
 		# ----------------------------------------------------------------------
-		# 2. DISTRICT 01 — UNDERGROUND SEWER / BUNKER (2 spots; NO outdoor rain)
+		# 2. DISTRICT 01 — UNDERGROUND SEWER / BUNKER (5 spots; NO outdoor rain)
 		# ----------------------------------------------------------------------
 		{
 			"id": "d01_sewer_shaft",
@@ -650,8 +743,80 @@ func get_backdrop_pool() -> Array[Dictionary]:
 				{"name": "MenuBunkerWorkAmber", "pos": Vector3(92.0, -2.9, -0.80), "col": Color("#dca05a"), "e": 1.5, "r": 10.5, "ve": 0.58, "amp": 0.12, "freq": 1.20, "ph": 2.4},
 			],
 		},
+		{
+			"id": "d01_pipe_junction",
+			"zone": "d01_sewer",
+			"location_tag": "// DISTRICT 01  ·  PIPE JUNCTION",
+			"tag_color": COL_AMBER,
+			"ambience": "underground_hum",
+			"cam_pos": Vector3(63.4, -2.28, 1.32),
+			"cam_look": Vector3(74.8, -3.55, -1.55),
+			"fov": 48.0,
+			"far": 140.0,
+			"dof_dist": 24.0,
+			"dof_trans": 18.0,
+			"dof_amt": 0.045,
+			"sway_scale": 0.35,
+			"scrim_strength": 0.76,
+			"steam_specs": [
+				{"name": "MenuSewerPipeVentA", "pos": Vector3(71.5, -5.36, -1.45), "tint": Color(0.84, 0.70, 0.52, 0.14), "mid": Color(0.42, 0.58, 0.64, 0.06), "amt": 16, "size": 1.15, "scale_end": 2.10},
+				{"name": "MenuSewerPipeVentB", "pos": Vector3(76.2, -5.36, -0.95), "tint": Color(0.46, 0.82, 0.88, 0.13), "mid": Color(0.28, 0.56, 0.66, 0.06), "amt": 14, "size": 1.12, "scale_end": 2.00},
+			],
+			"accent_lights": [
+				{"name": "MenuPipeJunctionAmber", "pos": Vector3(68.2, -2.45, -1.15), "col": Color("#e09d52"), "e": 1.9, "r": 12.0, "ve": 0.86, "amp": 0.14, "freq": 1.15, "ph": 0.4},
+				{"name": "MenuPipeScreenCyan", "pos": Vector3(73.0, -3.55, -1.15), "col": Color("#54d8e4"), "e": 2.1, "r": 12.5, "ve": 0.96, "amp": 0.16, "freq": 1.48, "ph": 1.7},
+			],
+		},
+		{
+			"id": "d01_vent_shaft",
+			"zone": "d01_sewer",
+			"location_tag": "// DISTRICT 01  ·  VENTILATION SHAFT",
+			"tag_color": COL_CYAN_BRIGHT,
+			"ambience": "underground_hum",
+			"cam_pos": Vector3(117.4, -4.62, 1.48),
+			"cam_look": Vector3(127.8, -2.55, -1.05),
+			"fov": 50.0,
+			"far": 140.0,
+			"dof_dist": 24.0,
+			"dof_trans": 18.0,
+			"dof_amt": 0.044,
+			"sway_scale": 0.35,
+			"scrim_strength": 0.76,
+			"steam_specs": [
+				{"name": "MenuVentShaftMistA", "pos": Vector3(126.0, -5.38, -0.75), "tint": Color(0.50, 0.86, 0.94, 0.16), "mid": Color(0.30, 0.60, 0.72, 0.07), "amt": 18, "size": 1.30, "scale_end": 2.30},
+				{"name": "MenuVentShaftMistB", "pos": Vector3(122.2, -5.38, -1.35), "tint": Color(0.74, 0.66, 0.54, 0.11), "mid": Color(0.36, 0.56, 0.64, 0.05), "amt": 12, "size": 1.08, "scale_end": 1.95},
+			],
+			"accent_lights": [
+				{"name": "MenuVentShaftOverhead", "pos": Vector3(126.0, -2.20, -0.55), "col": Color("#70e0f0"), "e": 2.6, "r": 15.0, "ve": 1.40, "amp": 0.18, "freq": 0.82, "ph": 0.9},
+				{"name": "MenuVentShaftAmberRim", "pos": Vector3(121.4, -3.15, -1.20), "col": Color("#d89852"), "e": 1.4, "r": 10.5, "ve": 0.56, "amp": 0.10, "freq": 1.28, "ph": 2.1},
+			],
+		},
+		{
+			"id": "d01_flooded_culvert",
+			"zone": "d01_sewer",
+			"location_tag": "// DISTRICT 01  ·  FLOODED CULVERT",
+			"tag_color": COL_CYAN,
+			"ambience": "underground_hum",
+			"cam_pos": Vector3(29.2, -5.06, 0.38),
+			"cam_look": Vector3(47.2, -3.72, -0.82),
+			"fov": 46.0,
+			"far": 140.0,
+			"dof_dist": 28.0,
+			"dof_trans": 22.0,
+			"dof_amt": 0.044,
+			"sway_scale": 0.24,
+			"scrim_strength": 0.76,
+			"steam_specs": [
+				{"name": "MenuCulvertWaterMistA", "pos": Vector3(38.0, -5.42, -0.65), "tint": Color(0.46, 0.80, 0.88, 0.13), "mid": Color(0.26, 0.54, 0.64, 0.06), "amt": 14, "size": 1.28, "scale_end": 2.25},
+				{"name": "MenuCulvertWaterMistB", "pos": Vector3(47.5, -5.40, -0.60), "tint": Color(0.52, 0.86, 0.92, 0.15), "mid": Color(0.30, 0.58, 0.68, 0.07), "amt": 16, "size": 1.32, "scale_end": 2.30},
+			],
+			"accent_lights": [
+				{"name": "MenuCulvertShaftGlow", "pos": Vector3(48.0, -2.50, -0.55), "col": Color("#68dce8"), "e": 2.5, "r": 15.0, "ve": 1.32, "amp": 0.18, "freq": 0.86, "ph": 0.3},
+				{"name": "MenuCulvertWaterSheen", "pos": Vector3(37.5, -4.45, -0.45), "col": Color("#dc9c54"), "e": 1.35, "r": 11.5, "ve": 0.45, "amp": 0.10, "freq": 1.12, "ph": 1.8},
+			],
+		},
 		# ----------------------------------------------------------------------
-		# 3. LAST HARVEST FRINGE — OUTSKIRTS FARM (2 golden-sunset spots; NO rain)
+		# 3. LAST HARVEST FRINGE — OUTSKIRTS FARM (5 golden-sunset spots; NO rain)
 		# ----------------------------------------------------------------------
 		{
 			"id": "outskirts_homestead",
@@ -685,8 +850,56 @@ func get_backdrop_pool() -> Array[Dictionary]:
 			"sway_scale": 0.90,
 			"scrim_strength": 0.84,
 		},
+		{
+			"id": "outskirts_wheat_skyline",
+			"zone": "outskirts",
+			"location_tag": "// OUTSKIRTS  ·  WHEAT HORIZON",
+			"tag_color": COL_AMBER,
+			"ambience": "eden_nature",
+			"cam_pos": Vector3(-65.5, 1.15, 2.40),
+			"cam_look": Vector3(-40.0, 4.90, -24.5),
+			"fov": 40.0,
+			"far": 360.0,
+			"dof_dist": 58.0,
+			"dof_trans": 44.0,
+			"dof_amt": 0.038,
+			"sway_scale": 0.62,
+			"scrim_strength": 0.84,
+		},
+		{
+			"id": "outskirts_windmill_sunset",
+			"zone": "outskirts",
+			"location_tag": "// OUTSKIRTS  ·  WINDMILL RIDGE",
+			"tag_color": COL_AMBER,
+			"ambience": "eden_nature",
+			"cam_pos": Vector3(-86.0, 1.52, 4.85),
+			"cam_look": Vector3(-78.5, 4.45, -7.80),
+			"fov": 44.0,
+			"far": 320.0,
+			"dof_dist": 46.0,
+			"dof_trans": 36.0,
+			"dof_amt": 0.040,
+			"sway_scale": 0.78,
+			"scrim_strength": 0.84,
+		},
+		{
+			"id": "outskirts_perimeter_gate",
+			"zone": "outskirts",
+			"location_tag": "// OUTSKIRTS  ·  PERIMETER GATE",
+			"tag_color": COL_AMBER,
+			"ambience": "eden_nature",
+			"cam_pos": Vector3(-31.8, 2.45, 4.10),
+			"cam_look": Vector3(-48.5, 3.15, -3.60),
+			"fov": 46.0,
+			"far": 340.0,
+			"dof_dist": 50.0,
+			"dof_trans": 38.0,
+			"dof_amt": 0.040,
+			"sway_scale": 0.86,
+			"scrim_strength": 0.84,
+		},
 		# ----------------------------------------------------------------------
-		# 4. DISTRICT 07 — HARBOR (3 coastal sunrise spots; NO rain)
+		# 4. DISTRICT 07 — HARBOR (5 coastal sunrise spots; NO rain)
 		# ----------------------------------------------------------------------
 		{
 			"id": "d07_gantry_berth",
@@ -736,8 +949,40 @@ func get_backdrop_pool() -> Array[Dictionary]:
 			"sway_scale": 0.95,
 			"scrim_strength": 0.86,
 		},
+		{
+			"id": "d07_crane_catwalk",
+			"zone": "d07_harbor",
+			"location_tag": "// DISTRICT 07  ·  CRANE CATWALK",
+			"tag_color": COL_AMBER,
+			"ambience": "underground_hum",
+			"cam_pos": Vector3(74.2, 19.95, 5.50),
+			"cam_look": Vector3(114.0, 8.20, -40.0),
+			"fov": 48.0,
+			"far": 1150.0,
+			"dof_dist": 135.0,
+			"dof_trans": 90.0,
+			"dof_amt": 0.026,
+			"sway_scale": 0.72,
+			"scrim_strength": 0.86,
+		},
+		{
+			"id": "d07_container_canyon",
+			"zone": "d07_harbor",
+			"location_tag": "// DISTRICT 07  ·  CONTAINER CANYON",
+			"tag_color": COL_AMBER,
+			"ambience": "underground_hum",
+			"cam_pos": Vector3(117.5, 2.35, 3.20),
+			"cam_look": Vector3(141.5, 4.65, -7.80),
+			"fov": 45.0,
+			"far": 1150.0,
+			"dof_dist": 78.0,
+			"dof_trans": 54.0,
+			"dof_amt": 0.034,
+			"sway_scale": 0.78,
+			"scrim_strength": 0.86,
+		},
 		# ----------------------------------------------------------------------
-		# 5. CLOUDHAVEN — SANCTUARY / CANAL (3 twilight sky-city spots; NO rain)
+		# 5. CLOUDHAVEN — SANCTUARY / CANAL (5 twilight sky-city spots; NO rain)
 		# ----------------------------------------------------------------------
 		{
 			"id": "cloudhaven_canal",
@@ -787,8 +1032,40 @@ func get_backdrop_pool() -> Array[Dictionary]:
 			"sway_scale": 0.90,
 			"scrim_strength": 0.80,
 		},
+		{
+			"id": "cloudhaven_waterfall_cliff",
+			"zone": "cloudhaven",
+			"location_tag": "// CLOUDHAVEN  ·  WATERFALL CLIFF",
+			"tag_color": COL_CYAN_BRIGHT,
+			"ambience": "eden_nature",
+			"cam_pos": Vector3(28.2, 1.85, 4.35),
+			"cam_look": Vector3(21.5, 4.95, -16.8),
+			"fov": 48.0,
+			"far": 340.0,
+			"dof_dist": 56.0,
+			"dof_trans": 40.0,
+			"dof_amt": 0.040,
+			"sway_scale": 0.78,
+			"scrim_strength": 0.86,
+		},
+		{
+			"id": "cloudhaven_citadel_rooftops",
+			"zone": "cloudhaven",
+			"location_tag": "// CLOUDHAVEN  ·  CITADEL ROOFTOPS",
+			"tag_color": COL_AMBER,
+			"ambience": "eden_nature",
+			"cam_pos": Vector3(205.5, 10.60, 5.80),
+			"cam_look": Vector3(246.0, 6.80, -11.5),
+			"fov": 45.0,
+			"far": 360.0,
+			"dof_dist": 72.0,
+			"dof_trans": 52.0,
+			"dof_amt": 0.036,
+			"sway_scale": 0.85,
+			"scrim_strength": 0.80,
+		},
 		# ----------------------------------------------------------------------
-		# 6. SYNDICATE SPIRE (2 dramatic vertical sci-fi/cyberpunk spots; NO rain)
+		# 6. SYNDICATE SPIRE (5 dramatic vertical sci-fi/cyberpunk spots; NO rain)
 		# ----------------------------------------------------------------------
 		{
 			"id": "spire_atrium_skyline",
@@ -824,7 +1101,135 @@ func get_backdrop_pool() -> Array[Dictionary]:
 			"scrim_strength": 0.78,
 			"spire_core_mode": true,
 		},
+		{
+			"id": "spire_data_chasm",
+			"zone": "syndicate_spire",
+			"location_tag": "// SYNDICATE SPIRE  ·  DATA CHASM",
+			"tag_color": COL_CYAN_BRIGHT,
+			"ambience": "spire_facility",
+			"cam_pos": Vector3(174.5, 1.15, 0.95),
+			"cam_look": Vector3(192.0, 4.10, -18.5),
+			"fov": 52.0,
+			"far": 260.0,
+			"dof_dist": 44.0,
+			"dof_trans": 32.0,
+			"dof_amt": 0.040,
+			"sway_scale": 0.48,
+			"scrim_strength": 0.78,
+			"spire_core_mode": false,
+		},
+		{
+			"id": "spire_skyline_corridor",
+			"zone": "syndicate_spire",
+			"location_tag": "// SYNDICATE SPIRE  ·  SKYLINE CORRIDOR",
+			"tag_color": COL_CYAN,
+			"ambience": "spire_facility",
+			"cam_pos": Vector3(47.2, 4.65, 2.90),
+			"cam_look": Vector3(24.0, 3.05, -10.5),
+			"fov": 48.0,
+			"far": 280.0,
+			"dof_dist": 52.0,
+			"dof_trans": 38.0,
+			"dof_amt": 0.040,
+			"sway_scale": 0.50,
+			"scrim_strength": 0.78,
+			"spire_core_mode": false,
+		},
+		{
+			"id": "spire_biolab_overlook",
+			"zone": "syndicate_spire",
+			"location_tag": "// SYNDICATE SPIRE  ·  LAZARUS BIO-LAB",
+			"tag_color": COL_CYAN_BRIGHT,
+			"ambience": "spire_facility",
+			"cam_pos": Vector3(92.0, 4.75, 2.15),
+			"cam_look": Vector3(106.5, 2.55, -11.5),
+			"fov": 45.0,
+			"far": 220.0,
+			"dof_dist": 38.0,
+			"dof_trans": 28.0,
+			"dof_amt": 0.042,
+			"sway_scale": 0.45,
+			"scrim_strength": 0.78,
+			"spire_core_mode": false,
+		},
 	]
+
+
+func set_idle_cycle_enabled(enabled: bool) -> void:
+	_idle_cycle_enabled = enabled
+	if not enabled:
+		_cancel_backdrop_cycle(true)
+	_idle_cycle_timer = 0.0
+
+
+func is_idle_cycle_enabled() -> bool:
+	return _idle_cycle_enabled
+
+
+func set_idle_cycle_interval(seconds: float) -> void:
+	_idle_cycle_interval = maxf(1.0, seconds)
+
+
+func is_backdrop_cycling() -> bool:
+	return _backdrop_cycling
+
+
+func _cancel_backdrop_cycle(restore_alpha: bool) -> void:
+	if _cycle_tween != null and _cycle_tween.is_valid():
+		_cycle_tween.kill()
+	_cycle_tween = null
+	_backdrop_cycling = false
+	if restore_alpha:
+		if _backdrop_cycle_fade_rect != null:
+			_backdrop_cycle_fade_rect.color.a = 0.0
+		if _eyebrow_lbl != null:
+			_eyebrow_lbl.modulate.a = 1.0
+
+
+func cycle_to_next_backdrop_smooth(forced_spot_id: String = "") -> void:
+	if _transitioning or _backdrop_cycling or is_settings_open() or is_confirm_modal_open():
+		return
+
+	var next_spot: Dictionary = {}
+	if not forced_spot_id.is_empty():
+		for sp in get_backdrop_pool():
+			if str(sp["id"]) == forced_spot_id:
+				next_spot = sp
+				break
+	if next_spot.is_empty():
+		next_spot = _pick_random_backdrop_spot(true)
+	if next_spot.is_empty():
+		return
+
+	_idle_cycle_timer = 0.0
+	if DisplayServer.get_name() == "headless" or _backdrop_cycle_fade_rect == null:
+		_apply_backdrop_spot(next_spot)
+		return
+
+	_backdrop_cycling = true
+	if _cycle_tween != null and _cycle_tween.is_valid():
+		_cycle_tween.kill()
+	_cycle_tween = create_tween()
+	_cycle_tween.set_parallel(true)
+	_cycle_tween.tween_property(_backdrop_cycle_fade_rect, "color:a", 1.0, IDLE_CYCLE_FADE_OUT_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if _eyebrow_lbl != null:
+		_cycle_tween.tween_property(_eyebrow_lbl, "modulate:a", 0.0, IDLE_CYCLE_FADE_OUT_SEC * 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_cycle_tween.chain().tween_callback(func() -> void:
+		if _transitioning or is_settings_open() or is_confirm_modal_open():
+			_cancel_backdrop_cycle(true)
+			return
+		_apply_backdrop_spot(next_spot)
+	)
+	_cycle_tween.chain().tween_interval(0.08)
+	_cycle_tween.chain().set_parallel(true)
+	_cycle_tween.tween_property(_backdrop_cycle_fade_rect, "color:a", 0.0, IDLE_CYCLE_FADE_IN_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if _eyebrow_lbl != null:
+		_cycle_tween.tween_property(_eyebrow_lbl, "modulate:a", 1.0, IDLE_CYCLE_FADE_IN_SEC * 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_cycle_tween.chain().tween_callback(func() -> void:
+		_backdrop_cycling = false
+		_cycle_tween = null
+		_idle_cycle_timer = 0.0
+	)
 
 
 func get_active_backdrop_spot() -> Dictionary:
@@ -852,13 +1257,14 @@ func _resolve_backdrop_override() -> String:
 	return ""
 
 
-func _pick_random_backdrop_spot() -> Dictionary:
+func _pick_random_backdrop_spot(ignore_override: bool = false) -> Dictionary:
 	var pool := get_backdrop_pool()
-	var override_id := _resolve_backdrop_override()
-	if not override_id.is_empty():
-		for sp in pool:
-			if str(sp["id"]) == override_id or str(sp["zone"]) == override_id:
-				return sp
+	if not ignore_override:
+		var override_id := _resolve_backdrop_override()
+		if not override_id.is_empty():
+			for sp in pool:
+				if str(sp["id"]) == override_id or str(sp["zone"]) == override_id:
+					return sp
 
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -1684,6 +2090,14 @@ func _build_ui() -> void:
 	_main_menu_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_main_menu_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_ui_layer.add_child(_main_menu_root)
+
+	# 0. Dedicated backdrop idle auto-cycle fade-to-black curtain (behind menu buttons so UI stays responsive!)
+	_backdrop_cycle_fade_rect = ColorRect.new()
+	_backdrop_cycle_fade_rect.name = "BackdropCycleFadeRect"
+	_backdrop_cycle_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop_cycle_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop_cycle_fade_rect.color = Color(0.010, 0.016, 0.028, 0.0)
+	_main_menu_root.add_child(_backdrop_cycle_fade_rect)
 
 	# 1. Smooth left-side dark gradient scrim + subtle edge vignette (keeps right two-thirds crisp & vibrant!)
 	var vignette := ColorRect.new()
