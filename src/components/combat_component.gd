@@ -100,7 +100,13 @@ const MOVE_SPECS: Dictionary = {
 		"windup_oy": 0.0,
 		"active_oy": 0.0,
 		"dust_count": 0,
-		"sfx_pitch": 1.04,
+		"sfx_pitch": 1.02,
+		"swing_sfx": "melee_swing_light",
+		"swing_db": -3.2,
+		"hit_sfx": "melee_hit_light",
+		"hit_db": -2.6,
+		"step_scuff": false,
+		"anim": "attack",
 		"shake": 0.14,
 		"energy": 18.0,
 	},
@@ -133,7 +139,13 @@ const MOVE_SPECS: Dictionary = {
 		"windup_oy": 0.0,
 		"active_oy": 0.0,
 		"dust_count": 3,
-		"sfx_pitch": 1.11,
+		"sfx_pitch": 1.08,
+		"swing_sfx": "melee_swing_light",
+		"swing_db": -2.8,
+		"hit_sfx": "melee_hit_light",
+		"hit_db": -2.2,
+		"step_scuff": false,
+		"anim": "attack_2",
 		"shake": 0.17,
 		"energy": 20.0,
 	},
@@ -166,7 +178,13 @@ const MOVE_SPECS: Dictionary = {
 		"windup_oy": -0.02,
 		"active_oy": 0.01,
 		"dust_count": 6,
-		"sfx_pitch": 0.88,
+		"sfx_pitch": 0.96,
+		"swing_sfx": "melee_swing_heavy",
+		"swing_db": -2.2,
+		"hit_sfx": "melee_hit_heavy",
+		"hit_db": -1.6,
+		"step_scuff": true,
+		"anim": "attack_3",
 		"shake": 0.26,
 		"energy": 24.0,
 	},
@@ -199,7 +217,13 @@ const MOVE_SPECS: Dictionary = {
 		"windup_oy": -0.03,
 		"active_oy": -0.01,
 		"dust_count": 6,
-		"sfx_pitch": 0.96,
+		"sfx_pitch": 1.04,
+		"swing_sfx": "melee_swing_heavy",
+		"swing_db": -2.4,
+		"hit_sfx": "melee_hit_heavy",
+		"hit_db": -1.8,
+		"step_scuff": true,
+		"anim": "attack_3",
 		"shake": 0.21,
 		"energy": 22.0,
 	},
@@ -224,15 +248,21 @@ const MOVE_SPECS: Dictionary = {
 		"vfx_style": "uppercut",
 		"arc_tint": Color("#a2f8ff"),
 		"arc_scale": 1.18,
-		"arc_y": 1.34,
-		"windup_tilt": 7.0,
-		"active_tilt": 10.0,
-		"windup_ox": -0.06,
-		"active_ox": 0.09,
-		"windup_oy": -0.10,
-		"active_oy": 0.13,
+		"arc_y": 1.38,
+		"windup_tilt": 4.0,
+		"active_tilt": 5.0,
+		"windup_ox": -0.04,
+		"active_ox": 0.08,
+		"windup_oy": 0.0,
+		"active_oy": 0.06,
 		"dust_count": 4,
-		"sfx_pitch": 1.18,
+		"sfx_pitch": 1.02,
+		"swing_sfx": "uppercut_whoosh",
+		"swing_db": -2.6,
+		"hit_sfx": "melee_hit_heavy",
+		"hit_db": -2.0,
+		"step_scuff": false,
+		"anim": "uppercut",
 		"shake": 0.19,
 		"energy": 22.0,
 	},
@@ -265,7 +295,13 @@ const MOVE_SPECS: Dictionary = {
 		"windup_oy": -0.11,
 		"active_oy": -0.13,
 		"dust_count": 5,
-		"sfx_pitch": 1.09,
+		"sfx_pitch": 0.94,
+		"swing_sfx": "melee_swing_light",
+		"swing_db": -2.8,
+		"hit_sfx": "melee_hit_light",
+		"hit_db": -2.4,
+		"step_scuff": false,
+		"anim": "attack_2",
 		"shake": 0.16,
 		"energy": 20.0,
 	},
@@ -290,15 +326,21 @@ const MOVE_SPECS: Dictionary = {
 		"vfx_style": "kick_arc",
 		"arc_tint": KICK_ARC_COLOR,
 		"arc_scale": 0.94,
-		"arc_y": 0.86,
-		"windup_tilt": 9.0,
-		"active_tilt": -11.0,
-		"windup_ox": -0.06,
-		"active_ox": 0.11,
+		"arc_y": 0.78,
+		"windup_tilt": 5.0,
+		"active_tilt": -6.0,
+		"windup_ox": -0.05,
+		"active_ox": 0.09,
 		"windup_oy": 0.0,
-		"active_oy": 0.02,
+		"active_oy": 0.0,
 		"dust_count": 3,
-		"sfx_pitch": 1.24,
+		"sfx_pitch": 1.04,
+		"swing_sfx": "kick_whoosh",
+		"swing_db": -2.6,
+		"hit_sfx": "kick_hit",
+		"hit_db": -2.0,
+		"step_scuff": false,
+		"anim": "kick",
 		"shake": 0.13,
 		"energy": 14.0,
 	},
@@ -323,15 +365,21 @@ const MOVE_SPECS: Dictionary = {
 		"vfx_style": "kick_arc_high",
 		"arc_tint": KICK_HEAVY_COLOR,
 		"arc_scale": 1.06,
-		"arc_y": 1.04,
-		"windup_tilt": 11.0,
-		"active_tilt": -14.0,
-		"windup_ox": -0.08,
-		"active_ox": 0.14,
+		"arc_y": 0.92,
+		"windup_tilt": 6.0,
+		"active_tilt": -7.0,
+		"windup_ox": -0.06,
+		"active_ox": 0.11,
 		"windup_oy": 0.0,
-		"active_oy": 0.04,
+		"active_oy": 0.01,
 		"dust_count": 4,
-		"sfx_pitch": 1.32,
+		"sfx_pitch": 1.10,
+		"swing_sfx": "kick_whoosh",
+		"swing_db": -2.4,
+		"hit_sfx": "kick_hit",
+		"hit_db": -1.8,
+		"step_scuff": false,
+		"anim": "kick",
 		"shake": 0.16,
 		"energy": 16.0,
 	},
@@ -356,15 +404,21 @@ const MOVE_SPECS: Dictionary = {
 		"vfx_style": "push_kick",
 		"arc_tint": KICK_ARC_COLOR,
 		"arc_scale": 1.14,
-		"arc_y": 0.94,
-		"windup_tilt": 13.0,
-		"active_tilt": -17.0,
-		"windup_ox": -0.11,
-		"active_ox": 0.16,
+		"arc_y": 0.84,
+		"windup_tilt": 7.0,
+		"active_tilt": -9.0,
+		"windup_ox": -0.07,
+		"active_ox": 0.13,
 		"windup_oy": 0.0,
-		"active_oy": 0.02,
+		"active_oy": 0.0,
 		"dust_count": 6,
-		"sfx_pitch": 0.98,
+		"sfx_pitch": 0.94,
+		"swing_sfx": "kick_whoosh",
+		"swing_db": -2.2,
+		"hit_sfx": "kick_hit",
+		"hit_db": -1.5,
+		"step_scuff": true,
+		"anim": "kick",
 		"shake": 0.22,
 		"energy": 18.0,
 	},
@@ -389,15 +443,21 @@ const MOVE_SPECS: Dictionary = {
 		"vfx_style": "roundhouse",
 		"arc_tint": KICK_HEAVY_COLOR,
 		"arc_scale": 1.30,
-		"arc_y": 1.38,
-		"windup_tilt": 18.0,
-		"active_tilt": -16.0,
-		"windup_ox": -0.14,
-		"active_ox": 0.16,
-		"windup_oy": -0.02,
-		"active_oy": 0.08,
+		"arc_y": 1.36,
+		"windup_tilt": 6.0,
+		"active_tilt": -5.0,
+		"windup_ox": -0.08,
+		"active_ox": 0.10,
+		"windup_oy": 0.0,
+		"active_oy": 0.03,
 		"dust_count": 6,
-		"sfx_pitch": 0.91,
+		"sfx_pitch": 0.98,
+		"swing_sfx": "kick_high_whoosh",
+		"swing_db": -2.0,
+		"hit_sfx": "kick_hit",
+		"hit_db": -1.4,
+		"step_scuff": false,
+		"anim": "high_kick",
 		"shake": 0.27,
 		"energy": 24.0,
 	},
@@ -423,15 +483,21 @@ const MOVE_SPECS: Dictionary = {
 		"vfx_style": "low_sweep",
 		"arc_tint": KICK_ARC_COLOR,
 		"arc_scale": 1.20,
-		"arc_y": 0.34,
-		"windup_tilt": 10.0,
-		"active_tilt": -18.0,
-		"windup_ox": -0.08,
-		"active_ox": 0.14,
-		"windup_oy": -0.13,
-		"active_oy": -0.17,
+		"arc_y": 0.24,
+		"windup_tilt": 4.0,
+		"active_tilt": -6.0,
+		"windup_ox": -0.05,
+		"active_ox": 0.10,
+		"windup_oy": 0.0,
+		"active_oy": 0.0,
 		"dust_count": 8,
-		"sfx_pitch": 1.02,
+		"sfx_pitch": 1.00,
+		"swing_sfx": "sweep_scrape",
+		"swing_db": -2.4,
+		"hit_sfx": "sweep_trip_hit",
+		"hit_db": -1.8,
+		"step_scuff": false,
+		"anim": "sweep",
 		"shake": 0.18,
 		"energy": 18.0,
 	},
@@ -593,6 +659,17 @@ func get_active_move_kind() -> int:
 func get_active_move_name() -> String:
 	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, {})
 	return str(spec.get("name", ""))
+
+
+func get_active_move_anim() -> String:
+	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, {})
+	return str(spec.get("anim", "attack"))
+
+
+func get_phase_progress() -> float:
+	if melee_phase == MeleePhase.IDLE:
+		return 0.0
+	return clampf(1.0 - (_phase_timer / maxf(0.001, _phase_duration)), 0.0, 1.0)
 
 
 func is_sprite_hitstop_frozen() -> bool:
@@ -840,6 +917,8 @@ func _start_melee_move(move_kind: int, facing_dir: int) -> void:
 			_lunge_timer = clampf(gap_x / 34.0, windup_sec * 0.7, maxf(windup_sec, 0.10))
 			_pending_parry_target = null
 			player.velocity.x = float(lunge_dir) * 22.0
+			if player.is_on_floor() and (gap_x > 2.15 or bool(spec.get("step_scuff", false))):
+				_play_combat_sfx("combat_step_scuff", -7.5, 0.06, 1.04)
 		else:
 			# Subtle anticipation pull-back deceleration during windup
 			player.velocity.x *= 0.45
@@ -900,8 +979,12 @@ func _enter_active_phase() -> void:
 	_phase_duration = active_sec
 	_phase_timer = active_sec
 
+	var swing_sfx := str(spec.get("swing_sfx", "melee_swing_light"))
+	var swing_db := float(spec.get("swing_db", -2.8))
 	var swing_pitch := float(spec.get("sfx_pitch", 1.0))
-	_play_combat_sfx("melee_swing", -2.8, 0.06, swing_pitch)
+	_play_combat_sfx(swing_sfx, swing_db, 0.06, swing_pitch)
+	if bool(spec.get("step_scuff", false)) and player.is_on_floor():
+		_play_combat_sfx("combat_step_scuff", -8.0, 0.06, 1.0)
 
 	# Ground-raycast safe forward step-in during active strike
 	var step_vel := float(spec.get("step_vel", 4.6))
@@ -919,7 +1002,9 @@ func _enter_active_phase() -> void:
 	# Ground dust puff on heavy step-ins, lunges, kicks, and sweeps
 	var dust_ct := int(spec.get("dust_count", 0))
 	if dust_ct > 0 and player.is_on_floor() and player.has_method("spawn_combat_dust_puff"):
-		player.call("spawn_combat_dust_puff", player.global_position + Vector3(float(_melee_facing_dir) * 0.25, 0.0, 0.0), dust_ct)
+		var dust_fwd := 0.48 if _active_move_kind == AttackKind.LOW_SWEEP else 0.25
+		var dust_y := -0.02 if _active_move_kind == AttackKind.LOW_SWEEP else 0.0
+		player.call("spawn_combat_dust_puff", player.global_position + Vector3(float(_melee_facing_dir) * dust_fwd, dust_y, 0.0), dust_ct)
 
 	# Directional slash / kick / piercing streak VFX
 	var arc_y := float(spec.get("arc_y", 1.06))
@@ -1061,8 +1146,14 @@ func _resolve_active_melee_hits() -> void:
 			var play_heavy := heavy_this_frame and not _active_heavy_triggered
 			if play_heavy:
 				_active_heavy_triggered = true
-			var hit_pitch := 1.12 if (is_kick and not heavy_this_frame) else (0.94 if heavy_this_frame else 1.0)
-			_play_combat_sfx("melee_hit_heavy" if heavy_this_frame else "melee_hit", -1.5 if heavy_this_frame else -2.5, 0.06, hit_pitch)
+			var hit_sfx := str(spec.get("hit_sfx", "melee_hit_light"))
+			if not is_kick and heavy_this_frame and hit_sfx == "melee_hit_light":
+				hit_sfx = "melee_hit_heavy"
+			var hit_db := float(spec.get("hit_db", -2.2))
+			if heavy_this_frame:
+				hit_db = maxf(hit_db, -1.6)
+			var hit_pitch := 0.94 if (heavy_this_frame and hit_sfx == "kick_hit") else (1.04 if (is_kick and not heavy_this_frame) else 1.0)
+			_play_combat_sfx(hit_sfx, hit_db, 0.06, hit_pitch)
 			_trigger_hit_stop(HIT_STOP_HEAVY if heavy_this_frame else HIT_STOP_NORMAL, heavy_this_frame)
 			_sprite_freeze_timer = maxf(_sprite_freeze_timer, 0.058 if heavy_this_frame else 0.038)
 			_trigger_shake(maxf(move_shake, 0.24 if heavy_this_frame else 0.15), Vector2(float(_melee_facing_dir), 0.18))

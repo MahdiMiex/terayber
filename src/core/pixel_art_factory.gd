@@ -6,6 +6,7 @@ extends RefCounted
 
 const OVERRIDE_DIR: String = "res://assets/sprites/"
 const ARTHUR_DIR: String = "res://assets/sprites/arthur/"
+const PLAYER_COMBAT_DIR: String = "res://assets/sprites/player_combat/"
 const NPCS_DIR: String = "res://assets/sprites/npcs/"
 const OUTSKIRTS_SPRITES_DIR: String = "res://assets/sprites/outskirts/"
 const CLOUDHAVEN_SPRITES_DIR: String = "res://assets/sprites/cloudhaven/"
@@ -1417,7 +1418,43 @@ static func _create_player_frames() -> SpriteFrames:
 		"SPRITES/player/climb/climb-6.png",
 	], 10.0, true)
 
+	# Distinct pixel-art combat animations for Vex (71x67, exact palette bands, safe fallback to "attack")
+	_add_player_combat_sequence(sf, "attack_2", "vex", 4, 15.0)
+	_add_player_combat_sequence(sf, "attack_3", "vex", 4, 13.0)
+	_add_player_combat_sequence(sf, "uppercut", "vex", 4, 14.0)
+	_add_player_combat_sequence(sf, "kick", "vex", 4, 16.0)
+	_add_player_combat_sequence(sf, "high_kick", "vex", 4, 13.0)
+	_add_player_combat_sequence(sf, "sweep", "vex", 4, 14.0)
+
 	return sf
+
+
+static func _add_player_combat_sequence(
+	sf: SpriteFrames,
+	anim_name: String,
+	archetype_folder: String,
+	frame_count: int,
+	fps: float
+) -> void:
+	if sf.has_animation(anim_name):
+		sf.remove_animation(anim_name)
+	sf.add_animation(anim_name)
+	sf.set_animation_speed(anim_name, fps)
+	sf.set_animation_loop(anim_name, false)
+
+	var loaded_frames: Array[Texture2D] = []
+	for i in range(1, frame_count + 1):
+		var res_path := "%s%s/%s/%s-%d.png" % [PLAYER_COMBAT_DIR, archetype_folder, anim_name, anim_name, i]
+		var tex := load_pack_texture(res_path)
+		if tex != null:
+			loaded_frames.append(tex)
+
+	if loaded_frames.size() == frame_count:
+		for t in loaded_frames:
+			sf.add_frame(anim_name, t)
+	elif sf.has_animation("attack") and sf.get_frame_count("attack") > 0:
+		for fi in range(sf.get_frame_count("attack")):
+			sf.add_frame(anim_name, sf.get_frame_texture("attack", fi))
 
 
 static func _add_arthur_sequence(sf: SpriteFrames, anim_name: String, rel_paths: Array, fps: float, loop_anim: bool) -> void:
@@ -1528,7 +1565,13 @@ static func _create_arthur_frames() -> SpriteFrames:
 		_add_craftpix_strip(sf, "jump", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_jump.png", cx, 9.0, false)
 		_add_craftpix_strip(sf, "fall", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_doublejump.png", cx, 8.0, true, 72, 48, 48, [3, 4, 5])
 		_add_craftpix_strip(sf, "climb", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_climb.png", cx, 9.0, true)
-		_add_craftpix_strip(sf, "attack", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_attack2.png", cx, 16.0, false)
+		_add_craftpix_strip(sf, "attack", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_attack1.png", cx, 16.0, false, 72, 48, 48, [2, 3, 4, 5])
+		_add_craftpix_strip(sf, "attack_2", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_attack2.png", cx, 16.0, false, 72, 48, 48, [5, 6, 7, 5])
+		_add_craftpix_strip(sf, "kick", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_punch.png", cx, 16.0, false, 72, 48, 48, [2, 3, 4, 5])
+		_add_player_combat_sequence(sf, "attack_3", "arthur", 4, 13.0)
+		_add_player_combat_sequence(sf, "uppercut", "arthur", 4, 14.0)
+		_add_player_combat_sequence(sf, "high_kick", "arthur", 4, 13.0)
+		_add_player_combat_sequence(sf, "sweep", "arthur", 4, 14.0)
 		_add_craftpix_strip(sf, "parry", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_punch.png", cx, 11.0, false, 72, 48, 48, [0, 1, 2])
 		_add_craftpix_strip(sf, "shoot", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_attack3.png", cx, 14.0, false, 72, 48, 48, [0, 2, 4, 5])
 		_add_craftpix_strip(sf, "dodge", PACK_CYBERPUNK_SPRITES + "1 Biker/Biker_doublejump.png", cx, 13.0, true, 72, 48, 48, [0, 1, 2, 3])
@@ -1559,6 +1602,8 @@ static func _create_arthur_frames() -> SpriteFrames:
 		"dodge/dodge-1.png", "dodge/dodge-2.png", "dodge/dodge-3.png", "dodge/dodge-4.png",
 	], 13.0, true)
 	_add_arthur_sequence(sf, "hurt", ["hurt/hurt-1.png", "hurt/hurt-2.png"], 10.0, false)
+	for extra_anim: String in ["attack_2", "attack_3", "uppercut", "kick", "high_kick", "sweep"]:
+		_add_player_combat_sequence(sf, extra_anim, "arthur", 4, 14.0)
 	return sf
 
 

@@ -218,7 +218,7 @@ func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3, hi
 			_tripped_dir = kdir
 			_recoil_tilt = 26.0 * kdir
 			var trip_sec := maxf(0.85, float(hit_info.get("sweep_trip_sec", 0.85)))
-			trigger_stagger_window(trip_sec, "SWEPT!", true)
+			trigger_stagger_window(trip_sec, "SWEPT!", false)
 		else:
 			_recoil_tilt = -12.0 * kdir
 	elif reaction_kind == "uppercut":

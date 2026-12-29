@@ -476,6 +476,9 @@ func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3, hi
 			var cfx := get_node_or_null("/root/CombatFXManager")
 			if cfx != null and cfx.has_method("spawn_impact_sparks"):
 				cfx.call("spawn_impact_sparks", global_position + Vector3(float(_facing_dir) * 0.62, 1.08, 0.14), Vector3(-float(_facing_dir), 0.25, 0.0), Color("#58f4ff"), 10, 0.9)
+			var am_sh := get_node_or_null("/root/AudioManager")
+			if am_sh != null and am_sh.has_method("play_sfx"):
+				am_sh.call("play_sfx", "guard_block", -4.8, 0.06, 1.14)
 			if _hardlight_shield_hint_cd <= 0.0:
 				_hardlight_shield_hint_cd = 1.6
 				GameState.spawn_floating_text(global_position + Vector3(0.0, 2.35, 0.0), "SHIELDED! [Q] HACK / [C] KAIRO / PARRY", Color("#6cf8ff"))
@@ -498,7 +501,7 @@ func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3, hi
 				cfx_g.call("spawn_impact_sparks", global_position + Vector3(float(_facing_dir) * 0.48, 1.12, 0.14), Vector3(-float(_facing_dir), 0.30, 0.0), Color("#d8e6f2"), 11, 0.95)
 			var am_g := get_node_or_null("/root/AudioManager")
 			if am_g != null and am_g.has_method("play_sfx"):
-				am_g.call("play_sfx", "parry_clang", -6.5, 0.05, 0.76)
+				am_g.call("play_sfx", "guard_block", -4.2, 0.06, 1.0)
 			if _guard_callout_cd <= 0.0:
 				_guard_callout_cd = 0.65
 				GameState.spawn_floating_text(global_position + Vector3(0.0, 2.15, 0.0), "GUARDED", Color("#c6dce8"))
@@ -508,12 +511,15 @@ func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3, hi
 			state = AIState.CHASE
 			_guard_cooldown = maxf(_guard_cooldown, 3.2)
 			var brk_label := "FLANK BREAK!" if not attacker_in_front else "GUARD BROKEN!"
+			var am_brk := get_node_or_null("/root/AudioManager")
+			if am_brk != null and am_brk.has_method("play_sfx"):
+				am_brk.call("play_sfx", "guard_break", -1.8, 0.06, 1.0)
 			super.receive_player_hit(damage, from_pos, knockback, hit_info)
 			if is_alive():
 				var cfx_b := get_node_or_null("/root/CombatFXManager")
 				if cfx_b != null and cfx_b.has_method("spawn_impact_sparks"):
 					cfx_b.call("spawn_impact_sparks", global_position + Vector3(float(_facing_dir) * 0.42, 1.12, 0.14), Vector3(-float(_facing_dir), 0.45, 0.0), Color("#ffd25a"), 18, 1.2)
-				trigger_stagger_window(1.05, brk_label, true)
+				trigger_stagger_window(1.05, brk_label, false)
 			return "GUARD_BROKEN"
 
 	var result := super.receive_player_hit(damage, from_pos, knockback, hit_info)

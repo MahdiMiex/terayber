@@ -750,8 +750,11 @@ func _physics_process(delta: float) -> void:
 				if _airborne_time >= LANDING_MIN_AIRBORNE_SEC and _footstep_cooldown <= 0.0:
 					_footstep_cooldown = FOOTSTEP_MIN_COOLDOWN
 					var am_land := get_node_or_null("/root/AudioManager")
-					if am_land != null and am_land.has_method("play_footstep"):
-						am_land.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
+					if am_land != null:
+						if am_land.has_method("play_sfx"):
+							am_land.call("play_sfx", "land_thud", -7.5, 0.06, 1.0)
+						if am_land.has_method("play_footstep"):
+							am_land.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
 					if _is_in_outskirts_farmland(global_position) and global_position.x < -38.0:
 						_trigger_wheat_motion_burst(0.85)
 		_airborne_time = 0.0
@@ -965,7 +968,11 @@ func _update_animation(delta: float) -> void:
 		elif combat.is_parrying():
 			target_anim = "parry"
 		elif combat.is_attacking():
-			target_anim = "attack"
+			var move_anim := combat.get_active_move_anim()
+			if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(move_anim):
+				target_anim = move_anim
+			else:
+				target_anim = "attack"
 		elif not is_on_floor():
 			if velocity.y < -0.5 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("fall"):
 				target_anim = "fall"
@@ -981,12 +988,51 @@ func _update_animation(delta: float) -> void:
 	elif Vector2(velocity.x, velocity.z).length() > 0.35:
 		target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
 
-	if combat != null and combat.is_sprite_hitstop_frozen() and target_anim == "attack":
-		_sprite.pause()
-		_sync_sprite_shader_texture()
-		return
+	var is_melee_anim := (
+		target_anim == "attack"
+		or target_anim == "attack_2"
+		or target_anim == "attack_3"
+		or target_anim == "uppercut"
+		or target_anim == "kick"
+		or target_anim == "high_kick"
+		or target_anim == "sweep"
+	)
 
-	if target_anim == "climb":
+	if is_melee_anim and combat != null and combat.get_melee_phase() != CombatComponent.MeleePhase.IDLE:
+		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(target_anim):
+			var fcount := _sprite.sprite_frames.get_frame_count(target_anim)
+			if _sprite.animation != target_anim:
+				_sprite.animation = target_anim
+			if fcount > 0:
+				var phase := combat.get_melee_phase()
+				var prog := combat.get_phase_progress()
+				var desired_frame := 0
+				if combat.is_sprite_hitstop_frozen():
+					# Always freeze hitstop on the decisive impact/extension frame (frame 1), never on windup!
+					desired_frame = mini(1, fcount - 1)
+				elif fcount >= 4:
+					match phase:
+						CombatComponent.MeleePhase.WINDUP:
+							desired_frame = 0
+						CombatComponent.MeleePhase.ACTIVE:
+							desired_frame = 1 if prog < 0.55 else 2
+						_:
+							desired_frame = 2 if prog < 0.42 else (fcount - 1)
+				elif fcount == 3:
+					match phase:
+						CombatComponent.MeleePhase.WINDUP:
+							desired_frame = 0
+						CombatComponent.MeleePhase.ACTIVE:
+							desired_frame = 1
+						_:
+							desired_frame = 2
+				else:
+					desired_frame = clampi(int(floor(prog * float(fcount))), 0, fcount - 1)
+				_sprite.frame = clampi(desired_frame, 0, fcount - 1)
+			_sprite.pause()
+	elif combat != null and combat.is_sprite_hitstop_frozen() and is_melee_anim:
+		_sprite.pause()
+	elif target_anim == "climb":
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("climb"):
 			if _sprite.animation != "climb":
 				_sprite.play("climb")
@@ -2033,7 +2079,8 @@ func _trigger_hero_landing_roll(fall_drop: float) -> void:
 		camera_rig.call("add_shake", shake_amt, Vector2(0.0, -1.0))
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null:
+		if am.has_method("play_sfx"):
+			am.call("play_sfx", "land_thud", -4.5, 0.06, 0.90)
+			am.call("play_sfx", "dive_dodge", -8.0, 0.06, 0.88)
 		if am.has_method("play_footstep"):
 			am.call("play_footstep", global_position, "", FOOTSTEP_LAND_DB)
-		if am.has_method("play_sfx"):
-			am.call("play_sfx", "dive_dodge", -8.0, 0.06, 0.88)

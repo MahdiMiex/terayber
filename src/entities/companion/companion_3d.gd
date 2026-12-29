@@ -751,7 +751,7 @@ func _tick_melee_combo(delta: float) -> void:
 				_facing_dir = _combo_step_dir
 				var follow_spd := clampf(maxf(5.2, dist_x * 3.4), 5.2, 10.6)
 				velocity.x = float(_combo_step_dir) * follow_spd
-				_play_sfx("melee_swing", -6.5, 0.08, 1.18)
+				_play_sfx("melee_swing_light", -6.5, 0.06, 1.14)
 				return
 		state = CompanionState.FOLLOW
 		_attack_cooldown = 0.85
@@ -778,7 +778,7 @@ func _apply_companion_combo_hit(is_second: bool) -> void:
 		if cfx.has_method("spawn_impact_sparks"):
 			cfx.call("spawn_impact_sparks", target.global_position + Vector3(0.0, 1.02, 0.10), Vector3(float(_combo_step_dir), 0.28, 0.0), AMBER_SLASH_COLOR, 8, 0.85)
 
-	_play_sfx("melee_hit", -6.5, 0.08, 1.12 if is_second else 1.04)
+	_play_sfx("melee_hit_light", -6.5, 0.06, 1.10 if is_second else 1.02)
 	if target.has_method("receive_player_hit"):
 		target.call("receive_player_hit", dmg, global_position, Vector3(float(_combo_step_dir) * 1.6, 0.5, 0.0), {"kind": "kairo", "guard_break": false})
 	GameState.spawn_floating_text(target.global_position + Vector3(0.0, 1.78, 0.0), "-%d" % int(round(dmg)), AMBER_SLASH_COLOR)
@@ -820,7 +820,7 @@ func _tick_ai_navigation_and_combat(delta: float) -> void:
 			_facing_dir = _combo_step_dir
 			velocity.x = float(_combo_step_dir) * 4.5
 			velocity.z = 0.0
-			_play_sfx("melee_swing", -6.8, 0.07, 1.06)
+			_play_sfx("melee_swing_light", -6.8, 0.06, 1.04)
 			return
 
 		var move_dir := 1 if dx_slot >= 0.0 else -1

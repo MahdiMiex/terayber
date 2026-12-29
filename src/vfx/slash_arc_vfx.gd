@@ -140,12 +140,12 @@ func _ready() -> void:
 	elif vfx_style == "uppercut":
 		_duration = 0.145
 		_base_scale = 1.18
-		_start_angle_deg = -35.0
-		_end_angle_deg = 78.0
+		_start_angle_deg = -45.0
+		_end_angle_deg = 85.0
 		_vertical_flip = 1.0
 		_base_alpha = 0.96
-		quad_aspect = Vector2(1.78, 1.95)
-		forward_offset = 0.38
+		quad_aspect = Vector2(1.78, 2.02)
+		forward_offset = 0.40
 	elif vfx_style == "low_arc" or vfx_style == "low_sweep":
 		_duration = 0.140
 		_base_scale = 1.20
