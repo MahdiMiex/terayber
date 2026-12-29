@@ -53,6 +53,8 @@ const MUSIC_TRACKS: Dictionary = {
 	"spire_scifi": "res://assets/audio/music/ost_spire_scifi.wav",
 	"eden_sanctuary": "res://assets/audio/music/ost_eden_sanctuary.wav",
 	"boss_combat": "res://assets/audio/music/ost_boss_combat.wav",
+	"prologue_tension": "res://assets/audio/music/bgm_prologue_tension.wav",
+	"prologue_escape": "res://assets/audio/music/bgm_prologue_escape.wav",
 }
 
 const AMBIENCE_TRACKS: Dictionary = {
@@ -107,6 +109,10 @@ const SFX_PATHS: Dictionary = {
 	"eden_chime": "res://assets/audio/sfx/sfx_eden_chime.wav",
 	"loot_pickup": "res://assets/audio/sfx/sfx_loot_pickup.wav",
 	"wheat_rustle": "res://assets/audio/sfx/sfx_wheat_rustle.wav",
+	"pod_glass_crack": "res://assets/audio/sfx/sfx_pod_glass_crack.wav",
+	"pod_glass_shatter": "res://assets/audio/sfx/sfx_pod_glass_shatter.wav",
+	"neural_purge_shock": "res://assets/audio/sfx/sfx_neural_purge_shock.wav",
+	"power_blackout": "res://assets/audio/sfx/sfx_power_blackout.wav",
 }
 
 var _cfg_path_override: String = ""
@@ -145,6 +151,7 @@ var _telemetry_enabled: bool = false
 var _telemetry_events: Array[Dictionary] = []
 
 var _last_scene_path: String = ""
+var _prologue_audio_mode: String = ""
 var _boss_combat_active: bool = false
 var _active_boss_name: String = ""
 var _duck_amount: float = 0.0
@@ -491,6 +498,12 @@ func resolve_music_for_scene(scene_path: String, boss_active: bool = false) -> S
 	if boss_active:
 		return "boss_combat"
 	var p := scene_path.to_lower()
+	if p.contains("prologue_lab"):
+		if _prologue_audio_mode == "silence":
+			return ""
+		if _prologue_audio_mode == "escape":
+			return "prologue_escape"
+		return "prologue_tension"
 	if p.contains("eden_sanctuary"):
 		return "eden_sanctuary"
 	if p.contains("syndicate_spire"):
@@ -502,6 +515,10 @@ func resolve_music_for_scene(scene_path: String, boss_active: bool = false) -> S
 
 func resolve_ambience_for_context(scene_path: String, player_pos: Vector3) -> String:
 	var p := scene_path.to_lower()
+	if p.contains("prologue_lab"):
+		if _prologue_audio_mode == "silence":
+			return ""
+		return "spire_facility"
 	if p.contains("main_menu"):
 		if not _menu_ambience_override.is_empty() and AMBIENCE_TRACKS.has(_menu_ambience_override):
 			return _menu_ambience_override
@@ -529,7 +546,7 @@ func resolve_footstep_surface(scene_path: String, world_pos: Vector3) -> String:
 	var p := scene_path.to_lower()
 	if p.contains("eden_sanctuary"):
 		return "nature"
-	if p.contains("syndicate_spire"):
+	if p.contains("syndicate_spire") or p.contains("prologue_lab"):
 		return "metal"
 	if p.contains("district_07"):
 		if world_pos.y >= 2.8:
@@ -582,6 +599,7 @@ func clear_menu_ambience_override() -> void:
 
 
 func on_return_to_main_menu() -> void:
+	_prologue_audio_mode = ""
 	_boss_combat_active = false
 	_active_boss_name = ""
 	_rain_bunker_muffle = 0.0
@@ -607,12 +625,50 @@ func _on_boss_status_changed(active: bool, hp: float, _max_hp: float, boss_name:
 		_sync_scene_audio_context()
 
 
+func set_prologue_audio_phase(mode: String, immediate: bool = false) -> void:
+	## Switches prologue music/ambience phase: "tension", "escape", "silence", or "" (reset).
+	_prologue_audio_mode = mode
+	if mode == "silence":
+		_hard_stop_music_and_ambience()
+		return
+	if mode == "escape":
+		play_music("prologue_escape", immediate)
+		return
+	if mode == "tension":
+		play_music("prologue_tension", immediate)
+		return
+	_context_sync_timer = 0.0
+	_sync_scene_audio_context()
+
+
+func get_prologue_audio_mode() -> String:
+	return _prologue_audio_mode
+
+
+func _hard_stop_music_and_ambience() -> void:
+	_current_music_id = ""
+	_current_ambience_id = ""
+	for i in range(_music_decks.size()):
+		_music_weights[i] = 0.0
+		_music_decks[i].volume_db = SILENCE_DB
+		if _music_decks[i].playing:
+			_music_decks[i].stop()
+	for i in range(_amb_decks.size()):
+		_amb_weights[i] = 0.0
+		_amb_deck_ids[i] = ""
+		_amb_decks[i].volume_db = SILENCE_DB
+		if _amb_decks[i].playing:
+			_amb_decks[i].stop()
+
+
 func _sync_scene_audio_context() -> void:
 	var scene_path := _get_active_scene_path()
 	if not scene_path.to_lower().contains("main_menu") and not _menu_ambience_override.is_empty():
 		_menu_ambience_override = ""
 	if scene_path != _last_scene_path:
 		_last_scene_path = scene_path
+		if not scene_path.to_lower().contains("prologue_lab"):
+			_prologue_audio_mode = ""
 		_boss_combat_active = false
 		_active_boss_name = ""
 		_configured_train_rumbles.clear()
@@ -626,23 +682,19 @@ func _sync_scene_audio_context() -> void:
 	# so the MIEX synth hum and intro video audio play cleanly without overlap.
 	if scene_path.to_lower().ends_with("/intro.tscn") or scene_path.to_lower().ends_with("intro.tscn"):
 		if not _current_music_id.is_empty() or not _current_ambience_id.is_empty():
+			_hard_stop_music_and_ambience()
+		return
+
+	var desired_music := resolve_music_for_scene(scene_path, _boss_combat_active)
+	if desired_music.is_empty():
+		if not _current_music_id.is_empty():
 			_current_music_id = ""
-			_current_ambience_id = ""
 			for i in range(_music_decks.size()):
 				_music_weights[i] = 0.0
 				_music_decks[i].volume_db = SILENCE_DB
 				if _music_decks[i].playing:
 					_music_decks[i].stop()
-			for i in range(_amb_decks.size()):
-				_amb_weights[i] = 0.0
-				_amb_deck_ids[i] = ""
-				_amb_decks[i].volume_db = SILENCE_DB
-				if _amb_decks[i].playing:
-					_amb_decks[i].stop()
-		return
-
-	var desired_music := resolve_music_for_scene(scene_path, _boss_combat_active)
-	if desired_music != _current_music_id:
+	elif desired_music != _current_music_id:
 		play_music(desired_music)
 
 	var player_pos := Vector3.ZERO
@@ -651,7 +703,16 @@ func _sync_scene_audio_context() -> void:
 		player_pos = pl.global_position
 
 	var desired_amb := resolve_ambience_for_context(scene_path, player_pos)
-	if desired_amb != _current_ambience_id:
+	if desired_amb.is_empty():
+		if not _current_ambience_id.is_empty():
+			_current_ambience_id = ""
+			for i in range(_amb_decks.size()):
+				_amb_weights[i] = 0.0
+				_amb_deck_ids[i] = ""
+				_amb_decks[i].volume_db = SILENCE_DB
+				if _amb_decks[i].playing:
+					_amb_decks[i].stop()
+	elif desired_amb != _current_ambience_id:
 		play_ambience(desired_amb)
 	elif DisplayServer.get_name() != "headless" and _amb_decks.size() > _amb_active_deck:
 		var active_amb := _amb_decks[_amb_active_deck]
@@ -1104,6 +1165,16 @@ func play_intro_miex_hum(volume_db: float = -7.5) -> bool:
 	return _play_procedural_sfx("intro_miex_hum", volume_db, 0.0, 1.0)
 
 
+func play_prologue_alarm_pulse(volume_db: float = -12.5) -> bool:
+	return _play_procedural_sfx("prologue_alarm_pulse", volume_db, 0.02, 1.0)
+
+
+func play_prologue_purge_surge(volume_db: float = -2.0) -> bool:
+	if SFX_PATHS.has("neural_purge_shock") and play_sfx("neural_purge_shock", volume_db, 0.0, 1.0):
+		return true
+	return _play_procedural_sfx("prologue_purge_surge", volume_db, 0.0, 1.0)
+
+
 func _play_procedural_sfx(
 	sfx_id: String,
 	volume_db: float = -5.0,
@@ -1157,6 +1228,10 @@ func _get_or_build_procedural_sfx(sfx_id: String) -> AudioStreamWAV:
 		stream = _synth_swing_whoosh_wav()
 	elif sfx_id == "intro_miex_hum":
 		stream = _synth_intro_miex_hum_wav()
+	elif sfx_id == "prologue_alarm_pulse":
+		stream = _synth_prologue_alarm_pulse_wav()
+	elif sfx_id == "prologue_purge_surge":
+		stream = _synth_prologue_purge_surge_wav()
 	if stream != null:
 		_procedural_sfx_cache[sfx_id] = stream
 	return stream
@@ -1285,6 +1360,75 @@ func _synth_intro_miex_hum_wav() -> AudioStreamWAV:
 		pcm[i * 2] = v & 0xFF
 		pcm[i * 2 + 1] = (v >> 8) & 0xFF
 
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm
+	return wav
+
+
+func _synth_prologue_alarm_pulse_wav() -> AudioStreamWAV:
+	## Subtle deep electronic facility containment pulse (~0.75s, strictly non-speech).
+	var sample_rate := 22050
+	var dur := 0.75
+	var count := int(round(float(sample_rate) * dur))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var ph1 := 0.0
+	var ph2 := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(sample_rate)
+		var u := clampf(t / dur, 0.0, 1.0)
+		var env := sin(PI * u) * exp(-t * 1.45)
+		var freq := lerpf(210.0, 148.0, u * u)
+		ph1 += TAU * freq / float(sample_rate)
+		ph2 += TAU * (freq * 1.5) / float(sample_rate)
+		var raw := sin(ph1) * 0.68 + sin(ph2) * 0.22
+		lp = lerpf(lp, raw, 0.16)
+		var s := clampf(lp * env * 0.70, -1.0, 1.0)
+		var v := int(round(s * 32767.0))
+		pcm[i * 2] = v & 0xFF
+		pcm[i * 2 + 1] = (v >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm
+	return wav
+
+
+func _synth_prologue_purge_surge_wav() -> AudioStreamWAV:
+	## Fallback non-speech visceral sub-bass drop + static tear + power-down vacuum (~1.25s, zero laser chirp).
+	var sample_rate := 22050
+	var dur := 1.25
+	var count := int(round(float(sample_rate) * dur))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77319
+	var ph_sub := 0.0
+	var ph_hum := 0.0
+	var lp := 0.0
+	for i in range(count):
+		var t := float(i) / float(sample_rate)
+		var u := clampf(t / dur, 0.0, 1.0)
+		var spike := exp(-t * 14.0) * minf(1.0, t / 0.004)
+		var drop_env := exp(-t * 2.5) * (1.0 - smoothstep(0.78, 0.94, u))
+		var sub_freq := 26.0 + 48.0 * exp(-t * 14.0)
+		var hum_freq := lerpf(62.0, 28.0, pow(u, 1.5))
+		ph_sub += TAU * sub_freq / float(sample_rate)
+		ph_hum += TAU * hum_freq / float(sample_rate)
+		var static_burst := rng.randf_range(-1.0, 1.0) * (spike * 0.55 + drop_env * 0.22)
+		var raw := sin(ph_sub) * 0.65 * drop_env + sin(ph_hum) * 0.24 * drop_env + static_burst
+		lp = lerpf(lp, raw, lerpf(0.38, 0.04, pow(u, 1.3)))
+		var s := clampf(lp * 0.90, -1.0, 1.0)
+		var v := int(round(s * 32767.0))
+		pcm[i * 2] = v & 0xFF
+		pcm[i * 2 + 1] = (v >> 8) & 0xFF
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = sample_rate

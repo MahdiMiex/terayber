@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal debug_overlay_requested
 signal main_menu_requested
+signal skip_prologue_requested
 
 var _menu_center: CenterContainer
 var _safe_margin: MarginContainer
@@ -14,6 +15,7 @@ var _guide_panel: PanelContainer
 var _guide_content: ControlsGuidePanel
 var _god_btn: Button
 var _reset_hints_btn: Button
+var _skip_prologue_btn: Button
 var _audio_sliders: Dictionary = {}
 var _audio_pct_labels: Dictionary = {}
 var _mute_btn: Button
@@ -138,6 +140,15 @@ func get_controls_guide_panel() -> ControlsGuidePanel:
 	return _guide_content
 
 
+func set_prologue_mode(enabled: bool) -> void:
+	if _skip_prologue_btn != null:
+		_skip_prologue_btn.visible = enabled
+
+
+func get_skip_prologue_button() -> Button:
+	return _skip_prologue_btn
+
+
 func reset_tutorial_hints() -> void:
 	var tm := get_node_or_null("/root/TutorialManager")
 	if tm != null and tm.has_method("reset_hints"):
@@ -237,6 +248,16 @@ func _build_ui() -> void:
 	var resume_btn := _make_button("RESUME" if _is_mobile_ui else "RESUME  [ESC]", Color("#4ecdc4"))
 	resume_btn.pressed.connect(close_pause)
 	left_col.add_child(resume_btn)
+
+	_skip_prologue_btn = _make_button("SKIP PROLOGUE", Color("#ffbe5c"))
+	_skip_prologue_btn.name = "PauseSkipPrologueButton"
+	_skip_prologue_btn.visible = false
+	_skip_prologue_btn.pressed.connect(func() -> void:
+		_play_ui_click()
+		close_pause()
+		skip_prologue_requested.emit()
+	)
+	left_col.add_child(_skip_prologue_btn)
 
 	var guide_btn := _make_button("CONTROLS / GUIDE", Color("#e8a848"))
 	guide_btn.name = "PauseControlsGuideButton"

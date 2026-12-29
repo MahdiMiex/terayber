@@ -198,6 +198,12 @@ const DISTRICTS: Dictionary = {
 		"subtitle": "Elevated Promenade, Celestial Dojo Courtyard & Tengu Sword-Duelists",
 		"spawn": Vector3(220.0, 4.55, -0.3)
 	},
+	"prologue_biolab": {
+		"title": "LAZARUS BIO-LAB // 3 DAYS EARLIER",
+		"short": "Lazarus Bio-Lab",
+		"subtitle": "Containment Bay 04 — Emergency Lockdown",
+		"spawn": Vector3(3.2, 0.05, -0.3)
+	},
 	"eden_skytree": {
 		"title": "CLOUDHAVEN // 7-TIER CELESTIAL PAGODA & SAKURA SUMMIT",
 		"short": "Sakura Sky-Tree Summit",
@@ -468,6 +474,9 @@ var bounty_wave_count: int = 0
 var tutorial_parry_done: bool = false
 var tutorial_dodge_done: bool = false
 var onboarding_street_reached: bool = false
+var opening_sequence_seen: bool = false
+var prologue_arrival_handoff_pending: bool = false
+var prologue_objective_override: String = ""
 var active_tutorial_kind: String = ""
 var _tutorial_token: int = 0
 
@@ -561,6 +570,9 @@ func reset_state() -> void:
 	tutorial_parry_done = false
 	tutorial_dodge_done = false
 	onboarding_street_reached = false
+	opening_sequence_seen = false
+	prologue_arrival_handoff_pending = false
+	prologue_objective_override = ""
 	active_tutorial_kind = ""
 	_tutorial_token += 1
 	current_district_id = "safehouse"
@@ -637,6 +649,7 @@ func export_campaign_state() -> Dictionary:
 		"unlocked_districts": unlocked_districts.duplicate(),
 		"unlocked_lore": unlocked_lore.duplicate(),
 		"seen_radio_beats": seen_radio_beats.duplicate(),
+		"opening_sequence_seen": opening_sequence_seen,
 		"stations": stations.duplicate(true)
 	}
 
@@ -745,6 +758,13 @@ func apply_saved_profile(data: Dictionary) -> void:
 	if zm != null and zm.has_method("import_save_data") and z_raw is Dictionary and not (z_raw as Dictionary).is_empty():
 		zm.call("import_save_data", z_raw)
 
+	var camp_dict: Dictionary = (camp as Dictionary) if (camp is Dictionary) else {}
+	var quest_dict: Dictionary = (q_raw as Dictionary) if (q_raw is Dictionary) else {}
+	if camp_dict.has("opening_sequence_seen"):
+		opening_sequence_seen = bool(camp_dict.get("opening_sequence_seen", false))
+	else:
+		opening_sequence_seen = _infer_legacy_opening_sequence_seen(camp_dict, quest_dict)
+
 	customization_changed.emit()
 	camera_preset_changed.emit(camera_zoom_preset)
 	inventory_changed.emit()
@@ -753,6 +773,40 @@ func apply_saved_profile(data: Dictionary) -> void:
 	companion_recruited_changed.emit("kairo", companion_kairo_recruited)
 	companion_follow_changed.emit("kairo", companion_kairo_following)
 	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func _infer_legacy_opening_sequence_seen(camp_dict: Dictionary, quest_dict: Dictionary) -> bool:
+	# Backward-compatible save rule: older saves lacking `opening_sequence_seen` default to true
+	# when `act1_01_reconnect` is completed or the player has any campaign progression, and false
+	# only on a genuinely fresh New Game.
+	if camp_dict.is_empty() and quest_dict.is_empty():
+		return false
+	if quest_stage > QuestStage.TALK_TO_KAEL:
+		return true
+	if not quest_dict.is_empty():
+		var q_statuses: Variant = quest_dict.get("quest_statuses", {})
+		if q_statuses is Dictionary and str((q_statuses as Dictionary).get("act1_01_reconnect", "")) == "completed":
+			return true
+		if bool(quest_dict.get("act1_completed", false)) or bool(quest_dict.get("act2_completed", false)) or bool(quest_dict.get("act3_completed", false)):
+			return true
+		if bool(quest_dict.get("metro_unlocked", false)) or bool(quest_dict.get("has_relay_core", false)):
+			return true
+	var qm := get_node_or_null("/root/QuestManager")
+	if qm != null:
+		if qm.has_method("is_quest_completed") and bool(qm.call("is_quest_completed", "act1_01_reconnect")):
+			return true
+		if bool(qm.get("act1_completed")) or bool(qm.get("act2_completed")) or bool(qm.get("act3_completed")) or bool(qm.get("metro_unlocked")):
+			return true
+	if boss_defeated or boss2_defeated or varken_defeated or lazarus_prime_defeated:
+		return true
+	for sid in stations.keys():
+		if bool(stations[sid]):
+			return true
+	if credits > 0 or data_chips > 0 or power_cells > 0 or not unlocked_lore.is_empty() or not seen_radio_beats.is_empty():
+		return true
+	if current_district_id != "safehouse" or unlocked_districts.size() > 2:
+		return true
+	return false
 
 
 func recruit_companion_kairo() -> bool:
@@ -922,6 +976,17 @@ func _is_in_syndicate_spire_scene() -> bool:
 	return zm != null and str(zm.get("current_zone_scene")).ends_with("syndicate_spire.tscn")
 
 
+func _is_in_prologue_lab_scene() -> bool:
+	if get_tree() != null and get_tree().current_scene != null:
+		var sp := get_tree().current_scene.scene_file_path
+		if sp.ends_with("prologue_lab.tscn"):
+			return true
+		if not sp.is_empty():
+			return false
+	var zm := get_node_or_null("/root/ZoneManager")
+	return zm != null and str(zm.get("current_zone_scene")).ends_with("prologue_lab.tscn")
+
+
 func _is_in_eden_sanctuary_scene() -> bool:
 	if get_tree() != null and get_tree().current_scene != null:
 		var sp := get_tree().current_scene.scene_file_path
@@ -934,6 +999,8 @@ func _is_in_eden_sanctuary_scene() -> bool:
 
 
 func get_district_for_pos(world_pos: Vector3) -> String:
+	if _is_in_prologue_lab_scene():
+		return "prologue_biolab"
 	if _is_in_eden_sanctuary_scene():
 		if world_pos.x < 55.0:
 			return "eden_blossom_gate"
@@ -985,7 +1052,7 @@ func get_district_for_pos(world_pos: Vector3) -> String:
 
 func update_player_district(world_pos: Vector3) -> void:
 	var did := get_district_for_pos(world_pos)
-	if not unlocked_districts.has(did):
+	if did != "prologue_biolab" and not unlocked_districts.has(did):
 		unlocked_districts.append(did)
 		district_unlocked.emit(did)
 		if METRO_STOPS.has(did):
@@ -1170,7 +1237,37 @@ func prepare_return_to_main_menu() -> void:
 		combat_tutorial_changed.emit("", false)
 	in_interior = false
 	current_interior_id = ""
+	prologue_objective_override = ""
+	prologue_arrival_handoff_pending = false
 	clear_all_modals()
+
+
+func set_prologue_objective(text: String) -> void:
+	prologue_objective_override = text.strip_edges()
+	quest_updated.emit(quest_stage, get_objective_text())
+
+
+func reset_for_act1_handoff() -> void:
+	# Clean Act 1 Rooftop Safehouse starting state upon completing or skipping the Prologue
+	hp = max_hp
+	ram = float(max_ram)
+	sidearm_energy = 0.0
+	med_stims = maxi(1, med_stims)
+	scrap = maxi(10, scrap)
+	in_interior = false
+	current_interior_id = ""
+	prologue_objective_override = ""
+	opening_sequence_seen = true
+	prologue_arrival_handoff_pending = true
+	current_district_id = "safehouse"
+	if not unlocked_districts.has("safehouse"):
+		unlocked_districts.append("safehouse")
+	if not unlocked_districts.has("alley"):
+		unlocked_districts.append("alley")
+	unlocked_districts.erase("prologue_biolab")
+	inventory_changed.emit()
+	stats_changed.emit()
+	quest_updated.emit(quest_stage, get_objective_text())
 
 
 func start_game_from_menu() -> void:
@@ -1663,6 +1760,8 @@ func push_radio_comms_once(beat_id: String, speaker_id: String, speaker_label: S
 
 
 func get_objective_text() -> String:
+	if not prologue_objective_override.is_empty():
+		return prologue_objective_override
 	var qm := get_node_or_null("/root/QuestManager")
 	if qm != null and qm.has_method("get_hud_objective_text"):
 		return str(qm.call("get_hud_objective_text"))

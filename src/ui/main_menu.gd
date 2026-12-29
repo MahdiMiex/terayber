@@ -12,6 +12,7 @@ extends Node3D
 
 const SETTINGS_CFG_PATH: String = "user://settings.cfg"
 const GAMEPLAY_SCENE_PATH: String = "res://scenes/main.tscn"
+const PROLOGUE_SCENE_PATH: String = "res://scenes/prologue_lab.tscn"
 const IDLE_CYCLE_SECONDS: float = 25.0
 const IDLE_CYCLE_FADE_OUT_SEC: float = 0.55
 const IDLE_CYCLE_FADE_IN_SEC: float = 0.65
@@ -429,7 +430,14 @@ func continue_game() -> void:
 		zm.set("pending_spawn_zone_id", "")
 	if GameState != null:
 		GameState.set_modal_open("main_menu", false)
-	_transition_to_gameplay()
+	var target_scene := GAMEPLAY_SCENE_PATH
+	if GameState != null and not GameState.opening_sequence_seen:
+		target_scene = PROLOGUE_SCENE_PATH
+	elif zm != null:
+		var saved_scene := str(zm.get("current_zone_scene"))
+		if not saved_scene.is_empty() and saved_scene != PROLOGUE_SCENE_PATH and saved_scene != "res://scenes/main_menu.tscn" and ResourceLoader.exists(saved_scene):
+			target_scene = saved_scene
+	_transition_to_gameplay(target_scene)
 
 
 func request_new_game() -> void:
@@ -460,19 +468,21 @@ func start_fresh_new_game() -> void:
 		zm.set("pending_spawn_zone_id", "")
 	if GameState != null:
 		GameState.set_modal_open("main_menu", false)
-	_transition_to_gameplay()
+	var target_scene := PROLOGUE_SCENE_PATH if (GameState == null or not GameState.opening_sequence_seen) else GAMEPLAY_SCENE_PATH
+	_transition_to_gameplay(target_scene)
 
 
-func _transition_to_gameplay() -> void:
+func _transition_to_gameplay(scene_path: String = GAMEPLAY_SCENE_PATH) -> void:
+	var resolved_path := scene_path if (not scene_path.is_empty() and ResourceLoader.exists(scene_path)) else GAMEPLAY_SCENE_PATH
 	var am := get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("clear_menu_ambience_override"):
 		am.call("clear_menu_ambience_override")
 	var zm := get_node_or_null("/root/ZoneManager")
 	if zm != null and zm.has_method("transition_to_scene"):
-		zm.call("transition_to_scene", GAMEPLAY_SCENE_PATH, 0.28)
+		zm.call("transition_to_scene", resolved_path, 0.28)
 		return
 	if get_tree() != null:
-		get_tree().change_scene_to_file(GAMEPLAY_SCENE_PATH)
+		get_tree().change_scene_to_file(resolved_path)
 
 
 func open_settings() -> void:

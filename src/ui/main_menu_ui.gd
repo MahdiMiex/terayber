@@ -86,7 +86,8 @@ func start_new_game() -> void:
 	GameState.set_meta("auto_start_new_game", true)
 	visible = false
 	if get_tree() != null:
-		get_tree().change_scene_to_file("res://scenes/main.tscn")
+		var target := "res://scenes/prologue_lab.tscn" if (GameState == null or not GameState.opening_sequence_seen) else "res://scenes/main.tscn"
+		get_tree().change_scene_to_file(target)
 
 
 func _build_ui() -> void:

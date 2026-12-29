@@ -56,6 +56,9 @@ var combat: CombatComponent
 var camera_rig: Node3D
 
 var _facing_dir: int = 1
+var _cutscene_locked: bool = false
+var _cutscene_pose_mode: String = ""
+var _cutscene_pose_time: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _hurt_timer: float = 0.0
@@ -489,6 +492,9 @@ func set_camera_rig(rig: Node3D) -> void:
 		combat.camera_rig = rig
 
 
+var _respawn_notification_text: String = "SYSTEM CRITICAL — REBOOTING AT SAFEHOUSE"
+
+
 func set_spawn_position(pos: Vector3) -> void:
 	_spawn_pos = pos
 	global_position = pos
@@ -496,8 +502,63 @@ func set_spawn_position(pos: Vector3) -> void:
 		_companion_kairo.warp_near_player(false)
 
 
+func set_respawn_checkpoint(pos: Vector3, notification_text: String = "") -> void:
+	_spawn_pos = pos
+	if not notification_text.is_empty():
+		_respawn_notification_text = notification_text
+
+
+func get_respawn_checkpoint() -> Vector3:
+	return _spawn_pos
+
+
+func set_cutscene_locked(locked: bool) -> void:
+	if _cutscene_locked == locked:
+		return
+	_cutscene_locked = locked
+	if _cutscene_locked:
+		if _active_swing_anchor != null:
+			_cancel_swing_clean()
+		_set_locked_swing_anchor(null)
+		_mantle_timer = 0.0
+		_jump_buffer_timer = 0.0
+		_coyote_timer = 0.0
+		_hero_land_timer = 0.0
+		_airborne_time = 0.0
+		_airborne_peak_y = global_position.y
+		_was_moving = false
+		_was_dodging = false
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if is_on_floor():
+			velocity.y = 0.0
+		nearby_prompts_changed.emit("", "")
+	else:
+		_cutscene_pose_mode = ""
+		_cutscene_pose_time = 0.0
+		_airborne_time = 0.0
+		_airborne_peak_y = global_position.y
+		_was_on_floor = is_on_floor()
+		_prompt_scan_timer = 0.0
+
+
+func set_cutscene_pose(pose_mode: String) -> void:
+	## Cutscene-only pose override (active exclusively while _cutscene_locked == true;
+	## uses existing sprite animations without altering combat or sprite shaders).
+	_cutscene_pose_mode = pose_mode
+	_cutscene_pose_time = 0.0
+
+
+func get_cutscene_pose() -> String:
+	return _cutscene_pose_mode
+
+
+func is_cutscene_locked() -> bool:
+	return _cutscene_locked
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if GameState.is_ui_open():
+	if GameState.is_ui_open() or _cutscene_locked:
 		return
 
 	if event.is_action_pressed("grapple_swing"):
@@ -591,7 +652,7 @@ func _physics_process(delta: float) -> void:
 	_nearby_ladder = _find_nearby_ladder()
 	_tick_pending_kairo_session_prompt(delta)
 
-	if GameState.is_ui_open():
+	if GameState.is_ui_open() or _cutscene_locked:
 		if _active_swing_anchor != null:
 			_cancel_swing_clean()
 		_set_locked_swing_anchor(null)
@@ -602,6 +663,12 @@ func _physics_process(delta: float) -> void:
 		elif _climbing_ladder != null:
 			velocity.y = 0.0
 		move_and_slide()
+		if _cutscene_locked:
+			_airborne_time = 0.0
+			_airborne_peak_y = global_position.y
+			_was_on_floor = is_on_floor()
+			_update_companion_drone(delta)
+			_update_contact_shadow()
 		_update_animation(delta)
 		return
 
@@ -924,6 +991,56 @@ func _update_animation(delta: float) -> void:
 		return
 
 	_sprite.flip_h = _facing_dir < 0
+	if _cutscene_locked and not _cutscene_pose_mode.is_empty():
+		_cutscene_pose_time += delta
+		var cp_scale := Vector3.ONE
+		var cp_tilt := 0.0
+		var cp_pos := Vector3(0.0, _sprite_base_y, 0.0)
+		var cp_anim := "idle"
+		var cp_hold_frame := -1
+		match _cutscene_pose_mode:
+			"pod_strike":
+				cp_anim = "attack"
+				cp_scale = Vector3(1.06, 0.96, 1.0)
+				cp_tilt = -12.0 * float(_facing_dir)
+				cp_pos.x = 0.14 * float(_facing_dir)
+			"pod_land":
+				cp_anim = "dodge" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("dodge")) else "idle"
+				cp_scale = Vector3(1.16, 0.78, 1.0)
+				cp_tilt = -8.0 * float(_facing_dir)
+				cp_pos.y = _sprite_base_y - 0.12
+			"purge_recoil":
+				cp_anim = "hurt"
+				var spasm := sin(_cutscene_pose_time * 58.0) * 0.045
+				cp_scale = Vector3(0.94, 1.04, 1.0)
+				cp_tilt = 16.0 * float(_facing_dir)
+				cp_pos = Vector3(-0.08 * float(_facing_dir) + spasm, _sprite_base_y - 0.04, 0.0)
+			"purge_kneel":
+				if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("sweep"):
+					cp_anim = "sweep"
+					cp_hold_frame = 0
+				elif _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("dodge"):
+					cp_anim = "dodge"
+					cp_hold_frame = 0
+				else:
+					cp_anim = "hurt"
+				var tremor := sin(_cutscene_pose_time * 48.0) * 0.032
+				cp_scale = Vector3(1.14, 0.74, 1.0)
+				cp_tilt = -14.0 * float(_facing_dir)
+				cp_pos = Vector3(tremor, _sprite_base_y - 0.16, 0.0)
+		_sprite.scale = _sprite.scale.lerp(cp_scale, 1.0 - exp(-20.0 * delta))
+		_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, cp_tilt, 1.0 - exp(-22.0 * delta))
+		_sprite.position = _sprite.position.lerp(cp_pos, 1.0 - exp(-22.0 * delta))
+		if cp_hold_frame >= 0 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(cp_anim):
+			if _sprite.animation != cp_anim:
+				_sprite.animation = cp_anim
+			_sprite.frame = clampi(cp_hold_frame, 0, maxi(0, _sprite.sprite_frames.get_frame_count(cp_anim) - 1))
+			_sprite.pause()
+		else:
+			PixelArtFactory.safe_play(_sprite, cp_anim)
+		_sync_sprite_shader_texture()
+		return
+
 	var target_sprite_pos := Vector3(0.0, _sprite_base_y, 0.0)
 	if combat == null or not combat.is_dodging():
 		if _active_swing_anchor != null:
@@ -1447,7 +1564,7 @@ func _on_player_died() -> void:
 	if _climbing_ladder != null:
 		_stop_climbing(false)
 	_cleanup_pass_through_exceptions(true)
-	GameState.push_notification("SYSTEM CRITICAL — REBOOTING AT SAFEHOUSE")
+	GameState.push_notification(_respawn_notification_text)
 	health.is_dead = false
 	GameState.set_hp(GameState.max_hp)
 	global_position = _spawn_pos

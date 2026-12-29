@@ -16,6 +16,7 @@
 script/source = "extends Node3D
 
 const BIOME_MOOD_SCRIPT := preload(\"res://src/world/biome_mood_controller.gd\")
+const OPENING_SEQUENCE_SCRIPT := preload(\"res://src/ui/opening_sequence_controller.gd\")
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var dir_light: DirectionalLight3D = $DirectionalLight3D
@@ -24,6 +25,7 @@ const BIOME_MOOD_SCRIPT := preload(\"res://src/world/biome_mood_controller.gd\")
 @onready var camera_rig: CameraRig3D = $CameraRig3D
 
 var _biome_mood: BiomeMoodController = null
+var _opening_sequence: OpeningSequenceController = null
 @onready var hud: GameHUD = $GameHUD
 @onready var dialogue_ui: DialogueUI = $DialogueUI
 @onready var safehouse_ui: SafehouseUI = $SafehouseUI
@@ -163,6 +165,12 @@ func _ready() -> void:
 	_portal_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portal_fade_rect.color = Color(0.015, 0.02, 0.035, 0.0)
 	fade_layer.add_child(_portal_fade_rect)
+
+	_opening_sequence = OPENING_SEQUENCE_SCRIPT.new()
+	_opening_sequence.name = \"OpeningSequenceController\"
+	add_child(_opening_sequence)
+	_opening_sequence.bind_context(self, player, camera_rig, hud)
+	_opening_sequence.try_start_if_needed()
 
 
 func _on_safehouse_pad_requested(station_id: String) -> void:

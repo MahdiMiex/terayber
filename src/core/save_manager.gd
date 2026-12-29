@@ -104,6 +104,9 @@ func load_data() -> bool:
 		migrated_now = true
 
 	_apply_to_game_state()
+	# Ensure legacy saves lacking `opening_sequence_seen` inherit the resolved backward-compatible value in memory
+	if _data.get("campaign_state") is Dictionary and not (_data["campaign_state"] as Dictionary).has("opening_sequence_seen") and GameState != null:
+		(_data["campaign_state"] as Dictionary)["opening_sequence_seen"] = GameState.opening_sequence_seen
 	if migrated_now:
 		var out_file := FileAccess.open(path, FileAccess.WRITE)
 		if out_file != null:

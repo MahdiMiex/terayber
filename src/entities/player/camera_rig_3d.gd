@@ -56,6 +56,12 @@ var _cached_in_combat: bool = false
 var _cached_rain_emitters: Array[GPUParticles3D] = []
 var _rain_group_refresh_timer: float = 0.0
 var _rain_emitters_initialized: bool = false
+var _cutscene_pan_active: bool = false
+var _cutscene_focus_world_pos: Vector3 = Vector3.ZERO
+var _cutscene_zoom_z: float = -1.0
+var _cutscene_blend_speed: float = 3.2
+var _cutscene_return_timer: float = 0.0
+var _cutscene_return_duration: float = 1.15
 
 const COMBAT_POLL_INTERVAL_SEC: float = 0.125
 const GROUP_REFRESH_INTERVAL_SEC: float = 0.50
@@ -119,7 +125,7 @@ func _is_shake_allowed() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if GameState.is_ui_open():
+	if GameState.is_ui_open() or _cutscene_pan_active:
 		return
 	if event.is_action_pressed("toggle_camera_zoom"):
 		GameState.cycle_camera_zoom_preset()
@@ -269,6 +275,57 @@ func get_zoom_punch_z() -> float:
 	return _zoom_punch_current_z
 
 
+func start_cutscene_pan(focus_world_pos: Vector3, zoom_z: float = -1.0, blend_speed: float = 3.2) -> void:
+	_cutscene_pan_active = true
+	_cutscene_focus_world_pos = focus_world_pos
+	_cutscene_zoom_z = zoom_z
+	_cutscene_blend_speed = maxf(0.4, blend_speed)
+	_cutscene_return_timer = 0.0
+
+
+func update_cutscene_target(focus_world_pos: Vector3, zoom_z: float = -1.0) -> void:
+	_cutscene_focus_world_pos = focus_world_pos
+	if zoom_z > 0.0:
+		_cutscene_zoom_z = zoom_z
+
+
+func snap_cutscene_pan(focus_world_pos: Vector3, zoom_z: float = -1.0, blend_speed: float = 3.2) -> void:
+	start_cutscene_pan(focus_world_pos, zoom_z, blend_speed)
+	_current_pitch_deg = BASE_PITCH_DEG
+	_current_lookahead_x = 0.0
+	_shake_trauma = 0.0
+	_shake_kick = Vector2.ZERO
+	_shake_roll_deg = 0.0
+	global_position = _compute_cutscene_camera_pos(focus_world_pos, zoom_z)
+	if camera != null:
+		camera.fov = DEFAULT_FOV
+		camera.position = Vector3.ZERO
+		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, 0.0)
+	_update_rain_visibility(0.0)
+	_update_splash_height()
+	_update_foreground_dof()
+
+
+func end_cutscene_pan(return_duration: float = 1.15) -> void:
+	if not _cutscene_pan_active:
+		return
+	_cutscene_pan_active = false
+	_cutscene_return_duration = maxf(0.35, return_duration)
+	_cutscene_return_timer = _cutscene_return_duration
+
+
+func is_cutscene_pan_active() -> bool:
+	return _cutscene_pan_active
+
+
+func _compute_cutscene_camera_pos(focus_world_pos: Vector3, zoom_z: float) -> Vector3:
+	var desired_z := maxf(4.2, zoom_z) if zoom_z > 0.0 else BASE_OFFSET.z
+	var pitch_rad := deg_to_rad(-BASE_PITCH_DEG)
+	var dz := maxf(0.0, desired_z - focus_world_pos.z)
+	var pitch_y_comp := tan(pitch_rad) * dz
+	return Vector3(focus_world_pos.x, focus_world_pos.y + pitch_y_comp, desired_z)
+
+
 func snap_to_target() -> void:
 	if target == null:
 		return
@@ -280,6 +337,7 @@ func snap_to_target() -> void:
 	_zoom_punch_target_z = 0.0
 	_zoom_punch_current_z = 0.0
 	_zoom_punch_hold_timer = 0.0
+	_cutscene_return_timer = 0.0
 	_harbor_altitude_blend = _compute_target_harbor_altitude_blend()
 	_harbor_swing_blend = 1.0 if (_is_district_07_scene() and target.has_method("is_swinging") and bool(target.call("is_swinging"))) else 0.0
 	var framing := _compute_desired_framing(0.0)
@@ -328,6 +386,44 @@ func _process(delta: float) -> void:
 		camera.position = Vector3.ZERO
 		_update_rain_visibility(delta)
 		_update_splash_height()
+		return
+
+	if _cutscene_pan_active:
+		_zoom_punch_hold_timer = 0.0
+		_zoom_punch_target_fov = 0.0
+		_zoom_punch_target_z = 0.0
+		_zoom_punch_current_fov = lerpf(_zoom_punch_current_fov, 0.0, 1.0 - exp(-8.0 * real_dt))
+		_zoom_punch_current_z = lerpf(_zoom_punch_current_z, 0.0, 1.0 - exp(-8.0 * real_dt))
+		var pan_blend := 1.0 - exp(-_cutscene_blend_speed * delta)
+		_current_pitch_deg = lerpf(_current_pitch_deg, BASE_PITCH_DEG, 1.0 - exp(-4.0 * delta))
+		_current_lookahead_x = lerpf(_current_lookahead_x, 0.0, 1.0 - exp(-4.5 * delta))
+		camera.fov = lerpf(camera.fov, DEFAULT_FOV, 1.0 - exp(-4.0 * real_dt))
+		var cut_pos := _compute_cutscene_camera_pos(_cutscene_focus_world_pos, _cutscene_zoom_z)
+		global_position = global_position.lerp(cut_pos, pan_blend)
+		if not _is_shake_allowed():
+			_shake_trauma = 0.0
+			_shake_kick = Vector2.ZERO
+			_shake_roll_deg = 0.0
+			camera.position = Vector3.ZERO
+		elif _shake_trauma > 0.0 or _shake_kick.length_squared() > 0.00001:
+			_shake_time += real_dt
+			var shake_sq := _shake_trauma * _shake_trauma
+			var ox := (sin(_shake_time * 34.0) * 0.65 + sin(_shake_time * 57.0 + 1.3) * 0.35) * 0.28 * shake_sq
+			var oy := (cos(_shake_time * 29.0 + 0.7) * 0.65 + sin(_shake_time * 49.0 + 2.1) * 0.35) * 0.22 * shake_sq
+			_shake_roll_deg = (sin(_shake_time * 25.0 + 0.4) * 0.65 + cos(_shake_time * 43.0) * 0.35) * 1.45 * shake_sq
+			camera.position = Vector3(_shake_kick.x * 0.65 + ox, _shake_kick.y * 0.65 + oy, 0.0)
+			_shake_trauma = maxf(0.0, _shake_trauma - real_dt * 1.85)
+			_shake_kick = _shake_kick.lerp(Vector2.ZERO, 1.0 - exp(-22.0 * real_dt))
+			if _shake_trauma <= 0.0001:
+				_shake_trauma = 0.0
+				_shake_roll_deg = 0.0
+		else:
+			_shake_roll_deg = 0.0
+			camera.position = Vector3.ZERO
+		camera.rotation_degrees = Vector3(_current_pitch_deg, 0.0, _shake_roll_deg)
+		_update_rain_visibility(delta)
+		_update_splash_height()
+		_update_foreground_dof()
 		return
 
 	if target == null:
@@ -388,10 +484,16 @@ func _process(delta: float) -> void:
 		target_focus_y + _current_offset.y,
 		desired_z
 	)
-	var blend_xz := 1.0 - exp(-7.8 * delta)
+	var xz_damp_rate := 7.8
 	var is_climbing_target := target.has_method("is_climbing") and bool(target.call("is_climbing"))
 	var is_swinging_target := _is_district_07_scene() and target.has_method("is_swinging") and bool(target.call("is_swinging"))
 	var y_damp_rate := 7.2 if is_climbing_target else (6.8 if is_swinging_target else 5.0)
+	if _cutscene_return_timer > 0.0:
+		_cutscene_return_timer = maxf(0.0, _cutscene_return_timer - delta)
+		var ret_t := clampf(1.0 - (_cutscene_return_timer / maxf(0.35, _cutscene_return_duration)), 0.0, 1.0)
+		xz_damp_rate = lerpf(2.8, xz_damp_rate, ret_t * ret_t)
+		y_damp_rate = lerpf(2.8, y_damp_rate, ret_t * ret_t)
+	var blend_xz := 1.0 - exp(-xz_damp_rate * delta)
 	var blend_y := 1.0 - exp(-y_damp_rate * delta)
 	global_position = Vector3(
 		lerpf(global_position.x, desired_pos.x, blend_xz),
@@ -578,6 +680,7 @@ func _is_non_rain_scene() -> bool:
 		get_parent().name == "SyndicateSpire"
 		or get_parent().name == "EdenSanctuary"
 		or get_parent().name == "District07"
+		or get_parent().name == "PrologueLab"
 	):
 		_cached_is_non_rain = true
 		_cached_is_non_rain_known = true
@@ -588,6 +691,7 @@ func _is_non_rain_scene() -> bool:
 			sp.ends_with("syndicate_spire.tscn")
 			or sp.ends_with("eden_sanctuary.tscn")
 			or sp.ends_with("district_07.tscn")
+			or sp.ends_with("prologue_lab.tscn")
 		)
 		_cached_is_non_rain_known = true
 		return _cached_is_non_rain

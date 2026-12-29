@@ -19,6 +19,8 @@ var _mobile_pills_spacer: Control
 var _vitals_panel: PanelContainer
 var _top_left_stack: VBoxContainer
 var _is_mobile_hud: bool = false
+var _cutscene_chrome_ducked: bool = false
+var _cutscene_chrome_tween: Tween = null
 
 var _hp_segments: Array[ColorRect] = []
 var _hp_label: Label
@@ -364,11 +366,40 @@ func _on_zone_travel_started(_zone_id: String) -> void:
 func _sync_visibility() -> void:
 	if _hud_root != null:
 		_hud_root.visible = not GameState.is_modal_open("main_menu")
-	var show_bars := (not _is_mobile_hud) and (not GameState.is_ui_open())
+	var show_bars := (not _is_mobile_hud) and (not GameState.is_ui_open()) and (not _cutscene_chrome_ducked)
 	if _letterbox_top != null:
 		_letterbox_top.visible = show_bars
 	if _letterbox_bot != null:
 		_letterbox_bot.visible = show_bars
+	if _floating_layer != null:
+		_floating_layer.visible = not _cutscene_chrome_ducked
+
+
+func set_cutscene_chrome_ducked(ducked: bool, fade_sec: float = 0.40) -> void:
+	_cutscene_chrome_ducked = ducked
+	if _cutscene_chrome_tween != null and is_instance_valid(_cutscene_chrome_tween):
+		_cutscene_chrome_tween.kill()
+		_cutscene_chrome_tween = null
+	_sync_visibility()
+	if _hud_margin == null:
+		return
+	var target_a := 0.0 if ducked else 1.0
+	if fade_sec <= 0.01:
+		_hud_margin.modulate.a = target_a
+		_hud_margin.visible = not ducked
+	else:
+		_hud_margin.visible = true
+		_cutscene_chrome_tween = create_tween()
+		_cutscene_chrome_tween.tween_property(_hud_margin, "modulate:a", target_a, fade_sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if ducked:
+			_cutscene_chrome_tween.finished.connect(func() -> void:
+				if _cutscene_chrome_ducked and _hud_margin != null:
+					_hud_margin.visible = false
+			)
+
+
+func is_cutscene_chrome_ducked() -> bool:
+	return _cutscene_chrome_ducked
 
 
 func _process(delta: float) -> void:
@@ -1953,6 +1984,10 @@ func _layout_radio_comms_banner() -> void:
 				top_y = maxf(top_y, _boss_panel.get_global_rect().end.y + 8.0)
 			if _district_banner_panel != null and _district_banner_panel.visible:
 				top_y = maxf(top_y, _district_banner_panel.get_global_rect().end.y + 8.0)
+			if get_tree() != null:
+				var skip_btn := get_tree().get_first_node_in_group("prologue_skip_button") as Control
+				if skip_btn != null and is_instance_valid(skip_btn) and skip_btn.visible:
+					top_y = maxf(top_y, skip_btn.get_global_rect().end.y + 8.0)
 		# Keep strictly clear of MobileControls lower-left VirtualJoystickZone (starts at Y >= 40% height)
 		var joy_top := maxf(vp_size.y * 0.40, pad_t + 128.0)
 		top_y = minf(top_y, maxf(pad_t + 56.0, joy_top - est_h - 8.0))
@@ -2388,10 +2423,10 @@ func _update_objective_waypoint(delta: float) -> void:
 		return
 	_waypoint_pulse += delta
 
-	if _player_ref == null or not is_instance_valid(_player_ref) or GameState.is_ui_open():
+	if _player_ref == null or not is_instance_valid(_player_ref) or GameState.is_ui_open() or not GameState.prologue_objective_override.is_empty() or _cutscene_chrome_ducked:
 		_waypoint_alpha = 0.0
 		_waypoint_panel.visible = false
-		_last_waypoint_state = {"visible": false, "reason": "ui_open_or_no_player"}
+		_last_waypoint_state = {"visible": false, "reason": "ui_open_or_prologue"}
 		return
 
 	_waypoint_scan_timer -= delta

@@ -1,0 +1,173 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/world/prologue_lab_builder.gd" id="1_lab"]
+[ext_resource type="Script" path="res://src/entities/player/player_3d.gd" id="2_player"]
+[ext_resource type="Script" path="res://src/entities/player/camera_rig_3d.gd" id="3_camera"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://src/ui/pause_menu_ui.gd" id="5_pause"]
+[ext_resource type="Script" path="res://src/ui/prologue_controller.gd" id="6_prologue"]
+[ext_resource type="Shader" path="res://shaders/noir_sky.gdshader" id="7_sky_shader"]
+
+[sub_resource type="GDScript" id="GDScript_prologue_lab"]
+script/source = "extends Node3D
+
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var dir_light: DirectionalLight3D = $DirectionalLight3D
+@onready var lab_builder: PrologueLabBuilder = $PrologueLabBuilder
+@onready var player: Player3D = $Player3D
+@onready var camera_rig: CameraRig3D = $CameraRig3D
+@onready var hud: GameHUD = $GameHUD
+@onready var pause_menu_ui: PauseMenuUI = $PauseMenuUI
+@onready var prologue_controller: PrologueController = $PrologueController
+
+
+func _ready() -> void:
+	PixelArtFactory.ensure_initialized()
+	Engine.time_scale = 1.0
+	GameState.set_interior_active(false)
+	GameState.set_modal_open(\"main_menu\", false)
+	GameState.set_modal_open(\"pause_menu\", false)
+	GameState.set_modal_open(\"metro\", false)
+	GameState.set_modal_open(\"ending_overlay\", false)
+	GameState.portal_transitioning = false
+	GameState.onboarding_street_reached = true
+	GameState.hp = GameState.max_hp
+	GameState.ram = float(GameState.max_ram)
+	GameState.med_stims = maxi(1, GameState.med_stims)
+	GameState.stats_changed.emit()
+
+	var spawn_pos := lab_builder.build_prologue_lab()
+	player.add_to_group(\"player\")
+	player.set_spawn_position(spawn_pos)
+	player.set_respawn_checkpoint(Vector3(4.35, 0.05, -0.30), \"NEURAL SHOCK — REBOOTING AT CONTAINMENT CELL\")
+	player.set_camera_rig(camera_rig)
+	player.player_respawned.connect(_on_prologue_player_respawned)
+
+	camera_rig.target = player
+	camera_rig.snap_to_target()
+	hud.bind_player(player)
+
+	if pause_menu_ui != null:
+		pause_menu_ui.debug_overlay_requested.connect(hud.toggle_debug_overlay)
+		pause_menu_ui.main_menu_requested.connect(_on_return_main_menu)
+
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null:
+		zm.set(\"pending_spawn_zone_id\", \"\")
+		if zm.has_method(\"complete_scene_fade_in\"):
+			zm.call_deferred(\"complete_scene_fade_in\", 0.25)
+
+	GameState.update_player_district(player.global_position)
+	prologue_controller.bind_context(lab_builder, player, camera_rig, hud, pause_menu_ui)
+
+
+func _on_prologue_player_respawned() -> void:
+	# Prologue-safe death recovery: keep player strictly inside prologue_lab.tscn at nearest checkpoint with full HP/RAM
+	GameState.set_hp(GameState.max_hp)
+	GameState.ram = float(GameState.max_ram)
+	GameState.stats_changed.emit()
+	if camera_rig != null and is_instance_valid(camera_rig):
+		camera_rig.snap_to_target()
+	if prologue_controller != null and is_instance_valid(prologue_controller):
+		prologue_controller.play_checkpoint_respawn_fade()
+
+
+func _on_return_main_menu() -> void:
+	GameState.prologue_objective_override = \"\"
+	var zm := get_node_or_null(\"/root/ZoneManager\")
+	if zm != null and zm.has_method(\"return_to_main_menu\"):
+		zm.call(\"return_to_main_menu\")
+		return
+	if GameState != null and GameState.has_method(\"prepare_return_to_main_menu\"):
+		GameState.call(\"prepare_return_to_main_menu\")
+	if get_tree() != null:
+		get_tree().change_scene_to_file(\"res://scenes/main_menu.tscn\")
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_prologue_sky"]
+shader = ExtResource("7_sky_shader")
+shader_parameter/horizon_color = Color(0.0588235, 0.145098, 0.25098, 1)
+shader_parameter/mid_color = Color(0.0156863, 0.0392157, 0.0862745, 1)
+shader_parameter/zenith_color = Color(0.00784314, 0.0156863, 0.0392157, 1)
+shader_parameter/smog_tint = Color(0.14902, 0.298039, 0.439216, 1)
+shader_parameter/searchlight_color = Color(0.780392, 0.921569, 1, 1)
+shader_parameter/searchlight_strength = 0.02
+shader_parameter/sky_energy_multiplier = 0.70
+
+[sub_resource type="Sky" id="Sky_prologue"]
+sky_material = SubResource("ShaderMaterial_prologue_sky")
+
+[sub_resource type="Environment" id="Environment_prologue"]
+background_mode = 2
+sky = SubResource("Sky_prologue")
+ambient_light_source = 2
+ambient_light_color = Color(0.172549, 0.247059, 0.333333, 1)
+ambient_light_sky_contribution = 0.12
+ambient_light_energy = 0.34
+tonemap_mode = 3
+tonemap_exposure = 1.00
+ssr_enabled = true
+ssr_max_steps = 64
+ssr_fade_in = 0.06
+ssr_fade_out = 2.0
+ssr_depth_tolerance = 0.18
+ssao_enabled = true
+ssao_radius = 1.15
+ssao_intensity = 1.48
+ssil_enabled = true
+ssil_radius = 4.2
+ssil_intensity = 0.56
+glow_enabled = true
+glow_intensity = 0.28
+glow_bloom = 0.045
+glow_hdr_threshold = 1.18
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.0666667, 0.109804, 0.164706, 1)
+fog_light_energy = 0.55
+fog_density = 0.0024
+fog_sky_affect = 0.0
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0068
+volumetric_fog_albedo = Color(0.360784, 0.517647, 0.658824, 1)
+volumetric_fog_emission = Color(0, 0, 0, 1)
+volumetric_fog_emission_energy = 0.0
+volumetric_fog_anisotropy = 0.64
+volumetric_fog_length = 56.0
+volumetric_fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.12
+adjustment_saturation = 1.05
+
+[node name="PrologueLab" type="Node3D"]
+script = SubResource("GDScript_prologue_lab")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_prologue")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.848048, -0.340719, 0.405865, 0, 0.766044, 0.642788, -0.529919, 0.545115, -0.649642, 24, 30, -22)
+light_color = Color(0.784314, 0.894118, 1, 1)
+light_energy = 0.30
+light_volumetric_fog_energy = 0.0
+shadow_enabled = true
+shadow_bias = 0.04
+directional_shadow_max_distance = 96.0
+
+[node name="PrologueLabBuilder" type="Node3D" parent="."]
+script = ExtResource("1_lab")
+
+[node name="Player3D" type="CharacterBody3D" parent="."]
+script = ExtResource("2_player")
+
+[node name="CameraRig3D" type="Node3D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="GameHUD" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
+
+[node name="PauseMenuUI" type="CanvasLayer" parent="."]
+script = ExtResource("5_pause")
+
+[node name="PrologueController" type="CanvasLayer" parent="."]
+script = ExtResource("6_prologue")

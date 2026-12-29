@@ -55,6 +55,7 @@ var _simulated_mobile: bool = false
 
 var _gameplay_root: Control
 var _top_pills_root: Control
+var _cutscene_fade_tween: Tween = null
 
 # --- VIRTUAL JOYSTICK STATE ---
 var _joy_zone: Control
@@ -167,12 +168,38 @@ func _sync_modal_visibility() -> void:
 	var modal_open := gs != null and gs.has_method("is_ui_open") and bool(gs.call("is_ui_open"))
 	var show_gameplay := not modal_open
 	if not show_gameplay:
+		if _cutscene_fade_tween != null and is_instance_valid(_cutscene_fade_tween):
+			_cutscene_fade_tween.kill()
+			_cutscene_fade_tween = null
 		_release_all_actions()
 	if _gameplay_root != null:
 		_gameplay_root.visible = show_gameplay
+		if show_gameplay and (_cutscene_fade_tween == null or not is_instance_valid(_cutscene_fade_tween)):
+			_gameplay_root.modulate.a = 1.0
 	if _top_pills_root != null:
 		_top_pills_root.visible = show_gameplay
+		if show_gameplay and (_cutscene_fade_tween == null or not is_instance_valid(_cutscene_fade_tween)):
+			_top_pills_root.modulate.a = 1.0
 	visible = show_gameplay
+
+
+func fade_in_from_cutscene(duration: float = 0.45) -> void:
+	if not _active_mobile:
+		return
+	_sync_modal_visibility()
+	if not visible:
+		return
+	if _cutscene_fade_tween != null and is_instance_valid(_cutscene_fade_tween):
+		_cutscene_fade_tween.kill()
+	var dur := maxf(0.05, duration)
+	_cutscene_fade_tween = create_tween()
+	_cutscene_fade_tween.set_parallel(true)
+	if _gameplay_root != null:
+		_gameplay_root.modulate.a = 0.0
+		_cutscene_fade_tween.tween_property(_gameplay_root, "modulate:a", 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if _top_pills_root != null:
+		_top_pills_root.modulate.a = 0.0
+		_cutscene_fade_tween.tween_property(_top_pills_root, "modulate:a", 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _input(event: InputEvent) -> void:
