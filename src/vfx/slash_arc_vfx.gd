@@ -15,6 +15,7 @@ var is_parry_riposte: bool = false
 var combo_step: int = 0
 var tint_override: Color = Color(0.0, 0.0, 0.0, 0.0)
 var scale_override: float = 0.0
+var vfx_style: String = "slash"
 
 var _mesh_pivot: Node3D
 var _arc_mesh: MeshInstance3D
@@ -99,17 +100,19 @@ static func spawn_slash_arc(
 	step: int = 0,
 	parry_riposte: bool = false,
 	custom_tint: Color = Color(0.0, 0.0, 0.0, 0.0),
-	custom_scale: float = 0.0
+	custom_scale: float = 0.0,
+	style: String = "slash"
 ) -> SlashArcVFX:
 	if host == null or not is_instance_valid(host):
 		return null
 	var vfx := SlashArcVFX.new()
-	vfx.name = "SlashArcVFX_Parry" if parry_riposte else ("SlashArcVFX_%d" % step)
+	vfx.name = "SlashArcVFX_Parry" if parry_riposte else ("SlashArcVFX_%s_%d" % [style, step])
 	vfx.facing_dir = 1 if dir >= 0 else -1
 	vfx.is_parry_riposte = parry_riposte
 	vfx.combo_step = step
 	vfx.tint_override = custom_tint
 	vfx.scale_override = custom_scale
+	vfx.vfx_style = style
 	host.add_child(vfx)
 	vfx.global_position = world_pos
 	return vfx
@@ -124,6 +127,9 @@ func _ready() -> void:
 	rotation.y = 0.0 if facing_dir >= 0 else PI
 
 	var tint := tint_override if tint_override.a > 0.05 else (GOLD_PARRY_COLOR if is_parry_riposte else CYAN_EDGE_COLOR)
+	var quad_aspect := Vector2(2.05, 1.55)
+	var forward_offset := 0.45
+	var pitch_deg := 0.0
 	if is_parry_riposte:
 		_duration = 0.165
 		_base_scale = 1.38
@@ -131,6 +137,61 @@ func _ready() -> void:
 		_end_angle_deg = 32.0
 		_vertical_flip = 1.0
 		_base_alpha = 0.98
+	elif vfx_style == "uppercut":
+		_duration = 0.145
+		_base_scale = 1.18
+		_start_angle_deg = -35.0
+		_end_angle_deg = 78.0
+		_vertical_flip = 1.0
+		_base_alpha = 0.96
+		quad_aspect = Vector2(1.78, 1.95)
+		forward_offset = 0.38
+	elif vfx_style == "low_arc" or vfx_style == "low_sweep":
+		_duration = 0.140
+		_base_scale = 1.20
+		_start_angle_deg = -14.0
+		_end_angle_deg = 12.0
+		_vertical_flip = -1.0
+		_base_alpha = 0.94
+		quad_aspect = Vector2(2.35, 0.92)
+		forward_offset = 0.56
+		pitch_deg = 52.0 if vfx_style == "low_sweep" else 34.0
+	elif vfx_style == "pierce":
+		_duration = 0.130
+		_base_scale = 1.24
+		_start_angle_deg = -4.0
+		_end_angle_deg = 4.0
+		_vertical_flip = 1.0
+		_base_alpha = 0.96
+		quad_aspect = Vector2(2.65, 0.78)
+		forward_offset = 0.72
+	elif vfx_style == "kick_arc" or vfx_style == "kick_arc_high":
+		_duration = 0.115
+		_base_scale = 0.98 if vfx_style == "kick_arc" else 1.08
+		_start_angle_deg = -28.0 if vfx_style == "kick_arc" else 24.0
+		_end_angle_deg = 22.0 if vfx_style == "kick_arc" else -24.0
+		_vertical_flip = 1.0 if vfx_style == "kick_arc" else -1.0
+		_base_alpha = 0.95
+		quad_aspect = Vector2(1.88, 1.18)
+		forward_offset = 0.44
+	elif vfx_style == "push_kick":
+		_duration = 0.125
+		_base_scale = 1.12
+		_start_angle_deg = -8.0
+		_end_angle_deg = 8.0
+		_vertical_flip = 1.0
+		_base_alpha = 0.96
+		quad_aspect = Vector2(2.25, 1.02)
+		forward_offset = 0.58
+	elif vfx_style == "roundhouse":
+		_duration = 0.155
+		_base_scale = 1.30
+		_start_angle_deg = -18.0
+		_end_angle_deg = 42.0
+		_vertical_flip = 1.0
+		_base_alpha = 0.98
+		quad_aspect = Vector2(2.30, 1.48)
+		forward_offset = 0.52
 	else:
 		match combo_step % 3:
 			0:
@@ -156,6 +217,7 @@ func _ready() -> void:
 
 	_mesh_pivot = Node3D.new()
 	_mesh_pivot.name = "ArcPivot"
+	_mesh_pivot.rotation_degrees.x = pitch_deg
 	add_child(_mesh_pivot)
 
 	var tex := get_crescent_texture()
@@ -163,7 +225,7 @@ func _ready() -> void:
 	_arc_mesh = MeshInstance3D.new()
 	_arc_mesh.name = "PrimaryCrescent"
 	var quad := QuadMesh.new()
-	quad.size = Vector2(2.05 * _base_scale, 1.55 * _base_scale)
+	quad.size = quad_aspect * _base_scale
 	_arc_mesh.mesh = quad
 	_arc_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -178,7 +240,7 @@ func _ready() -> void:
 	_arc_mat.albedo_texture = tex
 	_arc_mat.albedo_color = Color(tint.r, tint.g, tint.b, _base_alpha)
 	_arc_mesh.material_override = _arc_mat
-	_arc_mesh.position = Vector3(0.45 * _base_scale, 0.0, 0.08)
+	_arc_mesh.position = Vector3(forward_offset * _base_scale, 0.0, 0.08)
 	_arc_mesh.scale = Vector3(1.0, _vertical_flip, 1.0)
 	_mesh_pivot.add_child(_arc_mesh)
 
@@ -186,7 +248,7 @@ func _ready() -> void:
 	_inner_mesh = MeshInstance3D.new()
 	_inner_mesh.name = "InnerHighlightCrescent"
 	var inner_quad := QuadMesh.new()
-	inner_quad.size = Vector2(1.75 * _base_scale, 1.28 * _base_scale)
+	inner_quad.size = Vector2(quad_aspect.x * 0.85, quad_aspect.y * 0.82) * _base_scale
 	_inner_mesh.mesh = inner_quad
 	_inner_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -201,7 +263,7 @@ func _ready() -> void:
 	_inner_mat.albedo_texture = tex
 	_inner_mat.albedo_color = Color(highlight_col.r, highlight_col.g, highlight_col.b, _base_alpha * 0.65)
 	_inner_mesh.material_override = _inner_mat
-	_inner_mesh.position = Vector3(0.52 * _base_scale, 0.0, 0.11)
+	_inner_mesh.position = Vector3((forward_offset + 0.07) * _base_scale, 0.0, 0.11)
 	_inner_mesh.scale = Vector3(0.92, _vertical_flip * 0.92, 1.0)
 	_mesh_pivot.add_child(_inner_mesh)
 

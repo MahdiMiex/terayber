@@ -16,6 +16,7 @@ var ambient_bubble_text: String = ""
 var citizen_talk_line: String = ""
 
 var _sprite: AnimatedSprite3D
+var _sprite_base_y: float = 0.85
 var _sprite_mat: ShaderMaterial
 var _contact_shadow: MeshInstance3D
 var _rim_light: OmniLight3D
@@ -23,7 +24,11 @@ var _home_x: float = 0.0
 var _patrol_radius: float = 0.0
 var _patrol_dir: float = 1.0
 var _patrol_speed: float = 1.05
+var _cur_walk_speed: float = 0.0
 var _pause_timer: float = 0.0
+var _turn_delay_timer: float = 0.0
+var _pending_flip_h: bool = false
+var _has_pending_flip: bool = false
 var _pause_min: float = 2.0
 var _pause_span: float = 2.2
 var _walk_interval_min: float = 3.0
@@ -33,6 +38,12 @@ var _admire_seed: float = 0.0
 var _variant_idx: int = 0
 var _rim_color: Color = Color("#ffd6a3")
 const PROCESS_CULL_DIST_X: float = 40.0
+
+# Ambient combat commotion awareness (strictly ambient citizens only)
+var _commotion_scan_timer: float = 0.0
+var _commotion_react_timer: float = 0.0
+var _commotion_focus_x: float = 0.0
+var _commotion_retreat_x: float = 0.0
 
 var _quest_marker: Sprite3D
 var _marker_base_y: float = 2.25
@@ -145,7 +156,8 @@ func _build_visuals(opts: Dictionary) -> void:
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
 	_sprite.flip_h = bool(opts.get("flip_h", npc_id == "kael"))
-	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
+	_sprite_base_y = spr_h * px_sz * 0.5
+	_sprite.position = Vector3(0.0, _sprite_base_y, 0.0)
 	add_child(_sprite)
 
 	_sprite_mat = PixelArtFactory.apply_harmonized_sprite_shader(_sprite, {
@@ -239,14 +251,66 @@ func _process(delta: float) -> void:
 	if _quest_marker != null and _quest_marker.visible:
 		_quest_marker.position.y = _marker_base_y + sin(_marker_time * 3.6) * 0.07
 
-	if not is_ambient_citizen or _patrol_radius <= 0.1 or GameState.is_ui_open():
+	# Subtle grounded idle breathing cadence (applied cleanly without disturbing interaction zones)
+	if _sprite != null:
+		var breath_amp := 0.004 if absf(_cur_walk_speed) > 0.15 else 0.008
+		var breath_y := sin(_marker_time * 2.2 + _admire_seed * 2.1) * breath_amp
+		_sprite.position.y = _sprite_base_y + breath_y
+		if _has_pending_flip:
+			_turn_delay_timer = maxf(0.0, _turn_delay_timer - delta)
+			if _turn_delay_timer <= 0.0:
+				_sprite.flip_h = _pending_flip_h
+				_has_pending_flip = false
+
+	if not is_ambient_citizen or GameState.is_ui_open():
+		_cur_walk_speed = move_toward(_cur_walk_speed, 0.0, 4.0 * delta)
+		if _sprite != null and _sprite.animation != "idle":
+			PixelArtFactory.safe_play(_sprite, "idle")
+		return
+
+	# Throttled nearby combat commotion check for ambient citizens (never touches named/quest NPCs!)
+	_commotion_scan_timer -= delta
+	if _commotion_scan_timer <= 0.0:
+		_commotion_scan_timer = 0.28
+		var commotion_x := _detect_nearby_combat_commotion_x()
+		if not is_nan(commotion_x):
+			_commotion_focus_x = commotion_x
+			_commotion_react_timer = 1.65
+			var away_dir := 1.0 if global_position.x >= commotion_x else -1.0
+			var safe_span := maxf(_patrol_radius, 1.35)
+			_commotion_retreat_x = clampf(position.x + away_dir * 0.85, _home_x - safe_span, _home_x + safe_span)
+			_queue_facing_turn(commotion_x < global_position.x, 0.14)
+
+	if _commotion_react_timer > 0.0:
+		_commotion_react_timer = maxf(0.0, _commotion_react_timer - delta)
+		var dx_retreat := _commotion_retreat_x - position.x
+		if absf(dx_retreat) > 0.10:
+			var step_dir := 1.0 if dx_retreat > 0.0 else -1.0
+			var target_spd := _patrol_speed * 1.15 * clampf(absf(dx_retreat) / 0.45, 0.35, 1.0)
+			_cur_walk_speed = move_toward(_cur_walk_speed, step_dir * target_spd, 4.5 * delta)
+			position.x += _cur_walk_speed * delta
+			if _sprite != null and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk") and _sprite.animation != "walk":
+				_sprite.play("walk")
+		else:
+			_cur_walk_speed = move_toward(_cur_walk_speed, 0.0, 5.0 * delta)
+			if _sprite != null:
+				_queue_facing_turn(_commotion_focus_x < global_position.x, 0.12)
+				if _sprite.animation != "idle":
+					PixelArtFactory.safe_play(_sprite, "idle")
+		return
+
+	if _patrol_radius <= 0.1:
+		_cur_walk_speed = move_toward(_cur_walk_speed, 0.0, 4.0 * delta)
 		if _sprite != null and _sprite.animation != "idle":
 			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
 	if _pause_timer > 0.0:
 		_pause_timer = maxf(0.0, _pause_timer - delta)
-		if _sprite != null and _sprite.animation != "idle":
+		_cur_walk_speed = move_toward(_cur_walk_speed, 0.0, 3.8 * delta)
+		if absf(_cur_walk_speed) > 0.06:
+			position.x = clampf(position.x + _cur_walk_speed * delta, _home_x - _patrol_radius, _home_x + _patrol_radius)
+		elif _sprite != null and _sprite.animation != "idle":
 			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
@@ -256,17 +320,17 @@ func _process(delta: float) -> void:
 		_admire_seed = fmod(_admire_seed + 1.6180339, 10.0)
 		_pause_timer = _pause_min + fmod(_admire_seed * 1.25, _pause_span)
 		_next_admire_timer = _walk_interval_min + fmod(_admire_seed * 1.73, _walk_interval_span)
-		if _sprite != null and _sprite.animation != "idle":
-			PixelArtFactory.safe_play(_sprite, "idle")
 		return
 
-	# Smooth ease-out near patrol endpoints so strolling feels natural, never robotic
+	# Smooth start/stop & endpoint deceleration easing so strolling feels alive and grounded
 	var dist_to_end := (_home_x + _patrol_radius - position.x) if _patrol_dir > 0.0 else (position.x - (_home_x - _patrol_radius))
-	var ease_factor := clampf(dist_to_end / 0.65, 0.42, 1.0)
-	position.x += _patrol_dir * _patrol_speed * ease_factor * delta
+	var ease_factor := clampf(dist_to_end / 0.78, 0.28, 1.0)
+	var desired_vel := _patrol_dir * _patrol_speed * ease_factor
+	_cur_walk_speed = move_toward(_cur_walk_speed, desired_vel, 2.8 * delta)
+	position.x += _cur_walk_speed * delta
 	if _sprite != null:
-		_sprite.flip_h = _patrol_dir < 0.0
-		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
+		_queue_facing_turn(_patrol_dir < 0.0, 0.16)
+		if absf(_cur_walk_speed) > 0.18 and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("walk"):
 			if _sprite.animation != "walk":
 				_sprite.play("walk")
 
@@ -282,6 +346,36 @@ func _process(delta: float) -> void:
 		_admire_seed = fmod(_admire_seed + 1.17, 10.0)
 		_pause_timer = _pause_min + fmod(_admire_seed * 0.95, _pause_span)
 		_next_admire_timer = _walk_interval_min + fmod(_admire_seed * 1.4, _walk_interval_span)
+
+
+func _queue_facing_turn(want_flip_h: bool, delay_sec: float = 0.15) -> void:
+	if _sprite == null:
+		return
+	if _sprite.flip_h == want_flip_h:
+		_has_pending_flip = false
+		return
+	if not _has_pending_flip or _pending_flip_h != want_flip_h:
+		_pending_flip_h = want_flip_h
+		_has_pending_flip = true
+		_turn_delay_timer = delay_sec
+
+
+func _detect_nearby_combat_commotion_x() -> float:
+	var tree := get_tree()
+	if tree == null:
+		return NAN
+	for node in tree.get_nodes_in_group("enemies"):
+		var en := node as Node3D
+		if en == null or not is_instance_valid(en):
+			continue
+		if absf(en.global_position.y - global_position.y) > 2.2:
+			continue
+		if absf(en.global_position.x - global_position.x) > 4.8:
+			continue
+		var st: Variant = en.get("state")
+		if st is int and int(st) != EnemyBase.AIState.PATROL and int(st) != EnemyBase.AIState.DEAD:
+			return en.global_position.x
+	return NAN
 
 
 func get_interaction_world_pos() -> Vector3:

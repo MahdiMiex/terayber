@@ -766,6 +766,11 @@ func _build_overlay() -> void:
 		_gameplay_root, "attack", "attack", Vector2(84, 84),
 		false, COL_ACCENT_CORAL, "attack", "ATK"
 	)
+	if InputMap.has_action("kick"):
+		_create_touch_button(
+			_gameplay_root, "kick", "kick", Vector2(72, 72),
+			false, COL_ACCENT_AMBER, "kick", "KICK"
+		)
 	if InputMap.has_action("dodge"):
 		_create_touch_button(
 			_gameplay_root, "dodge", "dodge", Vector2(72, 72),
@@ -1092,6 +1097,7 @@ func _relayout() -> void:
 	# --- BOTTOM-RIGHT COMBAT CLUSTER + NON-OVERLAPPING CONTEXTUAL SLOTS ---
 	var jump_d := 94.0 * sc
 	var atk_d := 84.0 * sc
+	var kick_d := 72.0 * sc
 	var dodge_d := 72.0 * sc
 	var parry_d := 72.0 * sc
 	var swing_d := 80.0 * sc
@@ -1103,19 +1109,26 @@ func _relayout() -> void:
 	var blitz_h := 56.0 * sc
 	var stim_w := 68.0 * sc
 
+	# 3-column ergonomic cluster (zero overlap in both landscape and portrait):
+	# Col 1 (Right): JUMP -> SWING -> BLITZ
+	# Col 2 (Mid):   ATK  -> KICK  -> FIRE
+	# Col 3 (Left):  PARRY -> DASH -> INTERACT -> HACK (with STIM to the left of PARRY)
 	var jump_center := Vector2(vp_size.x - pad_r - jump_d * 0.5 - 4.0 * sc, vp_size.y - pad_b - jump_d * 0.5)
 	var atk_center := Vector2(jump_center.x - jump_d * 0.5 - 14.0 * sc - atk_d * 0.5, vp_size.y - pad_b - atk_d * 0.5 - 4.0 * sc)
 	var parry_center := Vector2(atk_center.x - atk_d * 0.5 - 12.0 * sc - parry_d * 0.5, vp_size.y - pad_b - parry_d * 0.5 - 2.0 * sc)
-	var dodge_center := Vector2(atk_center.x - 4.0 * sc, atk_center.y - atk_d * 0.5 - 14.0 * sc - dodge_d * 0.5)
+	var kick_center := Vector2(atk_center.x, atk_center.y - atk_d * 0.5 - 12.0 * sc - kick_d * 0.5)
+	var dodge_center := Vector2(parry_center.x, parry_center.y - parry_d * 0.5 - 12.0 * sc - dodge_d * 0.5)
 	var swing_center := Vector2(jump_center.x, jump_center.y - jump_d * 0.5 - 14.0 * sc - swing_d * 0.5)
-	var inter_center := Vector2(dodge_center.x - dodge_d * 0.5 - 14.0 * sc - inter_w * 0.5, dodge_center.y + 2.0 * sc)
-	var hack_center := Vector2(inter_center.x + (inter_w - hack_w) * 0.5, inter_center.y - inter_h * 0.5 - 12.0 * sc - hack_h * 0.5)
-	var shoot_center := Vector2(dodge_center.x, dodge_center.y - dodge_d * 0.5 - 12.0 * sc - shoot_h * 0.5)
+	var shoot_center := Vector2(kick_center.x, kick_center.y - kick_d * 0.5 - 12.0 * sc - shoot_h * 0.5)
 	var blitz_center := Vector2(swing_center.x, swing_center.y - swing_d * 0.5 - 12.0 * sc - blitz_h * 0.5)
+	var inter_center := Vector2(dodge_center.x + (dodge_d - inter_w) * 0.5, dodge_center.y - dodge_d * 0.5 - 12.0 * sc - inter_h * 0.5)
+	var hack_center := Vector2(inter_center.x + (inter_w - hack_w) * 0.5, inter_center.y - inter_h * 0.5 - 12.0 * sc - hack_h * 0.5)
 	var stim_center := Vector2(parry_center.x - parry_d * 0.5 - 12.0 * sc - stim_w * 0.5, parry_center.y + 4.0 * sc)
 
 	_place_button("jump", jump_center, sc)
 	_place_button("attack", atk_center, sc)
+	if _buttons.has("kick"):
+		_place_button("kick", kick_center, sc)
 	if _buttons.has("dodge"):
 		_place_button("dodge", dodge_center, sc)
 	if _buttons.has("parry"):
@@ -1507,6 +1520,12 @@ func _draw_pixel_icon(img: Image, kind: String, cx: int, cy: int, col: Color) ->
 			_plot_line_px(img, cx - 5, cy + 5, cx + 5, cy - 5, col, true)
 			_plot_line_px(img, cx - 4, cy + 1, cx - 1, cy + 4, COL_SHADOW_BRIGHT, true)
 			_plot_rect(img, cx - 6, cy + 5, 2, 2, dim)
+		"kick":
+			# Crisp angled combat boot strike + motion arc
+			_plot_line_px(img, cx - 5, cy + 3, cx + 2, cy - 2, col, true)
+			_plot_rect(img, cx + 1, cy - 4, 4, 3, col)
+			_plot_line_px(img, cx - 4, cy - 3, cx + 4, cy - 5, COL_SHADOW_BRIGHT, false)
+			_plot_line_px(img, cx + 4, cy - 1, cx + 5, cy + 2, dim, false)
 		"dodge":
 			_plot_line_px(img, cx - 5, cy - 4, cx - 1, cy, dim, false)
 			_plot_line_px(img, cx - 1, cy, cx - 5, cy + 4, dim, false)

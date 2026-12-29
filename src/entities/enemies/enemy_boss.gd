@@ -214,6 +214,10 @@ func _update_ai(delta: float) -> void:
 	if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
 		velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
 		velocity.z = 0.0
+		if _state_timer > _telegraph_duration * 0.55 and not _facing_locked and _player_ref != null and is_instance_valid(_player_ref):
+			_facing_dir = 1 if _player_ref.global_position.x >= global_position.x else -1
+		else:
+			_facing_locked = true
 		_state_timer -= delta
 		if _state_timer <= 0.0:
 			_execute_strike()
@@ -255,6 +259,7 @@ func _update_ai(delta: float) -> void:
 
 func _start_attack_telegraph() -> void:
 	_attack_counter += 1
+	_facing_locked = false
 	if boss_variant == "lazarus_prime":
 		if _phase2_active:
 			var p2_cycle := _attack_counter % 4
@@ -263,7 +268,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = false
 				_pending_damage = 19.0
 				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.44
+				_telegraph_duration = 0.44
+				_state_timer = _telegraph_duration
 				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 				GameState.start_combat_tutorial("parry")
 			elif p2_cycle == 2:
@@ -271,7 +277,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = true
 				_pending_damage = 32.0
 				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.90
+				_telegraph_duration = 0.90
+				_state_timer = _telegraph_duration
 				var base_x := _player_ref.global_position.x if (_player_ref != null and is_instance_valid(_player_ref)) else (global_position.x + float(_facing_dir) * 3.5)
 				var offset_sign := 1.0 if base_x < (arena_clamp_min_x + arena_clamp_max_x) * 0.5 else -1.0
 				var tx1 := clampf(base_x, arena_clamp_min_x + 2.0, arena_clamp_max_x - 2.0) if _has_arena_containment else base_x
@@ -285,7 +292,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = false
 				_pending_damage = 18.0
 				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.46
+				_telegraph_duration = 0.46
+				_state_timer = _telegraph_duration
 				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 				GameState.start_combat_tutorial("parry")
 			else:
@@ -293,7 +301,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = true
 				_pending_damage = 30.0
 				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.62
+				_telegraph_duration = 0.62
+				_state_timer = _telegraph_duration
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 				GameState.start_combat_tutorial("dodge")
 		else:
@@ -303,7 +312,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = false
 				_pending_damage = 18.0
 				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.46
+				_telegraph_duration = 0.46
+				_state_timer = _telegraph_duration
 				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 				GameState.start_combat_tutorial("parry")
 			elif p1_cycle == 2:
@@ -311,7 +321,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = true
 				_pending_damage = 28.0
 				state = AIState.TELEGRAPH_RED
-				_state_timer = 0.64
+				_telegraph_duration = 0.64
+				_state_timer = _telegraph_duration
 				_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 				GameState.start_combat_tutorial("dodge")
 			else:
@@ -319,7 +330,8 @@ func _start_attack_telegraph() -> void:
 				_pending_unblockable = false
 				_pending_damage = 17.0
 				state = AIState.TELEGRAPH_YELLOW
-				_state_timer = 0.48
+				_telegraph_duration = 0.48
+				_state_timer = _telegraph_duration
 				_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 				GameState.start_combat_tutorial("parry")
 		return
@@ -331,7 +343,8 @@ func _start_attack_telegraph() -> void:
 			_pending_unblockable = false
 			_pending_damage = 17.0
 			state = AIState.TELEGRAPH_YELLOW
-			_state_timer = 0.50
+			_telegraph_duration = 0.50
+			_state_timer = _telegraph_duration
 			_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 			GameState.start_combat_tutorial("parry")
 		elif v_cycle == 2:
@@ -339,7 +352,8 @@ func _start_attack_telegraph() -> void:
 			_pending_unblockable = true
 			_pending_damage = 32.0
 			state = AIState.TELEGRAPH_RED
-			_state_timer = 0.66
+			_telegraph_duration = 0.66
+			_state_timer = _telegraph_duration
 			_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 			GameState.start_combat_tutorial("dodge")
 		else:
@@ -347,7 +361,8 @@ func _start_attack_telegraph() -> void:
 			_pending_unblockable = false
 			_pending_damage = 22.0
 			state = AIState.TELEGRAPH_YELLOW
-			_state_timer = 0.46
+			_telegraph_duration = 0.46
+			_state_timer = _telegraph_duration
 			_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 			GameState.start_combat_tutorial("parry")
 		return
@@ -359,14 +374,16 @@ func _start_attack_telegraph() -> void:
 			_pending_unblockable = false
 			_pending_damage = 16.0
 			state = AIState.TELEGRAPH_YELLOW
-			_state_timer = 0.52
+			_telegraph_duration = 0.52
+			_state_timer = _telegraph_duration
 			_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 		elif cycle == 2:
 			_pending_move_kind = "shockwave"
 			_pending_unblockable = true
 			_pending_damage = 28.0
 			state = AIState.TELEGRAPH_RED
-			_state_timer = 0.68
+			_telegraph_duration = 0.68
+			_state_timer = _telegraph_duration
 			_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 			GameState.start_combat_tutorial("dodge")
 		else:
@@ -374,7 +391,8 @@ func _start_attack_telegraph() -> void:
 			_pending_unblockable = false
 			_pending_damage = 20.0
 			state = AIState.TELEGRAPH_YELLOW
-			_state_timer = 0.48
+			_telegraph_duration = 0.48
+			_state_timer = _telegraph_duration
 			_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 			GameState.start_combat_tutorial("parry")
 		return
@@ -386,20 +404,24 @@ func _start_attack_telegraph() -> void:
 	_pending_damage = 32.0 if is_red else 22.0
 	if is_red:
 		state = AIState.TELEGRAPH_RED
-		_state_timer = 0.64
+		_telegraph_duration = 0.64
+		_state_timer = _telegraph_duration
 		_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 		GameState.start_combat_tutorial("dodge")
 	else:
 		state = AIState.TELEGRAPH_YELLOW
-		_state_timer = 0.50
+		_telegraph_duration = 0.50
+		_state_timer = _telegraph_duration
 		_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 		GameState.start_combat_tutorial("parry")
 
 
 func _execute_strike() -> void:
 	_hide_telegraph()
+	_facing_locked = true
 	_attack_is_heavy = _pending_unblockable
 	_attack_anim_timer = 0.45
+	_strike_pose_timer = 0.28
 	if GameState.is_player_invulnerable():
 		_clear_orbital_telegraph()
 		state = AIState.PATROL
@@ -596,10 +618,12 @@ func on_heavy_attack_dodged() -> void:
 func _try_melee_hit(reach_x: float) -> String:
 	var outcome := "MISS"
 	if _player_ref != null and is_instance_valid(_player_ref):
-		var dx := absf(_player_ref.global_position.x - global_position.x)
+		var rel_x := _player_ref.global_position.x - global_position.x
+		var dx := absf(rel_x)
 		var dy := absf(_player_ref.global_position.y - global_position.y)
 		var dz := absf(_player_ref.global_position.z - global_position.z)
-		if dx <= reach_x and dy <= 1.85 and dz <= 1.55:
+		var in_front_arc := (rel_x * float(_facing_dir)) >= -0.65
+		if in_front_arc and dx <= reach_x and dy <= 1.85 and dz <= 1.55:
 			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
 			if combat_comp != null:
 				outcome = combat_comp.receive_enemy_attack(self, _pending_damage, _pending_unblockable)
@@ -613,22 +637,39 @@ func _try_melee_hit(reach_x: float) -> String:
 func _update_sprite_visuals(delta: float) -> void:
 	# Boss sheets (CraftPix Bosses 1/2/3 & SciFi Antagonists) store solid cream/red silhouette
 	# blobs inside Hurt.png Frame 1 — bypass "hurt"/"stunned" sheet swaps and rely cleanly on
-	# capped shader hit_flash_amount (<= 0.42) + recoil tilt + circling stun stars!
+	# capped shader hit_flash_amount (<= 0.42) + 3-phase anticipation/strike tilt + circling stun stars!
 	if _sprite != null:
 		_sprite.flip_h = _facing_dir < 0
-		_recoil_tilt = lerpf(_recoil_tilt, 0.0, 1.0 - exp(-16.0 * delta))
-		_sprite.rotation_degrees.z = _recoil_tilt
+		_recoil_tilt = lerpf(_recoil_tilt, 0.0, 1.0 - exp(-15.0 * delta))
+		var pose_tilt := 0.0
+		var pose_ox := 0.0
+		var pose_oy := 0.0
+		if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+			var prog := clampf(1.0 - (_state_timer / maxf(0.06, _telegraph_duration)), 0.0, 1.0)
+			var ease_p := sin(prog * PI * 0.5)
+			pose_tilt = (14.0 if state == AIState.TELEGRAPH_RED else 10.0) * float(_facing_dir) * ease_p
+			pose_ox = -0.14 * float(_facing_dir) * ease_p
+			pose_oy = -0.04 * ease_p
+		elif _strike_pose_timer > 0.0:
+			var st := clampf(_strike_pose_timer / 0.28, 0.0, 1.0)
+			pose_tilt = (-15.0 if _attack_is_heavy else -11.0) * float(_facing_dir) * st
+			pose_ox = 0.18 * float(_facing_dir) * st
+		_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, pose_tilt + _recoil_tilt, 1.0 - exp(-20.0 * delta))
+		_sprite.position = _sprite.position.lerp(Vector3(pose_ox, _sprite_base_y + pose_oy, 0.0), 1.0 - exp(-18.0 * delta))
 		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
 		if state != AIState.DEAD and _sprite.sprite_frames != null:
-			var target_anim := "idle"
-			if state == AIState.TELEGRAPH_RED and _sprite.sprite_frames.has_animation("attack_heavy"):
-				target_anim = "attack_heavy"
-			elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED or _attack_anim_timer > 0.0:
-				target_anim = "attack"
-			elif state != AIState.STUNNED and absf(velocity.x) > 0.35:
-				target_anim = "walk"
-			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
-				_sprite.play(target_anim)
+			if _hit_freeze_timer > 0.0:
+				_sprite.pause()
+			else:
+				var target_anim := "idle"
+				if state == AIState.TELEGRAPH_RED and _sprite.sprite_frames.has_animation("attack_heavy"):
+					target_anim = "attack_heavy"
+				elif state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED or _attack_anim_timer > 0.0:
+					target_anim = "attack"
+				elif state != AIState.STUNNED and absf(velocity.x) > 0.35:
+					target_anim = "walk"
+				if _sprite.sprite_frames.has_animation(target_anim) and (_sprite.animation != target_anim or not _sprite.is_playing()):
+					_sprite.play(target_anim)
 		if _sprite_mat != null:
 			var cur_flash := maxf(_hit_flash_amount, health.current_hit_flash if health != null else 0.0)
 			if cur_flash > MAX_BOSS_HIT_FLASH:

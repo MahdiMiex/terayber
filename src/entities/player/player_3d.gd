@@ -116,6 +116,7 @@ var _wind_streak_mesh: QuadMesh = null
 var _wind_streak_mat: StandardMaterial3D = null
 
 var _sprite: AnimatedSprite3D
+var _sprite_base_y: float = 0.90
 var _palette_mat: ShaderMaterial
 var _contact_shadow: MeshInstance3D
 var _shadow_ray: RayCast3D
@@ -194,7 +195,8 @@ func _setup_visuals() -> void:
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.centered = true
-	_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
+	_sprite_base_y = spr_h * px_sz * 0.5
+	_sprite.position = Vector3(0.0, _sprite_base_y, 0.0)
 
 	_palette_mat = ShaderMaterial.new()
 	_palette_mat.shader = PALETTE_SWAP_SHADER
@@ -294,7 +296,8 @@ func _apply_customization() -> void:
 		var px_sz := PixelArtFactory.get_player_pixel_size(arch)
 		var spr_h := PixelArtFactory.get_player_sprite_height(arch)
 		_sprite.pixel_size = px_sz
-		_sprite.position = Vector3(0.0, spr_h * px_sz * 0.5, 0.0)
+		_sprite_base_y = spr_h * px_sz * 0.5
+		_sprite.position = Vector3(0.0, _sprite_base_y, 0.0)
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(cur_anim):
 			_sprite.play(cur_anim)
 		else:
@@ -517,7 +520,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack"):
 		if _active_swing_anchor != null:
 			return
-		combat.try_attack(_facing_dir)
+		combat.try_attack(_facing_dir, _read_combat_directional_input())
+	elif event.is_action_pressed("kick"):
+		if _active_swing_anchor != null:
+			return
+		combat.try_kick(_facing_dir, _read_combat_directional_input())
 	elif event.is_action_pressed("parry"):
 		if _active_swing_anchor != null:
 			return
@@ -676,6 +683,10 @@ func _physics_process(delta: float) -> void:
 				_sprite.scale = Vector3(1.16, 0.85, 1.0)
 		if combat.is_lunging():
 			combat.tick_lunge(delta)
+		elif combat.is_attacking() and combat.get_melee_phase() != CombatComponent.MeleePhase.IDLE:
+			# Grounded melee commitment with smooth friction so step-ins feel weighty (still defense-cancellable!)
+			velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
+			velocity.z = move_toward(velocity.z, move_z * DEPTH_SPEED * 0.38, GROUND_DECEL * delta)
 		else:
 			var moving_now := absf(move_x) > 0.05
 			var preserve_swing_glide := (not is_on_floor()) and _swing_air_momentum_timer > 0.0
@@ -891,11 +902,26 @@ func _scan_nearby_prompts() -> void:
 	nearby_prompts_changed.emit(inter_prompt, hack_prompt)
 
 
+func _read_combat_directional_input() -> Vector2:
+	var mx := Input.get_axis("move_left", "move_right")
+	var up_down := 0.0
+	if Input.is_action_pressed("move_depth_in"):
+		up_down += 1.0
+	if Input.is_action_pressed("move_depth_out"):
+		up_down -= 1.0
+	return Vector2(mx, up_down)
+
+
+func spawn_combat_dust_puff(world_pos: Vector3, count: int) -> void:
+	_spawn_dust_puff(world_pos, count)
+
+
 func _update_animation(delta: float) -> void:
 	if _sprite == null:
 		return
 
 	_sprite.flip_h = _facing_dir < 0
+	var target_sprite_pos := Vector3(0.0, _sprite_base_y, 0.0)
 	if combat == null or not combat.is_dodging():
 		if _active_swing_anchor != null:
 			_sprite.scale = _sprite.scale.lerp(Vector3(0.95, 1.07, 1.0), 1.0 - exp(-12.0 * delta))
@@ -905,12 +931,20 @@ func _update_animation(delta: float) -> void:
 			var roll_arc := sin(roll_t * PI)
 			_sprite.scale = _sprite.scale.lerp(Vector3(1.18, 0.78, 1.0), 1.0 - exp(-18.0 * delta))
 			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, -24.0 * float(_hero_land_dir) * roll_arc, 1.0 - exp(-22.0 * delta))
+		elif combat != null and combat.get_melee_phase() != CombatComponent.MeleePhase.IDLE:
+			# Crisp, grounded 3-phase motion cues on original AnimatedSprite3D (NO mixels/distortion!)
+			var pose: Dictionary = combat.get_melee_motion_pose()
+			var target_tilt := float(pose.get("tilt_deg", 0.0))
+			target_sprite_pos = Vector3(float(pose.get("offset_x", 0.0)), _sprite_base_y + float(pose.get("offset_y", 0.0)), 0.0)
+			_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-18.0 * delta))
+			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-28.0 * delta))
 		else:
 			_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
-			var target_tilt := (-10.0 * float(_facing_dir)) if (combat != null and (combat.is_lunging() or combat.is_attacking())) else 0.0
+			var target_tilt := (-10.0 * float(_facing_dir)) if (combat != null and combat.is_lunging()) else 0.0
 			if not is_on_floor() and _swing_air_momentum_timer > 0.0:
 				target_tilt = clampf(-velocity.x * 1.1, -18.0, 18.0)
 			_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_tilt, 1.0 - exp(-20.0 * delta))
+	_sprite.position = _sprite.position.lerp(target_sprite_pos, 1.0 - exp(-24.0 * delta))
 
 	var target_anim := "idle"
 	if _hurt_timer > 0.0:
@@ -946,6 +980,11 @@ func _update_animation(delta: float) -> void:
 			target_anim = "jump"
 	elif Vector2(velocity.x, velocity.z).length() > 0.35:
 		target_anim = "run" if (_sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("run")) else "walk"
+
+	if combat != null and combat.is_sprite_hitstop_frozen() and target_anim == "attack":
+		_sprite.pause()
+		_sync_sprite_shader_texture()
+		return
 
 	if target_anim == "climb":
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("climb"):

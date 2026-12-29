@@ -1,22 +1,50 @@
 class_name CombatComponent
 extends Node
 
-## Arkham-inspired tactical combat component:
-## 3-hit melee combo, Yellow-attack parry counter, Red-attack dodge i-frames,
-## charged Sidearm / point-blank finisher, 0.04s hit-stop, and floating damage numbers.
+## Shadow Fight 2 x Arkham tactical 2.5D combat component:
+## - True 3-phase melee state machine (WINDUP -> ACTIVE -> RECOVERY) with 0.14s input buffer
+## - Instant defense-cancels (Parry / Dodge immediately cancel windup/active/recovery)
+## - Full directional Strike (J/LMB) & Kick (U/X) moveset:
+##   Neutral 3-hit combo, Forward Lunge Strike, Up Rising Uppercut, Down Low Spin Cut,
+##   Neutral Snap Kick -> Double Snap Kick, Forward Driving Push Kick,
+##   Up High Roundhouse, Down Low Leg Sweep (trips & guard-breaks!)
+## - Charged Sidearm / point-blank finisher, wall-clock hitstop + sprite freeze sync.
 
 signal action_triggered(action_name: String)
 signal combat_callout(text: String, world_pos: Vector3, color: Color)
 
-const COMBO_DAMAGES: Array[float] = [18.0, 22.0, 32.0]
-const COMBO_RESET_TIME: float = 0.70
-const ATTACK_COOLDOWN: float = 0.28
+enum MeleePhase {
+	IDLE,
+	WINDUP,
+	ACTIVE,
+	RECOVERY
+}
+
+enum AttackKind {
+	NEUTRAL_1,
+	NEUTRAL_2,
+	NEUTRAL_3,
+	LUNGE_STRIKE,
+	RISING_UPPERCUT,
+	LOW_SPIN_CUT,
+	SNAP_KICK_1,
+	SNAP_KICK_2,
+	PUSH_KICK,
+	HIGH_ROUNDHOUSE,
+	LOW_SWEEP
+}
+
+const COMBO_DAMAGES: Array[float] = [17.0, 22.0, 34.0]
+const COMBO_RESET_TIME: float = 0.78
+const KICK_CHAIN_RESET_TIME: float = 0.56
+const INPUT_BUFFER_WINDOW: float = 0.14
+const ATTACK_COOLDOWN: float = 0.10
 const MELEE_RANGE_X: float = 2.35
 const MELEE_RANGE_Y: float = 1.65
 const MELEE_RANGE_Z: float = 1.55
 const MAGNETIC_LUNGE_RANGE: float = 4.50
-const STEP_IN_LUNGE_RANGE: float = 2.60
-const STEP_IN_LUNGE_DIST: float = 0.70
+const STEP_IN_LUNGE_RANGE: float = 2.75
+const STEP_IN_LUNGE_DIST: float = 0.72
 const LUNGE_STOP_DISTANCE: float = 1.18
 
 const PARRY_WINDOW: float = 0.34
@@ -29,13 +57,385 @@ const DODGE_DURATION: float = 0.36
 const DODGE_IFRAMES: float = 0.28
 const DODGE_COOLDOWN: float = 0.45
 
-const HIT_STOP_NORMAL: float = 0.045
-const HIT_STOP_HEAVY: float = 0.075
+const HIT_STOP_NORMAL: float = 0.042
+const HIT_STOP_HEAVY: float = 0.068
 
 const SIDEARM_RANGE: float = 18.0
 const SIDEARM_POINT_BLANK_RANGE: float = 2.65
 const SIDEARM_DAMAGE: float = 55.0
 const SIDEARM_FINISHER_DAMAGE: float = 90.0
+
+const KICK_ARC_COLOR: Color = Color("#ffcf6e")
+const KICK_HEAVY_COLOR: Color = Color("#ffe086")
+const SLASH_CYAN_COLOR: Color = Color("#8cf4ff")
+const SLASH_FINISHER_COLOR: Color = Color("#ffd25a")
+
+const MOVE_SPECS: Dictionary = {
+	AttackKind.NEUTRAL_1: {
+		"name": "jab_slash",
+		"windup": 0.060,
+		"active": 0.060,
+		"recovery": 0.140,
+		"chain_at": 0.42,
+		"damage": 17.0,
+		"step_vel": 4.6,
+		"step_dist": 0.52,
+		"reach_x": 2.25,
+		"reach_y": 1.65,
+		"reach_z": 1.55,
+		"kb": Vector3(2.4, 0.9, 0.0),
+		"reaction": "light",
+		"guard_break": false,
+		"heavy": false,
+		"is_kick": false,
+		"arc_step": 0,
+		"vfx_style": "slash",
+		"arc_tint": SLASH_CYAN_COLOR,
+		"arc_scale": 0.98,
+		"arc_y": 1.08,
+		"windup_tilt": 8.0,
+		"active_tilt": -10.0,
+		"windup_ox": -0.07,
+		"active_ox": 0.10,
+		"windup_oy": 0.0,
+		"active_oy": 0.0,
+		"dust_count": 0,
+		"sfx_pitch": 1.04,
+		"shake": 0.14,
+		"energy": 18.0,
+	},
+	AttackKind.NEUTRAL_2: {
+		"name": "reverse_cross",
+		"windup": 0.075,
+		"active": 0.065,
+		"recovery": 0.155,
+		"chain_at": 0.44,
+		"damage": 22.0,
+		"step_vel": 6.1,
+		"step_dist": 0.72,
+		"reach_x": 2.48,
+		"reach_y": 1.68,
+		"reach_z": 1.55,
+		"kb": Vector3(3.3, 1.1, 0.0),
+		"reaction": "light",
+		"guard_break": false,
+		"heavy": false,
+		"is_kick": false,
+		"arc_step": 1,
+		"vfx_style": "slash",
+		"arc_tint": SLASH_CYAN_COLOR,
+		"arc_scale": 1.12,
+		"arc_y": 1.06,
+		"windup_tilt": 10.0,
+		"active_tilt": -13.0,
+		"windup_ox": -0.09,
+		"active_ox": 0.13,
+		"windup_oy": 0.0,
+		"active_oy": 0.0,
+		"dust_count": 3,
+		"sfx_pitch": 1.11,
+		"shake": 0.17,
+		"energy": 20.0,
+	},
+	AttackKind.NEUTRAL_3: {
+		"name": "heavy_finisher",
+		"windup": 0.130,
+		"active": 0.075,
+		"recovery": 0.215,
+		"chain_at": 0.62,
+		"damage": 34.0,
+		"step_vel": 7.4,
+		"step_dist": 0.92,
+		"reach_x": 2.72,
+		"reach_y": 1.75,
+		"reach_z": 1.65,
+		"kb": Vector3(5.6, 1.75, 0.0),
+		"reaction": "heavy",
+		"guard_break": true,
+		"heavy": true,
+		"is_kick": false,
+		"arc_step": 2,
+		"vfx_style": "slash",
+		"arc_tint": SLASH_FINISHER_COLOR,
+		"arc_scale": 1.32,
+		"arc_y": 1.08,
+		"windup_tilt": 15.0,
+		"active_tilt": -18.0,
+		"windup_ox": -0.14,
+		"active_ox": 0.18,
+		"windup_oy": -0.02,
+		"active_oy": 0.01,
+		"dust_count": 6,
+		"sfx_pitch": 0.88,
+		"shake": 0.26,
+		"energy": 24.0,
+	},
+	AttackKind.LUNGE_STRIKE: {
+		"name": "lunge_strike",
+		"windup": 0.090,
+		"active": 0.070,
+		"recovery": 0.180,
+		"chain_at": 0.54,
+		"damage": 25.0,
+		"step_vel": 9.6,
+		"step_dist": 1.35,
+		"reach_x": 3.05,
+		"reach_y": 1.65,
+		"reach_z": 1.55,
+		"kb": Vector3(4.6, 1.15, 0.0),
+		"reaction": "heavy",
+		"guard_break": true,
+		"heavy": false,
+		"is_kick": false,
+		"arc_step": 0,
+		"vfx_style": "pierce",
+		"arc_tint": SLASH_CYAN_COLOR,
+		"arc_scale": 1.24,
+		"arc_y": 1.06,
+		"windup_tilt": 12.0,
+		"active_tilt": -19.0,
+		"windup_ox": -0.12,
+		"active_ox": 0.22,
+		"windup_oy": -0.03,
+		"active_oy": -0.01,
+		"dust_count": 6,
+		"sfx_pitch": 0.96,
+		"shake": 0.21,
+		"energy": 22.0,
+	},
+	AttackKind.RISING_UPPERCUT: {
+		"name": "rising_uppercut",
+		"windup": 0.085,
+		"active": 0.070,
+		"recovery": 0.185,
+		"chain_at": 0.52,
+		"damage": 24.0,
+		"step_vel": 4.2,
+		"step_dist": 0.50,
+		"reach_x": 2.32,
+		"reach_y": 2.25,
+		"reach_z": 1.55,
+		"kb": Vector3(2.2, 5.4, 0.0),
+		"reaction": "uppercut",
+		"guard_break": false,
+		"heavy": false,
+		"is_kick": false,
+		"arc_step": 0,
+		"vfx_style": "uppercut",
+		"arc_tint": Color("#a2f8ff"),
+		"arc_scale": 1.18,
+		"arc_y": 1.34,
+		"windup_tilt": 7.0,
+		"active_tilt": 10.0,
+		"windup_ox": -0.06,
+		"active_ox": 0.09,
+		"windup_oy": -0.10,
+		"active_oy": 0.13,
+		"dust_count": 4,
+		"sfx_pitch": 1.18,
+		"shake": 0.19,
+		"energy": 22.0,
+	},
+	AttackKind.LOW_SPIN_CUT: {
+		"name": "low_spin_cut",
+		"windup": 0.075,
+		"active": 0.070,
+		"recovery": 0.165,
+		"chain_at": 0.48,
+		"damage": 21.0,
+		"step_vel": 5.0,
+		"step_dist": 0.62,
+		"reach_x": 2.60,
+		"reach_y": 1.40,
+		"reach_z": 1.68,
+		"kb": Vector3(3.1, 0.85, 0.0),
+		"reaction": "light",
+		"guard_break": false,
+		"heavy": false,
+		"is_kick": false,
+		"arc_step": 1,
+		"vfx_style": "low_arc",
+		"arc_tint": SLASH_CYAN_COLOR,
+		"arc_scale": 1.22,
+		"arc_y": 0.56,
+		"windup_tilt": 6.0,
+		"active_tilt": -14.0,
+		"windup_ox": -0.07,
+		"active_ox": 0.12,
+		"windup_oy": -0.11,
+		"active_oy": -0.13,
+		"dust_count": 5,
+		"sfx_pitch": 1.09,
+		"shake": 0.16,
+		"energy": 20.0,
+	},
+	AttackKind.SNAP_KICK_1: {
+		"name": "snap_kick",
+		"windup": 0.050,
+		"active": 0.055,
+		"recovery": 0.130,
+		"chain_at": 0.36,
+		"damage": 12.0,
+		"step_vel": 4.2,
+		"step_dist": 0.45,
+		"reach_x": 2.18,
+		"reach_y": 1.60,
+		"reach_z": 1.50,
+		"kb": Vector3(4.6, 0.8, 0.0),
+		"reaction": "push",
+		"guard_break": false,
+		"heavy": false,
+		"is_kick": true,
+		"arc_step": 0,
+		"vfx_style": "kick_arc",
+		"arc_tint": KICK_ARC_COLOR,
+		"arc_scale": 0.94,
+		"arc_y": 0.86,
+		"windup_tilt": 9.0,
+		"active_tilt": -11.0,
+		"windup_ox": -0.06,
+		"active_ox": 0.11,
+		"windup_oy": 0.0,
+		"active_oy": 0.02,
+		"dust_count": 3,
+		"sfx_pitch": 1.24,
+		"shake": 0.13,
+		"energy": 14.0,
+	},
+	AttackKind.SNAP_KICK_2: {
+		"name": "double_snap_kick",
+		"windup": 0.050,
+		"active": 0.060,
+		"recovery": 0.155,
+		"chain_at": 0.50,
+		"damage": 15.0,
+		"step_vel": 5.2,
+		"step_dist": 0.58,
+		"reach_x": 2.34,
+		"reach_y": 1.72,
+		"reach_z": 1.52,
+		"kb": Vector3(5.5, 1.1, 0.0),
+		"reaction": "push",
+		"guard_break": false,
+		"heavy": false,
+		"is_kick": true,
+		"arc_step": 1,
+		"vfx_style": "kick_arc_high",
+		"arc_tint": KICK_HEAVY_COLOR,
+		"arc_scale": 1.06,
+		"arc_y": 1.04,
+		"windup_tilt": 11.0,
+		"active_tilt": -14.0,
+		"windup_ox": -0.08,
+		"active_ox": 0.14,
+		"windup_oy": 0.0,
+		"active_oy": 0.04,
+		"dust_count": 4,
+		"sfx_pitch": 1.32,
+		"shake": 0.16,
+		"energy": 16.0,
+	},
+	AttackKind.PUSH_KICK: {
+		"name": "driving_push_kick",
+		"windup": 0.080,
+		"active": 0.065,
+		"recovery": 0.180,
+		"chain_at": 0.54,
+		"damage": 16.0,
+		"step_vel": 6.4,
+		"step_dist": 0.80,
+		"reach_x": 2.48,
+		"reach_y": 1.65,
+		"reach_z": 1.55,
+		"kb": Vector3(6.6, 1.35, 0.0),
+		"reaction": "push",
+		"guard_break": false,
+		"heavy": true,
+		"is_kick": true,
+		"arc_step": 0,
+		"vfx_style": "push_kick",
+		"arc_tint": KICK_ARC_COLOR,
+		"arc_scale": 1.14,
+		"arc_y": 0.94,
+		"windup_tilt": 13.0,
+		"active_tilt": -17.0,
+		"windup_ox": -0.11,
+		"active_ox": 0.16,
+		"windup_oy": 0.0,
+		"active_oy": 0.02,
+		"dust_count": 6,
+		"sfx_pitch": 0.98,
+		"shake": 0.22,
+		"energy": 18.0,
+	},
+	AttackKind.HIGH_ROUNDHOUSE: {
+		"name": "high_roundhouse",
+		"windup": 0.125,
+		"active": 0.075,
+		"recovery": 0.215,
+		"chain_at": 0.60,
+		"damage": 29.0,
+		"step_vel": 5.6,
+		"step_dist": 0.68,
+		"reach_x": 2.58,
+		"reach_y": 2.08,
+		"reach_z": 1.58,
+		"kb": Vector3(6.2, 2.2, 0.0),
+		"reaction": "heavy",
+		"guard_break": true,
+		"heavy": true,
+		"is_kick": true,
+		"arc_step": 2,
+		"vfx_style": "roundhouse",
+		"arc_tint": KICK_HEAVY_COLOR,
+		"arc_scale": 1.30,
+		"arc_y": 1.38,
+		"windup_tilt": 18.0,
+		"active_tilt": -16.0,
+		"windup_ox": -0.14,
+		"active_ox": 0.16,
+		"windup_oy": -0.02,
+		"active_oy": 0.08,
+		"dust_count": 6,
+		"sfx_pitch": 0.91,
+		"shake": 0.27,
+		"energy": 24.0,
+	},
+	AttackKind.LOW_SWEEP: {
+		"name": "low_leg_sweep",
+		"windup": 0.095,
+		"active": 0.075,
+		"recovery": 0.205,
+		"chain_at": 0.56,
+		"damage": 16.0,
+		"step_vel": 5.4,
+		"step_dist": 0.68,
+		"reach_x": 2.52,
+		"reach_y": 1.20,
+		"reach_z": 1.65,
+		"kb": Vector3(2.8, 1.35, 0.0),
+		"reaction": "sweep",
+		"guard_break": true,
+		"heavy": false,
+		"is_kick": true,
+		"sweep_trip_sec": 0.85,
+		"arc_step": 1,
+		"vfx_style": "low_sweep",
+		"arc_tint": KICK_ARC_COLOR,
+		"arc_scale": 1.20,
+		"arc_y": 0.34,
+		"windup_tilt": 10.0,
+		"active_tilt": -18.0,
+		"windup_ox": -0.08,
+		"active_ox": 0.14,
+		"windup_oy": -0.13,
+		"active_oy": -0.17,
+		"dust_count": 8,
+		"sfx_pitch": 1.02,
+		"shake": 0.18,
+		"energy": 18.0,
+	},
+}
 
 var player: CharacterBody3D
 var health_component: HealthComponent
@@ -43,8 +443,29 @@ var camera_rig: Node3D
 
 var combo_step: int = 0
 var _combo_reset_timer: float = 0.0
+var _kick_chain_step: int = 0
+var _kick_reset_timer: float = 0.0
 var _attack_cooldown_timer: float = 0.0
 var _attack_anim_timer: float = 0.0
+
+# 3-Phase Melee State Machine
+var melee_phase: int = MeleePhase.IDLE
+var _active_move_kind: int = AttackKind.NEUTRAL_1
+var _phase_timer: float = 0.0
+var _phase_duration: float = 0.08
+var _melee_facing_dir: int = 1
+var _melee_locked_target: Node3D = null
+var _melee_damage_cached: float = 17.0
+var _melee_kb_mult_cached: float = 1.0
+var _hit_enemy_ids: Dictionary = {}
+var _active_hit_any: bool = false
+var _active_heavy_triggered: bool = false
+
+# Responsive 0.14s input buffer during active/recovery
+var _buffered_action: String = ""
+var _buffered_dir_input: Vector2 = Vector2.ZERO
+var _buffered_facing_dir: int = 1
+var _input_buffer_timer: float = 0.0
 
 var _parry_active_timer: float = 0.0
 var _parry_cooldown_timer: float = 0.0
@@ -57,10 +478,6 @@ var _dodge_dir: int = 1
 var _lunge_timer: float = 0.0
 var _lunge_target: Node3D = null
 var _lunge_dir: int = 1
-var _pending_melee_active: bool = false
-var _pending_melee_step: int = 0
-var _pending_melee_dmg: float = 0.0
-var _pending_melee_kb_mult: float = 1.0
 var _pending_parry_target: Node3D = null
 var _last_cancel_kind: String = ""
 
@@ -68,6 +485,7 @@ var _shoot_anim_timer: float = 0.0
 var _hit_stop_active: bool = false
 var _hit_stop_token: int = 0
 var _hit_stop_end_usec: int = 0
+var _sprite_freeze_timer: float = 0.0
 var _active_muzzle_vfx: Array[Dictionary] = []
 var _last_wall_usec: int = 0
 
@@ -99,13 +517,24 @@ func _process(delta: float) -> void:
 
 	if _hit_stop_active and now_usec >= _hit_stop_end_usec:
 		_end_hit_stop()
+	if _sprite_freeze_timer > 0.0:
+		_sprite_freeze_timer = maxf(0.0, _sprite_freeze_timer - unscaled_dt)
 
 	_update_muzzle_vfx(unscaled_dt)
 
-	if _combo_reset_timer > 0.0:
+	if _combo_reset_timer > 0.0 and melee_phase == MeleePhase.IDLE:
 		_combo_reset_timer = maxf(0.0, _combo_reset_timer - delta)
 		if _combo_reset_timer <= 0.0:
 			combo_step = 0
+	if _kick_reset_timer > 0.0 and melee_phase == MeleePhase.IDLE:
+		_kick_reset_timer = maxf(0.0, _kick_reset_timer - delta)
+		if _kick_reset_timer <= 0.0:
+			_kick_chain_step = 0
+
+	if _input_buffer_timer > 0.0:
+		_input_buffer_timer = maxf(0.0, _input_buffer_timer - delta)
+		if _input_buffer_timer <= 0.0:
+			_buffered_action = ""
 
 	_attack_cooldown_timer = maxf(0.0, _attack_cooldown_timer - delta)
 	_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
@@ -115,6 +544,8 @@ func _process(delta: float) -> void:
 	_dodge_iframes_timer = maxf(0.0, _dodge_iframes_timer - delta)
 	_dodge_cooldown_timer = maxf(0.0, _dodge_cooldown_timer - delta)
 	_shoot_anim_timer = maxf(0.0, _shoot_anim_timer - delta)
+
+	_tick_melee_state_machine(delta)
 
 
 func is_dodging() -> bool:
@@ -140,7 +571,7 @@ func is_parrying() -> bool:
 
 
 func is_attacking() -> bool:
-	return _attack_anim_timer > 0.0
+	return melee_phase != MeleePhase.IDLE or _attack_anim_timer > 0.0
 
 
 func is_shooting() -> bool:
@@ -149,6 +580,60 @@ func is_shooting() -> bool:
 
 func get_dodge_dir() -> int:
 	return _dodge_dir
+
+
+func get_melee_phase() -> int:
+	return melee_phase
+
+
+func get_active_move_kind() -> int:
+	return _active_move_kind
+
+
+func get_active_move_name() -> String:
+	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, {})
+	return str(spec.get("name", ""))
+
+
+func is_sprite_hitstop_frozen() -> bool:
+	return _sprite_freeze_timer > 0.0
+
+
+func get_melee_motion_pose() -> Dictionary:
+	if melee_phase == MeleePhase.IDLE:
+		return {"tilt_deg": 0.0, "offset_x": 0.0, "offset_y": 0.0}
+	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, MOVE_SPECS[AttackKind.NEUTRAL_1])
+	var fdir := float(_melee_facing_dir)
+	var t := clampf(1.0 - (_phase_timer / maxf(0.001, _phase_duration)), 0.0, 1.0)
+	var w_tilt := float(spec.get("windup_tilt", 8.0)) * fdir
+	var a_tilt := float(spec.get("active_tilt", -12.0)) * fdir
+	var w_ox := float(spec.get("windup_ox", -0.08)) * fdir
+	var a_ox := float(spec.get("active_ox", 0.12)) * fdir
+	var w_oy := float(spec.get("windup_oy", 0.0))
+	var a_oy := float(spec.get("active_oy", 0.0))
+
+	match melee_phase:
+		MeleePhase.WINDUP:
+			var ease_w := sin(t * PI * 0.5)
+			return {
+				"tilt_deg": lerpf(0.0, w_tilt, ease_w),
+				"offset_x": lerpf(0.0, w_ox, ease_w),
+				"offset_y": lerpf(0.0, w_oy, ease_w),
+			}
+		MeleePhase.ACTIVE:
+			var snap_a := 1.0 - pow(1.0 - t, 2.6)
+			return {
+				"tilt_deg": lerpf(w_tilt * 0.35, a_tilt, snap_a),
+				"offset_x": lerpf(w_ox * 0.35, a_ox, snap_a),
+				"offset_y": lerpf(w_oy * 0.35, a_oy, snap_a),
+			}
+		_:
+			var ease_r := t * t * (3.0 - 2.0 * t)
+			return {
+				"tilt_deg": lerpf(a_tilt, 0.0, ease_r),
+				"offset_x": lerpf(a_ox, 0.0, ease_r),
+				"offset_y": lerpf(a_oy, 0.0, ease_r),
+			}
 
 
 func _find_magnetic_target(facing_dir: int, max_range: float, require_parry_window: bool) -> Node3D:
@@ -167,7 +652,7 @@ func _find_magnetic_target(facing_dir: int, max_range: float, require_parry_wind
 				continue
 
 		var delta_pos := enemy.global_position - player.global_position
-		if absf(delta_pos.y) > MELEE_RANGE_Y + 0.25 or absf(delta_pos.z) > MELEE_RANGE_Z + 0.15:
+		if absf(delta_pos.y) > MELEE_RANGE_Y + 0.35 or absf(delta_pos.z) > MELEE_RANGE_Z + 0.15:
 			continue
 		if not require_parry_window and (delta_pos.x * float(facing_dir)) < -0.65:
 			continue
@@ -191,18 +676,19 @@ func tick_lunge(delta: float) -> void:
 	var dx := target.global_position.x - player.global_position.x
 	var dir := 1 if dx >= 0.0 else -1
 	_lunge_dir = dir
+	_melee_facing_dir = dir
 	if player.has_method("set_facing_dir"):
 		player.call("set_facing_dir", dir)
 
 	var desired_x := target.global_position.x - float(dir) * LUNGE_STOP_DISTANCE
 	var gap := desired_x - player.global_position.x
-	var spd := clampf(absf(gap) / maxf(delta, 0.014), 14.0, 38.0)
+	var spd := clampf(absf(gap) / maxf(delta, 0.014), 14.0, 36.0)
 	player.velocity.x = signf(gap) * spd if absf(gap) > 0.08 else 0.0
 	var dz := target.global_position.z - player.global_position.z
 	player.velocity.z = clampf(dz * 14.0, -5.0, 5.0)
 
 	var dist_x := absf(dx)
-	var stop_thresh := 1.48 if _pending_parry_target != null else (MELEE_RANGE_X * 0.88)
+	var stop_thresh := 1.48 if _pending_parry_target != null else (MELEE_RANGE_X * 0.84)
 	if dist_x <= stop_thresh or _lunge_timer <= 0.0:
 		_finish_pending_lunge()
 
@@ -220,61 +706,246 @@ func _finish_pending_lunge() -> void:
 		if p_target != null and is_instance_valid(p_target) and p_target.has_method("is_alive") and bool(p_target.call("is_alive")):
 			_execute_parry_counter(p_target, _lunge_dir)
 		return
-	if _pending_melee_active:
-		_pending_melee_active = false
-		_resolve_melee_hits(_lunge_dir, _pending_melee_step, _pending_melee_dmg, _pending_melee_kb_mult, target)
+	if melee_phase == MeleePhase.WINDUP:
+		_melee_locked_target = target
+		_enter_active_phase()
 
 
-func try_attack(facing_dir: int) -> bool:
-	if _attack_cooldown_timer > 0.0 or _dodge_timer > 0.0 or player == null:
+func try_attack(facing_dir: int, dir_input: Vector2 = Vector2.ZERO) -> bool:
+	return _request_melee_action("attack", facing_dir, dir_input)
+
+
+func try_kick(facing_dir: int, dir_input: Vector2 = Vector2.ZERO) -> bool:
+	return _request_melee_action("kick", facing_dir, dir_input)
+
+
+func _request_melee_action(kind_str: String, facing_dir: int, dir_input: Vector2) -> bool:
+	if player == null or _dodge_timer > 0.0 or _pending_parry_target != null:
 		return false
 
-	_attack_cooldown_timer = ATTACK_COOLDOWN
-	_attack_anim_timer = 0.26
+	# Input buffer during active/recovery/late windup so combos chain smoothly without mashing
+	if melee_phase != MeleePhase.IDLE or _attack_cooldown_timer > 0.0:
+		var can_buffer := false
+		if melee_phase == MeleePhase.ACTIVE or melee_phase == MeleePhase.RECOVERY:
+			can_buffer = true
+		elif melee_phase == MeleePhase.WINDUP and _phase_timer <= 0.05:
+			can_buffer = true
+		elif _attack_cooldown_timer <= INPUT_BUFFER_WINDOW:
+			can_buffer = true
+		if can_buffer:
+			_buffered_action = kind_str
+			_buffered_dir_input = dir_input
+			_buffered_facing_dir = facing_dir
+			_input_buffer_timer = INPUT_BUFFER_WINDOW
+			return true
+		return false
+
+	var move_kind := _resolve_directional_move(kind_str, facing_dir, dir_input)
+	var eff_dir := facing_dir
+	if absf(dir_input.x) > 0.35:
+		eff_dir = 1 if dir_input.x > 0.0 else -1
+		if player.has_method("set_facing_dir"):
+			player.call("set_facing_dir", eff_dir)
+	_start_melee_move(move_kind, eff_dir)
+	return true
+
+
+func _resolve_directional_move(kind_str: String, facing_dir: int, dir_input: Vector2) -> int:
+	var has_up := dir_input.y > 0.45
+	var has_down := dir_input.y < -0.45
+	var has_horiz := absf(dir_input.x) > 0.35
+	var has_forward := has_horiz and ((dir_input.x * float(facing_dir)) > 0.35 or true)
+
+	if kind_str == "kick":
+		if has_up:
+			_kick_chain_step = 0
+			return AttackKind.HIGH_ROUNDHOUSE
+		if has_down:
+			_kick_chain_step = 0
+			return AttackKind.LOW_SWEEP
+		if has_forward and has_horiz:
+			_kick_chain_step = 0
+			return AttackKind.PUSH_KICK
+		var kick_move := AttackKind.SNAP_KICK_2 if _kick_chain_step == 1 else AttackKind.SNAP_KICK_1
+		_kick_chain_step = 1 if _kick_chain_step == 0 else 0
+		_kick_reset_timer = KICK_CHAIN_RESET_TIME
+		return kick_move
+
+	# Strike moveset
+	if has_up:
+		combo_step = 0
+		return AttackKind.RISING_UPPERCUT
+	if has_down:
+		combo_step = 0
+		return AttackKind.LOW_SPIN_CUT
+	if has_forward and has_horiz:
+		combo_step = 0
+		return AttackKind.LUNGE_STRIKE
+
+	var step_move := AttackKind.NEUTRAL_1
+	if combo_step == 1:
+		step_move = AttackKind.NEUTRAL_2
+	elif combo_step >= 2:
+		step_move = AttackKind.NEUTRAL_3
+	combo_step = (combo_step + 1) % 3
 	_combo_reset_timer = COMBO_RESET_TIME
+	return step_move
 
-	var dmg := COMBO_DAMAGES[combo_step] + float(GameState.melee_upgrade_level) * 6.0
-	if GameState.weapon_mk2_unlocked:
-		dmg += 10.0
-	if GameState.sora_weapon_upgraded:
-		dmg += 5.0
-	var kb_mult := 1.0 + float(GameState.melee_upgrade_level) * 0.18
-	var current_step := combo_step
-	combo_step = (combo_step + 1) % COMBO_DAMAGES.size()
-	_play_combat_sfx("melee_swing", -3.0, 0.07, 1.0 + float(current_step) * 0.05)
 
-	var target := _find_magnetic_target(facing_dir, MAGNETIC_LUNGE_RANGE, false)
+func _start_melee_move(move_kind: int, facing_dir: int) -> void:
+	var spec: Dictionary = MOVE_SPECS.get(move_kind, MOVE_SPECS[AttackKind.NEUTRAL_1])
+	_active_move_kind = move_kind
+	_melee_facing_dir = 1 if facing_dir >= 0 else -1
+	_hit_enemy_ids.clear()
+	_active_hit_any = false
+	_active_heavy_triggered = false
+	_buffered_action = ""
+	_input_buffer_timer = 0.0
+
+	var is_kick := bool(spec.get("is_kick", false))
+	var dmg := float(spec.get("damage", 17.0)) + float(GameState.melee_upgrade_level) * (4.0 if is_kick else 6.0)
+	if not is_kick:
+		if GameState.weapon_mk2_unlocked:
+			dmg += 10.0
+		if GameState.sora_weapon_upgraded:
+			dmg += 5.0
+	else:
+		if GameState.weapon_mk2_unlocked:
+			dmg += 4.0
+	_melee_damage_cached = dmg
+	_melee_kb_mult_cached = 1.0 + float(GameState.melee_upgrade_level) * 0.14
+
+	var windup_sec := float(spec.get("windup", 0.06))
+	var active_sec := float(spec.get("active", 0.06))
+	var recov_sec := float(spec.get("recovery", 0.15))
+
+	melee_phase = MeleePhase.WINDUP
+	_phase_duration = windup_sec
+	_phase_timer = windup_sec
+	_attack_anim_timer = windup_sec + active_sec + recov_sec
+	_attack_cooldown_timer = ATTACK_COOLDOWN
+
+	var lunge_cap := MAGNETIC_LUNGE_RANGE if move_kind != AttackKind.LOW_SWEEP else 3.2
+	var target := _find_magnetic_target(_melee_facing_dir, lunge_cap, false)
+	_melee_locked_target = target
 	if target != null:
 		var gap_x := absf(target.global_position.x - player.global_position.x)
 		var lunge_dir := 1 if target.global_position.x >= player.global_position.x else -1
+		_melee_facing_dir = lunge_dir
 		if player.has_method("set_facing_dir"):
 			player.call("set_facing_dir", lunge_dir)
-		if gap_x > 1.45 and _has_safe_ground_ahead(lunge_dir, minf(gap_x - 0.85, 1.65)):
-			# Smooth fast Arkham/Replaced magnetic lunge closing gap up to 4.5m (clamped safely to walkable ground/catwalks)
+		if gap_x > 1.60 and _has_safe_ground_ahead(lunge_dir, minf(gap_x - 0.85, 1.85)):
 			_lunge_target = target
 			_lunge_dir = lunge_dir
-			_lunge_timer = clampf(gap_x / 36.0, 0.045, 0.11)
-			_pending_melee_active = true
-			_pending_melee_step = current_step
-			_pending_melee_dmg = dmg
-			_pending_melee_kb_mult = kb_mult
+			_lunge_timer = clampf(gap_x / 34.0, windup_sec * 0.7, maxf(windup_sec, 0.10))
 			_pending_parry_target = null
-			player.velocity.x = float(lunge_dir) * 26.0
-			action_triggered.emit("attack")
-			return true
-		facing_dir = lunge_dir
-		# Subtle ~0.7m close-quarters melee step-in lunge when enemy is within 2.6m in front of player
-		if gap_x <= STEP_IN_LUNGE_RANGE and gap_x > 0.72 and _has_safe_ground_ahead(lunge_dir, STEP_IN_LUNGE_DIST):
-			var step_dx := minf(STEP_IN_LUNGE_DIST, maxf(0.0, gap_x - 0.82))
-			player.velocity.x = float(lunge_dir) * clampf(step_dx * 11.5, 4.8, 8.6)
+			player.velocity.x = float(lunge_dir) * 22.0
 		else:
-			player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
+			# Subtle anticipation pull-back deceleration during windup
+			player.velocity.x *= 0.45
 	else:
-		player.velocity.x = float(facing_dir) * (4.4 if current_step < 2 else 6.2)
+		player.velocity.x *= 0.45
 
-	_resolve_melee_hits(facing_dir, current_step, dmg, kb_mult, target)
-	action_triggered.emit("attack")
-	return true
+	action_triggered.emit("kick" if is_kick else "attack")
+
+
+func _tick_melee_state_machine(delta: float) -> void:
+	if melee_phase == MeleePhase.IDLE:
+		if not _buffered_action.is_empty() and _input_buffer_timer > 0.0 and _attack_cooldown_timer <= 0.0:
+			var act := _buffered_action
+			var bdir := _buffered_dir_input
+			var bface := _buffered_facing_dir
+			_buffered_action = ""
+			_input_buffer_timer = 0.0
+			_request_melee_action(act, bface, bdir)
+		return
+
+	if player == null or _dodge_timer > 0.0:
+		return
+
+	_phase_timer = maxf(0.0, _phase_timer - delta)
+
+	match melee_phase:
+		MeleePhase.WINDUP:
+			if _phase_timer <= 0.0 and _lunge_timer <= 0.0:
+				_enter_active_phase()
+		MeleePhase.ACTIVE:
+			_resolve_active_melee_hits()
+			if _phase_timer <= 0.0:
+				_enter_recovery_phase()
+		MeleePhase.RECOVERY:
+			var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, MOVE_SPECS[AttackKind.NEUTRAL_1])
+			var chain_at := float(spec.get("chain_at", 0.50))
+			var rec_progress := 1.0 - (_phase_timer / maxf(0.001, _phase_duration))
+			if not _buffered_action.is_empty() and _input_buffer_timer > 0.0 and rec_progress >= chain_at:
+				var act := _buffered_action
+				var bdir := _buffered_dir_input
+				var bface := _buffered_facing_dir
+				_buffered_action = ""
+				_input_buffer_timer = 0.0
+				melee_phase = MeleePhase.IDLE
+				_attack_cooldown_timer = 0.0
+				_request_melee_action(act, bface, bdir)
+				return
+			if _phase_timer <= 0.0:
+				melee_phase = MeleePhase.IDLE
+				_melee_locked_target = null
+				_hit_enemy_ids.clear()
+
+
+func _enter_active_phase() -> void:
+	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, MOVE_SPECS[AttackKind.NEUTRAL_1])
+	var active_sec := float(spec.get("active", 0.06))
+	melee_phase = MeleePhase.ACTIVE
+	_phase_duration = active_sec
+	_phase_timer = active_sec
+
+	var swing_pitch := float(spec.get("sfx_pitch", 1.0))
+	_play_combat_sfx("melee_swing", -2.8, 0.06, swing_pitch)
+
+	# Ground-raycast safe forward step-in during active strike
+	var step_vel := float(spec.get("step_vel", 4.6))
+	var step_dist := float(spec.get("step_dist", 0.65))
+	if _melee_locked_target != null and is_instance_valid(_melee_locked_target):
+		var gap_x := absf(_melee_locked_target.global_position.x - player.global_position.x)
+		if gap_x <= STEP_IN_LUNGE_RANGE and gap_x > 0.72 and _has_safe_ground_ahead(_melee_facing_dir, minf(step_dist, gap_x - 0.70)):
+			var desired_step := minf(step_dist, maxf(0.0, gap_x - 0.80))
+			player.velocity.x = float(_melee_facing_dir) * clampf(desired_step * 11.2, step_vel * 0.75, step_vel * 1.18)
+		elif _has_safe_ground_ahead(_melee_facing_dir, minf(step_dist, 0.95)):
+			player.velocity.x = float(_melee_facing_dir) * step_vel * 0.72
+	elif _has_safe_ground_ahead(_melee_facing_dir, step_dist):
+		player.velocity.x = float(_melee_facing_dir) * step_vel
+
+	# Ground dust puff on heavy step-ins, lunges, kicks, and sweeps
+	var dust_ct := int(spec.get("dust_count", 0))
+	if dust_ct > 0 and player.is_on_floor() and player.has_method("spawn_combat_dust_puff"):
+		player.call("spawn_combat_dust_puff", player.global_position + Vector3(float(_melee_facing_dir) * 0.25, 0.0, 0.0), dust_ct)
+
+	# Directional slash / kick / piercing streak VFX
+	var arc_y := float(spec.get("arc_y", 1.06))
+	var arc_origin := player.global_position + Vector3(0.0, arc_y, 0.07)
+	var arc_step := int(spec.get("arc_step", 0))
+	var arc_tint: Color = spec.get("arc_tint", SLASH_CYAN_COLOR)
+	var arc_scale := float(spec.get("arc_scale", 1.0))
+	var vfx_style := str(spec.get("vfx_style", "slash"))
+	var cfx := get_node_or_null("/root/CombatFXManager")
+	if cfx != null and cfx.has_method("spawn_melee_slash_arc"):
+		cfx.call("spawn_melee_slash_arc", arc_origin, _melee_facing_dir, arc_step, false, arc_tint, arc_scale, vfx_style)
+	else:
+		SlashArcVFX.spawn_slash_arc(_get_vfx_host(), arc_origin, _melee_facing_dir, arc_step, false, arc_tint, arc_scale, vfx_style)
+
+	if _active_move_kind == AttackKind.LUNGE_STRIKE:
+		_spawn_lunge_pierce_streak(arc_origin + Vector3(float(_melee_facing_dir) * 0.35, 0.0, 0.02), _melee_facing_dir, arc_tint)
+
+	_resolve_active_melee_hits()
+
+
+func _enter_recovery_phase() -> void:
+	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, MOVE_SPECS[AttackKind.NEUTRAL_1])
+	var recov_sec := float(spec.get("recovery", 0.15))
+	melee_phase = MeleePhase.RECOVERY
+	_phase_duration = recov_sec
+	_phase_timer = recov_sec
 
 
 func _has_safe_ground_ahead(dir: int, dist: float) -> bool:
@@ -293,13 +964,18 @@ func _has_safe_ground_ahead(dir: int, dist: float) -> bool:
 
 
 func cancel_melee_for_defense(cancel_kind: String) -> bool:
-	var was_melee := (_attack_anim_timer > 0.0 or _lunge_timer > 0.0 or _pending_melee_active or _attack_cooldown_timer > 0.0)
+	var was_melee := (melee_phase != MeleePhase.IDLE or _attack_anim_timer > 0.0 or _lunge_timer > 0.0 or _attack_cooldown_timer > 0.0)
+	melee_phase = MeleePhase.IDLE
+	_phase_timer = 0.0
 	_attack_anim_timer = 0.0
 	_attack_cooldown_timer = 0.0
 	_lunge_timer = 0.0
 	_lunge_target = null
-	_pending_melee_active = false
+	_melee_locked_target = null
 	_pending_parry_target = null
+	_hit_enemy_ids.clear()
+	_buffered_action = ""
+	_input_buffer_timer = 0.0
 	if was_melee:
 		_last_cancel_kind = cancel_kind
 	return was_melee
@@ -309,56 +985,94 @@ func get_last_cancel_kind() -> String:
 	return _last_cancel_kind
 
 
-func _resolve_melee_hits(facing_dir: int, current_step: int, dmg: float, kb_mult: float, locked_target: Node3D = null) -> void:
+func _resolve_active_melee_hits() -> void:
 	if player == null or get_tree() == null:
 		return
-	var cfx := get_node_or_null("/root/CombatFXManager")
-	var arc_origin := player.global_position + Vector3(0.0, 1.06, 0.06)
-	if cfx != null and cfx.has_method("spawn_melee_slash_arc"):
-		cfx.call("spawn_melee_slash_arc", arc_origin, facing_dir, current_step, false)
-	else:
-		SlashArcVFX.spawn_slash_arc(_get_vfx_host(), arc_origin, facing_dir, current_step, false)
+	var spec: Dictionary = MOVE_SPECS.get(_active_move_kind, MOVE_SPECS[AttackKind.NEUTRAL_1])
+	var reach_x_base := float(spec.get("reach_x", MELEE_RANGE_X))
+	var reach_y := float(spec.get("reach_y", MELEE_RANGE_Y))
+	var reach_z := float(spec.get("reach_z", MELEE_RANGE_Z))
+	var base_kb: Vector3 = spec.get("kb", Vector3(2.8, 1.2, 0.0))
+	var reaction_kind := str(spec.get("reaction", "light"))
+	var is_guard_break := bool(spec.get("guard_break", false))
+	var is_heavy_move := bool(spec.get("heavy", false))
+	var is_kick := bool(spec.get("is_kick", false))
+	var energy_gain := float(spec.get("energy", 20.0))
+	var move_shake := float(spec.get("shake", 0.16))
 
-	var hit_any := false
-	var heavy_hit := (current_step == 2)
+	var hit_this_frame := false
+	var guarded_only := true
+	var heavy_this_frame := is_heavy_move
+
 	for enemy_node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := enemy_node as Node3D
 		if enemy == null or not is_instance_valid(enemy):
+			continue
+		var eid := enemy.get_instance_id()
+		if _hit_enemy_ids.has(eid):
 			continue
 		if enemy.has_method("is_alive") and not bool(enemy.call("is_alive")):
 			continue
 
 		var delta_pos := enemy.global_position - player.global_position
-		if enemy != locked_target and (delta_pos.x * float(facing_dir)) < -0.50:
+		if enemy != _melee_locked_target and (delta_pos.x * float(_melee_facing_dir)) < -0.50:
 			continue
-		var reach_x := MELEE_RANGE_X + (0.45 if enemy == locked_target else 0.0)
-		if absf(delta_pos.x) > reach_x or absf(delta_pos.y) > MELEE_RANGE_Y or absf(delta_pos.z) > MELEE_RANGE_Z:
+		var reach_x := reach_x_base + (0.42 if enemy == _melee_locked_target else 0.0)
+		if absf(delta_pos.x) > reach_x or absf(delta_pos.y) > reach_y or absf(delta_pos.z) > reach_z:
 			continue
+
+		_hit_enemy_ids[eid] = true
+		var kb_vec := Vector3(float(_melee_facing_dir) * base_kb.x * _melee_kb_mult_cached, base_kb.y, 0.0)
+		var hit_info := {
+			"kind": reaction_kind,
+			"guard_break": is_guard_break,
+			"is_kick": is_kick,
+			"sweep_trip_sec": float(spec.get("sweep_trip_sec", 0.0)),
+			"move_name": str(spec.get("name", "")),
+		}
 
 		if enemy.has_method("receive_player_hit"):
-			enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * (4.8 if current_step == 2 else 2.8) * kb_mult, 1.5, 0.0))
-			hit_any = true
-			GameState.add_sidearm_energy(20.0)
-			var is_stunned := int(enemy.get("state")) == EnemyBase.AIState.STUNNED
-			var is_crit: bool = current_step == 2 or is_stunned
-			if is_stunned:
-				heavy_hit = true
-			var col := Color("#ffbe4f") if is_crit else Color.WHITE
-			GameState.spawn_floating_text(enemy.global_position + Vector3(0, 1.85, 0), "-%d" % int(round(dmg)), col)
-			var spark_tint := Color("#ffd25a") if is_crit else Color("#8cf4ff")
-			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.05, 0.12), spark_tint, facing_dir, 14 if is_crit else 10)
+			var hit_outcome: Variant = enemy.call("receive_player_hit", _melee_damage_cached, player.global_position, kb_vec, hit_info)
+			var outcome_str := str(hit_outcome) if hit_outcome != null else "HIT"
+			hit_this_frame = true
+			_active_hit_any = true
 
-	if hit_any:
-		_play_combat_sfx("melee_hit_heavy" if heavy_hit else "melee_hit", -1.5 if heavy_hit else -2.5, 0.06)
-		_trigger_hit_stop(HIT_STOP_HEAVY if heavy_hit else HIT_STOP_NORMAL, heavy_hit)
-		_trigger_shake(0.24 if heavy_hit else 0.16, Vector2(float(facing_dir), 0.18))
+			if outcome_str == "GUARDED" or outcome_str == "SHIELDED":
+				GameState.add_sidearm_energy(8.0)
+				continue
+
+			guarded_only = false
+			var was_guard_break := (outcome_str == "GUARD_BROKEN")
+			GameState.add_sidearm_energy(energy_gain + (10.0 if was_guard_break else 0.0))
+			var is_stunned := int(enemy.get("state")) == EnemyBase.AIState.STUNNED
+			var is_crit: bool = is_heavy_move or is_stunned or was_guard_break
+			if is_stunned or was_guard_break:
+				heavy_this_frame = true
+			var col := Color("#ffbe4f") if is_crit else (Color("#ffe29e") if is_kick else Color.WHITE)
+			GameState.spawn_floating_text(enemy.global_position + Vector3(0, 1.85, 0), "-%d" % int(round(_melee_damage_cached)), col)
+			var spark_tint := Color("#ffd25a") if is_crit else (KICK_ARC_COLOR if is_kick else SLASH_CYAN_COLOR)
+			_spawn_impact_sparks(enemy.global_position + Vector3(0.0, 1.05, 0.12), spark_tint, _melee_facing_dir, 14 if is_crit else 10)
+
+	if hit_this_frame:
+		if guarded_only:
+			_sprite_freeze_timer = maxf(_sprite_freeze_timer, 0.025)
+			_trigger_shake(0.09, Vector2(float(_melee_facing_dir), 0.10))
+		else:
+			var play_heavy := heavy_this_frame and not _active_heavy_triggered
+			if play_heavy:
+				_active_heavy_triggered = true
+			var hit_pitch := 1.12 if (is_kick and not heavy_this_frame) else (0.94 if heavy_this_frame else 1.0)
+			_play_combat_sfx("melee_hit_heavy" if heavy_this_frame else "melee_hit", -1.5 if heavy_this_frame else -2.5, 0.06, hit_pitch)
+			_trigger_hit_stop(HIT_STOP_HEAVY if heavy_this_frame else HIT_STOP_NORMAL, heavy_this_frame)
+			_sprite_freeze_timer = maxf(_sprite_freeze_timer, 0.058 if heavy_this_frame else 0.038)
+			_trigger_shake(maxf(move_shake, 0.24 if heavy_this_frame else 0.15), Vector2(float(_melee_facing_dir), 0.18))
 
 
 func try_parry(facing_dir: int) -> bool:
 	if _parry_cooldown_timer > 0.0 or _dodge_timer > 0.0 or player == null:
 		return false
 
-	# Replaced-style Parry-Cancel: immediately cancel light melee swing/lunge/recovery into Counter-Parry
+	# Instant Parry-Cancel out of windup/active/recovery
 	cancel_melee_for_defense("parry_cancel")
 
 	if GameState.active_tutorial_kind == "parry":
@@ -381,7 +1095,6 @@ func try_parry(facing_dir: int) -> bool:
 			_lunge_target = enemy
 			_lunge_dir = dir_to
 			_lunge_timer = clampf(gap_x / 42.0, 0.035, 0.085)
-			_pending_melee_active = false
 			_pending_parry_target = enemy
 			player.velocity.x = float(dir_to) * 32.0
 			return true
@@ -398,6 +1111,7 @@ func _execute_parry_counter(enemy: Node3D, facing_dir: int) -> void:
 		enemy.call("apply_parry_counter", counter_dmg, PARRY_STUN_DURATION, player.global_position)
 	GameState.add_sidearm_energy(40.0)
 	_play_combat_sfx("parry_clang", 0.0, 0.04)
+	_sprite_freeze_timer = maxf(_sprite_freeze_timer, 0.072)
 	var cfx := get_node_or_null("/root/CombatFXManager")
 	if cfx != null and cfx.has_method("trigger_parry_impact"):
 		cfx.call("trigger_parry_impact", enemy_pos, facing_dir, player.global_position)
@@ -415,7 +1129,7 @@ func try_dodge(move_dir: int) -> bool:
 	if GameState.active_tutorial_kind == "dodge":
 		GameState.complete_combat_tutorial("dodge")
 
-	# Replaced-style Dodge-Cancel: immediately cancel melee swing/lunge/recovery into Dive-Dodge
+	# Instant Dodge-Cancel out of windup/active/recovery
 	cancel_melee_for_defense("dodge_cancel")
 	_dodge_dir = move_dir if move_dir != 0 else 1
 	_dodge_timer = DODGE_DURATION
@@ -456,6 +1170,7 @@ func try_shoot(facing_dir: int) -> bool:
 	if not GameState.consume_sidearm_charge():
 		return false
 
+	cancel_melee_for_defense("shoot_cancel")
 	_shoot_anim_timer = 0.24
 	_play_combat_sfx("gun_fire", -1.2, 0.05)
 	action_triggered.emit("shoot")
@@ -472,7 +1187,7 @@ func try_shoot(facing_dir: int) -> bool:
 		if GameState.sora_weapon_upgraded:
 			dmg += 15.0
 		if best_enemy.has_method("receive_player_hit"):
-			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.5, 2.1, 0.0))
+			best_enemy.call("receive_player_hit", dmg, player.global_position, Vector3(float(facing_dir) * 7.5, 2.1, 0.0), {"kind": "sidearm", "guard_break": true})
 		var glow_col := GameState.get_active_glow_color(false)
 		_spawn_impact_sparks(end_pos, Color("#ffae52"), facing_dir, 16)
 		_trigger_hit_stop(HIT_STOP_HEAVY if is_finisher else HIT_STOP_NORMAL, is_finisher)
@@ -517,6 +1232,7 @@ func receive_enemy_attack(attacker: Node3D, damage: float, is_unblockable: bool)
 
 	if health_component != null:
 		if health_component.take_damage(damage, attacker):
+			cancel_melee_for_defense("hurt_interrupt")
 			var hit_dir := 1.0 if (attacker == null or player.global_position.x >= attacker.global_position.x) else -1.0
 			_trigger_shake(0.34, Vector2(hit_dir, 0.20))
 			_spawn_impact_sparks(player.global_position + Vector3(0, 1.0, 0.1), Color("#ff4256"), int(hit_dir), 14)
@@ -560,7 +1276,6 @@ func _trigger_hit_stop(duration: float, heavy: bool = false) -> void:
 
 
 func _end_hit_stop() -> void:
-	# Only restore 1.0 if a slow-mo combat tutorial isn't currently active
 	_hit_stop_active = false
 	_hit_stop_end_usec = 0
 	if GameState.active_tutorial_kind.is_empty():
@@ -594,6 +1309,26 @@ func _spawn_impact_sparks(world_pos: Vector3, tint: Color, dir_x: int = 1, amoun
 		return
 	var hit_vec := Vector3(float(dir_x), 0.32, 0.0)
 	CombatImpactVFX.spawn_impact_sparks(scene_root, world_pos, hit_vec, tint, amount_ct, 1.0)
+
+
+func _spawn_lunge_pierce_streak(origin: Vector3, facing_dir: int, tint: Color) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+	var streak := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.35, 0.085, 0.03)
+	streak.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.88)
+	streak.material_override = mat
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_root.add_child(streak)
+	streak.global_position = origin + Vector3(float(facing_dir) * 1.05, 0.0, 0.04)
+	_active_muzzle_vfx.append({"node": streak, "kind": "streak", "age": 0.0, "life": 0.115, "start_alpha": 0.88})
 
 
 func _update_muzzle_vfx(unscaled_dt: float) -> void:
@@ -639,7 +1374,6 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 	if DisplayServer.get_name() == "headless" or scene_root == null:
 		return
 
-	# Dynamic warm orange muzzle-flash OmniLight3D (~0.06s, range 5.5m) lighting hero, walls & puddles
 	var flash := OmniLight3D.new()
 	flash.light_color = Color("#ff9636")
 	flash.light_energy = 5.4
@@ -651,7 +1385,6 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 	flash.global_position = start_pos + Vector3(float(facing_dir) * 0.24, 0.04, 0.30)
 	_active_muzzle_vfx.append({"node": flash, "kind": "light", "age": 0.0, "life": 0.070, "start_energy": 5.4})
 
-	# Sharp muzzle star-burst flash at gun barrel
 	var burst := MeshInstance3D.new()
 	var b_quad := QuadMesh.new()
 	b_quad.size = Vector2(0.52, 0.28)
@@ -670,7 +1403,6 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 	burst.global_position = start_pos + Vector3(float(facing_dir) * 0.16, 0.0, 0.04)
 	_active_muzzle_vfx.append({"node": burst, "kind": "burst", "age": 0.0, "life": 0.070})
 
-	# Full-lane Replaced-style glowing tracer streak (#ffcf7a core -> #ff6a2b outer trail)
 	var dist := maxf(0.5, start_pos.distance_to(end_pos))
 	var mid_pos := (start_pos + end_pos) * 0.5
 
@@ -713,7 +1445,6 @@ func _spawn_muzzle_fx(start_pos: Vector3, end_pos: Vector3, facing_dir: int = 1)
 	core.rotate_object_local(Vector3.UP, PI * 0.5)
 	_active_muzzle_vfx.append({"node": core, "kind": "streak", "age": 0.0, "life": 0.110, "start_alpha": 1.0})
 
-	# Brass shell casing spark ejecting opposite facing direction
 	var casing := GPUParticles3D.new()
 	casing.one_shot = true
 	casing.amount = 3

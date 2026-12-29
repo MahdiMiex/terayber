@@ -280,6 +280,17 @@ var _is_boss_unit: bool = false
 var _weave_phase: float = 0.0
 var _weave_dir: float = 1.0
 
+# Natural combat footwork, spacing & reactive frontal guard state
+var _spacing_hold_dist: float = 3.35
+var _spacing_z_bias: float = 0.0
+var _spacing_rethink_timer: float = 0.0
+var _post_combo_pause_timer: float = 0.0
+var _guard_cooldown: float = 0.0
+var _frontal_light_streak: int = 0
+var _frontal_light_window: float = 0.0
+var _guard_turn_delay: float = 0.0
+var _guard_callout_cd: float = 0.0
+
 # Phase 11D Sci-Fi Combat Systems (Spire Spec-Ops Phase-Blink + Aegis Shieldbearer Hard-Light Shield)
 var _phase_blink_cd: float = 0.0
 var _phase_blink_charging: bool = false
@@ -452,13 +463,13 @@ func shatter_hardlight_shield(callout: String = "SHIELD SHATTERED!") -> bool:
 	return true
 
 
-func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) -> void:
+func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3, hit_info: Dictionary = {}) -> String:
 	if not is_alive():
-		return
+		return "IGNORED"
 	if _is_sleeping:
 		_wake_from_distance_sleep()
+	var attacker_in_front := ((from_pos.x - global_position.x) * float(_facing_dir)) >= -0.22
 	if _hardlight_shield_active and not _is_boss_unit:
-		var attacker_in_front := ((from_pos.x - global_position.x) * float(_facing_dir)) >= -0.25
 		if attacker_in_front:
 			# Frontal attacks glance off the Hard-Light Energy Shield!
 			health.take_damage(damage * 0.22)
@@ -469,8 +480,74 @@ func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) ->
 				_hardlight_shield_hint_cd = 1.6
 				GameState.spawn_floating_text(global_position + Vector3(0.0, 2.35, 0.0), "SHIELDED! [Q] HACK / [C] KAIRO / PARRY", Color("#6cf8ff"))
 			velocity.x = knockback.x * 0.18
-			return
-	super.receive_player_hit(damage, from_pos, knockback)
+			return "SHIELDED"
+
+	var is_guard_break := bool(hit_info.get("guard_break", false))
+	var reaction_kind := str(hit_info.get("kind", "light"))
+
+	# Reactive frontal guard handling on standard melee humanoids
+	if state == AIState.GUARD and not _is_boss_unit:
+		if attacker_in_front and not is_guard_break:
+			# Blocked! Reduce frontal light damage to 25%, metallic sparks, lower-pitch clang, pushback
+			health.take_damage(damage * 0.25)
+			_recoil_tilt = 14.0 * float(_facing_dir)
+			_hit_freeze_timer = maxf(_hit_freeze_timer, 0.025)
+			velocity.x = -float(_facing_dir) * clampf(absf(knockback.x) * 0.55 + 1.4, 1.8, 3.6) * _knockback_scale
+			var cfx_g := get_node_or_null("/root/CombatFXManager")
+			if cfx_g != null and cfx_g.has_method("spawn_impact_sparks"):
+				cfx_g.call("spawn_impact_sparks", global_position + Vector3(float(_facing_dir) * 0.48, 1.12, 0.14), Vector3(-float(_facing_dir), 0.30, 0.0), Color("#d8e6f2"), 11, 0.95)
+			var am_g := get_node_or_null("/root/AudioManager")
+			if am_g != null and am_g.has_method("play_sfx"):
+				am_g.call("play_sfx", "parry_clang", -6.5, 0.05, 0.76)
+			if _guard_callout_cd <= 0.0:
+				_guard_callout_cd = 0.65
+				GameState.spawn_floating_text(global_position + Vector3(0.0, 2.15, 0.0), "GUARDED", Color("#c6dce8"))
+			return "GUARDED"
+		else:
+			# Guard shattered by Low Sweep, Heavy Finisher, Lunge, High Kick, Sidearm, Blitz, or Flank!
+			state = AIState.CHASE
+			_guard_cooldown = maxf(_guard_cooldown, 3.2)
+			var brk_label := "FLANK BREAK!" if not attacker_in_front else "GUARD BROKEN!"
+			super.receive_player_hit(damage, from_pos, knockback, hit_info)
+			if is_alive():
+				var cfx_b := get_node_or_null("/root/CombatFXManager")
+				if cfx_b != null and cfx_b.has_method("spawn_impact_sparks"):
+					cfx_b.call("spawn_impact_sparks", global_position + Vector3(float(_facing_dir) * 0.42, 1.12, 0.14), Vector3(-float(_facing_dir), 0.45, 0.0), Color("#ffd25a"), 18, 1.2)
+				trigger_stagger_window(1.05, brk_label, true)
+			return "GUARD_BROKEN"
+
+	var result := super.receive_player_hit(damage, from_pos, knockback, hit_info)
+
+	# Raise brief reactive frontal guard if player spams light neutral attacks from the front
+	if not _is_boss_unit and not _hardlight_shield_active and is_alive() and state != AIState.STUNNED and state != AIState.TELEGRAPH_RED:
+		if attacker_in_front and not is_guard_break and (reaction_kind == "light" or reaction_kind == "kairo"):
+			_frontal_light_streak += 1
+			_frontal_light_window = 1.45
+			if _guard_cooldown <= 0.0 and _frontal_light_streak >= 2:
+				_enter_frontal_guard(from_pos)
+		else:
+			_frontal_light_streak = 0
+	return result
+
+
+func _enter_frontal_guard(threat_pos: Vector3 = Vector3.INF) -> void:
+	_release_attack_token()
+	_hide_telegraph()
+	_facing_locked = false
+	state = AIState.GUARD
+	_state_timer = randf_range(0.68, 1.00)
+	_guard_cooldown = randf_range(2.6, 3.8)
+	_guard_turn_delay = 0.34
+	_frontal_light_streak = 0
+	if threat_pos != Vector3.INF:
+		_facing_dir = 1 if threat_pos.x >= global_position.x else -1
+	elif _player_ref != null and is_instance_valid(_player_ref):
+		_facing_dir = 1 if _player_ref.global_position.x >= global_position.x else -1
+	velocity.x *= 0.35
+	velocity.z = 0.0
+	if _guard_callout_cd <= 0.0:
+		_guard_callout_cd = 0.85
+		GameState.spawn_floating_text(global_position + Vector3(0.0, 2.22, 0.0), "GUARD", Color("#a8d4e8"))
 
 
 func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3) -> void:
@@ -526,6 +603,18 @@ func _update_ai(delta: float) -> void:
 		_phase_blink_cd = maxf(0.0, _phase_blink_cd - delta)
 	if _hardlight_shield_hint_cd > 0.0:
 		_hardlight_shield_hint_cd = maxf(0.0, _hardlight_shield_hint_cd - delta)
+	if _guard_cooldown > 0.0:
+		_guard_cooldown = maxf(0.0, _guard_cooldown - delta)
+	if _guard_callout_cd > 0.0:
+		_guard_callout_cd = maxf(0.0, _guard_callout_cd - delta)
+	if _frontal_light_window > 0.0:
+		_frontal_light_window = maxf(0.0, _frontal_light_window - delta)
+		if _frontal_light_window <= 0.0:
+			_frontal_light_streak = 0
+	if _post_combo_pause_timer > 0.0:
+		_post_combo_pause_timer = maxf(0.0, _post_combo_pause_timer - delta)
+	if _spacing_rethink_timer > 0.0:
+		_spacing_rethink_timer = maxf(0.0, _spacing_rethink_timer - delta)
 	if bool(_cfg.get("has_hardlight_shield", false)) and not _hardlight_shield_active and state != AIState.STUNNED:
 		_hardlight_shield_regen_timer -= delta
 		if _hardlight_shield_regen_timer <= 0.0:
@@ -557,33 +646,66 @@ func _update_ai(delta: float) -> void:
 		return
 
 	if state == AIState.STUNNED:
-		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
+		if _knockback_slide_timer <= 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
 		velocity.z = 0.0
 		_state_timer -= delta
 		if _state_timer <= 0.0:
+			_is_tripped = false
 			_hide_telegraph()
 			state = AIState.CHASE if _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE) else AIState.PATROL
 		return
 
+	if state == AIState.GUARD:
+		if _knockback_slide_timer <= 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, 15.0 * delta)
+		velocity.z = 0.0
+		_state_timer -= delta
+		# Slow turn delay if player rolls behind guard -> rewards flanking!
+		if _player_ref != null and is_instance_valid(_player_ref):
+			var want_dir := 1 if _player_ref.global_position.x >= global_position.x else -1
+			if want_dir != _facing_dir:
+				_guard_turn_delay -= delta
+				if _guard_turn_delay <= 0.0:
+					_facing_dir = want_dir
+					_guard_turn_delay = 0.34
+		if _state_timer <= 0.0:
+			state = AIState.CHASE if _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE) else AIState.PATROL
+		return
+
 	if state == AIState.RECOVER:
-		velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
+		if _knockback_slide_timer <= 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, 13.0 * delta)
 		velocity.z = 0.0
 		_state_timer -= delta
 		if _state_timer <= 0.0:
+			_facing_locked = false
 			state = AIState.CHASE if _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE) else AIState.PATROL
 		return
 
 	var safe_npc := _should_yield_for_npc_safe_zone()
 	if safe_npc != null:
+		_facing_locked = false
 		_retreat_to_patrol_leash(delta, safe_npc)
 		return
 
 	if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
-		velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
+		if _knockback_slide_timer <= 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
 		velocity.z = 0.0
+		# Allow gentle facing tracking only during first 45% of windup, then COMMIT facing direction!
+		if _state_timer > _telegraph_duration * 0.55 and not _facing_locked and _player_ref != null and is_instance_valid(_player_ref):
+			_facing_dir = 1 if _player_ref.global_position.x >= global_position.x else -1
+		else:
+			_facing_locked = true
 		_state_timer -= delta
 		if _state_timer <= 0.0:
 			_execute_strike()
+		return
+
+	# Let knockback slide play out smoothly before AI resumes footwork
+	if _knockback_slide_timer > 0.0:
+		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 		return
 
 	var has_player := _is_target_within_aggro_leash(3.2, MAX_AGGRO_DISTANCE)
@@ -600,35 +722,55 @@ func _update_ai(delta: float) -> void:
 				tm.call("trigger_hint", "hint_combat_telegraph", true)
 		state = AIState.CHASE
 		var dir_x := 1 if (_player_ref.global_position.x >= global_position.x) else -1
-		_facing_dir = dir_x
+		if not _facing_locked:
+			_facing_dir = dir_x
 		var desired_z := clampf(_player_ref.global_position.z, patrol_min_z, patrol_max_z)
 		var dz := desired_z - global_position.z
-		_weave_phase += delta * 2.8
+
+		# Deliberate combat spacing rethink timer (replaces robotic sinusoidal jitter)
+		if _spacing_rethink_timer <= 0.0:
+			_spacing_rethink_timer = randf_range(0.75, 1.45)
+			_spacing_hold_dist = randf_range(2.90, 3.95)
+			_spacing_z_bias = randf_range(-0.48, 0.48) * _weave_dir
+
+		# Brief natural breathing pause after finishing a combo before re-engaging
+		if _post_combo_pause_timer > 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 11.0 * delta)
+			return
 
 		if dist_x <= attack_range and absf(dz) <= 1.35:
 			var next_is_red := ((_attack_counter + 1) % 3 == 0)
 			if _try_claim_melee_token(next_is_red):
 				_start_attack_telegraph()
 			else:
-				# Off-token tactical weave/circle menacingly at 2.8m..4.2m melee perimeter
-				var hold_dist := 3.35 + sin(_weave_phase) * 0.55
-				var slot_x := _player_ref.global_position.x - float(dir_x) * hold_dist
+				# Deliberate mid-range footwork: step smoothly to spacing slot, then hold ready stance
+				var slot_x := _player_ref.global_position.x - float(dir_x) * _spacing_hold_dist
 				if use_patrol_bounds:
 					slot_x = clampf(slot_x, patrol_min_x + 0.16, patrol_max_x - 0.16)
-				var weave_vx := clampf((slot_x - global_position.x) * 3.4, -move_speed * 0.78, move_speed * 0.78)
-				var weave_z := clampf(desired_z + cos(_weave_phase * 0.85) * 0.55 * _weave_dir, patrol_min_z, patrol_max_z)
-				velocity.x = move_toward(velocity.x, weave_vx, 18.0 * delta)
-				velocity.z = move_toward(velocity.z, clampf((weave_z - global_position.z) * 2.6, -2.0, 2.0), 12.0 * delta)
+				var gap_slot := slot_x - global_position.x
+				var footwork_vx := 0.0
+				if absf(gap_slot) > 0.28:
+					footwork_vx = clampf(gap_slot * 2.4, -move_speed * 0.72, move_speed * 0.72)
+				var slot_z := clampf(desired_z + _spacing_z_bias, patrol_min_z, patrol_max_z)
+				var gap_z := slot_z - global_position.z
+				var footwork_vz := clampf(gap_z * 2.0, -1.65, 1.65) if absf(gap_z) > 0.22 else 0.0
+				velocity.x = move_toward(velocity.x, footwork_vx, 12.5 * delta)
+				velocity.z = move_toward(velocity.z, footwork_vz, 10.0 * delta)
 		elif dist_x <= 4.35 and not _can_claim_melee_slot_peek():
-			# Wait/circle cleanly at 2.8m..4.2m perimeter while squadmates hold the active attack tokens
-			var hold_dist := 3.45 + sin(_weave_phase) * 0.55
-			var slot_x := _player_ref.global_position.x - float(dir_x) * hold_dist
+			# Wait with grounded footwork at perimeter while squadmates hold the active attack tokens
+			var slot_x := _player_ref.global_position.x - float(dir_x) * _spacing_hold_dist
 			if use_patrol_bounds:
 				slot_x = clampf(slot_x, patrol_min_x + 0.16, patrol_max_x - 0.16)
-			var weave_vx := clampf((slot_x - global_position.x) * 3.2, -move_speed * 0.76, move_speed * 0.76)
-			var weave_z := clampf(desired_z + cos(_weave_phase * 0.85) * 0.55 * _weave_dir, patrol_min_z, patrol_max_z)
-			velocity.x = move_toward(velocity.x, weave_vx, 18.0 * delta)
-			velocity.z = move_toward(velocity.z, clampf((weave_z - global_position.z) * 2.6, -2.0, 2.0), 12.0 * delta)
+			var gap_slot := slot_x - global_position.x
+			var footwork_vx := 0.0
+			if absf(gap_slot) > 0.28:
+				footwork_vx = clampf(gap_slot * 2.3, -move_speed * 0.70, move_speed * 0.70)
+			var slot_z := clampf(desired_z + _spacing_z_bias, patrol_min_z, patrol_max_z)
+			var gap_z := slot_z - global_position.z
+			var footwork_vz := clampf(gap_z * 2.0, -1.65, 1.65) if absf(gap_z) > 0.22 else 0.0
+			velocity.x = move_toward(velocity.x, footwork_vx, 12.5 * delta)
+			velocity.z = move_toward(velocity.z, footwork_vz, 10.0 * delta)
 		else:
 			# Spire Spec-Ops Cyber-Blade Assassin: Phase-Blink Strike into ~2.0m melee spacing!
 			if bool(_cfg.get("phase_blink", false)) and _phase_blink_cd <= 0.0 and dist_x >= 3.8 and dist_x <= 9.5 and absf(dz) <= 1.55 and _can_claim_melee_slot_peek():
@@ -641,13 +783,16 @@ func _update_ai(delta: float) -> void:
 					GameState.spawn_floating_text(global_position + Vector3(0.0, 2.25, 0.0), "PHASE-BLINK!", Color("#58f4ff"))
 					return
 			var rush_spd := float(_cfg.get("rush_speed", move_speed * 1.45))
-			var base_spd := rush_spd if (rush_spd > 0.1 and dist_x > attack_range + 0.9) else move_speed
+			var base_spd := rush_spd if (rush_spd > 0.1 and dist_x > attack_range + 1.05) else move_speed
+			# Smooth approach deceleration when stepping into striking range
+			if dist_x < attack_range + 0.85:
+				base_spd *= lerpf(0.68, 1.0, clampf((dist_x - attack_range * 0.75) / 1.0, 0.0, 1.0))
 			var spd := base_spd * (0.50 if (_slow_timer > 0.0 or health.is_stunned()) else 1.0)
 			var chase_vx := float(dir_x) * spd
 			if use_patrol_bounds and ((chase_vx < 0.0 and global_position.x <= patrol_min_x + 0.12) or (chase_vx > 0.0 and global_position.x >= patrol_max_x - 0.12)):
 				chase_vx = 0.0
-			velocity.x = move_toward(velocity.x, chase_vx, 24.0 * delta)
-			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.6, 15.0 * delta)
+			velocity.x = move_toward(velocity.x, chase_vx, 14.5 * delta)
+			velocity.z = move_toward(velocity.z, clampf(dz, -1.0, 1.0) * 2.35, 11.5 * delta)
 	elif state == AIState.CHASE or absf(global_position.x - _spawn_x) > 4.0:
 		_retreat_to_patrol_leash(delta)
 	else:
@@ -688,33 +833,41 @@ func _can_claim_melee_slot_peek() -> bool:
 
 func _start_attack_telegraph() -> void:
 	_attack_counter += 1
+	_facing_locked = false
 	var is_red := (_attack_counter % 3 == 0)
 	_pending_unblockable = is_red
 	_pending_damage = float(_cfg.get("dmg_red", 26.0)) if is_red else float(_cfg.get("dmg_yellow", 16.0))
 	if is_red:
 		state = AIState.TELEGRAPH_RED
-		_state_timer = float(_cfg.get("windup_red", 0.55))
+		_telegraph_duration = float(_cfg.get("windup_red", 0.55))
+		_state_timer = _telegraph_duration
 		_show_telegraph(PixelArtFactory.get_icon_red_bolt())
 		GameState.start_combat_tutorial("dodge")
 	else:
 		state = AIState.TELEGRAPH_YELLOW
-		_state_timer = float(_cfg.get("windup_yellow", 0.45))
+		_telegraph_duration = float(_cfg.get("windup_yellow", 0.45))
+		_state_timer = _telegraph_duration
 		_show_telegraph(PixelArtFactory.get_icon_yellow_bolt())
 		GameState.start_combat_tutorial("parry")
 
 
 func _execute_strike() -> void:
 	_hide_telegraph()
+	_facing_locked = true
 	_attack_is_heavy = _pending_unblockable
 	_attack_anim_timer = 0.36
+	_strike_pose_timer = 0.24
 	if _should_yield_for_npc_safe_zone() != null or GameState.is_player_invulnerable():
 		_release_attack_token()
+		_facing_locked = false
 		state = AIState.PATROL
 		return
 
 	var dash_spd := float(_cfg.get("heavy_dash_speed", _cfg.get("dash_speed", 0.0))) if _pending_unblockable else float(_cfg.get("dash_speed", 0.0))
 	if dash_spd > 0.1:
 		velocity.x = float(_facing_dir) * dash_spd
+		if is_on_floor():
+			_spawn_enemy_dust_puff(global_position, 4)
 
 	var is_leap_cleave := bool(_cfg.get("leap_heavy", false)) and _pending_unblockable
 	var combo_hits := int(_cfg.get("melee_combo_hits", 1))
@@ -734,28 +887,33 @@ func _execute_strike() -> void:
 	var first_parried := _apply_melee_hit_check(_pending_damage, _pending_unblockable, attack_range + (0.95 if dash_spd > 0.1 else 0.55))
 	if first_parried:
 		_release_attack_token()
+		_facing_locked = false
 		return
 
-	# Fast 2-hit faction combo follow-up on GOLD parryable strikes (Shock-Baton, Scrap-Cleaver, Plasma-Glaive, Katana!)
+	# Fast 2-hit faction combo follow-up on GOLD parryable strikes — strictly keeps committed facing direction!
 	if combo_hits >= 2 and not _pending_unblockable and get_tree() != null:
 		var f_dir := _facing_dir
 		var f_dmg := _pending_damage * 0.72
 		var f_reach := attack_range + 0.90
 		var f_dash := dash_spd * 0.65
 		get_tree().create_timer(0.24).timeout.connect(func() -> void:
-			if not is_instance_valid(self) or not is_alive() or state == AIState.STUNNED or GameState.is_ui_open():
+			if not is_instance_valid(self) or not is_alive() or state == AIState.STUNNED or state == AIState.GUARD or GameState.is_ui_open():
 				if is_instance_valid(self):
 					_release_attack_token()
 				return
 			_facing_dir = f_dir
+			_facing_locked = true
+			_strike_pose_timer = 0.22
 			velocity.x = float(f_dir) * f_dash
 			_attack_anim_timer = 0.28
 			_spawn_faction_slash_arc(arc_gold, 1.14, 1)
 			_apply_melee_hit_check(f_dmg, false, f_reach)
 			_release_attack_token()
 		)
+		_post_combo_pause_timer = randf_range(0.32, 0.52)
 	else:
 		_release_attack_token()
+		_post_combo_pause_timer = randf_range(0.25, 0.42)
 
 	state = AIState.RECOVER
 	_state_timer = float(_cfg.get("recover", 0.75))
@@ -764,10 +922,13 @@ func _execute_strike() -> void:
 func _apply_melee_hit_check(dmg: float, unblockable: bool, hit_reach: float) -> bool:
 	var parried := false
 	if _player_ref != null and is_instance_valid(_player_ref):
-		var dx := absf(_player_ref.global_position.x - global_position.x)
+		var rel_x := _player_ref.global_position.x - global_position.x
+		var dx := absf(rel_x)
 		var dy := absf(_player_ref.global_position.y - global_position.y)
 		var dz := absf(_player_ref.global_position.z - global_position.z)
-		if dx <= hit_reach and dy <= 1.75 and dz <= 1.45:
+		# Respect committed facing direction so rolling behind a swinging enemy cleanly avoids the hit!
+		var in_front_arc := (rel_x * float(_facing_dir)) >= -0.45
+		if in_front_arc and dx <= hit_reach and dy <= 1.75 and dz <= 1.45:
 			var combat_comp := _player_ref.get_node_or_null("CombatComponent") as CombatComponent
 			if combat_comp != null:
 				var outcome := combat_comp.receive_enemy_attack(self, dmg, unblockable)
@@ -808,10 +969,19 @@ func _update_sprite_visuals(delta: float) -> void:
 			_hardlight_shield_node.scale.x = float(_facing_dir)
 	if _sprite == null or state == AIState.DEAD:
 		return
+	if _hit_freeze_timer > 0.0:
+		return
 
 	var target_anim := "idle"
 	if state == AIState.STUNNED:
 		target_anim = "stunned"
+	elif state == AIState.GUARD:
+		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("guard"):
+			target_anim = "guard"
+		elif _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("parry"):
+			target_anim = "parry"
+		else:
+			target_anim = "idle"
 	elif _hurt_timer > 0.0:
 		target_anim = "hurt"
 	elif state == AIState.TELEGRAPH_RED and _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("attack_heavy"):
@@ -822,7 +992,7 @@ func _update_sprite_visuals(delta: float) -> void:
 		target_anim = "walk"
 
 	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(target_anim):
-		if _sprite.animation != target_anim:
+		if _sprite.animation != target_anim or not _sprite.is_playing():
 			_sprite.play(target_anim)
 	elif _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation("idle") and _sprite.animation != "idle":
 		_sprite.play("idle")

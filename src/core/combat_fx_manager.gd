@@ -403,12 +403,13 @@ func spawn_melee_slash_arc(
 	combo_step: int,
 	parry_riposte: bool = false,
 	custom_tint: Color = Color(0.0, 0.0, 0.0, 0.0),
-	custom_scale: float = 0.0
+	custom_scale: float = 0.0,
+	style: String = "slash"
 ) -> SlashArcVFX:
 	var host := _get_vfx_host()
 	if host == null:
 		return null
-	return SlashArcVFX.spawn_slash_arc(host, world_pos, facing_dir, combo_step, parry_riposte, custom_tint, custom_scale)
+	return SlashArcVFX.spawn_slash_arc(host, world_pos, facing_dir, combo_step, parry_riposte, custom_tint, custom_scale, style)
 
 
 func spawn_impact_sparks(world_pos: Vector3, hit_dir: Vector3, tint: Color, count: int = 12, speed_scale: float = 1.0) -> CombatImpactVFX:

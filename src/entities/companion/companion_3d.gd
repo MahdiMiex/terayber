@@ -712,7 +712,7 @@ func _apply_assist_dash_impact() -> void:
 	if target.has_method("shatter_hardlight_shield"):
 		target.call("shatter_hardlight_shield", "KAIRO BLITZ SHATTER!")
 	if target.has_method("receive_player_hit"):
-		target.call("receive_player_hit", dmg, global_position, Vector3(float(_assist_dir) * 3.8, 1.2, 0.0))
+		target.call("receive_player_hit", dmg, global_position, Vector3(float(_assist_dir) * 3.8, 1.2, 0.0), {"kind": "blitz", "guard_break": true})
 	if target.has_method("trigger_stagger_window"):
 		target.call("trigger_stagger_window", ASSIST_STAGGER_SEC, "DISRUPTED!", true)
 	GameState.spawn_floating_text(target.global_position + Vector3(0.0, 1.95, 0.0), "KAIRO -%d" % int(round(dmg)), AMBER_BLITZ_COLOR)
@@ -720,7 +720,19 @@ func _apply_assist_dash_impact() -> void:
 
 func _tick_melee_combo(delta: float) -> void:
 	_state_timer = maxf(0.0, _state_timer - delta)
-	velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+	# Track target softly if enemy is sliding from knockback so Kairo doesn't whiff follow-ups
+	if not _combo_hit_applied and _target_enemy != null and is_instance_valid(_target_enemy) and _is_enemy_alive(_target_enemy):
+		var gap_x := _target_enemy.global_position.x - global_position.x
+		var abs_gap := absf(gap_x)
+		if abs_gap > 1.55 and abs_gap < 4.25:
+			var chase_dir := 1.0 if gap_x >= 0.0 else -1.0
+			_combo_step_dir = int(chase_dir)
+			_facing_dir = _combo_step_dir
+			velocity.x = move_toward(velocity.x, chase_dir * clampf(abs_gap * 3.8, 5.2, 10.2), 28.0 * delta)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 	velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
 
 	if not _combo_hit_applied and _state_timer <= 0.14:
@@ -730,13 +742,15 @@ func _tick_melee_combo(delta: float) -> void:
 
 	if _state_timer <= 0.0:
 		if state == CompanionState.COMBO_1 and _target_enemy != null and is_instance_valid(_target_enemy) and _is_enemy_alive(_target_enemy):
-			if absf(_target_enemy.global_position.x - global_position.x) <= 2.75:
+			var dist_x := absf(_target_enemy.global_position.x - global_position.x)
+			if dist_x <= 4.10:
 				state = CompanionState.COMBO_2
 				_state_timer = 0.24
 				_combo_hit_applied = false
 				_combo_step_dir = 1 if _target_enemy.global_position.x >= global_position.x else -1
 				_facing_dir = _combo_step_dir
-				velocity.x = float(_combo_step_dir) * 5.2
+				var follow_spd := clampf(maxf(5.2, dist_x * 3.4), 5.2, 10.6)
+				velocity.x = float(_combo_step_dir) * follow_spd
 				_play_sfx("melee_swing", -6.5, 0.08, 1.18)
 				return
 		state = CompanionState.FOLLOW
@@ -748,7 +762,8 @@ func _apply_companion_combo_hit(is_second: bool) -> void:
 	if target == null or not is_instance_valid(target) or not _is_enemy_alive(target):
 		return
 	var dpos := target.global_position - global_position
-	if absf(dpos.x) > 2.65 or absf(dpos.y) > 1.90 or absf(dpos.z) > 1.65:
+	# Generous vertical & knockback reach so Kairo connects on uppercut/push-kick follow-ups
+	if absf(dpos.x) > 2.90 or absf(dpos.y) > 2.35 or absf(dpos.z) > 1.70:
 		return
 
 	var is_boss := target is EnemyBoss
@@ -765,7 +780,7 @@ func _apply_companion_combo_hit(is_second: bool) -> void:
 
 	_play_sfx("melee_hit", -6.5, 0.08, 1.12 if is_second else 1.04)
 	if target.has_method("receive_player_hit"):
-		target.call("receive_player_hit", dmg, global_position, Vector3(float(_combo_step_dir) * 1.6, 0.5, 0.0))
+		target.call("receive_player_hit", dmg, global_position, Vector3(float(_combo_step_dir) * 1.6, 0.5, 0.0), {"kind": "kairo", "guard_break": false})
 	GameState.spawn_floating_text(target.global_position + Vector3(0.0, 1.78, 0.0), "-%d" % int(round(dmg)), AMBER_SLASH_COLOR)
 
 

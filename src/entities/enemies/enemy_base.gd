@@ -12,7 +12,8 @@ enum AIState {
 	TELEGRAPH_RED,
 	RECOVER,
 	STUNNED,
-	DEAD
+	DEAD,
+	GUARD
 }
 
 @export var enemy_archetype: String = "bat_brawler"
@@ -60,6 +61,18 @@ var _telegraph_pulse: float = 0.0
 var _recoil_tilt: float = 0.0
 var _attack_is_heavy: bool = false
 var _stagger_label_cooldown: float = 0.0
+var _sprite_base_y: float = 0.86
+var _telegraph_duration: float = 0.45
+var _strike_pose_timer: float = 0.0
+var _facing_locked: bool = false
+var _knockback_slide_timer: float = 0.0
+var _knockback_dust_cd: float = 0.0
+var _is_tripped: bool = false
+var _tripped_dir: float = 1.0
+var _hit_freeze_timer: float = 0.0
+var _last_wall_usec: int = 0
+var _dust_mesh: QuadMesh = null
+var _dust_mat: StandardMaterial3D = null
 
 var _sprite: AnimatedSprite3D
 var _sprite_mat: ShaderMaterial
@@ -142,7 +155,8 @@ func _configure_sprite_for_frames(
 	_sprite.sprite_frames = sf
 	_sprite.pixel_size = px_sz
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sprite.position = Vector3(0.0, frame_h * px_sz * 0.5, 0.0)
+	_sprite_base_y = frame_h * px_sz * 0.5
+	_sprite.position = Vector3(0.0, _sprite_base_y, 0.0)
 	if sf != null and sf.has_animation("idle"):
 		_sprite.play("idle")
 	_sprite_mat = PixelArtFactory.apply_harmonized_sprite_shader(_sprite, {
@@ -179,20 +193,62 @@ func hold_for_parry_lunge(sec: float) -> void:
 		_state_timer = maxf(_state_timer, sec)
 
 
-func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3) -> void:
+func is_guarding() -> bool:
+	return state == AIState.GUARD
+
+
+func receive_player_hit(damage: float, from_pos: Vector3, knockback: Vector3, hit_info: Dictionary = {}) -> String:
 	if not is_alive():
-		return
+		return "IGNORED"
 	if _is_sleeping:
 		_wake_from_distance_sleep()
+	var reaction_kind := str(hit_info.get("kind", "light"))
 	var mult := 1.45 if state == AIState.STUNNED else 1.0
 	health.take_damage(damage * mult)
-	_hurt_timer = 0.22
 	var kdir := 1.0 if (knockback.x > 0.05 or (absf(knockback.x) <= 0.05 and global_position.x >= from_pos.x)) else -1.0
-	_recoil_tilt = -16.0 * kdir
-	if _sprite != null:
-		_sprite.scale = Vector3(1.13, 0.89, 1.0)
-	velocity.x = knockback.x * _knockback_scale
-	velocity.y = maxf(velocity.y, knockback.y * _knockback_scale)
+
+	if reaction_kind == "sweep":
+		_hurt_timer = 0.28
+		_hit_freeze_timer = maxf(_hit_freeze_timer, 0.048)
+		velocity.x = knockback.x * _knockback_scale
+		if is_on_floor():
+			_spawn_enemy_dust_puff(global_position, 7)
+		if not (self is EnemyBoss) and is_on_floor():
+			_is_tripped = true
+			_tripped_dir = kdir
+			_recoil_tilt = 26.0 * kdir
+			var trip_sec := maxf(0.85, float(hit_info.get("sweep_trip_sec", 0.85)))
+			trigger_stagger_window(trip_sec, "SWEPT!", true)
+		else:
+			_recoil_tilt = -12.0 * kdir
+	elif reaction_kind == "uppercut":
+		_hurt_timer = 0.28
+		_hit_freeze_timer = maxf(_hit_freeze_timer, 0.045)
+		_recoil_tilt = 15.0 * kdir
+		velocity.x = knockback.x * _knockback_scale
+		var pop_scale := 0.28 if (self is EnemyBoss) else maxf(0.65, _knockback_scale)
+		velocity.y = maxf(velocity.y, knockback.y * pop_scale)
+		if is_on_floor():
+			_spawn_enemy_dust_puff(global_position, 5)
+	elif reaction_kind == "push" or reaction_kind == "heavy" or reaction_kind == "sidearm" or reaction_kind == "blitz":
+		_hurt_timer = 0.26
+		_hit_freeze_timer = maxf(_hit_freeze_timer, 0.056)
+		_recoil_tilt = -21.0 * kdir
+		_knockback_slide_timer = 0.30 if reaction_kind == "push" else 0.22
+		velocity.x = knockback.x * _knockback_scale
+		velocity.y = maxf(velocity.y, knockback.y * _knockback_scale)
+		if is_on_floor() and absf(velocity.x) > 1.8:
+			_spawn_enemy_dust_puff(global_position, 6)
+	else:
+		_hurt_timer = 0.20
+		_hit_freeze_timer = maxf(_hit_freeze_timer, 0.032)
+		_recoil_tilt = -13.0 * kdir
+		velocity.x = knockback.x * _knockback_scale
+		velocity.y = maxf(velocity.y, knockback.y * _knockback_scale)
+
+	if _sprite != null and not _is_tripped:
+		_sprite.scale = Vector3(1.05, 0.96, 1.0)
+	return "HIT"
 
 
 func apply_parry_counter(damage: float, stun_duration: float, from_pos: Vector3) -> void:
@@ -233,6 +289,12 @@ func trigger_stagger_window(duration: float, callout_text: String = "", play_sta
 
 
 func _physics_process(delta: float) -> void:
+	var now_usec := Time.get_ticks_usec()
+	var unscaled_dt := clampf(float(now_usec - _last_wall_usec) / 1000000.0, 0.0, 0.05) if _last_wall_usec > 0 else delta
+	_last_wall_usec = now_usec
+	if _hit_freeze_timer > 0.0:
+		_hit_freeze_timer = maxf(0.0, _hit_freeze_timer - unscaled_dt)
+
 	_update_active_projectiles(delta)
 
 	if state == AIState.DEAD or GameState.is_ui_open():
@@ -244,8 +306,18 @@ func _physics_process(delta: float) -> void:
 		_slow_timer = maxf(0.0, _slow_timer - delta)
 	if _attack_anim_timer > 0.0:
 		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
+		if _attack_anim_timer <= 0.0 and state != AIState.TELEGRAPH_YELLOW and state != AIState.TELEGRAPH_RED:
+			_facing_locked = false
+	if _strike_pose_timer > 0.0:
+		_strike_pose_timer = maxf(0.0, _strike_pose_timer - delta)
+	if _knockback_slide_timer > 0.0:
+		_knockback_slide_timer = maxf(0.0, _knockback_slide_timer - delta)
+	if _knockback_dust_cd > 0.0:
+		_knockback_dust_cd = maxf(0.0, _knockback_dust_cd - delta)
 	if _stagger_label_cooldown > 0.0:
 		_stagger_label_cooldown = maxf(0.0, _stagger_label_cooldown - delta)
+	if state != AIState.STUNNED:
+		_is_tripped = false
 
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		var tree := get_tree()
@@ -308,6 +380,12 @@ func set_patrol_bounds(min_x: float, max_x: float, min_z: float = -1.65, max_z: 
 func _apply_gravity_and_move(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y = maxf(velocity.y - 26.0 * delta, -16.0)
+	elif _knockback_slide_timer > 0.0:
+		# Realistic ground friction skid on heavy hits & push kicks
+		velocity.x = move_toward(velocity.x, 0.0, 12.5 * delta)
+		if absf(velocity.x) > 2.4 and _knockback_dust_cd <= 0.0:
+			_knockback_dust_cd = 0.11
+			_spawn_enemy_dust_puff(global_position, 3)
 	if use_patrol_bounds:
 		if global_position.x <= patrol_min_x + 0.04 and velocity.x < 0.0:
 			velocity.x = 0.0
@@ -342,13 +420,49 @@ func _get_target_animation() -> String:
 func _update_sprite_visuals(delta: float) -> void:
 	if _sprite != null:
 		_sprite.flip_h = _facing_dir < 0
-		_recoil_tilt = lerpf(_recoil_tilt, 0.0, 1.0 - exp(-16.0 * delta))
-		_sprite.rotation_degrees.z = _recoil_tilt
-		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+		_recoil_tilt = lerpf(_recoil_tilt, 0.0, 1.0 - exp(-15.0 * delta))
+
+		var pose_tilt := 0.0
+		var pose_ox := 0.0
+		var pose_oy := 0.0
+		if state == AIState.TELEGRAPH_YELLOW or state == AIState.TELEGRAPH_RED:
+			# Readable 3-phase anticipation pull-back before strike
+			var prog := clampf(1.0 - (_state_timer / maxf(0.06, _telegraph_duration)), 0.0, 1.0)
+			var ease_p := sin(prog * PI * 0.5)
+			var pull_deg := 18.0 if state == AIState.TELEGRAPH_RED else 13.0
+			pose_tilt = pull_deg * float(_facing_dir) * ease_p
+			pose_ox = -0.12 * float(_facing_dir) * ease_p
+			pose_oy = -0.04 * ease_p
+		elif _strike_pose_timer > 0.0:
+			# Decisive forward strike lunge lean
+			var strike_t := clampf(_strike_pose_timer / 0.24, 0.0, 1.0)
+			pose_tilt = (-18.0 if _attack_is_heavy else -13.0) * float(_facing_dir) * strike_t
+			pose_ox = 0.15 * float(_facing_dir) * strike_t
+		elif state == AIState.GUARD:
+			# Braced frontal guard posture
+			pose_tilt = 9.5 * float(_facing_dir)
+			pose_ox = -0.06 * float(_facing_dir)
+			pose_oy = -0.045
+		elif state == AIState.STUNNED and _is_tripped:
+			# Tripped & recovering posture from Low Leg Sweep
+			var rec_t := clampf(_state_timer / 0.35, 0.0, 1.0)
+			pose_tilt = 28.0 * _tripped_dir * rec_t
+			pose_oy = -0.18 * rec_t
+
+		var target_rot := pose_tilt + _recoil_tilt
+		_sprite.rotation_degrees.z = lerpf(_sprite.rotation_degrees.z, target_rot, 1.0 - exp(-22.0 * delta))
+		var target_pos := Vector3(pose_ox, _sprite_base_y + pose_oy, 0.0)
+		_sprite.position = _sprite.position.lerp(target_pos, 1.0 - exp(-20.0 * delta))
+		_sprite.scale = _sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-15.0 * delta))
+
 		if state != AIState.DEAD and _sprite.sprite_frames != null:
-			var target_anim := _get_target_animation()
-			if _sprite.sprite_frames.has_animation(target_anim) and _sprite.animation != target_anim:
-				_sprite.play(target_anim)
+			if _hit_freeze_timer > 0.0:
+				_sprite.pause()
+			else:
+				var target_anim := _get_target_animation()
+				if _sprite.sprite_frames.has_animation(target_anim):
+					if _sprite.animation != target_anim or not _sprite.is_playing():
+						_sprite.play(target_anim)
 		if _sprite_mat != null:
 			var cur_flash := maxf(_hit_flash_amount, health.current_hit_flash if health != null else 0.0)
 			if cur_flash > MAX_ENEMY_HIT_FLASH:
@@ -400,8 +514,39 @@ func _hide_telegraph() -> void:
 
 func _on_stun_changed(is_stunned: bool) -> void:
 	if not is_stunned and state == AIState.STUNNED and is_alive():
+		_is_tripped = false
 		_hide_telegraph()
 		state = AIState.CHASE
+
+
+func _spawn_enemy_dust_puff(world_pos: Vector3, count: int = 5) -> void:
+	var scene_root := _get_vfx_host()
+	if DisplayServer.get_name() == "headless" or scene_root == null:
+		return
+	if _dust_mesh == null:
+		_dust_mesh = VfxFactory.create_foot_dust_quad()
+	if _dust_mat == null:
+		_dust_mat = VfxFactory.get_soft_smoke_material(Color(0.70, 0.78, 0.86, 0.36))
+	var dust := GPUParticles3D.new()
+	dust.one_shot = true
+	dust.amount = maxi(2, count)
+	dust.lifetime = 0.28
+	dust.explosiveness = 0.92
+	dust.emitting = true
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 0.52, 0.10)
+	proc.spread = 80.0
+	proc.initial_velocity_min = 0.75
+	proc.initial_velocity_max = 1.9
+	proc.gravity = Vector3(0.0, -2.4, 0.0)
+	proc.scale_min = 0.45
+	proc.scale_max = 1.05
+	dust.process_material = proc
+	dust.draw_pass_1 = _dust_mesh
+	dust.material_override = _dust_mat
+	scene_root.add_child(dust)
+	dust.global_position = world_pos + Vector3(0.0, 0.06, 0.06)
+	get_tree().create_timer(0.45, true, false, true).timeout.connect(dust.queue_free)
 
 
 func _on_ui_modal_state_changed(is_open: bool) -> void:
