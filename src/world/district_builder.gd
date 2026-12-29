@@ -2670,8 +2670,8 @@ func _build_biome_1_outskirts() -> void:
 
 	_spawn_npc("drifter", "Silas", "Highway Drifter", Vector3(-67.2, 0.0, -1.35), {
 		"ambient": true, "archetype": "commuter_umbrella", "patrol_radius": 0.0, "flip_h": true,
-		"bubble_text": "Keep heading west — Mara's homestead still harvests real golden wheat.",
-		"talk_line": "Past the waystation, the wheat fields open wide. Mara tends the old barn west of here, and beyond her ridge sits the ancient Sky-Gate."
+		"bubble_text": "Keep heading west — Tessa's homestead still harvests real golden wheat.",
+		"talk_line": "Past the waystation, the wheat fields open wide. Tessa tends the old barn west of here, and beyond her ridge sits the ancient Sky-Gate."
 	})
 
 	# Vista 2 Hero Landmark: Rusted Half-Buried Combine Harvester (X = -75.5, Z = -6.8) + Fluttering Red-and-Gold Field Pennants!
@@ -2717,8 +2717,8 @@ func _build_biome_1_outskirts() -> void:
 	# Parked Exile Caravan (X = -105.0, Z = -4.3)
 	_spawn_exile_caravan(Vector3(-105.0, 0.0, -4.3), _world_root)
 
-	# Homesteader Mara (X = -88.0), Last Harvest Radio Log Terminal (X = -96.0) & Old-World Supply Stash (X = -108.0)
-	_spawn_npc("homesteader_mara", "Homesteader Mara", "Last Harvest Keeper", Vector3(-88.0, 0.0, -2.25), {
+	# Homesteader Tessa (X = -88.0; internal ID homesteader_mara preserved), Last Harvest Radio Log Terminal (X = -96.0) & Old-World Supply Stash (X = -108.0)
+	_spawn_npc("homesteader_mara", "Homesteader Tessa", "Last Harvest Keeper", Vector3(-88.0, 0.0, -2.25), {
 		"flip_h": false,
 		"archetype": "homesteader_mara",
 		"rim_color": Color("#ffd98a"),

@@ -304,7 +304,7 @@ static func _get_kael_node(node_id: String) -> Dictionary:
 			})
 		"contacts":
 			return _merge(header, {
-				"text": "East in Night Market Strip (X=60), Dr. Mara runs a back-alley clinic — her diagnostic rig can crack Syndicate ciphers. Sora's stall sits right nearby at X=64.2, and Old Vance scavenges by the Outskirts camper west of your roof (X=-47.5).",
+				"text": "East in Night Market Strip (X=60), Dr. Mara runs a back-alley clinic — her diagnostic rig can crack Syndicate ciphers. Sora's stall sits right nearby at X=64.2, and Old Vance scavenges by the Outskirts camper west of your roof (X=-53.2).",
 				"options": [
 					{"label": "Got it, Kael.", "action": "close"}
 				]
@@ -660,8 +660,8 @@ static func _get_vance_node(node_id: String) -> Dictionary:
 static func _get_rourke_node(node_id: String) -> Dictionary:
 	var header := {
 		"speaker_id": "rourke",
-		"speaker_name": "CHIEF ROURKE // SCRAP-GUILD MECHANIC",
-		"faction_tag": "DISTRICT 07 VIADUCT // GRID RESISTANCE",
+		"speaker_name": "CHIEF ROURKE // PORT CRANE FOREMAN",
+		"faction_tag": "PORT SECTOR 07 // HARBOR RESISTANCE",
 		"voice_pitch": 0.86
 	}
 	var qm := _qm()
@@ -671,12 +671,12 @@ static func _get_rourke_node(node_id: String) -> Dictionary:
 	var has_cipher := GameState.varken_defeated or (qm != null and bool(qm.get("has_spire_cipher")))
 	var act2_done := qm != null and bool(qm.get("act2_completed"))
 	var siphon_cnt := int(qm.call("get_d07_siphon_count")) if qm != null and qm.has_method("get_d07_siphon_count") else 0
-	var kairo_note := "\n\n[KAIRO]: \"Rourke's right — those feeder arcs are pulling megawatts straight up into Spire Bio-Lab. Cut the two relays and Varken has to step out.\"" if GameState.companion_kairo_recruited else ""
+	var kairo_note := "\n\n[KAIRO]: \"Rourke's right — those crane substations are bleeding megawatts straight up into Spire Bio-Lab. Cut the two relays and Varken has to step out.\"" if GameState.companion_kairo_recruited else ""
 
 	match node_id:
 		"siphon_brief":
 			return _merge(header, {
-				"text": "Good — take +35 Scrap and +150 Credits from the Scrap-Guild chest. Push east past Rust-Market Arcade (Broker Nyx is holed up at X=+92). Siphon Relay #1 sits on the Collapsed Highway at X=+192 under the sparking power lines; Relay #2 is buried inside the Underpass Foundry at X=+288. Overload both with [E] or [Q]!" + kairo_note,
+				"text": "Good — take +35 Scrap and +150 Credits from the dock crew chest. Push east past the Container Yard (Broker Nyx works her dockside booth at X=+92). Siphon Relay #1 sits at Berth 03 Freight Corridor (X=+192); Relay #2 is rigged beneath the gantry cranes in the Heavy Lift Yard (X=+288). Overload both with [E] or [Q]!" + kairo_note,
 				"options": [
 					{"label": "What happens once both relays go dark?", "action": "goto:varken_warning"},
 					{"label": "I'll sever both Siphon Relays.", "action": "close"}
@@ -684,14 +684,14 @@ static func _get_rourke_node(node_id: String) -> Dictionary:
 			})
 		"varken_warning":
 			return _merge(header, {
-				"text": "Cutting both relays drops the 440KV lockout on SPIRE LIFT A3 (X=+372), and it'll smoke EXO-COMMANDER VARKEN right out into the Lazarus Substation Arena (X=+344). Watch his yellow 3-bolt plasma salvos — parry 'em back and dodge his red shockwave slam.",
+				"text": "Cutting both relays drops the 440KV lockout on SPIRE LIFT A3 (X=+372), and it'll smoke EXO-COMMANDER VARKEN right out onto the Berth 05 Pierhead Arena (X=+344). Watch his yellow 3-bolt plasma salvos — parry 'em back and dodge his red shockwave slam.",
 				"options": [
 					{"label": "Back.", "action": "goto:root"}
 				]
 			})
 		"act2_done":
 			return _merge(header, {
-				"text": "The grid's finally stabilizing — whole Rust-Market just lit back up! You dropped Varken and shattered the Lazarus Siphon. SPIRE LIFT A3 at X=+372 is green and waiting to take you straight into the Syndicate Spire!",
+				"text": "The harbor grid's finally stabilizing — every berth and gantry crane just lit back up! You dropped Varken and shattered the Lazarus Siphon. SPIRE LIFT A3 at X=+372 is green and waiting to take you straight into the Syndicate Spire!",
 				"options": [
 					{"label": "Heading up to the Spire now, Chief.", "action": "close"}
 				]
@@ -699,7 +699,7 @@ static func _get_rourke_node(node_id: String) -> Dictionary:
 
 	if q3_active and has_cipher and not act2_done:
 		return _merge(header, {
-			"text": "By the forge — you actually dropped Varken and cut the Lazarus Siphon! Power's already stabilizing across the viaduct. Log that Spire Access Cipher and claim the Guild's final bonus." + kairo_note,
+			"text": "By the cranes — you actually dropped Varken and cut the Lazarus Siphon! Power's already stabilizing across the berths. Log that Spire Access Cipher and claim the dock crew's final bonus." + kairo_note,
 			"options": [
 				{"label": "[TURN IN] Complete Blackout Breaker (+Overpass Crimson & Spire Clearance)", "action": "complete_act2_03"},
 				{"label": "Stay sharp, Chief.", "action": "close"}
@@ -707,34 +707,34 @@ static func _get_rourke_node(node_id: String) -> Dictionary:
 		})
 	elif q1_active or (not q2_active and not q3_active and not act2_done):
 		return _merge(header, {
-			"text": "Watch your boots on the viaduct, runner — whole District 07 grid is frying! The Syndicate's Lazarus Bio-Lab up in the Spire spliced two armored Siphon Relays into our civilian transformers. They're bleeding the slums into rolling blackouts to feed Director Vex's neural-harvest pods — and locking SPIRE LIFT A3 behind a 440KV lockout." + kairo_note,
+			"text": "Watch your boots on the quay, runner — Port Sector 07's whole harbor grid is arcing! The Syndicate's Lazarus Bio-Lab up in the Spire spliced two armored Siphon Relays into our crane substations. They're bleeding the docks dry to feed Director Orlov's neural-harvest pods — and locking SPIRE LIFT A3 behind a 440KV lockout." + kairo_note,
 			"options": [
 				{"label": "[ACCEPT] I'll sabotage both Lazarus Siphon Relays (+35 Scrap, +150 Credits).", "action": "complete_rourke_01"},
-				{"label": "Who's guarding the Substation?", "action": "goto:varken_warning"},
+				{"label": "Who's guarding the Pierhead Arena?", "action": "goto:varken_warning"},
 				{"label": "I'll check in with Broker Nyx too.", "action": "close"}
 			]
 		})
 	elif q2_active:
 		return _merge(header, {
-			"text": "You've knocked out %d/2 Lazarus Siphon Relays. Relay #1 is along the sparking Collapsed Highway (X=+192) and Relay #2 is past the blast furnaces in the Underpass Foundry (X=+288). Hit 'em with [E] or [Q] — and check the foundry manifest at X=+266 if you want proof of what they're hauling." % siphon_cnt + kairo_note,
+			"text": "You've knocked out %d/2 Lazarus Siphon Relays. Relay #1 sits along Berth 03 Freight Corridor (X=+192) and Relay #2 is beneath the gantry cranes in the Heavy Lift Yard (X=+288). Hit 'em with [E] or [Q] — and check Freight Manifest #409 at X=+266 if you want proof of what they're hauling." % siphon_cnt + kairo_note,
 			"options": [
 				{"label": "Intel on Exo-Commander Varken?", "action": "goto:varken_warning"},
-				{"label": "Back to the Power Corridor.", "action": "close"}
+				{"label": "Back to the berths.", "action": "close"}
 			]
 		})
 	elif q3_active:
 		return _merge(header, {
-			"text": "Both Siphon Relays are fried and the power surges stopped! That means EXO-COMMANDER VARKEN just deployed at the Lazarus Substation Arena (X=+344). Drop him and SPIRE LIFT A3 at X=+372 is yours!" + kairo_note,
+			"text": "Both Siphon Relays are fried and the crane surges stopped! That means EXO-COMMANDER VARKEN just deployed on the Berth 05 Pierhead Arena (X=+344). Drop him and SPIRE LIFT A3 at X=+372 is yours!" + kairo_note,
 			"options": [
 				{"label": "Tactical rundown on Varken.", "action": "goto:varken_warning"},
-				{"label": "On my way to the Substation.", "action": "close"}
+				{"label": "On my way to Berth 05.", "action": "close"}
 			]
 		})
 	else:
 		return _merge(header, {
-			"text": "District 07's lights are ours again, runner. Wear that Copper Forge tint with pride — and ride SPIRE LIFT A3 (X=+372) or the Metro behind me at X=0 straight up to Director Vex's doorstep.",
+			"text": "Port Sector 07's cranes are ours again, runner. Wear that Copper Forge tint with pride — and ride SPIRE LIFT A3 (X=+372) or the Metro behind me at X=0 straight up to Director Orlov's doorstep.",
 			"options": [
-				{"label": "Keep the viaduct running, Chief.", "action": "close"}
+				{"label": "Keep the harbor running, Chief.", "action": "close"}
 			]
 		})
 
@@ -742,8 +742,8 @@ static func _get_rourke_node(node_id: String) -> Dictionary:
 static func _get_nyx_node(node_id: String) -> Dictionary:
 	var header := {
 		"speaker_id": "nyx",
-		"speaker_name": "BROKER NYX // D07 INFORMANT",
-		"faction_tag": "RUST-MARKET ARCADE // SIGNAL BROKER",
+		"speaker_name": "BROKER NYX // PORT 07 INFORMANT",
+		"faction_tag": "CONTAINER YARD // DOCKSIDE BROKER",
 		"voice_pitch": 0.96
 	}
 	var qm := _qm()
@@ -754,27 +754,27 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 	var act2_done := qm != null and bool(qm.get("act2_completed"))
 	var siphon_cnt := int(qm.call("get_d07_siphon_count")) if qm != null and qm.has_method("get_d07_siphon_count") else 0
 	var stim_full := GameState.med_stims >= GameState.max_med_stims
-	var kairo_note := "\n\n[KAIRO]: \"Nyx's signal map checks out — the missing Sector 04 convoys all routed through that foundry lift.\"" if GameState.companion_kairo_recruited else ""
+	var kairo_note := "\n\n[KAIRO]: \"Nyx's signal map checks out — the missing Sector 04 convoys all routed through these container berths.\"" if GameState.companion_kairo_recruited else ""
 
 	match node_id:
 		"convoy_brief":
 			return _merge(header, {
-				"text": "Here's +35 Scrap and +150 Credits to keep your edge sharp. Climb the Y=3.5 iron catwalk above Rust-Market if you want to bypass the lower laser gate. East past the market lies the short-circuiting Power Corridor (Siphon Relay #1 at X=+192) and the Underpass Foundry (Siphon Relay #2 at X=+288). Kill both relays with [E] or [Q]!" + kairo_note,
+				"text": "Here's +35 Scrap and +150 Credits to keep your edge sharp. Climb the stacked container decks and gantry catwalks above the Container Yard if you want to bypass the lower laser gate. East past Berth 02 lies Berth 03 Freight Corridor (Siphon Relay #1 at X=+192) and the Heavy Lift Yard (Siphon Relay #2 at X=+288). Kill both relays with [E] or [Q]!" + kairo_note,
 				"options": [
-					{"label": "What's waiting past the Foundry?", "action": "goto:varken_intel"},
-					{"label": "Moving out into the Power Corridor.", "action": "close"}
+					{"label": "What's waiting past the Heavy Lift Yard?", "action": "goto:varken_intel"},
+					{"label": "Moving out along the berths.", "action": "close"}
 				]
 			})
 		"varken_intel":
 			return _merge(header, {
-				"text": "Past the blast furnaces sits the Lazarus Substation Arena (X=+344). Once both Siphon Relays drop, EXO-COMMANDER VARKEN deploys to defend SPIRE LIFT A3 (X=+372). Parry his yellow 3-bolt plasma salvos, dodge his red shockwave slam, and punish him during stagger.",
+				"text": "Past the Heavy Lift gantry cranes sits the Berth 05 Pierhead Arena (X=+344). Once both Siphon Relays drop, EXO-COMMANDER VARKEN deploys to defend SPIRE LIFT A3 (X=+372). Parry his yellow 3-bolt plasma salvos, dodge his red shockwave slam, and punish him during stagger.",
 				"options": [
 					{"label": "Back.", "action": "goto:root"}
 				]
 			})
 		"act2_done":
 			return _merge(header, {
-				"text": "Varken is down and the Blackout Corridor is broken! Your Spire Access Cipher, Copper Forge & Overpass Crimson tints are all synced. [ACT 3] SYNDICATE SPIRE & BIO-LAB is open — board SPIRE LIFT A3 at X=+372 or the Metro at X=0!",
+				"text": "Varken is down and the harbor siphon is broken! Your Spire Access Cipher, Copper Forge & Overpass Crimson tints are all synced. [ACT 3] SYNDICATE SPIRE & BIO-LAB is open — board SPIRE LIFT A3 at X=+372 or the Metro at X=0!",
 				"options": [
 					{"label": "Heading up to the Syndicate Spire now.", "action": "close"}
 				]
@@ -790,7 +790,7 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 		})
 	elif q1_active or (not q2_active and not q3_active and not act2_done):
 		return _merge(header, {
-			"text": "Welcome to Rust-Market Arcade, runner. Between Marauder raids and rolling blackouts, District 07's on life support. The Syndicate's Lazarus Bio-Lab is draining our grid through two armored Siphon Relays (X=+192 & X=+288) to power Director Vex's harvest pods and lock down SPIRE LIFT A3." + kairo_note,
+			"text": "Welcome to the Container Yard, runner. Between dockside raiders and rolling crane blackouts, Port Sector 07's on life support. The Syndicate's Lazarus Bio-Lab is draining our harbor grid through two armored Siphon Relays (X=+192 & X=+288) to power Director Orlov's harvest pods and lock down SPIRE LIFT A3." + kairo_note,
 			"options": [
 				{"label": "[ACCEPT] I'll sever both Lazarus Siphon Relays (+35 Scrap, +150 Credits).", "action": "complete_act2_01"},
 				{"label": "What kind of resistance is ahead?", "action": "goto:varken_intel"},
@@ -799,7 +799,7 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 		})
 	elif q2_active:
 		return _merge(header, {
-			"text": "Siphon Relays sabotaged: %d/2. Hit Relay #1 on the Collapsed Highway (X=+192) and Relay #2 in the Underpass Foundry (X=+288) with [E] or [Q]. Grab the downed convoy blackbox along the way if you want extra Syndicate intel." % siphon_cnt + kairo_note,
+			"text": "Siphon Relays sabotaged: %d/2. Hit Relay #1 on Berth 03 Freight Corridor (X=+192) and Relay #2 in the Heavy Lift Yard (X=+288) with [E] or [Q]. Grab the downed convoy blackbox along the way if you want extra Syndicate intel." % siphon_cnt + kairo_note,
 			"options": [
 				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
 				{"label": "Intel on Exo-Commander Varken?", "action": "goto:varken_intel"},
@@ -808,7 +808,7 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 		})
 	elif q3_active:
 		return _merge(header, {
-			"text": "Both Siphon Relays are dark — EXO-COMMANDER VARKEN just stepped onto the Lazarus Substation Arena at X=+344. Bring him down to unlock SPIRE LIFT A3 (X=+372)!" + kairo_note,
+			"text": "Both Siphon Relays are dark — EXO-COMMANDER VARKEN just stepped onto the Berth 05 Pierhead Arena at X=+344. Bring him down to unlock SPIRE LIFT A3 (X=+372)!" + kairo_note,
 			"options": [
 				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
 				{"label": "Tactical briefing on Varken.", "action": "goto:varken_intel"},
@@ -817,7 +817,7 @@ static func _get_nyx_node(node_id: String) -> Dictionary:
 		})
 	else:
 		return _merge(header, {
-			"text": "District 07's grid is free and SPIRE LIFT A3 (X=+372) is green! Ride the lift straight into the Syndicate Spire & Bio-Lab, or take the Metro at X=0 back to Sector 04.",
+			"text": "Port Sector 07's harbor grid is free and SPIRE LIFT A3 (X=+372) is green! Ride the lift straight into the Syndicate Spire & Bio-Lab, or take the Metro at X=0 back to Sector 04.",
 			"options": [
 				{"label": "[STIMS FULL]" if stim_full else "[SUPPLY] Buy Field Med-Stim (+45 HP) — 65 Credits", "action": "nyx_buy_stim", "disabled": stim_full or GameState.credits < 65},
 				{"label": "Stay sharp, Nyx.", "action": "close"}
@@ -981,7 +981,7 @@ static func _get_elena_node(node_id: String) -> Dictionary:
 
 	if vex_dead:
 		return _merge(header, {
-			"text": "You actually brought down Director Vex! The neural tether across the Cryo-Pods just dropped to safe standby — head east to the Mainframe Core (X=+372) and execute Protocol Zero before SpireCorp tries to reboot it.",
+			"text": "You actually brought down Director Orlov! The neural tether across the Cryo-Pods just dropped to safe standby — head east to the Mainframe Core (X=+372) and execute Protocol Zero before SpireCorp tries to reboot it.",
 			"options": [
 				{"label": "I'll finish Protocol Zero right now.", "action": "close"}
 			]
@@ -991,14 +991,14 @@ static func _get_elena_node(node_id: String) -> Dictionary:
 		return _merge(header, {
 			"text": "Blast Gate #2 is wide open! Stay sharp through the Director's Observation Gallery — Aegis Shieldbearers guard the Reactor Blast Vault (X=+308). Shatter their hard-light shields with [Q] Hack, Kairo's [C] Blitz Dash, or a Perfect Parry.",
 			"options": [
-				{"label": "We'll cut straight through to Director Vex.", "action": "close"}
+				{"label": "We'll cut straight through to Director Orlov.", "action": "close"}
 			]
 		})
 
 	match node_id:
 		"truth":
 			return _merge(header, {
-				"text": "[2/3] District 07's rolling blackouts weren't just power theft. Vex wired District 07's entire grid into these Cryo-Pods to run a continuous neural-upload compiler — harvesting minds from Sector 04's 'quarantined' missing citizens to build an immortal corporate hive-mind inside the Reactor Core.",
+				"text": "[2/3] Port Sector 07's rolling blackouts weren't just power theft. Orlov wired the harbor's entire grid into these Cryo-Pods to run a continuous neural-upload compiler — harvesting minds from Sector 04's 'quarantined' missing citizens to build an immortal corporate hive-mind inside the Reactor Core.",
 				"options": [
 					{"label": "How do I reach the Reactor Core and shut it down? ->", "action": "elena_share_intel"},
 					{"label": "Step back — I'll handle Aegis.", "action": "close"}
@@ -1006,16 +1006,16 @@ static func _get_elena_node(node_id: String) -> Dictionary:
 			})
 		"override_brief":
 			return _merge(header, {
-				"text": "[3/3] Push east into the Neural Server Spire and breach the Neural Override Console (X=+206) using [E] or [Q] Hack. That drops the laser bridge grid and unlocks Blast Gate #2 (X=+238) leading straight to Vex's Observation Gallery and the Reactor Blast Vault. I've uploaded my Lazarus Bio-Archive keys to your PDA.",
+				"text": "[3/3] Push east into the Neural Server Spire and breach the Neural Override Console (X=+206) using [E] or [Q] Hack. That drops the laser bridge grid and unlocks Blast Gate #2 (X=+238) leading straight to Orlov's Observation Gallery and the Reactor Blast Vault. I've uploaded my Lazarus Bio-Archive keys to your PDA.",
 				"options": [
 					{"label": "Got it — heading for the Neural Override Console (X=+206).", "action": "close"}
 				]
 			})
 		_:
 			return _merge(header, {
-				"text": "[1/3] Don't shoot — I'm Dr. Elena Vance, former Lead Neural Architect on Project Lazarus. I cracked this observation alcove when I saw where the freight manifests from Sector 04 and District 07 were actually coming from.",
+				"text": "[1/3] Don't shoot — I'm Dr. Elena Vance, former Lead Neural Architect on Project Lazarus. I cracked this observation alcove when I saw where the freight manifests from Sector 04 and Port Sector 07 were actually coming from.",
 				"options": [
-					{"label": "What is Director Vex really doing inside these pods? ->", "action": "goto:truth"},
+					{"label": "What is Director Orlov really doing inside these pods? ->", "action": "goto:truth"},
 					{"label": "Give me the bypass route to the Reactor Core.", "action": "elena_share_intel"},
 					{"label": "Stay out of sight.", "action": "close"}
 				]
@@ -1027,7 +1027,7 @@ static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:
 		"step2":
 			return {
 				"speaker_id": "nyx",
-				"speaker_name": "BROKER NYX // OVERPASS COMMS",
+				"speaker_name": "BROKER NYX // HARBOR COMMS",
 				"faction_tag": "ENCRYPTED SPIRE UPLINK [2/3]",
 				"voice_pitch": 0.96,
 				"text": "[2/3] Wait, runner — Mara's right that broadcasting exposes SpireCorp, but it also puts every corporate hunter on our backs. There's a cleaner cut: trigger Protocol Zero's hard-purge right now, incinerate Project Lazarus and every Syndicate ledger, and vanish off-grid.",
@@ -1041,7 +1041,7 @@ static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:
 				"speaker_name": "LAZARUS MAINFRAME // PROTOCOL ZERO",
 				"faction_tag": "EXECUTIVE CORE OVERRIDE [3/3]",
 				"voice_pitch": 1.0,
-				"text": "[3/3] PROTOCOL ZERO ARMED. Director Vex's neural locks are broken and Sector Zero's fate rests on your command:",
+				"text": "[3/3] PROTOCOL ZERO ARMED. Director Orlov's neural locks are broken and Sector Zero's fate rests on your command:",
 				"options": [
 					{"label": "[BROADCAST THE TRUTH] Expose Syndicate globally & liberate Sector 04", "action": "ending_broadcast"},
 					{"label": "[PURGE THE GRID] Hard-wipe Project Lazarus & vanish off-grid", "action": "ending_purge"}
@@ -1053,7 +1053,7 @@ static func _get_lazarus_mainframe_node(node_id: String) -> Dictionary:
 				"speaker_name": "DR. MARA // ENCRYPTED COMMS",
 				"faction_tag": "ROOFTOP SAFEHOUSE LINK [1/3]",
 				"voice_pitch": 1.04,
-				"text": "[1/3] You brought down Director Vex! I'm reading live telemetry from the Lazarus Mainframe — every neural harvest file from Sector Zero is unencrypted right in front of you. Route that archive to the city relays and SpireCorp collapses tonight.",
+				"text": "[1/3] You brought down Director Orlov! I'm reading live telemetry from the Lazarus Mainframe — every neural harvest file from Sector Zero is unencrypted right in front of you. Route that archive to the city relays and SpireCorp collapses tonight.",
 				"options": [
 					{"label": "[CONTINUE COMMS] Hear Broker Nyx's channel ->", "action": "goto:step2"}
 				]
@@ -1070,7 +1070,7 @@ static func _get_outskirts_scout_node(node_id: String) -> Dictionary:
 	match node_id:
 		"sky_rumor":
 			return _merge(base, {
-				"text": "Folks who hike past Homesteader Mara's windmill swear Old Harvest Road ends at an impossible stone Sky-Gate — ringed in blooming cherry saplings, rising straight above the smog deck. Worth seeing with your own eyes when you catch a breather.",
+				"text": "Folks who hike past Homesteader Tessa's windmill swear Old Harvest Road ends at an impossible stone Sky-Gate — ringed in blooming cherry saplings, rising straight above the smog deck. Worth seeing with your own eyes when you catch a breather.",
 				"options": [
 					{"label": "I'll head west and see it myself.", "action": "close"}
 				]
@@ -1088,7 +1088,7 @@ static func _get_outskirts_scout_node(node_id: String) -> Dictionary:
 static func _get_homesteader_mara_node(node_id: String) -> Dictionary:
 	var base := {
 		"speaker_id": "homesteader_mara",
-		"speaker_name": "HOMESTEADER MARA",
+		"speaker_name": "HOMESTEADER TESSA",
 		"faction_tag": "LAST HARVEST FRINGE",
 		"voice_pitch": 1.06
 	}
@@ -1097,7 +1097,7 @@ static func _get_homesteader_mara_node(node_id: String) -> Dictionary:
 			return _merge(base, {
 				"text": "Keep west past our grain silo and the exile caravan until the wheat gives way to cypresses and mossy stone lanterns. That ancient archway at the ridge is the Cloudhaven Sky-Gate — an Old World sanctuary untouched by SpireCorp. If you're carrying scrap, check the old supply stash near the caravan too.",
 				"options": [
-					{"label": "I'll check the Sky-Gate ridge. Thanks, Mara.", "action": "close"}
+					{"label": "I'll check the Sky-Gate ridge. Thanks, Tessa.", "action": "close"}
 				]
 			})
 		_:

@@ -3,11 +3,12 @@ extends CanvasLayer
 
 ## Upgraded Cyberpunk RPG Dialogue Overlay:
 ## - Pixel-art speaker portrait + Name + Faction/Title Tag
-## - Smooth typewriter text reveal (click / Space / Enter to skip)
-## - Procedural retro voice-blip synth SFX (muted in headless mode)
+## - Smooth silent typewriter text reveal (click / Space / Enter to skip)
+## - Zero voice/speech audio (procedural voice-blip synth disabled)
 ## - 2-4 clickable AND keyboard-selectable (1/2/3/4 or Up/Down + Enter) branching choices
 
 const CHARS_PER_SEC: float = 58.0
+const VOICE_BLIPS_ENABLED: bool = false
 
 var _panel: PanelContainer
 var _margin: MarginContainer
@@ -74,7 +75,7 @@ func _apply_mobile_safe_margins() -> void:
 
 
 func _setup_voice_synth() -> void:
-	if DisplayServer.get_name() == "headless":
+	if not VOICE_BLIPS_ENABLED or DisplayServer.get_name() == "headless":
 		return
 	_blip_player = AudioStreamPlayer.new()
 	_blip_player.bus = "SFX"
@@ -154,9 +155,10 @@ func _process(delta: float) -> void:
 		_body_label.visible_characters = shown
 
 	if shown > _last_blip_char and shown > 0:
-		var ch := _full_text.substr(shown - 1, 1)
-		if (shown % 3 == 1) and ch != " " and ch != "\n":
-			_play_voice_blip()
+		if VOICE_BLIPS_ENABLED:
+			var ch := _full_text.substr(shown - 1, 1)
+			if (shown % 3 == 1) and ch != " " and ch != "\n":
+				_play_voice_blip()
 		_last_blip_char = shown
 
 	if shown >= _full_text.length():
@@ -364,7 +366,7 @@ func _on_option_selected(action: String) -> void:
 
 
 func _play_voice_blip() -> void:
-	if _blip_player == null or DisplayServer.get_name() == "headless":
+	if not VOICE_BLIPS_ENABLED or _blip_player == null or DisplayServer.get_name() == "headless":
 		return
 	if not _blip_player.playing:
 		_blip_player.play()

@@ -78,6 +78,17 @@ func _ready() -> void:
 			zm.set(\"current_zone_scene\", \"res://scenes/district_07.tscn\")
 			GameState.update_player_district(player.global_position)
 
+	if not GameState.has_seen_radio_beat(\"act2_port07_arrival\"):
+		get_tree().create_timer(0.85).timeout.connect(_trigger_port07_arrival_comms)
+
+
+func _trigger_port07_arrival_comms() -> void:
+	if not is_inside_tree() or GameState.is_modal_open(\"main_menu\"):
+		return
+	if GameState.mark_radio_beat_seen(\"act2_port07_arrival\"):
+		GameState.push_radio_comms(\"mara\", \"DR. MARA // LONG-RANGE LINK\", \"Signal's barely cutting through the harbor relay noise — you're on local comms from here. Stay sharp.\", 4.3)
+		GameState.push_radio_comms(\"kael\", \"FIXER KAEL // TACTICAL PING\", \"Port Foreman Rourke holds Berth 01 Quay ahead; Broker Nyx works the Container Yard. Link up and kill the siphon.\", 4.4)
+
 
 func _on_npc_dialogue_requested(npc: Node3D) -> void:
 	if not GameState.is_ui_open() and npc is NPCContact:

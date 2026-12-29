@@ -735,12 +735,13 @@ func _build_subzone_1_atrium() -> void:
 		"talk_line": "Welcome to Level 100. Unauthorized transit past the sterilization turnstiles triggers Aegis response."
 	})
 
-	# Holographic Director Vex Transmission Projector #1 (X = +42.0, non-blocking!)
+	# Holographic Director Orlov Transmission Projector #1 (X = +42.0, non-blocking!)
 	_build_vex_holo_projector(
 		"VexHoloProjector_01",
 		Vector3(42.0, 0.0, -2.25),
 		36.5,
-		"DIRECTOR VEX [HOLO-FEED]: \"So District 07's blackout wasn't enough to bury you. Welcome to my Spire, runner — and your charming little courier.\""
+		"spire_holo_01",
+		"Port Sector 07 didn't bury you. Welcome to my Spire — Aegis will finish what Varken couldn't."
 	)
 
 	# First Atrium Aegis Patrol before Blast Gate #1
@@ -1462,12 +1463,13 @@ func _build_subzone_4_tactical_gallery() -> void:
 	# Centerpiece Holographic City-Grid Tactical Table (Sector 04 + District 07 conduits feeding the Spire!)
 	_build_holographic_city_grid_table(Vector3(272.0, 0.0, -3.55))
 
-	# Holographic Director Vex Transmission Projector #2 (X = +262.0, non-blocking!)
+	# Holographic Director Orlov Transmission Projector #2 (X = +262.0, non-blocking!)
 	_build_vex_holo_projector(
 		"VexHoloProjector_02",
 		Vector3(262.0, 0.0, -2.25),
 		256.0,
-		"DIRECTOR VEX [HOLO-FEED]: \"Look at the grid table. District 07's power, Sector 04's minds — all converging inside my Reactor Core. Aegis Guard: erase them.\""
+		"spire_holo_02",
+		"Port Sector 07's power and Sector 04's minds converge inside my Reactor Core. Aegis Guard — erase them."
 	)
 
 	# Executive Lore Terminal at X = +280.0 (Part 4 requirement!)
@@ -1838,10 +1840,10 @@ func _build_subzone_5_reactor_core() -> void:
 		mainframe.lazarus_mainframe_requested.connect(func() -> void: lazarus_mainframe_requested.emit())
 		_mainframe_ref = mainframe
 
-	# Final Boss: DIRECTOR VEX // LAZARUS PRIME (X = +352.0)
+	# Final Boss: DIRECTOR ORLOV // LAZARUS PRIME (X = +352.0)
 	# Strictly dormant at X <= 304, activates ONLY at X >= 316.0, strictly clamped inside [320.0, 376.0]!
 	if not _menu_showcase_mode and not GameState.lazarus_prime_defeated:
-		_boss_ref = _spawn_boss(Vector3(352.0, 0.0, -0.25), "lazarus_prime", "DIRECTOR VEX // LAZARUS PRIME")
+		_boss_ref = _spawn_boss(Vector3(352.0, 0.0, -0.25), "lazarus_prime", "DIRECTOR ORLOV // LAZARUS PRIME")
 		if _boss_ref != null:
 			_boss_ref.configure_arena_containment(VEX_TRIGGER_MIN_X, VEX_ARENA_MIN_X, VEX_ARENA_MAX_X)
 			_boss_ref.phase2_triggered.connect(_on_boss_phase2_triggered)
@@ -1855,7 +1857,7 @@ func _build_subzone_5_reactor_core() -> void:
 # HOLOGRAPHIC DIRECTOR VEX TRANSMISSION PROJECTORS (NON-BLOCKING!)
 # ==============================================================================
 
-func _build_vex_holo_projector(node_name: String, pos: Vector3, trigger_x: float, line: String) -> void:
+func _build_vex_holo_projector(node_name: String, pos: Vector3, trigger_x: float, beat_id: String, line: String) -> void:
 	var root := Node3D.new()
 	root.name = node_name
 	root.position = pos
@@ -1918,7 +1920,7 @@ void fragment() {
 	holo_pivot.add_child(ring_mi)
 
 	var tag := Label3D.new()
-	tag.text = "LIVE HOLO-TRANSMISSION // DIRECTOR VEX"
+	tag.text = "LIVE HOLO-TRANSMISSION // DIRECTOR ORLOV"
 	tag.font_size = 20
 	tag.pixel_size = 0.0044
 	tag.modulate = Color("#86f8ff")
@@ -1957,33 +1959,37 @@ void fragment() {
 		"light": hl,
 		"trigger_x": trigger_x,
 		"x": pos.x,
+		"beat_id": beat_id,
 		"line": line,
-		"triggered": false
+		"triggered": GameState.has_seen_radio_beat(beat_id)
 	})
 
 
 func _setup_kairo_story_triggers() -> void:
 	_kairo_story_triggers = [
 		{
+			"beat_id": "spire_kairo_01",
 			"x": 74.0,
-			"triggered": false,
+			"triggered": GameState.has_seen_radio_beat("spire_kairo_01"),
 			"line": "Cryo-pods wall to wall... SpireCorp really turned Level 100 into a human server farm."
 		},
 		{
+			"beat_id": "spire_kairo_02",
 			"x": 162.0,
-			"triggered": false,
-			"line": "Quantum Server Spire — watch those Hard-Light Shieldbearers! Call my Blitz Dash [C] or Hack [Q] to shatter 'em!"
+			"triggered": GameState.has_seen_radio_beat("spire_kairo_02"),
+			"line": "Watch those Hard-Light Shieldbearers! Hit [Q] Hack or call my [C] Blitz Dash to shatter their guard."
 		},
 		{
+			"beat_id": "spire_kairo_03",
 			"x": 298.0,
-			"triggered": false,
-			"line": "Reactor Blast Vault straight ahead. Director Vex is right behind that seal — ready when you are!"
+			"triggered": GameState.has_seen_radio_beat("spire_kairo_03"),
+			"line": "Reactor Blast Vault straight ahead. Director Orlov is right behind that seal — ready when you are."
 		}
 	]
 
 
 func _update_kairo_story_triggers(player_x: float) -> void:
-	if GameState.is_ui_open() or not GameState.companion_kairo_recruited:
+	if GameState.is_ui_open() or not GameState.companion_kairo_recruited or not GameState.companion_kairo_following:
 		return
 	var kairo := get_tree().get_first_node_in_group("companion_kairo") if get_tree() != null else null
 	for trig in _kairo_story_triggers:
@@ -1991,10 +1997,13 @@ func _update_kairo_story_triggers(player_x: float) -> void:
 			continue
 		if player_x >= float(trig["x"]):
 			trig["triggered"] = true
+			var beat_id := str(trig.get("beat_id", ""))
+			if not beat_id.is_empty() and not GameState.mark_radio_beat_seen(beat_id):
+				continue
 			var line := str(trig["line"])
 			if kairo != null and is_instance_valid(kairo) and kairo.has_method("trigger_story_bark"):
-				kairo.call("trigger_story_bark", line, 4.8)
-			GameState.push_notification("KAIRO: " + line)
+				kairo.call("trigger_story_bark", line, 4.4)
+			GameState.push_radio_comms("kairo", "KAIRO // COMBAT ALLY", line, 4.3)
 
 
 # ==============================================================================
@@ -2573,10 +2582,9 @@ func _update_holo_elements(delta: float, player_x: float) -> void:
 			ring.rotation.y -= delta * 1.4
 		if not _menu_showcase_mode and not bool(hp["triggered"]) and not GameState.is_ui_open() and player_x >= float(hp["trigger_x"]):
 			hp["triggered"] = true
-			GameState.push_notification(str(hp["line"]))
-			var am := get_node_or_null("/root/AudioManager")
-			if am != null and am.has_method("play_sfx"):
-				am.call("play_sfx", "ui_chime", -5.5, 0.04)
+			var beat_id := str(hp.get("beat_id", ""))
+			if beat_id.is_empty() or GameState.mark_radio_beat_seen(beat_id):
+				GameState.push_radio_comms("director_vex", "DIRECTOR ORLOV // HOLO-FEED", str(hp["line"]), 4.6)
 
 
 func _update_turbines_and_core(delta: float) -> void:

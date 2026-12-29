@@ -42,6 +42,27 @@ var _objective_fade_timer: float = 5.0
 var _toast_label: Label
 var _toast_timer: float = 0.0
 
+enum RadioCommsPhase { IDLE, ENTER, HOLD, EXIT, GAP }
+const RADIO_ENTER_SEC: float = 0.22
+const RADIO_EXIT_SEC: float = 0.24
+const RADIO_GAP_SEC: float = 0.12
+
+var _radio_banner_panel: PanelContainer
+var _radio_banner_style: StyleBoxFlat
+var _radio_accent_bar: ColorRect
+var _radio_portrait_frame: PanelContainer
+var _radio_portrait_style: StyleBoxFlat
+var _radio_portrait: TextureRect
+var _radio_speaker_label: Label
+var _radio_tag_label: Label
+var _radio_body_label: Label
+var _radio_queue: Array[Dictionary] = []
+var _radio_active_item: Dictionary = {}
+var _radio_phase: int = RadioCommsPhase.IDLE
+var _radio_timer: float = 0.0
+var _radio_hold_sec: float = 4.2
+var _radio_base_pos: Vector2 = Vector2.ZERO
+
 var _district_banner_panel: PanelContainer
 var _district_title_label: Label
 var _district_sub_label: Label
@@ -198,6 +219,8 @@ func _connect_signals() -> void:
 		GameState.quest_updated.connect(_on_quest_updated)
 	if not GameState.notification_pushed.is_connected(_on_notification_pushed):
 		GameState.notification_pushed.connect(_on_notification_pushed)
+	if not GameState.radio_comms_pushed.is_connected(_on_radio_comms_pushed):
+		GameState.radio_comms_pushed.connect(_on_radio_comms_pushed)
 	if not GameState.ui_modal_state_changed.is_connected(_on_modal_changed):
 		GameState.ui_modal_state_changed.connect(_on_modal_changed)
 	if not GameState.floating_text_requested.is_connected(_spawn_floating_text):
@@ -335,6 +358,7 @@ func _on_modal_changed(is_open: bool) -> void:
 
 func _on_zone_travel_started(_zone_id: String) -> void:
 	cancel_boss_intro()
+	clear_radio_comms()
 
 
 func _sync_visibility() -> void:
@@ -353,6 +377,7 @@ func _process(delta: float) -> void:
 	_last_hud_wall_usec = now_usec
 
 	_update_boss_intro(real_dt)
+	_update_radio_comms(real_dt)
 
 	if _toast_timer > 0.0:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
@@ -1017,6 +1042,7 @@ func _build_ui() -> void:
 
 	_build_context_hint_ui()
 	_build_waypoint_ui()
+	_build_radio_comms_ui()
 	_build_boss_intro_ui()
 
 
@@ -1121,10 +1147,10 @@ func _on_boss_status_changed(active: bool, hp_val: float, max_hp_val: float, bos
 
 func _resolve_boss_intro_spec(boss_name: String) -> Dictionary:
 	var up := boss_name.to_upper()
-	if up.contains("DIRECTOR VEX") or up.contains("LAZARUS PRIME"):
+	if up.contains("DIRECTOR ORLOV") or up.contains("DIRECTOR VEX") or up.contains("LAZARUS PRIME"):
 		return {
 			"id": "lazarus_prime",
-			"title": "DIRECTOR VEX // LAZARUS PRIME",
+			"title": "DIRECTOR ORLOV // LAZARUS PRIME",
 			"subtitle": "SYNDICATE BIO-LAB ARCHITECT",
 			"accent": Color("#ff3558"),
 		}
@@ -1132,7 +1158,7 @@ func _resolve_boss_intro_spec(boss_name: String) -> Dictionary:
 		return {
 			"id": "exo_commander",
 			"title": "EXO-COMMANDER VARKEN",
-			"subtitle": "DISTRICT 07 OVERPASS WARDEN",
+			"subtitle": "PORT SECTOR 07 HARBOR WARDEN",
 			"accent": Color("#ff4d6d"),
 		}
 	if up.contains("CHROME WARDEN") or up.contains("CYBER_ENFORCER") or up.contains("T-MART"):
@@ -1236,7 +1262,7 @@ func _build_boss_intro_ui() -> void:
 	cvbox.add_child(_boss_intro_tag_label)
 
 	_boss_intro_title_label = Label.new()
-	_boss_intro_title_label.text = "DIRECTOR VEX // LAZARUS PRIME"
+	_boss_intro_title_label.text = "DIRECTOR ORLOV // LAZARUS PRIME"
 	_boss_intro_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_intro_title_label.add_theme_font_size_override("font_size", 20)
 	_boss_intro_title_label.add_theme_color_override("font_color", Color("#f2f7ff"))
@@ -1678,6 +1704,333 @@ func _on_notification_pushed(text: String) -> void:
 		_toast_label.visible = true
 		_toast_timer = 3.2
 	_objective_fade_timer = maxf(_objective_fade_timer, 3.2)
+
+
+# ==============================================================================
+# SILENT NON-BLOCKING PORTRAIT RADIO COMMS BANNER (FIFO QUEUED, ZERO AUDIO)
+# ==============================================================================
+
+func _build_radio_comms_ui() -> void:
+	_radio_banner_panel = PanelContainer.new()
+	_radio_banner_panel.name = "RadioCommsBanner"
+	_radio_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_banner_panel.visible = false
+	_radio_banner_panel.z_index = 18
+
+	_radio_banner_style = StyleBoxFlat.new()
+	_radio_banner_style.bg_color = Color(0.030, 0.046, 0.078, 0.92)
+	_radio_banner_style.border_color = Color("#4ecdc4")
+	_radio_banner_style.set_border_width_all(2)
+	_radio_banner_style.set_corner_radius_all(0)
+	_radio_banner_style.content_margin_left = 8
+	_radio_banner_style.content_margin_right = 10
+	_radio_banner_style.content_margin_top = 7
+	_radio_banner_style.content_margin_bottom = 7
+	_radio_banner_panel.add_theme_stylebox_override("panel", _radio_banner_style)
+	_hud_root.add_child(_radio_banner_panel)
+
+	var scan := TextureRect.new()
+	scan.name = "RadioScanlines"
+	scan.texture = PixelArtFactory.get_scanline_texture()
+	scan.stretch_mode = TextureRect.STRETCH_TILE
+	scan.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scan.modulate = Color(1.0, 1.0, 1.0, 0.24)
+	scan.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_radio_banner_panel.add_child(scan)
+
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 9)
+	_radio_banner_panel.add_child(hbox)
+
+	_radio_accent_bar = ColorRect.new()
+	_radio_accent_bar.name = "RadioAccentBar"
+	_radio_accent_bar.custom_minimum_size = Vector2(3, 0)
+	_radio_accent_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_radio_accent_bar.color = Color("#4ecdc4")
+	_radio_accent_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_radio_accent_bar)
+
+	_radio_portrait_frame = PanelContainer.new()
+	_radio_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_radio_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_portrait_style = StyleBoxFlat.new()
+	_radio_portrait_style.bg_color = Color(0.055, 0.082, 0.125, 0.98)
+	_radio_portrait_style.border_color = Color("#4ecdc4")
+	_radio_portrait_style.set_border_width_all(1)
+	_radio_portrait_style.set_corner_radius_all(0)
+	_radio_portrait_style.set_content_margin_all(2)
+	_radio_portrait_frame.add_theme_stylebox_override("panel", _radio_portrait_style)
+	hbox.add_child(_radio_portrait_frame)
+
+	_radio_portrait = TextureRect.new()
+	_radio_portrait.name = "RadioPortrait"
+	_radio_portrait.custom_minimum_size = Vector2(48, 48)
+	_radio_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_radio_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_radio_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_radio_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_portrait_frame.add_child(_radio_portrait)
+
+	var text_vbox := VBoxContainer.new()
+	text_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_vbox.add_theme_constant_override("separation", 3)
+	hbox.add_child(text_vbox)
+
+	var hdr_row := HBoxContainer.new()
+	hdr_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr_row.add_theme_constant_override("separation", 8)
+	text_vbox.add_child(hdr_row)
+
+	_radio_speaker_label = Label.new()
+	_radio_speaker_label.name = "RadioSpeakerLabel"
+	_radio_speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_radio_speaker_label.clip_text = true
+	_radio_speaker_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_radio_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_speaker_label.add_theme_font_size_override("font_size", 11)
+	_radio_speaker_label.add_theme_color_override("font_color", Color("#ffae52"))
+	hdr_row.add_child(_radio_speaker_label)
+
+	_radio_tag_label = Label.new()
+	_radio_tag_label.name = "RadioTagLabel"
+	_radio_tag_label.text = "[COMMS]"
+	_radio_tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_tag_label.add_theme_font_size_override("font_size", 9)
+	_radio_tag_label.add_theme_color_override("font_color", Color("#4ecdc4"))
+	hdr_row.add_child(_radio_tag_label)
+
+	_radio_body_label = Label.new()
+	_radio_body_label.name = "RadioBodyLabel"
+	_radio_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_radio_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_body_label.add_theme_font_size_override("font_size", 12)
+	_radio_body_label.add_theme_color_override("font_color", Color("#e8f2fc"))
+	text_vbox.add_child(_radio_body_label)
+
+
+func _on_radio_comms_pushed(speaker_id: String, speaker_label: String, text: String, duration: float) -> void:
+	if text.strip_edges().is_empty():
+		return
+	var entry := {
+		"speaker_id": speaker_id,
+		"speaker_label": speaker_label,
+		"text": text.strip_edges(),
+		"duration": clampf(duration, 2.0, 8.0)
+	}
+	_radio_queue.append(entry)
+	if _radio_phase == RadioCommsPhase.IDLE:
+		_start_next_radio_comms()
+
+
+func clear_radio_comms() -> void:
+	_radio_queue.clear()
+	_radio_active_item.clear()
+	_radio_phase = RadioCommsPhase.IDLE
+	_radio_timer = 0.0
+	if _radio_banner_panel != null:
+		_radio_banner_panel.visible = false
+		_radio_banner_panel.modulate.a = 0.0
+
+
+func _resolve_radio_comms_palette(speaker_id: String, speaker_label: String) -> Dictionary:
+	var sid := speaker_id.to_lower()
+	var up := speaker_label.to_upper()
+	if sid == "director_vex" or sid == "lazarus_prime" or up.contains("ORLOV"):
+		return {
+			"accent": Color("#ff465c"),
+			"speaker": Color("#ff8a98"),
+			"tag": "[HOSTILE FEED]"
+		}
+	if sid == "kairo" or sid == "rourke" or sid == "sora":
+		return {
+			"accent": Color("#ffae52"),
+			"speaker": Color("#ffd27d"),
+			"tag": "[LIVE COMMS]"
+		}
+	return {
+		"accent": Color("#4ecdc4"),
+		"speaker": Color("#7cf4ea"),
+		"tag": "[LIVE COMMS]"
+	}
+
+
+func _start_next_radio_comms() -> void:
+	if _radio_queue.is_empty():
+		_radio_active_item.clear()
+		_radio_phase = RadioCommsPhase.IDLE
+		_radio_timer = 0.0
+		if _radio_banner_panel != null:
+			_radio_banner_panel.visible = false
+		return
+
+	_radio_active_item = _radio_queue.pop_front() as Dictionary
+	var sid := str(_radio_active_item.get("speaker_id", "kael"))
+	var slabel := str(_radio_active_item.get("speaker_label", sid.to_upper()))
+	var body := str(_radio_active_item.get("text", ""))
+	_radio_hold_sec = clampf(float(_radio_active_item.get("duration", 4.2)), 2.0, 8.0)
+
+	var pal := _resolve_radio_comms_palette(sid, slabel)
+	var acc: Color = pal["accent"]
+	var spk_col: Color = pal["speaker"]
+	var tag_txt: String = str(pal["tag"])
+
+	if _radio_portrait != null:
+		_radio_portrait.texture = PixelArtFactory.get_portrait_texture(sid)
+	if _radio_speaker_label != null:
+		_radio_speaker_label.text = slabel
+		_radio_speaker_label.add_theme_color_override("font_color", spk_col)
+	if _radio_tag_label != null:
+		_radio_tag_label.text = tag_txt
+		_radio_tag_label.add_theme_color_override("font_color", acc)
+	if _radio_body_label != null:
+		_radio_body_label.text = body
+	if _radio_banner_style != null:
+		_radio_banner_style.border_color = acc
+	if _radio_portrait_style != null:
+		_radio_portrait_style.border_color = acc
+	if _radio_accent_bar != null:
+		_radio_accent_bar.color = acc
+
+	_radio_phase = RadioCommsPhase.ENTER
+	_radio_timer = 0.0
+	_layout_radio_comms_banner()
+	if _radio_banner_panel != null:
+		_radio_banner_panel.modulate.a = 0.0
+		_radio_banner_panel.position = _radio_base_pos + Vector2(-22.0, 0.0)
+		_radio_banner_panel.visible = not GameState.is_ui_open()
+
+
+func _layout_radio_comms_banner() -> void:
+	if _radio_banner_panel == null:
+		return
+	var vp := get_viewport()
+	var vp_size := vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
+	var portrait_mode := (vp_size.x < 760.0) or (_is_mobile_hud and vp_size.y > vp_size.x * 1.15)
+
+	var margins := _get_mobile_safe_margins() if _is_mobile_hud else {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+	var pad_l := maxf(float(margins.get("left", 0.0)), 18.0) + 8.0 if _is_mobile_hud else 18.0
+	var pad_r := maxf(float(margins.get("right", 0.0)), 18.0) + 8.0 if _is_mobile_hud else 18.0
+	var pad_t := maxf(float(margins.get("top", 0.0)), 8.0) + 6.0 if _is_mobile_hud else (vp_size.y * 0.04 + 12.0)
+
+	var banner_w := 424.0
+	if portrait_mode:
+		banner_w = clampf(vp_size.x - pad_l - pad_r, 280.0, 620.0)
+		if _radio_portrait != null:
+			_radio_portrait.custom_minimum_size = Vector2(48, 48) if vp_size.x >= 900.0 else Vector2(40, 40)
+		if _radio_body_label != null:
+			_radio_body_label.add_theme_font_size_override("font_size", 13 if vp_size.x >= 900.0 else 11)
+	elif _is_mobile_hud:
+		banner_w = clampf(vp_size.x * 0.34, 360.0, 438.0)
+		if _radio_portrait != null:
+			_radio_portrait.custom_minimum_size = Vector2(44, 44)
+		if _radio_body_label != null:
+			_radio_body_label.add_theme_font_size_override("font_size", 11)
+	else:
+		banner_w = clampf(vp_size.x * 0.34, 380.0, 438.0)
+		if _radio_portrait != null:
+			_radio_portrait.custom_minimum_size = Vector2(48, 48)
+		if _radio_body_label != null:
+			_radio_body_label.add_theme_font_size_override("font_size", 12)
+
+	_radio_banner_panel.custom_minimum_size = Vector2(banner_w, 0.0)
+	_radio_banner_panel.size = Vector2(banner_w, maxf(_radio_banner_panel.get_combined_minimum_size().y, 64.0))
+	var est_h := maxf(_radio_banner_panel.size.y, 68.0)
+
+	var top_y := pad_t
+	if _is_mobile_hud:
+		if _vitals_panel != null and _vitals_panel.visible:
+			top_y = maxf(top_y, _vitals_panel.get_global_rect().end.y + 8.0)
+		if _companion_chip_panel != null and _companion_chip_panel.visible:
+			top_y = maxf(top_y, _companion_chip_panel.get_global_rect().end.y + 8.0)
+		if portrait_mode:
+			if _objective_panel != null and _objective_panel.visible:
+				top_y = maxf(top_y, _objective_panel.get_global_rect().end.y + 8.0)
+			if _boss_panel != null and _boss_panel.visible:
+				top_y = maxf(top_y, _boss_panel.get_global_rect().end.y + 8.0)
+			if _district_banner_panel != null and _district_banner_panel.visible:
+				top_y = maxf(top_y, _district_banner_panel.get_global_rect().end.y + 8.0)
+		# Keep strictly clear of MobileControls lower-left VirtualJoystickZone (starts at Y >= 40% height)
+		var joy_top := maxf(vp_size.y * 0.40, pad_t + 128.0)
+		top_y = minf(top_y, maxf(pad_t + 56.0, joy_top - est_h - 8.0))
+	else:
+		if _debug_panel != null and _debug_panel.visible:
+			top_y = maxf(top_y, _debug_panel.get_global_rect().end.y + 8.0)
+		if _companion_chip_panel != null and _companion_chip_panel.visible:
+			top_y = maxf(top_y, _companion_chip_panel.get_global_rect().end.y + 8.0)
+		if _boss_intro_bar_ratio > 0.01:
+			top_y = maxf(top_y, vp_size.y * _boss_intro_bar_ratio + 10.0)
+
+	var bx := (vp_size.x - banner_w) * 0.5 if portrait_mode else pad_l
+	_radio_base_pos = Vector2(bx, top_y)
+
+
+func _update_radio_comms(real_dt: float) -> void:
+	if _radio_banner_panel == null:
+		return
+	if _radio_phase == RadioCommsPhase.IDLE:
+		if not _radio_queue.is_empty() and not GameState.is_ui_open():
+			_start_next_radio_comms()
+		else:
+			_radio_banner_panel.visible = false
+		return
+
+	if GameState.is_ui_open() or (get_tree() != null and get_tree().paused):
+		_radio_banner_panel.visible = false
+		return
+
+	_layout_radio_comms_banner()
+	_radio_timer += real_dt
+
+	match _radio_phase:
+		RadioCommsPhase.ENTER:
+			var t := clampf(_radio_timer / RADIO_ENTER_SEC, 0.0, 1.0)
+			var ease_out := 1.0 - pow(1.0 - t, 3.0)
+			_radio_banner_panel.visible = true
+			_radio_banner_panel.modulate.a = ease_out
+			_radio_banner_panel.position = _radio_base_pos + Vector2(lerpf(-22.0, 0.0, ease_out), 0.0)
+			if _radio_timer >= RADIO_ENTER_SEC:
+				_radio_phase = RadioCommsPhase.HOLD
+				_radio_timer = 0.0
+		RadioCommsPhase.HOLD:
+			_radio_banner_panel.visible = true
+			_radio_banner_panel.modulate.a = 1.0
+			_radio_banner_panel.position = _radio_base_pos
+			if _radio_timer >= _radio_hold_sec:
+				_radio_phase = RadioCommsPhase.EXIT
+				_radio_timer = 0.0
+		RadioCommsPhase.EXIT:
+			var t := clampf(_radio_timer / RADIO_EXIT_SEC, 0.0, 1.0)
+			var ease_in := t * t
+			_radio_banner_panel.visible = true
+			_radio_banner_panel.modulate.a = 1.0 - ease_in
+			_radio_banner_panel.position = _radio_base_pos + Vector2(lerpf(0.0, -16.0, ease_in), 0.0)
+			if _radio_timer >= RADIO_EXIT_SEC:
+				_radio_banner_panel.visible = false
+				_radio_banner_panel.modulate.a = 0.0
+				_radio_phase = RadioCommsPhase.GAP
+				_radio_timer = 0.0
+		RadioCommsPhase.GAP:
+			_radio_banner_panel.visible = false
+			if _radio_timer >= RADIO_GAP_SEC:
+				_start_next_radio_comms()
+
+
+func get_radio_comms_state() -> Dictionary:
+	var rect := _radio_banner_panel.get_global_rect() if (_radio_banner_panel != null and is_instance_valid(_radio_banner_panel)) else Rect2()
+	return {
+		"visible": _radio_banner_panel != null and _radio_banner_panel.visible,
+		"phase": _radio_phase,
+		"speaker_id": str(_radio_active_item.get("speaker_id", "")),
+		"speaker_label": str(_radio_active_item.get("speaker_label", "")),
+		"text": str(_radio_active_item.get("text", "")),
+		"queue_size": _radio_queue.size(),
+		"has_portrait": _radio_portrait != null and _radio_portrait.texture != null,
+		"rect": rect
+	}
 
 
 func _on_prompts_changed(inter_prompt: String, hack_prompt: String) -> void:
@@ -2339,7 +2692,7 @@ func resolve_active_waypoint() -> Dictionary:
 		"act3_02_reactor_descent":
 			var vex_boss := _find_boss("lazarus_prime")
 			raw_pos = vex_boss.global_position if vex_boss != null else Vector3(352.0, 0.0, -0.25)
-			raw_label = "DIRECTOR VEX"
+			raw_label = "DIRECTOR ORLOV"
 			target_layer = "surface"
 
 		"act3_03_protocol_zero":

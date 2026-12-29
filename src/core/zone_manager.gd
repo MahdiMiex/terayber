@@ -137,9 +137,9 @@ const ZONES: Dictionary = {
 		"scene_path": "res://scenes/district_07.tscn",
 		"spawn_marker": "spawn_act2_entry",
 		"default_spawn": Vector3(-3.0, 0.05, -0.3),
-		"short": "District 07 [ACT 2]",
-		"title": "[ACT 2] DISTRICT 07: THE BLACKOUT CORRIDOR",
-		"subtitle": "Metro Viaduct, Rust-Market, Power Corridor, Underpass Foundry & Lazarus Substation",
+		"short": "Port Sector 07 [ACT 2]",
+		"title": "[ACT 2] PORT SECTOR 07: CONTAINER HARBOR",
+		"subtitle": "Berth 01 Quay, Container Yard, Gantry Cranes, Heavy Lift Yard & Pierhead Arena",
 		"map_x": 0.85,
 		"map_y": 0.40
 	},

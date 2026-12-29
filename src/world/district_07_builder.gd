@@ -1050,7 +1050,7 @@ func _build_berth_01_arrival_and_customs() -> void:
 		"bubble_text": "Dawn shift's rolling in — Spire's still draining our crane substations dry!",
 		"talk_line": "Foreman Rourke's at Berth 01 Dispatch (X=+24). Climb Crane 01's exterior caged ladder for the 6-story sunrise view!"
 	})
-	_spawn_npc("d07_cit_1", "Deckhand Mara", "Cargo Ship Sailor", Vector3(13.2, SIDEWALK_Y, -2.50), {
+	_spawn_npc("d07_cit_1", "Deckhand Kira", "Cargo Ship Sailor", Vector3(13.2, SIDEWALK_Y, -2.50), {
 		"ambient": true, "archetype": "d07_npc_sailor", "patrol_radius": 2.2,
 		"bubble_text": "MV Iron Horizon's moored right off Berth 01 — look at that sunrise over the bay!",
 		"talk_line": "Harbor tugs and pilot launches weave past every morning while we haul container freight."

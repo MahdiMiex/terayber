@@ -5,7 +5,7 @@ extends EnemyEnforcer
 ## - "juggernaut" (Boss 1 — District 5 Overpass Plaza): ~2.5m hulking bruiser with heavy charge/slam + parryable cleave
 ## - "cyber_enforcer" (Boss 2 — T-Mart Mall Atrium): ~2.3m ranged laser-orb burst + radial floor shockwave warden
 ## - "exo_commander" (Act 2 Climax — District 07 Lazarus Substation): EXO-COMMANDER VARKEN with yellow parryable 3-bolt salvo, exo-cleave & red high-voltage shockwave slam
-## - "lazarus_prime" (Act 3 Final Boss — Syndicate Spire Lazarus Core): DIRECTOR VEX // LAZARUS PRIME two-phase fight with plasma blade 3-bolt parryable lunges, red shockwave dash, Phase 2 reactor surge + 2 hackable shield drones + red overhead orbital beam/slam
+## - "lazarus_prime" (Act 3 Final Boss — Syndicate Spire Lazarus Core): DIRECTOR ORLOV // LAZARUS PRIME two-phase fight with plasma blade 3-bolt parryable lunges, red shockwave dash, Phase 2 reactor surge + 2 hackable shield drones + red overhead orbital beam/slam
 
 signal phase2_triggered
 
@@ -68,7 +68,7 @@ func _ready() -> void:
 		scrap_drop = 70
 	elif boss_variant == "lazarus_prime":
 		if boss_title == "SECTOR JUGGERNAUT" or boss_title.is_empty():
-			boss_title = "DIRECTOR VEX // LAZARUS PRIME"
+			boss_title = "DIRECTOR ORLOV // LAZARUS PRIME"
 		max_hp = 460.0
 		move_speed = 3.85
 		detect_range = 24.0
@@ -101,7 +101,7 @@ func _ready() -> void:
 			_vex_shield_hackable = HackableComponent.new()
 			_vex_shield_hackable.name = "VexExoShieldHackable"
 			_vex_shield_hackable.ram_cost = 1
-			_vex_shield_hackable.action_label = "DISRUPT VEX EXO-SHIELD"
+			_vex_shield_hackable.action_label = "DISRUPT ORLOV EXO-SHIELD"
 			_vex_shield_hackable.one_shot = false
 			_vex_shield_hackable.reset_cooldown = 7.0
 			add_child(_vex_shield_hackable)
@@ -154,6 +154,7 @@ func _update_ai(delta: float) -> void:
 		if player_inside_trigger and not _arena_engaged:
 			_arena_engaged = true
 			GameState.boss_status_changed.emit(true, health.current_hp, health.max_hp, boss_title)
+			_trigger_boss_entry_radio_comms()
 		elif not player_inside_trigger and _arena_engaged:
 			_arena_engaged = false
 			GameState.boss_status_changed.emit(false, health.current_hp, health.max_hp, boss_title)
@@ -162,6 +163,7 @@ func _update_ai(delta: float) -> void:
 		if dx_arena <= 22.0 and not _arena_engaged:
 			_arena_engaged = true
 			GameState.boss_status_changed.emit(true, health.current_hp, health.max_hp, boss_title)
+			_trigger_boss_entry_radio_comms()
 		elif dx_arena > 28.0 and _arena_engaged:
 			_arena_engaged = false
 			GameState.boss_status_changed.emit(false, health.current_hp, health.max_hp, boss_title)
@@ -847,7 +849,7 @@ func _on_vex_shield_hacked(_by: Node3D) -> void:
 	if cfx != null and cfx.has_method("spawn_impact_sparks"):
 		cfx.call("spawn_impact_sparks", global_position + Vector3(0.0, 1.35, 0.14), Vector3(0.0, 0.45, 0.0), Color("#58f4ff"), 24, 1.35)
 	trigger_stagger_window(1.8, "EXO-SHIELD HACKED!", true)
-	GameState.push_notification("VEX HARD-LIGHT EXO-SHIELD DISRUPTED FOR 6.5s!")
+	GameState.push_notification("ORLOV HARD-LIGHT EXO-SHIELD DISRUPTED FOR 6.5s!")
 
 
 func is_exo_shield_active() -> bool:
@@ -907,7 +909,44 @@ func _enter_lazarus_phase2() -> void:
 
 	phase2_triggered.emit()
 	GameState.spawn_floating_text(global_position + Vector3(0, 3.2, 0), "PHASE 2 // LAZARUS OVERDRIVE!", Color("#ff3b52"))
-	GameState.push_notification("DIRECTOR VEX ENTERED LAZARUS OVERDRIVE — HACK [Q] SHIELD ORBS / EXO-SHIELD & DODGE LASER PYLONS!")
+	GameState.push_notification("DIRECTOR ORLOV ENTERED LAZARUS OVERDRIVE — HACK [Q] SHIELD ORBS / EXO-SHIELD & DODGE LASER PYLONS!")
+	GameState.push_radio_comms_once(
+		"act3_orlov_phase2",
+		"director_vex",
+		"DIRECTOR ORLOV // LAZARUS PRIME",
+		"Enough! Full reactor overdrive — shield orbs online, purge this chamber!",
+		4.2
+	)
+
+
+func _trigger_boss_entry_radio_comms() -> void:
+	if GameState.is_modal_open("main_menu"):
+		return
+	match boss_variant:
+		"cyber_enforcer":
+			GameState.push_radio_comms_once(
+				"act1_tmart_boss_entry",
+				"director_vex",
+				"DIRECTOR ORLOV // PRIORITY FEED",
+				"Containment breach in T-Mart Atrium. Chrome Warden — drop the runner before they touch that keycard.",
+				4.4
+			)
+		"exo_commander":
+			GameState.push_radio_comms_once(
+				"act2_varken_arena_entry",
+				"director_vex",
+				"DIRECTOR ORLOV // PRIORITY FEED",
+				"Varken — Spire Lift A3 does not open. Bury that runner in the harbor.",
+				4.2
+			)
+		"lazarus_prime":
+			GameState.push_radio_comms_once(
+				"act3_orlov_arena_entry",
+				"director_vex",
+				"DIRECTOR ORLOV // LAZARUS PRIME",
+				"You climbed a hundred floors to bleed on my reactor deck. Step into the core and let's end this.",
+				4.4
+			)
 
 
 func _spawn_dual_laser_pylon_telegraphs(target_xs: Array[float]) -> void:

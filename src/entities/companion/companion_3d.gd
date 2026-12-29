@@ -72,16 +72,16 @@ const ZONE_BARKS: Dictionary = {
 		"Night Market noodles almost smell real through the ozone.",
 	],
 	"district_07": [
-		"Copper smog and live siphon wires... SpireCorp bled District 07 dry.",
-		"Marauders out here swing heavy scrap-cleavers — watch the red arcs.",
-		"Smells like arc-welders, rust, and hot slag from the foundry.",
-		"Stick close on the iron catwalks; I'll flank whoever drops in.",
+		"Salt air, gantry cranes, and live siphon arcs... SpireCorp bled Port Sector 07 dry.",
+		"Dock raiders out here swing heavy scrap-cleavers — watch the red arcs.",
+		"Container stacks for miles. Good cover, tight sightlines — stay sharp.",
+		"Stick close along the berths and harbor catwalks; I'll flank whoever drops in.",
 	],
 	"syndicate_spire": [
 		"Too sterile up here. Smells like ozone and bio-coolant.",
 		"Aegis Spec-Ops carry plasma glaives — stay tight on their parry rhythm.",
 		"Used to run couriers past these airlocks. Never thought we'd breach 'em.",
-		"Whatever Vex hid in the Lazarus Core, we finish it together.",
+		"Whatever Orlov hid in the Lazarus Core, we finish it together.",
 	],
 	"outskirts_farmland": [
 		"Haven't seen real sunlight like this in ten years...",

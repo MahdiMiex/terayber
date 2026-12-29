@@ -812,7 +812,7 @@ func _build_prop_visuals(opts: Dictionary) -> void:
 			status_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_mainframe_status_label = Label3D.new()
 			_mainframe_status_label.name = "MainframeStatusLabel"
-			_mainframe_status_label.text = "LOCKED // VEX ACTIVE"
+			_mainframe_status_label.text = "LOCKED // ORLOV ACTIVE"
 			_mainframe_status_label.font_size = 30
 			_mainframe_status_label.pixel_size = 0.0046
 			_mainframe_status_label.modulate = Color("#ff5a6e")
@@ -1157,7 +1157,7 @@ func _refresh_prop_quest_state() -> void:
 			_gate_light.light_color = mcol
 			_gate_light.light_energy = 3.2 if vex_dead else 2.0
 		if _mainframe_status_label != null and is_instance_valid(_mainframe_status_label):
-			_mainframe_status_label.text = "[E] PROTOCOL ZERO READY" if vex_dead else "LOCKED // VEX ACTIVE"
+			_mainframe_status_label.text = "[E] PROTOCOL ZERO READY" if vex_dead else "LOCKED // ORLOV ACTIVE"
 			_mainframe_status_label.modulate = Color("#6cf8ff") if vex_dead else Color("#ff5a6e")
 
 	if prop_kind == PropKind.EDEN_MEMORY_PLINTH and qm != null:
@@ -1367,7 +1367,7 @@ func get_prompt_text() -> String:
 			var qm_mf := get_node_or_null("/root/QuestManager")
 			var vex_dead := GameState.lazarus_prime_defeated or (qm_mf != null and bool(qm_mf.get("lazarus_prime_defeated")))
 			if not vex_dead:
-				return "[E] LAZARUS MAINFRAME CORE [LOCKED — DEFEAT DIRECTOR VEX]"
+				return "[E] LAZARUS MAINFRAME CORE [LOCKED — DEFEAT DIRECTOR ORLOV]"
 			if qm_mf != null and bool(qm_mf.get("act3_completed")):
 				return "[E] LAZARUS MAINFRAME CORE [REPLAY PROTOCOL ZERO FINALE]"
 			return "[E] ACTIVATE LAZARUS MAINFRAME CORE (PROTOCOL ZERO)"
@@ -1517,7 +1517,7 @@ func interact(actor: Node3D) -> void:
 			var qm_m := get_node_or_null("/root/QuestManager")
 			var vex_dead := GameState.lazarus_prime_defeated or (qm_m != null and bool(qm_m.get("lazarus_prime_defeated")))
 			if not vex_dead:
-				GameState.push_notification("LAZARUS MAINFRAME LOCKED — Neutralize DIRECTOR VEX // LAZARUS PRIME first!")
+				GameState.push_notification("LAZARUS MAINFRAME LOCKED — Neutralize DIRECTOR ORLOV // LAZARUS PRIME first!")
 				return
 			lazarus_mainframe_requested.emit()
 

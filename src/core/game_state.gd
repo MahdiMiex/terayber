@@ -13,6 +13,7 @@ signal lore_unlocked(lore_id: String)
 signal station_built(station_id: String)
 signal upgrade_unlocked(upgrade_id: String)
 signal notification_pushed(text: String)
+signal radio_comms_pushed(speaker_id: String, speaker_label: String, text: String, duration: float)
 signal ui_modal_state_changed(is_open: bool)
 signal floating_text_requested(world_pos: Vector3, text: String, color: Color)
 signal combat_tutorial_changed(kind: String, active: bool)
@@ -164,7 +165,7 @@ const DISTRICTS: Dictionary = {
 	"spire_lazarus_core": {
 		"title": "SYNDICATE SPIRE // CRIMSON REACTOR CORE",
 		"short": "Lazarus Reactor Core",
-		"subtitle": "Rotating Plasma Reactor Column, Director Vex Arena & Mainframe Core",
+		"subtitle": "Rotating Plasma Reactor Column, Director Orlov Arena & Mainframe Core",
 		"spawn": Vector3(322.0, 0.05, -0.3)
 	},
 	"eden_sanctuary": {
@@ -370,35 +371,35 @@ const LORE_DATABASE: Dictionary = {
 	},
 	"lore_outskirts_last_harvest": {
 		"title": "LAST HARVEST FRINGE // VALLEY BREADBASKET ARCHIVE",
-		"body": "HOMESTEAD RADIO LOG (X=-96.0): Before SpireCorp sealed Sector 04 behind the atmospheric scrubber wall, this valley fed half the coast. Today only Homesteader Mara's barns, wind-pumps, and golden wheat terraces still endure past the perimeter. Follow Old Harvest Road past the cypress ridge and ancient stone lanterns — at the end of the valley stands the impossible Cloudhaven Sky-Gate rising above the clouds."
+		"body": "HOMESTEAD RADIO LOG (X=-96.0): Before SpireCorp sealed Sector 04 behind the atmospheric scrubber wall, this valley fed half the coast. Today only Homesteader Tessa's barns, wind-pumps, and golden wheat terraces still endure past the perimeter. Follow Old Harvest Road past the cypress ridge and ancient stone lanterns — at the end of the valley stands the impossible Cloudhaven Sky-Gate rising above the clouds."
 	},
 	"lore_tmart": {
 		"title": "SECURITY MEMO // T-MART ATRIUM",
 		"body": "INTERNAL: T-Mart electronics department was sealed after a Syndicate Cyber-Enforcer Warden locked the Metro Override Keycard inside the mezzanine vault."
 	},
 	"lore_d07_checkpoint": {
-		"title": "D07 TRANSIT LOG // BLACKOUT CORRIDOR",
-		"body": "METRO DISPATCH: District 07's smog-choked viaduct lost 80% of its civilian grid when Syndicate engineers spliced two armored Lazarus Siphon Relays straight into the highway feeder lines — starving the scrap slums to power the Spire above."
+		"title": "PORT 07 DISPATCH // BERTH 01 QUAY",
+		"body": "HARBOR DISPATCH: Port Sector 07's container piers lost 80% of their dockside grid when Syndicate engineers spliced two armored Lazarus Siphon Relays straight into the gantry crane substations — starving the harbor to power the Spire above."
 	},
 	"lore_d07_nyx_signal": {
-		"title": "SCRAP-GUILD BRIEF // THE BLACKOUT CORRIDOR",
-		"body": "ROURKE & NYX: Syndicate's Lazarus Bio-Lab inside the Spire is bleeding District 07 dry through two Siphon Relays — one on the Collapsed Highway (X=+192) and one deep inside the Underpass Foundry (X=+288) — while locking SPIRE LIFT A3 behind a 440KV lockout."
+		"title": "HARBOR RESISTANCE // SIPHON BRIEF",
+		"body": "ROURKE & NYX: Syndicate's Lazarus Bio-Lab inside the Spire is bleeding Port Sector 07 dry through two Siphon Relays — one along Berth 03 Freight Corridor (X=+192) and one beneath the Heavy Lift Yard gantry cranes (X=+288) — while locking SPIRE LIFT A3 behind a 440KV lockout."
 	},
 	"lore_d07_slums": {
-		"title": "RUST-MARKET WIRE // CATWALK BYPASS",
-		"body": "SCAVENGER NOTE: Syndicate laser gantries choke the lower arcade, but welded stairs climb to the Y=3.5 iron catwalk tier — where an unguarded Security Relay can kill the street barrier from above."
+		"title": "CONTAINER YARD // CATWALK BYPASS",
+		"body": "DOCKWORKER NOTE: Syndicate laser gantries choke the lower pier road, but stacked freight containers and service ladders climb to the upper container decks — where an unguarded Security Relay can kill the dockside barrier from above."
 	},
 	"lore_d07_blackout_grid": {
-		"title": "MARKET NOTICE // ROLLING BLACKOUTS & SIPHON GRID",
-		"body": "SCRAP-GUILD BULLETIN (RUST-MARKET): Every night at 21:00 the overhead conduits arc and fry whole blocks of District 07. Chief Rourke traced the surge straight up to the Spire's Bio-Lab — Director Vex is burning our civilian grid to keep hundreds of neural-harvest pods online."
+		"title": "HARBOR NOTICE // CRANE SURGES & SIPHON GRID",
+		"body": "DOCKSIDE BULLETIN (CONTAINER YARD): Every shift the overhead crane conduits arc and trip whole berths of Port Sector 07. Foreman Rourke traced the surge straight up to the Spire's Bio-Lab — Director Orlov is burning our harbor grid to keep hundreds of neural-harvest pods online."
 	},
 	"lore_d07_lazarus_convoys": {
-		"title": "SMELTER MANIFEST #409 // LAZARUS FREIGHT CONVOYS",
-		"body": "INTERCEPTED FOUNDRY LOG: Armored freight convoys disguised as slag haulers have been ferrying quarantined Sector 04 citizens through District 07's Underpass Foundry straight to SPIRE LIFT A3. Destination header: BIO-LAB GALLERY 02 // CRYO-POD MATRIX."
+		"title": "FREIGHT MANIFEST #409 // LAZARUS CONVOYS",
+		"body": "INTERCEPTED HARBOR LOG: Armored freight convoys disguised as container haulers have been ferrying quarantined Sector 04 citizens across Port Sector 07's Heavy Lift berths straight to SPIRE LIFT A3. Destination header: BIO-LAB GALLERY 02 // CRYO-POD MATRIX."
 	},
 	"lore_d07_convoy_blackbox": {
 		"title": "LAZARUS-07 BLACKBOX // ROUTING KEYS",
-		"body": "DECRYPTED FLIGHT RECORDER: Convoy Lazarus-07 was transferring live neural canisters from Sector 04 toward the Syndicate Spire. Command authority defaulted to EXO-COMMANDER VARKEN at the Lazarus Substation Arena (X=+344)."
+		"body": "DECRYPTED FLIGHT RECORDER: Convoy Lazarus-07 was transferring live neural canisters from Sector 04 toward the Syndicate Spire. Command authority defaulted to EXO-COMMANDER VARKEN at the Berth 05 Pierhead Arena (X=+344)."
 	},
 	"lore_act3_spire_dossier": {
 		"title": "[ACT 3] SYNDICATE SPIRE & BIO-LAB // ACCESS GRANTED",
@@ -410,15 +411,15 @@ const LORE_DATABASE: Dictionary = {
 	},
 	"lore_spire_lazarus_truth": {
 		"title": "PROJECT LAZARUS // NEURAL HARVEST ARCHIVE",
-		"body": "DR. ELENA VANCE & BIO-ARCHIVE TERMINAL (X=+126): The cryo-pods lining Gallery 02 aren't medical stasis tanks — Director Vex siphoned District 07's entire civilian power grid to continuously upload neural patterns harvested from Sector 04's missing citizens into an immortal corporate consciousness inside the Spire Core."
+		"body": "DR. ELENA VANCE & BIO-ARCHIVE TERMINAL (X=+126): The cryo-pods lining Gallery 02 aren't medical stasis tanks — Director Orlov siphoned Port Sector 07's entire harbor power grid to continuously upload neural patterns harvested from Sector 04's missing citizens into an immortal corporate consciousness inside the Spire Core."
 	},
 	"lore_spire_neural_upload": {
 		"title": "EXECUTIVE MANIFEST // NEURAL UPLOAD MATRIX",
-		"body": "DIRECTOR'S OBSERVATION GALLERY (X=+280): Phase II upload synchronization is 99.4% complete. Power draw from District 07 Siphon Relays A & B routed directly into the Rotating Plasma Reactor Column. Director Vex's Lazarus Prime exo-frame is hard-linked to the Core's magnetic gyro-rings."
+		"body": "DIRECTOR'S OBSERVATION GALLERY (X=+280): Phase II upload synchronization is 99.4% complete. Power draw from Port Sector 07 Siphon Relays A & B routed directly into the Rotating Plasma Reactor Column. Director Orlov's Lazarus Prime exo-frame is hard-linked to the Core's magnetic gyro-rings."
 	},
 	"lore_protocol_zero_ending": {
 		"title": "PROTOCOL ZERO // CAMPAIGN FINALE RECORD",
-		"body": "SYNDICATE CONTROL BROKEN: With Director Vex // Lazarus Prime defeated and Protocol Zero executed at the Lazarus Mainframe Core, Sector Zero's blackout grid is permanently shattered. Free roam remains active across all districts."
+		"body": "SYNDICATE CONTROL BROKEN: With Director Orlov // Lazarus Prime defeated and Protocol Zero executed at the Lazarus Mainframe Core, Sector Zero's blackout grid is permanently shattered. Free roam remains active across all districts."
 	},
 	"lore_eden_old_world": {
 		"title": "OLD WORLD ARCHIVE // BIOSPHERE VAULT EDEN-01",
@@ -473,6 +474,7 @@ var _tutorial_token: int = 0
 var current_district_id: String = "safehouse"
 var unlocked_districts: Array[String] = ["safehouse", "alley"]
 var unlocked_lore: Array[String] = []
+var seen_radio_beats: Array[String] = []
 var stations: Dictionary = {
 	"power_generator": false,
 	"workbench": false,
@@ -564,6 +566,7 @@ func reset_state() -> void:
 	current_district_id = "safehouse"
 	unlocked_districts = ["safehouse", "alley"]
 	unlocked_lore.clear()
+	seen_radio_beats.clear()
 	stations = {
 		"power_generator": false,
 		"workbench": false,
@@ -633,6 +636,7 @@ func export_campaign_state() -> Dictionary:
 		"current_district_id": current_district_id,
 		"unlocked_districts": unlocked_districts.duplicate(),
 		"unlocked_lore": unlocked_lore.duplicate(),
+		"seen_radio_beats": seen_radio_beats.duplicate(),
 		"stations": stations.duplicate(true)
 	}
 
@@ -717,6 +721,14 @@ func apply_saved_profile(data: Dictionary) -> void:
 		if ul_raw is Array:
 			for lid in ul_raw:
 				unlocked_lore.append(str(lid))
+
+		var rb_raw: Variant = c.get("seen_radio_beats", [])
+		seen_radio_beats.clear()
+		if rb_raw is Array:
+			for bid in rb_raw:
+				var bid_str := str(bid)
+				if not bid_str.is_empty() and not seen_radio_beats.has(bid_str):
+					seen_radio_beats.append(bid_str)
 
 		var st_raw: Variant = c.get("stations", {})
 		if st_raw is Dictionary:
@@ -1615,6 +1627,39 @@ func unlock_lore(lore_id: String) -> bool:
 
 func push_notification(text: String) -> void:
 	notification_pushed.emit(text)
+
+
+func push_radio_comms(speaker_id: String, speaker_label: String, text: String, duration: float = 4.2) -> void:
+	var clean_text := text.strip_edges()
+	if clean_text.is_empty():
+		return
+	var eff_dur := duration
+	if eff_dur <= 0.0:
+		eff_dur = clampf(2.4 + float(clean_text.length()) * 0.028, 3.8, 5.0)
+	else:
+		eff_dur = clampf(eff_dur, 2.0, 8.0)
+	radio_comms_pushed.emit(speaker_id, speaker_label, clean_text, eff_dur)
+
+
+func has_seen_radio_beat(beat_id: String) -> bool:
+	return not beat_id.is_empty() and seen_radio_beats.has(beat_id)
+
+
+func mark_radio_beat_seen(beat_id: String, persist: bool = true) -> bool:
+	if beat_id.is_empty() or seen_radio_beats.has(beat_id):
+		return false
+	seen_radio_beats.append(beat_id)
+	if persist:
+		_save_progress()
+	return true
+
+
+func push_radio_comms_once(beat_id: String, speaker_id: String, speaker_label: String, text: String, duration: float = 4.2, persist: bool = true) -> bool:
+	if has_seen_radio_beat(beat_id):
+		return false
+	mark_radio_beat_seen(beat_id, persist)
+	push_radio_comms(speaker_id, speaker_label, text, duration)
+	return true
 
 
 func get_objective_text() -> String:

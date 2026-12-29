@@ -88,33 +88,33 @@ const QUEST_SPECS: Dictionary = {
 		]
 	},
 	"act2_01_slum_signal": {
-		"title": "THE BLACKOUT CORRIDOR",
-		"act": "ACT 2 // THE BLACKOUT CORRIDOR",
+		"title": "THE HARBOR BLACKOUT",
+		"act": "ACT 2 // PORT SECTOR 07",
 		"giver": "Chief Rourke & Broker Nyx",
-		"summary": "Arrive in District 07 and speak with Mechanic Chief Rourke (X=+24) or Broker Nyx (X=+92) to uncover why the Syndicate's Lazarus Siphon is frying the district's grid.",
+		"summary": "Arrive in Port Sector 07 Container Harbor and speak with Port Foreman Rourke (X=+24) or Broker Nyx (X=+92) to uncover why the Syndicate's Lazarus Siphon is draining the harbor grid.",
 		"reward_text": "+35 Scrap, +150 Credits",
 		"steps": [
-			"Speak with Chief Rourke (X ≈ +24) or Broker Nyx (X ≈ +92) in District 07"
+			"Speak with Chief Rourke (X ≈ +24) or Broker Nyx (X ≈ +92) in Port Sector 07"
 		]
 	},
 	"act2_02_convoy_blackbox": {
 		"title": "SEVER THE SIPHON",
-		"act": "ACT 2 // THE BLACKOUT CORRIDOR",
+		"act": "ACT 2 // PORT SECTOR 07",
 		"giver": "Chief Rourke & Broker Nyx",
-		"summary": "Fight through the Collapsed Highway & Underpass Foundry and sabotage both armored Lazarus Siphon Relays (X=+192 & X=+288) using [E] or [Q] to break the high-voltage lockout on SPIRE LIFT A3.",
+		"summary": "Fight through Berth 03 Freight Corridor & the Heavy Lift Yard and sabotage both armored Lazarus Siphon Relays (X=+192 & X=+288) using [E] or [Q] to break the high-voltage lockout on SPIRE LIFT A3.",
 		"reward_text": "+45 Scrap, +2 Data Chips, +1 Power Cell",
 		"steps": [
-			"Sabotage Lazarus Siphon Relays at Highway (X=+192) & Foundry (X=+288) (%d/2)"
+			"Sabotage Lazarus Siphon Relays at Berth 03 (X=+192) & Heavy Lift Yard (X=+288) (%d/2)"
 		]
 	},
 	"act2_03_lazarus_substation": {
 		"title": "BLACKOUT BREAKER",
-		"act": "ACT 2 // THE BLACKOUT CORRIDOR",
-		"giver": "Scrap-Guild Resistance",
-		"summary": "With both Siphon Relays offline, defeat EXO-COMMANDER VARKEN inside the Lazarus Substation Arena (X=+344) to break the Spire lockout, claim the Copper Forge tint, and board SPIRE LIFT A3 (X=+372).",
+		"act": "ACT 2 // PORT SECTOR 07",
+		"giver": "Harbor Resistance",
+		"summary": "With both Siphon Relays offline, defeat EXO-COMMANDER VARKEN at the Berth 05 Pierhead Arena (X=+344) to break the Spire lockout, claim the Copper Forge tint, and board SPIRE LIFT A3 (X=+372).",
 		"reward_text": "+60 Scrap, +250 Credits, +2 Data Chips, Copper Forge & Overpass Crimson Tints",
 		"steps": [
-			"Defeat EXO-COMMANDER VARKEN at Lazarus Substation Arena (X ≈ +344)",
+			"Defeat EXO-COMMANDER VARKEN at Berth 05 Pierhead Arena (X ≈ +344)",
 			"Board SPIRE LIFT A3 (X ≈ +372) to Syndicate Spire or report to Nyx / Rourke"
 		]
 	},
@@ -132,10 +132,10 @@ const QUEST_SPECS: Dictionary = {
 		"title": "THE LAZARUS CORE",
 		"act": "ACT 3 // PROTOCOL ZERO",
 		"giver": "Dr. Elena Vance & Broker Nyx",
-		"summary": "Fight through the Director's Observation Gallery, breach the Reactor Blast Vault (X=+308), and defeat DIRECTOR VEX // LAZARUS PRIME inside the Crimson Reactor Core (X=+352).",
+		"summary": "Fight through the Director's Observation Gallery, breach the Reactor Blast Vault (X=+308), and defeat DIRECTOR ORLOV // LAZARUS PRIME inside the Crimson Reactor Core (X=+352).",
 		"reward_text": "+100 Scrap, +600 Credits, +4 Data Chips",
 		"steps": [
-			"Breach Reactor Blast Vault (X=+308) & defeat DIRECTOR VEX // LAZARUS PRIME (X=+352)"
+			"Breach Reactor Blast Vault (X=+308) & defeat DIRECTOR ORLOV // LAZARUS PRIME (X=+352)"
 		]
 	},
 	"act3_03_protocol_zero": {
@@ -229,7 +229,7 @@ func _ready() -> void:
 func get_western_rumor_entry() -> Dictionary:
 	return {
 		"title": "RUMOR: WESTERN PERIMETER GATE (<- LEFT) — OLD HARVEST ROAD",
-		"body": "Drifters at the Western Perimeter Arch (X=-18, west of Safehouse) say the acid rain stops past the smog wall — opening into 140m of sunlit golden wheat farmland, Homesteader Mara's barn, and an ancient Sky-Gate to Cloudhaven at the end of the valley."
+		"body": "Drifters at the Western Perimeter Arch (X=-18, west of Safehouse) say the acid rain stops past the smog wall — opening into 140m of sunlit golden wheat farmland, Homesteader Tessa's barn, and an ancient Sky-Gate to Cloudhaven at the end of the valley."
 	}
 
 
@@ -665,6 +665,9 @@ func extract_bunker_relay_core(world_pos: Vector3 = Vector3.INF) -> bool:
 		gs.add_loot(30, 0, 1, 0, world_pos, 0)
 		gs.unlock_lore("lore_bunker_relay")
 		gs.push_notification("RELAY CORE EXTRACTED (+1 POWER CELL, +30 SCRAP)")
+		if gs.has_method("mark_radio_beat_seen") and bool(gs.call("mark_radio_beat_seen", "act1_bunker_core_extracted", false)):
+			gs.call("push_radio_comms", "kael", "FIXER KAEL // ENCRYPTED LINE", "Syndicate trace just spiked off the bunker bus — they know the core is out. Get topside.", 4.2)
+			gs.call("push_radio_comms", "director_vex", "DIRECTOR ORLOV // OVERRIDE FEED", "Cute trick pulling my relay, runner. Seal Sector 04 — I want that core back in pieces.", 4.5)
 
 	_start_quest("act1_03_mara_decode", 0)
 	_sync_legacy_game_state_stage()
@@ -757,7 +760,10 @@ func unlock_metro_with_keycard() -> bool:
 				gs.district_unlocked.emit(stop_id)
 		gs.add_loot(40, 2, 0, 0, Vector3.INF, 250)
 		gs.unlock_lore("lore_act1_complete")
-		gs.push_notification("ACT 1 COMPLETE: SECTOR TRANSIT & DISTRICT 07 UNLOCKED! (+40 SCRAP, +250 CREDITS, +2 CHIPS)")
+		gs.push_notification("ACT 1 COMPLETE: SECTOR TRANSIT & PORT SECTOR 07 UNLOCKED! (+40 SCRAP, +250 CREDITS, +2 CHIPS)")
+		if gs.has_method("mark_radio_beat_seen") and bool(gs.call("mark_radio_beat_seen", "act1_metro_unlocked", false)):
+			gs.call("push_radio_comms", "mara", "DR. MARA // SAFEHOUSE LINK", "Metro grid's green — Port Sector 07 is open. Trace their power draw through the harbor to the Spire.", 4.4)
+			gs.call("push_radio_comms", "sora", "SORA // NIGHT MARKET WIRE", "Lockdowns are sweeping Sector 04, runner. My Night Market gear bench stays open whenever you need firepower.", 4.2)
 
 	# Automatically activate Act 2 Mission 1 ("ABOVE THE SMOG")
 	if not act2_completed and get_quest_status("act2_01_slum_signal") == "locked":
@@ -804,21 +810,23 @@ func sabotage_d07_siphon_relay(relay_id: String, world_pos: Vector3 = Vector3.IN
 	if cnt < 2:
 		if gs != null:
 			gs.add_loot(20, 1, 0, 0, world_pos, 0)
-			gs.push_notification("LAZARUS SIPHON RELAY #%d OFFLINE (%d/2) — Disable remaining Foundry Siphon!" % [cnt, cnt])
+			gs.push_notification("LAZARUS SIPHON RELAY #%d OFFLINE (%d/2) — Disable remaining Heavy Lift Yard Siphon!" % [cnt, cnt])
+			if cnt == 1 and gs.has_method("mark_radio_beat_seen") and bool(gs.call("mark_radio_beat_seen", "act2_siphon1_sabotaged", false)):
+				gs.call("push_radio_comms", "director_vex", "DIRECTOR ORLOV // PORT OVERRIDE", "You just dropped Substation One. Keep cutting lines in my harbor and I'll bury you under heavy armor.", 4.5)
 		var step_txt := get_quest_step_text("act2_02_convoy_blackbox")
 		quest_step_updated.emit("act2_02_convoy_blackbox", step_txt)
 		quests_changed.emit()
 		_persist()
 		return true
 
-	# Both relays offline -> complete act2_02 and trigger Varken deployment in Substation Arena!
+	# Both relays offline -> complete act2_02 and trigger Varken deployment in Pierhead Arena!
 	has_convoy_blackbox = true
 	if not is_quest_completed("act2_02_convoy_blackbox"):
 		_complete_quest("act2_02_convoy_blackbox")
 	if gs != null:
 		gs.add_loot(45, 2, 1, 0, world_pos, 0)
 		gs.unlock_lore("lore_d07_convoy_blackbox")
-		gs.push_notification("BOTH SIPHON RELAYS OFFLINE (2/2)! EXO-COMMANDER VARKEN DEPLOYING AT SUBSTATION (X=+344)!")
+		gs.push_notification("BOTH SIPHON RELAYS OFFLINE (2/2)! EXO-COMMANDER VARKEN DEPLOYING AT PIERHEAD ARENA (X=+344)!")
 	if get_quest_status("act2_03_lazarus_substation") == "locked":
 		_start_quest("act2_03_lazarus_substation", 0)
 	quests_changed.emit()
@@ -869,6 +877,9 @@ func on_varken_defeated() -> void:
 			gs.unlock_palette("jacket", "copper_forge")
 			gs.unlock_lore("lore_act3_spire_dossier")
 		gs.push_notification("VARKEN DEFEATED! SPIRE LIFT A3 (X=+372) UNLOCKED! (+60 SCRAP, +250 CREDITS, +2 CHIPS, COPPER FORGE TINT)")
+		if gs.has_method("mark_radio_beat_seen") and bool(gs.call("mark_radio_beat_seen", "act2_varken_defeated", false)):
+			gs.call("push_radio_comms", "rourke", "CHIEF ROURKE // HARBOR COMMS", "Varken's down and the crane grid just snapped back! Spire Lift A3 is green — give 'em hell.", 4.2)
+			gs.call("push_radio_comms", "mara", "DR. MARA // SAFEHOUSE LINK", "Lockout's shattered and the Spire lift is yours. Ascend, cut Project Lazarus at the root, and finish it.", 4.4)
 	quests_changed.emit()
 	_persist()
 
@@ -956,7 +967,7 @@ func on_lazarus_prime_defeated(world_pos: Vector3 = Vector3.INF) -> void:
 	var gs := _gs()
 	if gs != null:
 		gs.add_loot(100, 4, 0, 0, world_pos, 600)
-		gs.push_notification("DIRECTOR VEX DEFEATED! (+100 SCRAP, +600 CREDITS, +4 CHIPS) — ACCESS LAZARUS CORE!")
+		gs.push_notification("DIRECTOR ORLOV DEFEATED! (+100 SCRAP, +600 CREDITS, +4 CHIPS) — ACCESS LAZARUS CORE!")
 	if not act3_completed:
 		_start_quest("act3_03_protocol_zero", 0)
 	_persist()

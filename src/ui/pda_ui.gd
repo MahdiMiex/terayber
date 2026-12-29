@@ -290,7 +290,7 @@ func _refresh() -> void:
 					var tag2 := "[DONE]" if st2 == "completed" else ("[ACTIVE]" if st2 == "active" else "[LOCKED]")
 					var desc2 := str(qm.call("get_quest_step_text", qid2)) if st2 != "locked" else str(spec2["summary"])
 					act2_text += "%s %s — %s\n   Reward: %s\n" % [tag2, str(spec2["title"]), desc2, str(spec2["reward_text"])]
-				_add_section("ACT 2 CAMPAIGN // PROTOCOL LAZARUS (DISTRICT 07)", act2_text.strip_edges(), Color("#ffcf87"))
+				_add_section("ACT 2 CAMPAIGN // PROTOCOL LAZARUS (PORT SECTOR 07)", act2_text.strip_edges(), Color("#ffcf87"))
 
 				var act3_text := ""
 				for qid3 in qm.ACT3_QUEST_ORDER:
@@ -351,7 +351,7 @@ func _refresh() -> void:
 				+ " - Convoy Blackbox Routing Keys (Act 2): %s\n"
 				+ " - Spire Access Cipher (Act 2): %s\n"
 				+ " - Bio-Lab Security Override (Act 3): %s\n"
-				+ " - Director Vex // Lazarus Prime (Act 3): %s\n"
+				+ " - Director Orlov // Lazarus Prime (Act 3): %s\n"
 				+ " - Protocol Zero Finale (Act 3): %s\n"
 				+ " - Outskirts Salvage Parts (Vance): %d / 3\n"
 				+ " - Surveillance Relays Jammed (Sora): %d / 2\n"
@@ -363,11 +363,11 @@ func _refresh() -> void:
 				"DECODED" if core_decoded else ("CARRYING" if has_core else "NOT EXTRACTED"),
 				"UNLOCKED" if gen_schem else "LOCKED",
 				"ACQUIRED" if has_key else "LOCKED IN T-MART",
-				"EXTRACTED" if has_bb else "CONVOY WRECKAGE (D07)",
-				"ACQUIRED" if has_cipher else "LAZARUS SUBSTATION (D07)",
-				"OVERRIDDEN" if bio_done else "SYNDICATE BIO-LAB (X=+92)",
-				"NEUTRALIZED" if vex_done else "LAZARUS CORE (X=+232)",
-				("EXECUTED [%s]" % str(GameState.campaign_ending_choice).to_upper()) if act3_done else "LAZARUS MAINFRAME (X=+252)",
+				"EXTRACTED" if has_bb else "BERTH 03 CONVOY (X=+185)",
+				"ACQUIRED" if has_cipher else "PIERHEAD ARENA (X=+344)",
+				"OVERRIDDEN" if bio_done else "NEURAL OVERRIDE CONSOLE (X=+206)",
+				"NEUTRALIZED" if vex_done else "CRIMSON REACTOR CORE (X=+352)",
+				("EXECUTED [%s]" % str(GameState.campaign_ending_choice).to_upper()) if act3_done else "LAZARUS MAINFRAME (X=+372)",
 				parts_ct, relays_ct,
 				"ALTAR ATTUNED (+25 MAX HP)" if eden_done else ("Purged %d/3 | Plinths %d/2" % [mini(3, eden_purged), mini(2, eden_plinths)]),
 				int(GameState.hp), int(GameState.max_hp), GameState.ram, GameState.max_ram
